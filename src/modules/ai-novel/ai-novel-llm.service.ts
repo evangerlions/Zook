@@ -52,6 +52,7 @@ import {
   mapAndLogAiNovelUpstreamError,
 } from "./ai-novel-upstream-errors.ts";
 import { compactAiNovelRequestPlan } from "./ai-novel-context-compaction.ts";
+import { assertAiNovelImportStepFits, resolveAiNovelColdBatchModelKey } from "./ai-novel-import-model-routing.ts";
 import {
   completeRequiredToolViaStream,
   resolvePromptAssemblyCompletionText,
@@ -183,12 +184,12 @@ export class AiNovelLlmService {
       const chapterSettings = scene.sceneKey === "import_chapter_segmentation"
         ? await this.modelSelectionConfigService.resolveImportChapterSettings(modelSelection)
         : undefined;
-      const modelKey = chapterSettings
-        ? chapterSettings.modelKey
-        : await this.modelSelectionConfigService.resolveChatModelKey(
-            options.routingIdentity,
-            { selection: modelSelection },
-          );
+      const modelKey = chapterSettings?.modelKey
+        ?? resolveAiNovelColdBatchModelKey(scene.sceneKey, body.context)
+        ?? await this.modelSelectionConfigService.resolveChatModelKey(
+          options.routingIdentity,
+          { selection: modelSelection },
+        );
       const requestPlan = buildAiNovelCompletionRequestPlan({
         appVersion: options.appVersion,
         accountRegion: options.accountRegion,
@@ -215,6 +216,7 @@ export class AiNovelLlmService {
         this.logger,
         { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
       );
+      assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
       const providerRequestPlan = compactedPlan.plan;
       serverCompacted = compactedPlan.compaction.didCompact;
       const shouldUseStreamedCompletion = Boolean(scene.completeViaStream);
@@ -384,6 +386,8 @@ export class AiNovelLlmService {
       const chapterSettings = scene.sceneKey === "import_chapter_segmentation"
         ? await this.modelSelectionConfigService.resolveImportChapterSettings(modelSelection)
         : undefined;
+      const fixedModelKey = chapterSettings?.modelKey
+        ?? resolveAiNovelColdBatchModelKey(scene.sceneKey, body.context);
       const requestPlan = buildAiNovelStreamRequestPlan({
         webSearchEnabled: await this.webSearch?.available(options.accountRegion) ?? false,
         appVersion: options.appVersion,
@@ -402,6 +406,7 @@ export class AiNovelLlmService {
         this.logger,
         { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
       );
+      assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
       const providerRequestPlan = compactedPlan.plan;
       serverCompacted = compactedPlan.compaction.didCompact;
       conversationDebug = options.captureConversationDebug
@@ -423,8 +428,8 @@ export class AiNovelLlmService {
       const stream = streamWithAiNovelModelRetry({
         initiallyYielded,
         resolveModelKey: (excludedModelKeys) =>
-          chapterSettings
-            ? Promise.resolve(chapterSettings.modelKey)
+          fixedModelKey
+            ? Promise.resolve(fixedModelKey)
             : this.modelSelectionConfigService.resolveChatModelKey(
                 options.routingIdentity,
                 { excludedModelKeys, selection: modelSelection },
@@ -439,7 +444,7 @@ export class AiNovelLlmService {
             maxTokens,
             llmRequestContext,
           }),
-        shouldRetry: (error) => scene.sceneKey !== "import_chapter_segmentation" && modelSelection.mode === "auto" && isRetryableAiNovelStreamError(error),
+        shouldRetry: (error) => fixedModelKey === undefined && modelSelection.mode === "auto" && isRetryableAiNovelStreamError(error),
         onRetry: (modelKey, error) => {
           this.logger?.warn("AINovel stream failed before first chunk; retrying with another model", {
             modelKey,

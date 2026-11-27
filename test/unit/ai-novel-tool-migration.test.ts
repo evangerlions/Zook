@@ -15,8 +15,9 @@ const allTools = [...new Set<AiNovelToolDefinition>([
   ...Object.values(toolsets).flat(),
 ])];
 
-test("all 36 existing tool variants explicitly own visibility beside their schemas", () => {
-  assert.equal(allTools.length, 36);
+test("all tool variants explicitly own visibility beside their schemas", () => {
+  assert.equal(allTools.length, 37);
+  assert.equal(allTools.find((tool) => tool.name === "submit_import_checkpoint_snapshots")?.visibility.agentProtocol, "pi-v1");
   for (const tool of allTools) {
     assert.ok(Object.hasOwn(tool, "visibility"), tool.name);
     assert.ok(tool.description && tool.inputSchema);

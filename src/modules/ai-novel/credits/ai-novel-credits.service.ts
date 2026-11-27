@@ -62,10 +62,10 @@ export class AiNovelCreditsService {
     });
   }
 
-  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean } = {}): Promise<"allowed" | "quota_insufficient"> {
+  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean; coldBatchLimit?: number } = {}): Promise<"allowed" | "quota_insufficient"> {
     requireId(jobId); requireId(requestId);
     if (jobId.startsWith("gift:")) throw conflict("Reserved job ID namespace.");
-    if (!this.concurrency.tryAcquire(userId, jobId, requestId)) throw conflict("Too many AI requests are active.");
+    if (!this.concurrency.tryAcquire(userId, jobId, requestId, options.coldBatchLimit)) throw conflict("Too many AI requests are active.");
     try {
       const membership = await this.membership(userId);
       const result = await this.store.transact(userId, jobId, (state) => {

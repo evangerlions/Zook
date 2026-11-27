@@ -87,6 +87,18 @@ paths:
         and uses a longer provider stream first-event/idle timeout because
         import batches can spend longer in thinking before the first useful
         delta.
+        For `import_book_agent` with `context.stepName: summarize_cold_batch`,
+        Zook fixes the logical model to `deepseek-v4-flash` for both streaming and
+        non-streaming requests. Auto or manual selection cannot override this
+        model, and Auto does not retry a different model. Providers are
+        resolved by the model's existing Zook routing.
+        The cold-summary step has its own per-account concurrency limit
+        (`importBook.maxParallelBatches`, default 4). In
+        `read_recent_checkpoint_groups`, clients using Pi may request
+        `submit_import_checkpoint_snapshots` to receive exactly two checkpoint
+        records with `chapterIndex` and `snapshot`. Clients send the requested
+        chapter indexes in the task context. Oversized requests for the new
+        import steps return `AI_CONTEXT_TOO_LONG`.
         It emits generic `tool_call_delta` events from submit-tool argument
         deltas, and AINovel maps those generic deltas to product loading detail.
         `chat_compaction` is an internal no-tool summary scene for hard context
