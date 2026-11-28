@@ -1,3 +1,5 @@
+import { isAiNovelColdBatch } from "./ai-novel-import-model-routing.ts";
+import { IMPORT_LOW_REASONING_OPTION } from "../../services/llm-import-reasoning.ts";
 import { webSearchTool } from "./tools/web-search-tool.ts";
 import { SEARCH_SCENES } from "./search/search-types.ts";
 import { assembleAiNovelSystemPrompt } from "./prompts/ai-novel-system-prompt-assembler.ts";
@@ -73,7 +75,7 @@ export function buildAiNovelCompletionRequestPlan(
         ? { forcedToolName: assembly.forcedToolName }
         : {}),
       ...optionalProviderOptions(
-        input.scene.profile,
+        input,
         assembly.tools,
         input.scene.profile === "import_chapter_segmentation"
           ? input.chapterThinking === true
@@ -122,7 +124,7 @@ export function buildAiNovelStreamRequestPlan(
         adapter: "imported_kickoff",
         messages: assembly.messages,
         profile: input.scene.profile,
-        ...optionalProviderOptions(input.scene.profile, assembly.tools, true),
+        ...optionalProviderOptions(input, assembly.tools, true),
       },
       input.accountRegion,
       input,
@@ -134,7 +136,7 @@ export function buildAiNovelStreamRequestPlan(
         adapter: "prompted",
         messages: assembly.messages,
         profile: input.scene.profile,
-        ...optionalProviderOptions(input.scene.profile, assembly.tools, input.scene.profile === "import_chapter_segmentation" ? input.chapterThinking === true : true),
+        ...optionalProviderOptions(input, assembly.tools, input.scene.profile === "import_chapter_segmentation" ? input.chapterThinking === true : true),
       },
       input.accountRegion,
       input,
@@ -161,10 +163,20 @@ function buildScenePromptAssembly(input: BuildAiNovelRequestPlanInput) {
 }
 
 function optionalProviderOptions(
-  profile: AiNovelPromptProfile | undefined,
+  input: BuildAiNovelRequestPlanInput,
   tools: AiNovelToolDefinition[],
   enableThinking: boolean,
 ): { providerOptions?: Record<string, unknown> } {
+  const profile = input.scene.profile;
+  if (isAiNovelColdBatch(input.scene.sceneKey, input.context)) {
+    return {
+      providerOptions: {
+        enable_thinking: false,
+        ...coldBatchSubmitOptions(tools),
+        stream_options: importBookStreamOptions(),
+      },
+    };
+  }
   if (!enableThinking && tools.length === 0 && profile !== "import_chapter_segmentation") {
     return {};
   }
@@ -172,6 +184,8 @@ function optionalProviderOptions(
     providerOptions: {
       ...(profile === "import_chapter_segmentation" ? { zookLogBodyMode: "suppress" } : {}),
       ...(enableThinking ? { enable_thinking: true } : profile === "import_chapter_segmentation" ? { enable_thinking: false } : {}),
+      ...(enableThinking && (profile === "import_book_agent" || profile === "import_chapter_segmentation" ||
+        profile === "kickoff_turn_imported_book") ? { [IMPORT_LOW_REASONING_OPTION]: true } : {}),
       ...(tools.length > 0
         ? {
             tools: toOpenAiToolDefinitions(tools),
@@ -180,13 +194,22 @@ function optionalProviderOptions(
         : {}),
       ...(profile === "import_book_agent"
         ? {
-            stream_options: {
-              first_event_timeout_ms: IMPORT_BOOK_STREAM_FIRST_EVENT_TIMEOUT_MS,
-              idle_timeout_ms: IMPORT_BOOK_STREAM_IDLE_TIMEOUT_MS,
-            },
+            stream_options: importBookStreamOptions(),
           }
         : {}),
     },
+  };
+}
+
+function coldBatchSubmitOptions(tools: AiNovelToolDefinition[]): Record<string, unknown> {
+  const submit = tools.find((tool) => tool.name === "submit_rolling_snapshot");
+  return submit ? { tools: toOpenAiToolDefinitions([submit]), tool_choice: "required" } : {};
+}
+
+function importBookStreamOptions() {
+  return {
+    first_event_timeout_ms: IMPORT_BOOK_STREAM_FIRST_EVENT_TIMEOUT_MS,
+    idle_timeout_ms: IMPORT_BOOK_STREAM_IDLE_TIMEOUT_MS,
   };
 }
 

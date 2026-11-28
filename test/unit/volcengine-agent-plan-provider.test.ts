@@ -100,3 +100,27 @@ test("Volcengine Agent Plan sends temperature 1 to Kimi K3.1 Pro for probes and 
     { temperature: 1, stream: true },
   ]);
 });
+
+test("Volcengine Agent Plan disables thinking for a required cold submit", async () => {
+  let body: Record<string, unknown> | undefined;
+  const provider = new VolcengineAgentPlanProvider({
+    apiKey: "volcengine-test-key",
+    fetchImplementation: async (_input, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ choices: [{ message: { content: "OK" } }] });
+    },
+  });
+  await provider.complete({
+    model: {
+      provider: VOLCENGINE_AGENT_PLAN_PROVIDER_KEY,
+      modelKey: "deepseek-v4-flash",
+      resolvedModelKey: "deepseek-v4-flash",
+      providerModel: "deepseek-v4.1-flash",
+    },
+    messages: [{ role: "user", content: "Submit the batch summary." }],
+    providerOptions: { enable_thinking: false, tool_choice: "required" },
+  });
+  assert.deepEqual(body?.thinking, { type: "disabled" });
+  assert.equal(body?.enable_thinking, undefined);
+  assert.equal(body?.tool_choice, "required");
+});

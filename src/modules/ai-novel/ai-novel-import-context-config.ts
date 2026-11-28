@@ -1,11 +1,10 @@
 import type { VersionedAppConfigService } from "../../services/versioned-app-config.service.ts";
-import { ZOOK_CONTEXT_WINDOW_TOKENS } from "../../services/llm-context-window.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import { AI_NOVEL_APP_ID } from "./ai-novel-constants.ts";
 
 const DELIVERY_CONFIG_KEY = "admin.delivery_config";
 export const DEFAULT_IMPORT_PARALLEL_BATCHES = 4;
-const DEFAULT_IMPORT_CONTEXT_BUDGET_TOKENS = Math.floor(ZOOK_CONTEXT_WINDOW_TOKENS * 0.75);
+const DEFAULT_IMPORT_CONTEXT_BUDGET_TOKENS = 202_000;
 
 export async function readAiNovelImportContextBudget(
   service: Pick<VersionedAppConfigService, "getValue">,

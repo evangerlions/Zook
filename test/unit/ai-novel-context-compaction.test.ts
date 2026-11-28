@@ -15,13 +15,13 @@ const message = (
 
 const text = (tokens: number): string => "x".repeat(tokens * 3);
 
-test("default server budget compacts above 230,400 estimated input and output tokens", () => {
+test("default server budget compacts above 250,880 estimated input and output tokens", () => {
   const messages = [message("user", "Older request"), message("user", "Latest request")];
   const { estimatedRequestTokens } = compactAiNovelContext({ messages });
-  const maxTokens = 230_400 - estimatedRequestTokens;
+  const maxTokens = 250_880 - estimatedRequestTokens;
 
   const atBudget = compactAiNovelContext({ messages, maxTokens });
-  assert.equal(atBudget.estimatedRequestTokens, 230_400);
+  assert.equal(atBudget.estimatedRequestTokens, 250_880);
   assert.strictEqual(atBudget.messages, messages);
 
   const overBudget = compactAiNovelContext({ messages, maxTokens: maxTokens + 1 });

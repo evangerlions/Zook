@@ -59,6 +59,22 @@ for (const mode of ["complete", "stream"] as const) {
     assert.deepEqual(request, before);
   });
 
+  test(`OpenRouter ${mode} sends low only on supported import models`, async () => {
+    for (const [model, supportsLow] of [
+      ["deepseek/deepseek-v4.1-flash-1017", true],
+      ["deepseek/deepseek-v4-flash", false],
+    ] as const) {
+      const request = createRequest(model);
+      request.model.provider = "backup";
+      request.model.adapterType = "openrouter";
+      request.providerOptions = { ...request.providerOptions, zookImportLowReasoning: true };
+      const body = await captureBody(request);
+      assert.equal(body.zookImportLowReasoning, undefined);
+      assert.deepEqual(body.reasoning, supportsLow ? { enabled: true, effort: "low" } : undefined);
+      assert.deepEqual(body.tools, request.providerOptions.tools);
+    }
+  });
+
   test(`OpenRouter ${mode} maps thinking disabled to reasoning`, async () => {
     const request = createRequest();
     request.providerOptions = { ...request.providerOptions, enable_thinking: false, zookLogBodyMode: "suppress" };
@@ -67,6 +83,15 @@ for (const mode of ["complete", "stream"] as const) {
     assert.deepEqual(body.reasoning, { enabled: false });
     assert.equal(body.enable_thinking, undefined);
     assert.equal("reasoning_content" in (body.messages as Array<Record<string, unknown>>)[1]!, false);
+  });
+
+  test(`OpenRouter ${mode} disables reasoning for a required cold submit`, async () => {
+    const request = createRequest("deepseek/deepseek-v4.1-flash-1017");
+    request.providerOptions = { ...request.providerOptions, enable_thinking: false, tool_choice: "required" };
+    const body = await captureBody(request);
+    assert.deepEqual(body.reasoning, { enabled: false });
+    assert.equal(body.enable_thinking, undefined);
+    assert.equal(body.tool_choice, "required");
   });
 
   test(`OpenRouter ${mode} maps segmentation thinking enabled and preserves DeepSeek tool history`, async () => {

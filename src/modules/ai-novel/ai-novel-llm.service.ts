@@ -52,7 +52,12 @@ import {
   mapAndLogAiNovelUpstreamError,
 } from "./ai-novel-upstream-errors.ts";
 import { compactAiNovelRequestPlan } from "./ai-novel-context-compaction.ts";
-import { assertAiNovelImportStepFits, resolveAiNovelColdBatchModelKey } from "./ai-novel-import-model-routing.ts";
+import {
+  assertAiNovelImportStepFits,
+  isAiNovelFinalHotStep,
+  preservesAiNovelImportHistory,
+  resolveAiNovelColdBatchModelKey,
+} from "./ai-novel-import-model-routing.ts";
 import {
   completeRequiredToolViaStream,
   resolvePromptAssemblyCompletionText,
@@ -206,18 +211,22 @@ export class AiNovelLlmService {
       const temperature =
         optionalNumber(body.temperature, "temperature") ??
         scene.defaultTemperature;
-      const maxTokens =
+      const requestedMaxTokens =
         optionalPositiveInteger(body.maxTokens, "maxTokens") ??
         scene.defaultMaxTokens;
       const maxContextTokens = await this.resolveImportContextBudget(scene.sceneKey);
       const compactedPlan = compactAiNovelRequestPlan(
         requestPlan,
-        maxTokens,
+        requestedMaxTokens,
         this.logger,
-        { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
+        {
+          requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
+          preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
+          preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+        },
       );
       assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
-      const providerRequestPlan = compactedPlan.plan;
+      const { plan: providerRequestPlan, maxTokens } = compactedPlan;
       serverCompacted = compactedPlan.compaction.didCompact;
       const shouldUseStreamedCompletion = Boolean(scene.completeViaStream);
       const llmRequestContext: AiNovelLlmRequestContext = {
@@ -357,7 +366,7 @@ export class AiNovelLlmService {
     const temperature =
       optionalNumber(body.temperature, "temperature") ??
       scene.defaultTemperature;
-    const maxTokens =
+    const requestedMaxTokens =
       optionalPositiveInteger(body.maxTokens, "maxTokens") ??
       scene.defaultMaxTokens;
     let serverCompacted = false, usage: LLMUsage | undefined;
@@ -402,12 +411,16 @@ export class AiNovelLlmService {
       const maxContextTokens = await this.resolveImportContextBudget(scene.sceneKey);
       const compactedPlan = compactAiNovelRequestPlan(
         requestPlan,
-        maxTokens,
+        requestedMaxTokens,
         this.logger,
-        { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
+        {
+          requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
+          preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
+          preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+        },
       );
       assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
-      const providerRequestPlan = compactedPlan.plan;
+      const { plan: providerRequestPlan, maxTokens } = compactedPlan;
       serverCompacted = compactedPlan.compaction.didCompact;
       conversationDebug = options.captureConversationDebug
         ? buildAiNovelConversationDebugMetadata(requestPlan)

@@ -194,7 +194,7 @@ export const IMPORT_BOOK_AGENT_SYSTEM_PROMPT = [
   "",
   "## Step discipline",
   "- Call every required submit tool exposed for this step.",
-  "- Use automatic tool choice and thinking. Do not rely on API forced tool choice.",
+  "- Submit the requested results using the tools supplied for this step.",
   "- If this is a retry after missing tools, continue from the same source context and call only the missing required submit tools unless an update is needed for consistency.",
   "- Keep previous BookContract/MainLine/snapshot as editable evidence-backed state. If new source text contradicts them, submit a full corrected BookContract/MainLine/ImportEvidence replacement with concrete source evidence.",
   "- Preserve every existing BookContract.extras entry across full replacements unless the author explicitly changes it; imported manuscript evidence must not silently erase author-defined requirements.",

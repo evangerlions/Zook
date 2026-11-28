@@ -6,7 +6,7 @@ import {
 } from "../../services/llm-usage-estimator.ts";
 import type { StructuredLogger } from "../../infrastructure/logging/pino-logger.module.ts";
 
-export const AI_NOVEL_CONTEXT_MAX_TOKENS = Math.floor(ZOOK_CONTEXT_WINDOW_TOKENS * 0.9);
+export const AI_NOVEL_CONTEXT_MAX_TOKENS = Math.floor(ZOOK_CONTEXT_WINDOW_TOKENS * 0.98);
 export const AI_NOVEL_SOFT_COMPACT_RETAINED_TOOL_TOKENS = 40_000;
 export const AI_NOVEL_SOFT_COMPACT_MINIMUM_SAVINGS_TOKENS = 20_000;
 export const AI_NOVEL_SOFT_COMPACT_TOOL_PLACEHOLDER =
@@ -35,6 +35,7 @@ export interface AiNovelContextCompactionResult {
 export interface AiNovelCompactedRequestPlan<T> {
   plan: T;
   compaction: AiNovelContextCompactionResult;
+  maxTokens: number;
 }
 
 export function compactAiNovelRequestPlan<T extends {
@@ -42,15 +43,23 @@ export function compactAiNovelRequestPlan<T extends {
   providerOptions?: Record<string, unknown>;
 }>(
   plan: T,
-  maxTokens: number,
+  requestedMaxTokens: number,
   logger?: StructuredLogger,
-  context: { requestId?: string; sceneKey?: string; maxContextTokens?: number } = {},
+  context: {
+    requestId?: string;
+    sceneKey?: string;
+    maxContextTokens?: number;
+    preserveImportHistory?: boolean;
+    preserveOutputBudget?: boolean;
+  } = {},
 ): AiNovelCompactedRequestPlan<T> {
+  const maxTokens = resolveImportRepairOutputBudget(plan, requestedMaxTokens, context);
   const compaction = compactAiNovelContext({
     messages: plan.messages,
     providerOptions: plan.providerOptions,
     maxTokens,
     maxContextTokens: context.maxContextTokens,
+    latestRoundStartIndex: context.preserveImportHistory ? 0 : undefined,
   });
   if (compaction.didCompact) {
     logger?.info("AINovel provider context compacted", {
@@ -79,7 +88,30 @@ export function compactAiNovelRequestPlan<T extends {
       messages: compaction.messages,
     },
     compaction,
+    maxTokens,
   };
+}
+
+function resolveImportRepairOutputBudget(
+  plan: Pick<AiNovelContextCompactionInput, "messages" | "providerOptions">,
+  requestedMaxTokens: number,
+  context: {
+    maxContextTokens?: number;
+    preserveImportHistory?: boolean;
+    preserveOutputBudget?: boolean;
+  },
+): number {
+  if (context.preserveOutputBudget || !context.preserveImportHistory || context.maxContextTokens === undefined) {
+    return requestedMaxTokens;
+  }
+  const reminder = plan.messages.at(-1);
+  if (reminder?.role !== "user" || typeof reminder.content !== "string" ||
+      !/^<system-reminder>[\s\S]+<\/system-reminder>$/.test(reminder.content) ||
+      !plan.messages.some((message) => message.role === "assistant")) {
+    return requestedMaxTokens;
+  }
+  const available = context.maxContextTokens - estimateLlmContextRequestTokens(plan);
+  return Math.max(1, Math.min(requestedMaxTokens, available));
 }
 
 interface SoftCompactResult {

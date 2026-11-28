@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
+import { readAiNovelImportContextBudget } from "../../src/modules/ai-novel/ai-novel-import-context-config.ts";
 import { ApplicationError } from "../../src/shared/errors.ts";
 import { decodeCreditsFixture, encryptCreditsFixture, startCreditsHttpRuntime } from "../support/credits-http-runtime.ts";
 
 async function fixture(t: TestContext) {
-  const oldTurn = "x".repeat(600_000);
+  const oldTurn = "x".repeat(615_000);
   let retainedOldTurn: boolean | undefined;
   const f = await startCreditsHttpRuntime(0, "test", undefined, {
     provider: {
@@ -49,6 +50,7 @@ async function fixture(t: TestContext) {
 
 test("the saved import budget applies to both import scenes, and restoration reapplies the default", async (t) => {
   const f = await fixture(t);
+  assert.equal(await readAiNovelImportContextBudget(f.appConfigService), 202_000);
   const initial = await f.admin.updateConfig("ai_novel", JSON.stringify({ importBook: { coldChunkMaxK: 50 } }));
   assert.equal(await f.sendsOldTurn("import_book_agent", true), false);
   assert.equal(await f.sendsOldTurn("import_chapter_segmentation", false), false);
