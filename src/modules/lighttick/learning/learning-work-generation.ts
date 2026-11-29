@@ -110,6 +110,9 @@ export function prepareLearningGeneration(
   const schema = schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
     isRouteDraft(work.kind) ? LightTickNativeLearningCourseDocumentSchema : LESSON_OUTPUT_SCHEMA;
   const instruction = review ? REPORT_PROMPT : LIGHTTICK_SCENE_PROMPTS[sceneName];
+  const continuityRule = input.course_continuity
+    ? "\nThe published brief and current lesson blueprint establish the shared course case and take precedence over examples. Continue the same course thread and case, preserving all established names, counts, dates, status and resource requests. course_continuity.previous.key_points are verbatim extracts from the previous published lesson and provide teaching continuity, not new authority over confirmed facts. Reuse the case where relevant; label changed facts in a transfer scenario or counterexample as hypothetical or incorrect. A target date is not a date already achieved; partially completed work is not finished. Never infer unknown facts. For classification exercises, lettered evidence is data; list the evidence once without formatting it as single-choice options."
+    : "";
   const refineRule = refine
     ? "\nUse current_outline as the baseline. Apply explicit feedback to future unpublished lessons only, preserving frozen lesson blueprints and the title and goal of each stage containing a frozen lesson. Return the complete curriculum and keep review and prerequisites valid. Do not copy private feedback into published lesson text."
     : "";
@@ -160,11 +163,17 @@ export function prepareLearningGeneration(
     : "";
   // previous_draft 会把上下文顶到上限：超容量时优先丢掉旧稿重算，
   // 而不是让一次「补写」把整节课判成不可生成。
-  const compose = () => `${instruction}${starterRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${bodyBudgetRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${bodyBudgetRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
   const capacity = Math.min(scene.maxContextTokens, hard.maxContextTokens);
   let user = compose();
   if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity && typeof input.previous_draft === "string") {
     delete input.previous_draft;
+    user = compose();
+  }
+  const continuity = input.course_continuity as { previous?: { key_points: string[] } } | undefined;
+  if (continuity?.previous && Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {
+    const { key_points, ...lastChapter } = continuity.previous;
+    input.course_continuity = { ...continuity, previous: lastChapter };
     user = compose();
   }
   if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {

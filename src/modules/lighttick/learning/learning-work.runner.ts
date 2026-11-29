@@ -1,4 +1,5 @@
 import {selectionOption} from "../personal-model/personal-model.dispatcher.ts";
+import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConflicts } from "./lesson-continuity.ts";
 import { randomUUID } from "node:crypto";
 import type { LLMManager, LLMCompletionRequest, LLMCompletionResult, LLMStreamingCompletionCapability } from "../../../services/llm-manager.ts";
 import { courseGenerationContext } from "./learning-generation-context.ts";
@@ -74,14 +75,14 @@ function briefIntakeOutput(raw:unknown){
   const lessonCount=pacing==='self_paced'?num('lesson_count',2,364):null;
   return {brief_partial:{title,goal,level,minutes,pacing,weeks,sessions,lesson_count:lessonCount},missing_fields:[...new Set(missing)]};
 }
+const LESSON_REPAIR_LIMIT = 2;
+
 function workBudgetMs(kind:string){
   const scene=LIGHTTICK_AI_SCENES[SCENE_BY_KIND[kind] as LightTickAiSceneName] as {timeoutMs?:number}|undefined;
   const base=Math.max(scene?.timeoutMs??0,30000);
-  // 课节质量门把一次生成变成「生成 → 盲解 →（一次定向修复 → 再盲解）」，
-  // 租约与看门狗必须覆盖整条链，否则修复途中租约失效会被误判 LEARNING_CONTEXT_STALE。
   if(kind!=='lesson_draft')return base;
-  const solve=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
-  return base+2*solve+LIGHTTICK_AI_SCENES.learning_lesson.timeoutMs;
+  const review=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
+  return (1 + LESSON_REPAIR_LIMIT) * (base + review);
 }
 
 /**
@@ -252,58 +253,56 @@ export class LearningWorkRunner {
   }
   private async performUnified(work:LearningWork,sources:LearningSource[],signal:AbortSignal,report:(patch:Partial<LearningWorkProgress>)=>Promise<void>,live:ProgressCoalescer):Promise<Record<string,any>>{
     const scene=await this.resolveScene(learningGenerationScene(work.kind));
-    const prepared=prepareLearningGeneration(work,sources,scene);
-    await report({phase:'calling_model'});
-    const result=await this.callScene(work,prepared.request,prepared.timeoutMs,signal,live,true);
-    signal.throwIfAborted();
-    await report({phase:'validating',received_chars:result.text.length});
-    // 修复预算 2 次（原为 1 次）。实测首稿常贴在门槛边上，一次修复后仍差 0.1 分钟就整节报废
-    // （课程 F 第 4 节：5.9 分钟 vs 下界 6.0），而第二次修复几乎总能补上。设计门与盲解共用这份预算。
-    const maxRepairs=2;
-    let repairs=0;
-    let draft!:Record<string,any>;
-    let script=prepared;
-    let attempt=result;
-    for(;;){
-      try{
-        draft=validateLearningGeneration(script,attempt) as Record<string,any>;
-        break;
-      }catch(error){
-        // 4.7–4.9：B4/B5/B6 违反只给定向重出；B3/C2 是 fatal，不消耗修复机会。
-        const targets=gateRepairTargets(error);
-        if(!targets||repairs>=maxRepairs)throw error;
-        repairs++;
-        const notes=(work as LearningWork & { repairNotes?: string[] }).repairNotes;
-        const entry=targets.map(target=>String(target).slice(0,120));
-        (work as LearningWork & { repairNotes?: string[] }).repairNotes=notes?[...notes,...entry]:entry;
-        await report({phase:'calling_model'});
-        // 上一稿正文能解析出来就带上，让修复在原稿上补写而不是整体重出。
-        let previousContent:string|undefined;
-        try{const parsed=parseLightTickJson(attempt.text) as Record<string,any>;if(typeof parsed?.content==='string')previousContent=parsed.content;}catch{previousContent=undefined;}
-        script=prepareLearningGeneration(work,sources,scene,targets,previousContent);
-        attempt=await this.callScene(work,script.request,script.timeoutMs,signal,live,true);
-        signal.throwIfAborted();
-        await report({phase:'validating',received_chars:attempt.text.length});
-      }
-    }
-    // A 路线：design 已在生成校验里变成必填，故课节草稿一律走盲解，不再有省略 design 的短路。
-    if(work.kind!=='lesson_draft')return draft;
-    let verdict=await this.blindSolve(work,sources,draft,signal);
-    while(!verdict.answerable&&repairs<maxRepairs){
-      // 3.4 定向修复：把缺失条件作为 repair_targets 重写；预算用尽仍不可解则失败且不发布。
-      repairs++;
+    let prepared=prepareLearningGeneration(work,sources,scene);
+    for (let repairs=0;;repairs++) {
       await report({phase:'calling_model'});
-      script=prepareLearningGeneration(work,sources,scene,verdict.missing_conditions,typeof draft.content==='string'?draft.content:undefined);
-      attempt=await this.callScene(work,script.request,script.timeoutMs,signal,live,true);
+      const attempt=await this.callScene(work,prepared.request,prepared.timeoutMs,signal,live,true);
       signal.throwIfAborted();
       await report({phase:'validating',received_chars:attempt.text.length});
-      draft=validateLearningGeneration(script,attempt) as Record<string,any>;
-      if(!draft.design)fail(422,'The repaired lesson must keep its design block.');
-      verdict=await this.blindSolve(work,sources,draft,signal);
+      let targets: string[];
+      try {
+        const draft=validateLearningGeneration(prepared,attempt) as Record<string,any>;
+        if(work.kind!=='lesson_draft')return draft;
+        const [verdict, conflicts]=await Promise.all([
+          this.blindSolve(work,sources,draft,signal),
+          this.caseConflicts(work,draft.content,signal),
+        ]);
+        if(verdict.answerable&&!conflicts.length)return {...draft,solvability:{...verdict,repairs}};
+        if(repairs>=LESSON_REPAIR_LIMIT) {
+          if(conflicts.length) fail(422, "Lesson contradicts the confirmed course case: "+conflicts[0]);
+          throw this.unsolvable(work,sources,draft,verdict,'after_repair',`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
+        }
+        targets=[...conflicts.map(conflict=>"Course case conflict: "+conflict),...verdict.missing_conditions];
+      } catch(error) {
+        const codeTargets=gateRepairTargets(error);
+        if(!codeTargets||repairs>=LESSON_REPAIR_LIMIT)throw error;
+        targets=codeTargets;
+      }
+      const notes=(work as LearningWork & { repairNotes?: string[] }).repairNotes;
+      const entry=targets.map(target=>target.slice(0,120));
+      (work as LearningWork & { repairNotes?: string[] }).repairNotes=notes?[...notes,...entry]:entry;
+      let previousContent:string|undefined;
+      try {
+        const parsed=parseLightTickJson(attempt.text);
+        if(typeof parsed.content==='string') previousContent=parsed.content;
+      } catch { /* A repair can start from the confirmed context when the prior output is malformed. */ }
+      prepared=prepareLearningGeneration(work,sources,scene,targets,previousContent);
     }
-    if(!verdict.answerable)throw this.unsolvable(work,sources,draft,verdict,'after_repair',`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
-    // 3.3 结论只留档在 work 输出，不进入阅读器正文。
-    return {...draft,solvability:{...verdict,repairs}};
+  }
+  private async caseConflicts(work:LearningWork, content:string, signal:AbortSignal):Promise<string[]> {
+    const goal=work.input.brief?.goal,exercise=work.input.lesson?.exercise;
+    if(!work.input.course_continuity||!caseNeedsReview(goal??"",exercise??""))return [];
+    const scene=await this.resolveScene('lesson_solvability'),hard=LIGHTTICK_AI_SCENES.lesson_solvability;
+    const input={confirmed_course_goal:goal,confirmed_chapter_exercise:exercise,candidate_lesson:content};
+    const user=`${CASE_REVIEW_PROMPT}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(CASE_REVIEW_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))
+      fail(422,'Lesson context exceeds the case review capacity.');
+    const result=await this.callScene(work,{modelKey:scene.modelAlias,messages:[
+      {role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
+      maxTokens:Math.min(scene.maxOutputTokens,hard.maxOutputTokens),temperature:0.2},
+    Math.min(scene.timeoutMs,hard.timeoutMs),signal,undefined,false);
+    signal.throwIfAborted();
+    return parseCaseConflicts(parseLightTickJson(result.text));
   }
   /** 盲解失败时抛出的错误：把第一手诊断挂到 details，由终态保存写进 work 文档（不进对外响应）。 */
   private unsolvable(work:LearningWork,sources:LearningSource[],draft:Record<string,any>,verdict:SolvabilityVerdict,stage:'before_repair'|'after_repair',message:string):ApplicationError{

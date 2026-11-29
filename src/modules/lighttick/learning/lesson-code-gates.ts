@@ -131,39 +131,55 @@ function arithmeticIssues(content: string, unverified: string[]): string[] {
   return issues;
 }
 
-const OPTION_LINE = /^[ \t]*[(（]?([A-Da-d])[)）.．、][ \t]*(.+?)[ \t]*$/gm;
-const ANSWER_KEY = /答案[：:][ \t]*([A-Da-d](?:[ \t、,，/]*[A-Da-d])*)/;
+const OPTION_LINE = /^\s*(?:[-*]\s+)?[(（]?([A-Ha-h])[)）.．、]\s*(.+)$/;
+const ANSWER_KEY = /答案[：:][ \t]*([A-Ha-h](?:[ \t、,，/]+[A-Ha-h])*)/g;
+const CHOICE_STEM = /单选|以下哪[项个]|下列哪[项个]|哪一项|选择一[项个]|请选择|multiple choice|which (?:of|one)|choose (?:one|the)/i;
+const NON_SINGLE = /多选|不定项|分类|归类|配对|multiple answers|select all/i;
 
-/** B4：单选题选项去重、正确项恰好一个。 */
-function choiceIssues(content: string, reference: string, repairable: string[], unverified: string[]): void {
-  const options = [...content.matchAll(OPTION_LINE)].map(match => ({
-    label: match[1]!.toUpperCase(),
-    body: match[2]!.replace(/[\s，。、（）()]/g, ""),
-  }));
-  if (options.length < 2) {
-    unverified.push("choice:no_option_list");
+/** B4: a lettered list is only a choice group when the exercise identifies it as such. */
+function choiceIssues(exercise: string, reference: string, repairable: string[], unverified: string[]): void {
+  const groups: { stem: string; options: { label: string; body: string }[] }[] = [];
+  let stem = "";
+  let group: (typeof groups)[number] | undefined;
+  for (const line of exercise.split(/\r?\n/)) {
+    const match = OPTION_LINE.exec(line);
+    if (match) {
+      if (!group) {
+        group = { stem, options: [] };
+        groups.push(group);
+      }
+      group.options.push({ label: match[1]!.toUpperCase(), body: match[2]!.replace(/[\s，。、（）()]/g, "") });
+    } else if (line.trim()) {
+      if (group) stem = "";
+      group = undefined;
+      stem = (stem + "\n" + line).slice(-800);
+    }
+  }
+  const answers = [...reference.matchAll(ANSWER_KEY)];
+  const choices = groups.filter(({ stem, options }) => options.length >= 2 && !NON_SINGLE.test(stem) &&
+    (CHOICE_STEM.test(stem) || (groups.length === 1 && answers.length === 1)));
+  if (!choices.length) {
+    unverified.push("choice:no_confirmed_single_choice");
     return;
   }
-  const seen = new Map<string, string>();
-  for (const option of options) {
-    const previous = seen.get(option.body);
-    if (previous) {
-      repairable.push(`Lesson choice options ${previous} and ${option.label} are duplicates; regenerate distinct options.`);
-    } else seen.set(option.body, option.label);
-  }
-  const answer = ANSWER_KEY.exec(reference)?.[1];
-  if (!answer) {
-    unverified.push("choice:no_answer_key");
-    return;
-  }
-  const labels = [...answer.matchAll(/[A-Da-d]/g)].map(match => match[0].toUpperCase());
-  if (labels.length !== 1) {
-    repairable.push("Lesson choice answer key lists more than one correct option; keep exactly one.");
-    return;
-  }
-  const optionSet = new Set(options.map(option => option.label));
-  if (!optionSet.has(labels[0]!)) {
-    repairable.push(`Lesson choice answer key points at ${labels[0]}, which is not among the listed options.`);
+  for (const { options } of choices) {
+    const labels = new Set<string>();
+    const bodies = new Map<string, string>();
+    for (const option of options) {
+      const previous = bodies.get(option.body);
+      if (previous) repairable.push(`Lesson choice options ${previous} and ${option.label} are duplicates; regenerate distinct options.`);
+      else if (labels.has(option.label)) repairable.push(`Lesson choice repeats option label ${option.label} within one question.`);
+      bodies.set(option.body, option.label);
+      labels.add(option.label);
+    }
+    // Across multiple questions, an unnumbered answer cannot safely be assigned to a group.
+    if (choices.length !== 1 || answers.length !== 1) {
+      unverified.push("choice:answer_key_unassigned");
+      continue;
+    }
+    const correct = answers[0]![1]!.toUpperCase().match(/[A-H]/g) ?? [];
+    if (correct.length !== 1) repairable.push("Lesson choice answer key lists more than one correct option; keep exactly one.");
+    else if (!labels.has(correct[0]!)) repairable.push(`Lesson choice answer key points at ${correct[0]}, which is not among the listed options.`);
   }
 }
 
@@ -263,7 +279,7 @@ export function lessonCodeGates(content: string, blueprintMinutes: number): Less
   const repairable: string[] = [];
   const unverified: string[] = [];
   fatal.push(...arithmeticIssues(content, unverified));
-  choiceIssues(content, reference, repairable, unverified);
+  choiceIssues(sectionBody(visible, "练习"), reference, repairable, unverified);
   negativeStemIssues(visible, repairable, unverified);
   // 找错/改错类练习天然要把待改原句放进正文（示范与练习都要引用），
   // 而参考分析必然引用同一句给判定，逐字比对必然误判泄漏（D 课第 4 节实测）。

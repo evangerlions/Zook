@@ -120,7 +120,7 @@ test("dates, ranges and percentages are left unverified instead of failing", () 
 
 // 4.7 B4：选项去重、正确项恰好一个、答案键必须落在选项内。
 test("duplicate choice options are repairable", () => {
-  const content = body({ practice: "\nA．只写已核实事实\nB．只写待核实事项\nC．只写已核实事实" });
+  const content = body({ practice: "请选择一项。\nA．只写已核实事实\nB．只写待核实事项\nC．只写已核实事实" });
   const result = lessonCodeGates(content, 8);
   assert.equal(result.fatal.length, 0);
   assert.ok(result.repairable.some(issue => /duplicates/.test(issue)), JSON.stringify(result));
@@ -204,4 +204,16 @@ test("找错类练习引用同一句不判泄漏，但留 unverified", () => {
   const result = lessonCodeGates(body({ referenceChars: 60, practice: "找出下面这句的问题并改正。", concept: leak }), 8);
   assert.ok(!result.repairable.some(issue => /repeats a decisive sentence/.test(issue)), JSON.stringify(result));
   assert.ok(result.unverified.includes("leakage:skipped_for_correction_task"));
+});
+
+test("lettered facts repeated in a demonstration and classification are not choice options", () => {
+  const facts = "A. 10项完成8项\nB. 剩2项联调\nC. 支付沙箱超时\nD. 借调1位同事";
+  const content = body({ practice: "按进展和风险分类。\n" + facts }).replace("## 示范\n", "## 示范\n" + facts + "\n");
+  assert.ok(!lessonCodeGates(content, 8).repairable.some(issue => /duplicates/.test(issue)));
+});
+
+test("choice groups can reuse options across questions without sharing an answer key", () => {
+  const options = "A. 已核实\nB. 待核实";
+  const content = body({ practice: "第1题：请选择一项\n" + options + "\n\n第2题：请选择一项\n" + options });
+  assert.ok(!lessonCodeGates(content, 8).repairable.some(issue => /duplicates/.test(issue)));
 });

@@ -3108,6 +3108,8 @@ brief 保留 weekly（weeks×sessions）与 self_paced（lesson_count）节奏�
 
 `POST /api/v1/lighttick/learning/work` 以原 Idempotency-Key 创建持久任务：route_draft（brief/路线草案）、lesson_draft（正式路线下一课）、collect_sources（审阅资料采集）、file_ingest（明确上传的 UTF-8 文本）。公共字段 kind、route_id、base_revision 固定课程上下文；route_draft 可为新 ID+0，其他涉及正式课程的操作校验当前路线。GET 同路径分页，GET /{workId} 读取状态；POST /{workId}/cancel 使用任务 base_revision，POST /{workId}/adopt 另含 base_route_revision、expected_digest。
 
+普通 `lesson_draft` 在正式大纲发布且路线在学时可创建。按发布顺序提交下一未发布课次的 `number`，上一课的学习完成状态与生成无关。可省略补充资料，也可提交 `sources` 或 `source_job_id`。服务端以当前正式大纲为依据并从上一课正式正文提取限长要点。含明确案例事实的服务端草稿会核对事实冲突，可定向修复或返回既有 `LEARNING_OUTPUT_INVALID`。采用仍需要明确确认；提交和发布课节不会写入学完状态。
+
 已有结构化思维家教第一课明确学完、当前课程在学且大纲包含尚未发布的第二课时，课程进度可返回 `next_tutor_lesson` 及已核对的材料标题。明确选择第二课家教练习时，提交 `kind: "lesson_draft"`、`number: 2` 和 `tutor_topic: "structured-thinking-followup-v1"`。服务使用第二课专属原始材料，并在生成及发布前核对第一课正文版本、完成状态和权限。课次任务回读包含 `lesson_number`，第二课家教任务还包含 `tutor_topic`，便于刷新后定位草案。用户核对并采用草案后才发布第二课。
 route_draft 使用服务端计算的确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及当次模型 schema；模型输出仍需通过原有完整校验，不因生成失败而缩短课程或补写占位课次。
 

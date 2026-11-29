@@ -5,7 +5,7 @@ import type { LightTickOwner } from "../lighttick.types.ts";
 import { isPrivateLearningWork, isRouteDraft, type LearningWork, type LearningWorkKind, type TaskSummary } from "./learning-work.types.ts";
 import { LearningRouteService } from "./learning-route.service.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
-import { routeProgress } from "./learning-route.progress.ts";
+import { chapterContinuity } from "./lesson-continuity.ts";
 import { courseBrief, courseLessonCount, routeFeedback, routeRefinementObservation } from "./learning-route.validation.ts";
 import { identity, integer, text, keys, digest, fail } from "./native-learning.validation.ts";
 import { sourceInputs } from "./learning-sources.ts";
@@ -120,12 +120,13 @@ export class LearningWorkService {
           const source=await this.store.get(owner,identity(b.source_job_id,'work-'));
           if(!source||source.kind!=='collect_sources'||source.status!=='succeeded'||source.routeId!==routeId||source.baseRouteRevision!==base||source.epoch!==a.epoch)fail(409,"Source collection is unavailable or belongs to another course context.");
           input.collected_sources=source.output?.sources;
-        }else input.sources=sourceInputs(b.sources);
+        }else input.sources=kind==='lesson_draft'&&b.sources===undefined?[]:sourceInputs(b.sources);
       }
       if(kind==='lesson_draft'){
         if(!route?.publishedVersion||route.status!=='active')fail(409,"Publish and activate the formal course before preparing lessons.");
-        const progress=await routeProgress(this.native,owner,routeId),number=integer(b.number,1,364);
-        if(number!==progress.published_lessons+1||progress.completed_lessons!==progress.published_lessons)fail(409,"Explicitly finish published lessons before generating the next one.");
+        const repo=this.native.repository;
+        const links=await repo.learningRoutes.listRouteLessonLinks(owner,routeId),number=integer(b.number,1,364);
+        if(number!==links.length+1)fail(409,"Draft the next unpublished lesson in course order.");
         const v=(await this.native.repository.learningRoutes.getLearningRouteVersion(owner,routeId,route.publishedVersion))!;
         if(!v.document.lessons[number-1])fail(409,"The formal course has no further planned lesson; review and extend its route first.");
         if (followup) {
@@ -134,11 +135,23 @@ export class LearningWorkService {
           input.tutor_prerequisite = prerequisite;
         }
         input.brief=v.brief;input.lesson=v.document.lessons[number-1];input.number=number;
+        if (!tutor) {
+          const link=links.find(item=>item.number===number-1);
+          let previous;
+          if (link) {
+            const published=await repo.getNativeLesson(owner,link.lessonId);
+            if (!published?.publishedVersion || published.archived || published.collectionId!==routeId || published.number!==number-1)
+              fail(409,"The preceding lesson publication is unavailable.");
+            previous=await repo.getLessonPublication(owner,link.lessonId,published.publishedVersion);
+            if (!previous) fail(409,"The preceding lesson publication is unavailable.");
+          }
+          input.course_continuity=chapterContinuity(v,number,previous);
+        }
         // 复习课的练习必然要「综合应用前几课」，但单节课正文装不下前序全文，
         // 盲解会因此判「要求引用正文未给出的知识点」而不可解（A 课复习课连挂三次）。
         // 把前序课节的要点带进输入，让复习课能把这些标准真正写进正文，而不是让学习者凭空引用课号。
-        if(input.lesson.kind==='review'&&number>1)input.prior_lessons=v.document.lessons.slice(0,number-1)
-          .map((lesson,i)=>({number:i+1,topic:lesson.topic,goal:lesson.goal,assessment:lesson.assessment}));
+        if(input.lesson.kind==='review'&&number>1)input.prior_lessons=v.document.lessons.slice(Math.max(0,number-7),number-1)
+          .map(lesson=>({number:lesson.number,topic:lesson.topic.slice(0,100),goal:lesson.goal.slice(0,160),assessment:lesson.assessment.slice(0,160)}));
       }
       const work:LearningWork={...owner,id,routeId,revision:1,kind,status:browser?'running':'queued',epoch:a.epoch,baseRouteRevision:base,input,output:null,
         attempt:browser?1:0,fence:browser?.id??null,leaseUntil:browser?.expiresAt??null,reservedMicros:reserve,

@@ -78,7 +78,7 @@ const solvable = { answerable: true, missing_conditions: [], expected_points: ["
 const unsolvable = { answerable: false, missing_conditions: ["缺少可核对事实的判定口径"], expected_points: [], confidence: 0.8 };
 const blueprint = { number: 1, topic: "First", goal: "Explain", minutes: 15, kind: "lesson" as const };
 
-function setup(options: { solve?: Record<string, unknown>[]; lesson?: Record<string, unknown>[] } = {}) {
+function setup(options: { solve?: Record<string, unknown>[]; lesson?: Record<string, unknown>[]; conflicts?: string[][] } = {}) {
   const now = new Date("2026-11-25T08:00:00Z");
   const repository = new InMemoryLightTickRepository();
   const native = new NativeLearningService(repository, true, () => now);
@@ -87,12 +87,15 @@ function setup(options: { solve?: Record<string, unknown>[]; lesson?: Record<str
   const calls: { body: Record<string, any>; instruction: string; request: LLMCompletionRequest }[] = [];
   let lessonCall = 0;
   let solveCall = 0;
+  let caseCall = 0;
   const llm = {
     complete: async (request: LLMCompletionRequest) => {
       const instruction = String(request.messages[1]!.content);
       const body = JSON.parse(instruction.split("\nINPUT_JSON=")[1]!);
       calls.push({ body, instruction, request });
-      const output = body.teaching_body !== undefined
+      const output = body.candidate_lesson !== undefined
+        ? { conflicts: options.conflicts?.[caseCall++] ?? [] }
+        : body.teaching_body !== undefined
         ? (options.solve?.[solveCall++] ?? solvable)
         : (options.lesson?.[lessonCall++] ?? { content: tenSections(), references: source.title, design: design() });
       return { provider: "fake", providerModel: "lesson-quality", modelKey: "lesson-quality", text: JSON.stringify(output) };
@@ -569,4 +572,38 @@ test("an arithmetic gate failure is fatal and never spends a repair", async () =
   assert.equal(result.status, "failed", JSON.stringify(result));
   assert.equal(result.error_code, "LEARNING_OUTPUT_INVALID");
   assert.equal(f.calls.length, 1, "fatal gate stops before any regeneration");
+});
+
+
+test("case fact conflicts are targeted for repair and never pass when all repairs still conflict", async () => {
+  const wrong = "北辰客户门户的所有功能已经完工。";
+  const right = "北辰客户门户10项功能完成8项，剩2项联调。";
+  for (const alwaysWrong of [false, true]) {
+    const first = { content: tenSections(wrong), references: source.title, design: design() };
+    const corrected = { ...first, content: tenSections(right) };
+    const f = setup({
+      lesson: [first, alwaysWrong ? first : corrected, first],
+      conflicts: [[wrong + "应保留剩2项联调。"], ...(alwaysWrong ? [[wrong], [wrong]] : [[]])],
+    });
+    const fixture = routeFixture();
+    fixture.brief.goal = "共享案例：" + right;
+    await f.routes.save(owner, routeId, { base_revision: 0, ...fixture }, "case-route");
+    const route = await f.routes.publish(owner, routeId, { base_revision: 1 }, "case-publish");
+    const job = await f.work.create(owner, { kind: "lesson_draft", route_id: routeId, base_revision: route.revision,
+      number: 1, sources: [source] }, "case-lesson");
+    await f.runner.execute(owner, job.id);
+    const result = await f.work.read(owner, job.id);
+    const audits = f.calls.filter(call => call.body.candidate_lesson !== undefined);
+    assert.equal(audits.length, alwaysWrong ? 3 : 2);
+    assert.equal(audits[0]?.body.confirmed_course_goal, fixture.brief.goal);
+    assert.ok(f.calls.some(call => call.instruction.includes("Course case conflict:")));
+    if (alwaysWrong) {
+      assert.equal(result.error_code, "LEARNING_OUTPUT_INVALID");
+      assert.equal(result.output, null);
+    } else {
+      assert.equal(result.status, "succeeded");
+      assert.ok(result.output!.content.includes(right));
+      assert.ok(!result.output!.content.includes(wrong));
+    }
+  }
 });
