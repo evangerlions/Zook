@@ -1,3 +1,4 @@
+import type { LearningSource } from "./learning-work.types.ts";
 import type { LearningRouteVersion } from "./learning-route.types.ts";
 import { fail, keys, object, text } from "./native-learning.validation.ts";
 import { lessonRegions } from "./lesson-code-gates.ts";
@@ -95,6 +96,18 @@ export function previousChapterPoints(content: string): string[] {
     if (picked.length >= 8) break;
   }
   return picked.sort((a, b) => a.index - b.index).map(item => item.value);
+}
+
+/** Older Web drafts submitted the automatic predecessor excerpt as an ordinary text source. */
+export function compactLegacyPredecessor(source: LearningSource): LearningSource {
+  if (source.source.kind !== "text" || source.title !== "已确认的课程大纲" ||
+      !/^已确认课程大纲 v\d+：/.test(source.content)) return source;
+  const match = /\n\n已发布的上一课：第 \d+ 课[^\n]*\n正文版本：[a-f0-9]{64}\n[^\n]*\n[^\n]*\n/.exec(source.content);
+  if (!match) return source;
+  const start = match.index + match[0].length;
+  const previous = source.content.slice(start);
+  if (Buffer.byteLength(previous) <= MAX_EXCERPT_BYTES) return source;
+  return { ...source, content: source.content.slice(0, start) + previousChapterPoints(previous).join("\n") };
 }
 
 export const CASE_REVIEW_SCHEMA = {

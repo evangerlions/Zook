@@ -13,7 +13,7 @@ import { parseScheduleSuggestion, SCHEDULE_SUGGESTION_OUTPUT_SCHEMA } from "./le
 import { LESSON_BASE_SECTIONS, LESSON_DESIGN_SCHEMA, LESSON_DESIGN_SECTIONS, validateLessonDesign } from "./lesson-design.validation.ts";
 import { assertLessonCodeGates } from "./lesson-code-gates.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
-import { includeReviewCaseFacts } from "./lesson-continuity.ts";
+import { compactLegacyPredecessor, includeReviewCaseFacts } from "./lesson-continuity.ts";
 
 function parseLearningOutput(output: string, isLesson: boolean): Record<string, unknown> {
   try {
@@ -176,6 +176,10 @@ export function prepareLearningGeneration(
     user = compose();
   }
   const continuity = input.course_continuity as { previous?: { key_points: string[] } } | undefined;
+  if (continuity?.previous && Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {
+    input.sources = sources.map(compactLegacyPredecessor);
+    user = compose();
+  }
   if (continuity?.previous && Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {
     const { key_points, ...lastChapter } = continuity.previous;
     input.course_continuity = { ...continuity, previous: lastChapter };
