@@ -35,10 +35,14 @@ function confirmedCaseFacts(outline: LearningRouteVersion, number: number): Case
   return { statement };
 }
 
-export function includeReviewCaseFacts(content: string, material?: CaseFacts): string {
+export function includeReviewCaseFacts(content: string, material?: CaseFacts,
+  prior: { topic: string; assessment: string }[] = [],
+): string {
   if (!material?.statement) return content;
   const header = /^ {0,3}#{1,6}[ \t]+(?:[一二三四五六七八九十\d]+[、.．)）][ \t]*)?练习(?=$|[ \t：:（(])[^\r\n]*$/m;
   const facts = [material.statement, ...(material.labeled_facts ?? []).map(({ label, fact }) => `- 事实 ${label}：${fact}`)];
+  if (prior.length) facts.push("", "**本题沿用的前课标准**", "",
+    ...prior.map(({ topic, assessment }) => `- ${topic}：${assessment}`));
   return content.replace(header, heading => heading + "\n\n**本题案例资料**\n\n" + facts.join("\n") + "\n");
 }
 

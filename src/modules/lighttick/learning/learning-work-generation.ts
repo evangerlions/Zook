@@ -146,7 +146,7 @@ export function prepareLearningGeneration(
   // 盲解必然判不可解。这里要求正文先把标准讲出来，练习只许引用正文定义过的标准。
   const reviewCaseRule = input.course_continuity && typeof input.course_continuity === "object" &&
       "review_case" in input.course_continuity && input.course_continuity.review_case
-    ? "\nThe server inserts course_continuity.review_case verbatim as the exercise fact sheet. Write a self-contained exercise that uses it, including every referenced fact label. Teach a clear formula or draft template from those facts so the learner can construct the first sentence and classify the facts using this lesson alone. Never assume the learner already wrote a conclusion or performed a classification. The demonstration must teach with a fill-in template or a partial example using the same case; do not write the finished answer, opening line or final recommendation in the demonstration. The completed answer belongs only below the separator. If the review has a speaking-time target, direct the learner to time an actual read-aloud and check the stated target. Do not invent a speech rate or a factual claim about project status. Do not insert a second fact sheet into the exercise."
+    ? "\nThe server inserts course_continuity.review_case verbatim as the exercise fact sheet. Write a self-contained exercise that uses it, including every referenced fact label. Teach a clear formula or draft template from those facts so the learner can construct the first sentence and classify the facts using this lesson alone. Never assume the learner already wrote a conclusion or performed a classification. The demonstration must teach with a fill-in template or a partial example using the same case; do not write the finished answer, opening line or final recommendation in the demonstration. The completed answer belongs only below the separator. If the review has a speaking-time target, direct the learner to time an actual read-aloud and check the stated target. Do not invent a speech rate, a word-count limit, or a factual claim about project status. Require only the criteria explicitly stated in the current blueprint. Learners may infer a qualified status from the facts; grade its reasoning, not a fixed adjective. Do not insert a second fact sheet into the exercise."
     : "";
   const reviewLessonRule = work.kind === "lesson_draft" && work.input.lesson?.kind === "review" && Array.isArray(work.input.prior_lessons)
     ? "\nprior_lessons lists the published lessons before this review lesson. In the teaching body, restate each prior lesson's standard as one concrete, checkable sentence before reaching the exercise. The exercise may only cite standards this teaching body defines; never ask the learner to recall or cite a lesson number whose content this body does not state."
@@ -229,7 +229,7 @@ export function validateLearningGeneration(
     keys(raw, ["content", "references", "design"]);
     const originalContent = text(raw.content, 100000, true);
     const content = work.input.lesson.kind === "review"
-      ? includeReviewCaseFacts(originalContent, work.input.course_continuity?.review_case)
+      ? includeReviewCaseFacts(originalContent, work.input.course_continuity?.review_case, work.input.prior_lessons)
       : originalContent;
     const references = text(raw.references, 100000, true);
     for (const section of LESSON_BASE_SECTIONS) {

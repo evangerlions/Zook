@@ -338,7 +338,10 @@ export class LearningWorkRunner {
     const input=solvabilityInput(draft.design,draft.content,sources);
     // 8.3 回退窗口使用上一版盲解提示词，版本随输出留档；其余时候用当前提示词。
     const rollout=lessonRollout(work);
-    const user=`${rollout.solvabilityPrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(SOLVABILITY_OUTPUT_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    const caseRule=work.input.course_continuity?.review_case
+      ? "\nFor this open writing exercise, judge whether the supplied case facts and standards support a defensible response. A learner may infer a qualified status from the facts and may use different wording. Do not require a prewritten conclusion, a fixed adjective, or values the exercise leaves to judgment. A read-aloud timer can check a duration without any assumed speaking rate. Do not demand extra case details if the full facts needed are listed in the exercise material."
+      : "";
+    const user=`${rollout.solvabilityPrompt}${caseRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(SOLVABILITY_OUTPUT_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
     const timeoutMs=Math.min(scene.timeoutMs,hard.timeoutMs);
     if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))fail(422,'Lesson context exceeds the blind solve scene capacity.');
     const result=await this.callScene(work,{modelKey:scene.modelAlias,messages:[{role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
