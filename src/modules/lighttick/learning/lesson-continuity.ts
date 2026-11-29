@@ -27,7 +27,8 @@ function confirmedCaseFacts(outline: LearningRouteVersion, number: number): Case
   for (const exercise of exercises.reverse()) {
     if (!/分类|归类|类别|classif/i.test(exercise)) continue;
     const labeled = [...exercise.matchAll(/(?:^|[\s：:；;])([A-H])[.．、)]\s*([^；;。\r\n]{2,100})/g)]
-      .map(match => ({ label: match[1]!, fact: match[2]!.trim() }));
+      .map(match => ({ label: match[1]!, fact: match[2]!.trim() }))
+      .filter(({ fact }) => /[\p{L}\p{N}].*[\p{L}\p{N}]/u.test(fact));
     if (labeled.length >= 2 && labeled.length === new Set(labeled.map(item => item.label)).size)
       return { statement, labeled_facts: labeled };
   }

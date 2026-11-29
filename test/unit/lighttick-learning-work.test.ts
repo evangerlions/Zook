@@ -146,7 +146,7 @@ test("ordinary chapter drafting freezes useful points from a long published pred
   const f = setup();
   const fixture = routeFixture();
   fixture.brief.goal = "统一案例：北辰客户门户计划11月22日试用，10项功能完成8项。";
-  fixture.document.lessons[0]!.exercise = "请把事实按类别分类：A. 计划11月22日试用；B. 10项功能完成8项。";
+  fixture.document.lessons[0]!.exercise = "请把事实按类别分类：A. 计划11月22日试用；B. 10项功能完成8项。例：进展：B...；风险：A...。";
   const saved = await f.routes.save(owner, routeId, { base_revision: 0, ...fixture }, "continuity-route-save");
   const route = await f.routes.publish(owner, routeId, { base_revision: saved.revision }, "continuity-route-publish");
   const chapterTwo = { kind: "lesson_draft", route_id: routeId, base_revision: route.revision, number: 2 };
