@@ -15,7 +15,14 @@ import { prepareScheduleSuggestion } from "./learning-schedule-suggestion.ts";
 import type { LearningAuthority } from "./native-learning.types.ts";
 import { TutorObservations } from "./tutor-observations.ts";
 export const LEARNING_WORK_JOB = "lighttick.learning.work";
-export const LEARNING_WORK_LIMITS = { dailyJobs: 20, dailyEstimatedMicros: 20000000, concurrentPerOwner: 2, attempts: 3, leaseMs: 45000 } as const;
+/**
+ * 每日工作量预算：生产口径固定 20 次。
+ * 本地重复跑浏览器验收时，同一个账号一天要生成十几件工作（课程、课时、家教多轮），
+ * 20 次会在第二轮就耗尽并返回 429；只在本机验收用 LIGHTTICK_LEARNING_DAILY_JOBS 临时放宽，
+ * 未设置时与生产完全一致。
+ */
+const learningDailyJobs = Number(process.env.LIGHTTICK_LEARNING_DAILY_JOBS ?? "") || 20;
+export const LEARNING_WORK_LIMITS = { dailyJobs: learningDailyJobs, dailyEstimatedMicros: 20000000, concurrentPerOwner: 2, attempts: 3, leaseMs: 45000 } as const;
 export class LearningWorkService {
   constructor(readonly routes: LearningRouteService, readonly queue: JobQueue, readonly tutorEnabled = () => true,
     readonly scheduleSuggestionsEnabled = () => false) {}

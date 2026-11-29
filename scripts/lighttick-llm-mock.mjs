@@ -198,8 +198,21 @@ const SOLVABILITY_OUTPUT = {
   confidence: 0.9,
 };
 
+function inputJsonFrom(prompt) {
+  const marker = "INPUT_JSON=";
+  const at = prompt.lastIndexOf(marker);
+  if (at < 0) return {};
+  try {
+    return JSON.parse(prompt.slice(at + marker.length));
+  } catch {
+    return {};
+  }
+}
+
 function classify(prompt) {
   if (prompt.includes('"answerable"') && prompt.includes('"expected_points"')) return "lesson_solvability";
+  // 课内家教：TUTOR_SCHEMA 的四个必填字段，必须排在通用 coach 分支之前。
+  if (prompt.includes('"answer_quote"') && prompt.includes('"next_step"')) return "learning_tutor";
   if (prompt.includes("Draft one complete lesson")) return "learning_lesson";
   if (prompt.includes("Draft a formal curriculum document")) return "learning_route";
   // 一句话填表：输出八字段 brief（可为 null），与 course_brief 的 schema 同名字段。
@@ -272,28 +285,75 @@ function courseDocumentFor(prompt) {
 }
 
 /**
- * 汇报练习反馈必须覆盖冻结评分标准的四项，且 quote 必须是提交稿件的字面子串；
- * met 必须带 quote。这里直接从 INPUT_JSON 取 submission，用它的前缀做 quote，
- * 保证无论提交内容是什么都能通过服务端校验。
+ * 汇报练习反馈必须覆盖冻结评分标准的四项，且只能用服务端给的分段 id（quote_id）取证；
+ * met 必须有非空 quote_id。这里按四项标准各自的语义在分段里找证据：
+ * 找到就判 met 并回该段 id，找不到就判 needs_revision（quote_id 为空）。
+ * 「只有结论没有事实」的弱稿会停在 needs_revision，四项齐全的稿子才到 meets_standard。
  */
 function practiceReviewFor(prompt) {
-  const marker = "INPUT_JSON=";
-  const at = prompt.lastIndexOf(marker);
-  let submission = "";
-  if (at >= 0) {
-    try {
-      const input = JSON.parse(prompt.slice(at + marker.length));
-      submission = typeof input.submission === "string" ? input.submission : "";
-    } catch {}
-  }
-  const quote = submission.slice(0, 400);
+  const input = inputJsonFrom(prompt);
+  const segments = Array.isArray(input.submission_segments)
+    ? input.submission_segments.filter(segment => segment && typeof segment.quote === "string")
+    : [];
+  const pick = pattern => segments.find(segment => pattern.test(segment.quote))?.id ?? "";
+  const evidenceOf = {
+    conclusion: segments[0] && /项目|结论|目前|当前/.test(segments[0].quote)
+      ? segments[0].id
+      : pick(/项目|结论/),
+    evidence: pick(/\d/),
+    risk: pick(/风险|应对|备用|影响/),
+    request: pick(/请|批准|确认|负责|交付/),
+  };
+  const wording = {
+    conclusion: ["开头给出了项目当前结论。", "先用一句话说明项目现在处在什么状态。"],
+    evidence: ["用稿件中的事实支撑了结论。", "补一组可核对的数据、时间或例子。"],
+    risk: ["说明了风险与应对方式。", "补一句风险出现的条件和你的应对方式。"],
+    request: ["给出了下一步或需要的支持。", "写清下一步动作、负责人和时间。"],
+  };
   return {
-    checks: [
-      { criterion_id: "conclusion", status: "met", quote, explanation: "开头给出了项目当前结论。", suggestion: "保持结论先行。" },
-      { criterion_id: "evidence", status: "met", quote, explanation: "用稿件中的事实支撑了结论。", suggestion: "继续补充可核对的数据或时间。" },
-      { criterion_id: "risk", status: "needs_revision", quote, explanation: "风险与应对还可以更具体。", suggestion: "补一句风险出现的条件和应对方式。" },
-      { criterion_id: "request", status: "met", quote, explanation: "给出了下一步或需要的支持。", suggestion: "明确负责人和时间。" },
-    ],
+    checks: Object.entries(evidenceOf).map(([criterion_id, quote_id]) => {
+      const [met, missing] = wording[criterion_id];
+      return quote_id
+        ? { criterion_id, status: "met", quote_id, explanation: met, suggestion: "保持这一项的写法。" }
+        : { criterion_id, status: "needs_revision", quote_id: "", explanation: missing, suggestion: missing };
+    }),
+  };
+}
+
+/**
+ * 课内家教：help 类动作只给思路（verdict=help，answer_quote 必须为空）；
+ * 反馈类动作要按答案是否把结论与证据对齐给 supported / needs_revision，
+ * 并且 supported 必须引用稿件里的原句，否则服务端按「证据不匹配」拒收。
+ */
+function tutorFor(prompt) {
+  const input = inputJsonFrom(prompt);
+  const action = String(input.action ?? "explain");
+  // 生成侧把稿件包成 submitted_answer 传给模型；兼容旧字段 submission。
+  const submission = typeof input.submitted_answer === "string" ? input.submitted_answer
+    : typeof input.submission === "string" ? input.submission : "";
+  if (action !== "feedback") {
+    return {
+      message: "先看这一步：结论只写听者此刻最需要知道的事，再补一条能独立核对的依据。",
+      next_step: "用自己的话写一句结论，并在后面补一条能核对的依据。",
+      verdict: "help",
+      answer_quote: "",
+    };
+  }
+  const grounded = /尚未|还没|未全部|缺数据|缺少数/.test(submission);
+  if (grounded) {
+    const quote = (submission.match(/仍有[^。；]*缺数据/) ?? [""])[0] || submission.slice(0, 20);
+    return {
+      message: "这份答案把结论和证据对上了：先说清还缺什么，再用两条事实支撑。",
+      next_step: "把这套写法迁移到本周一次真实汇报。",
+      verdict: "supported",
+      answer_quote: quote,
+    };
+  }
+  return {
+    message: "这份答案把结论说得比证据更满：稿件里还没有全部核实的依据。",
+    next_step: "先补上仍未核实的那部分，再给结论。",
+    verdict: "needs_revision",
+    answer_quote: submission.slice(0, 20),
   };
 }
 
@@ -323,6 +383,7 @@ function bodyFor(kind, prompt = "") {
   if (kind === "reading_guide") return READING_GUIDE_OUTPUT;
   if (kind === "learning_route") return courseDocumentFor(prompt);
   if (kind === "learning_practice_review") return practiceReviewFor(prompt);
+  if (kind === "learning_tutor") return tutorFor(prompt);
   // 课时正文校验要求 8 个教学小节齐全、练习与参考分析之间有一条独立分隔线，
   // 且引用的链接必须全部来自已审阅来源；这里不带任何 URL，因此不需要 sources。
   if (kind === "learning_lesson") return lessonFor(prompt);
@@ -436,26 +497,47 @@ const server = createServer((request, response) => {
       .map((message) => (typeof message?.content === "string" ? message.content : ""))
       .join("\n");
     const kind = classify(prompt);
+    // 故障注入：课内家教验收要覆盖「上游不可用」和「等不到结果」两种失败，
+    // 用学员问题里的固定短语触发，避免前端为这两种情况造假数据。
+    if (prompt.includes("模拟模型不可用")) {
+      console.log(`[mock] #${requestCount} injected outage`);
+      response.writeHead(500, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: "mock upstream injected outage" } }));
+      return;
+    }
+    if (prompt.includes("模拟超时")) {
+      console.log(`[mock] #${requestCount} injected timeout (no response)`);
+      return;
+    }
     const body = bodyFor(kind, prompt);
     console.log(
       `[mock] #${requestCount} model=${payload.model ?? "unknown"} scene=${kind} chars=${raw.length} stream=${payload.stream === true}`,
     );
-    if (payload.stream === true) {
-      writeStream(response, body, payload.model ?? "mock-model");
+    // 课内家教验收要观察「生成中」这一真实状态（取消、撤回授权都在飞行中发生），
+    // 本地 mock 立刻返回会让工作直接 succeeded、跳过 running；这里补一段固定延迟模拟真实上游。
+    const reply = () => {
+      if (payload.stream === true) {
+        writeStream(response, body, payload.model ?? "mock-model");
+        return;
+      }
+      const content = JSON.stringify(body);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          id: `mock-${requestCount}`,
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1000),
+          model: payload.model ?? "mock-model",
+          choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 1200, completion_tokens: 180, total_tokens: 1380 },
+        }),
+      );
+    };
+    if (kind === "learning_tutor") {
+      setTimeout(reply, 1200);
       return;
     }
-    const content = JSON.stringify(body);
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(
-      JSON.stringify({
-        id: `mock-${requestCount}`,
-        object: "chat.completion",
-        created: Math.floor(Date.now() / 1000),
-        model: payload.model ?? "mock-model",
-        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-        usage: { prompt_tokens: 1200, completion_tokens: 180, total_tokens: 1380 },
-      }),
-    );
+    reply();
   });
 });
 
