@@ -270,7 +270,7 @@ export class LearningWorkRunner {
         if(verdict.answerable&&!conflicts.length)return {...draft,solvability:{...verdict,repairs}};
         if(repairs>=LESSON_REPAIR_LIMIT) {
           if(conflicts.length) fail(422, "Lesson contradicts the confirmed course case: "+conflicts[0]);
-          throw this.unsolvable(work,sources,draft,verdict,'after_repair',`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
+          throw this.unsolvable(work,sources,draft,verdict,repairs,`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
         }
         targets=[...conflicts.map(conflict=>"Course case conflict: "+conflict),...verdict.missing_conditions];
       } catch(error) {
@@ -293,7 +293,9 @@ export class LearningWorkRunner {
     const goal=work.input.brief?.goal,exercise=work.input.lesson?.exercise;
     if(!work.input.course_continuity||!caseNeedsReview(goal??"",exercise??""))return [];
     const scene=await this.resolveScene('lesson_solvability'),hard=LIGHTTICK_AI_SCENES.lesson_solvability;
-    const input={confirmed_course_goal:goal,confirmed_chapter_exercise:exercise,candidate_lesson:content};
+    const input={confirmed_course_goal:goal,confirmed_chapter_exercise:exercise,
+      ...(work.input.course_continuity.previous && { previous_chapter_points:work.input.course_continuity.previous.key_points }),
+      candidate_lesson:content};
     const user=`${CASE_REVIEW_PROMPT}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(CASE_REVIEW_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
     if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))
       fail(422,'Lesson context exceeds the case review capacity.');
@@ -305,14 +307,14 @@ export class LearningWorkRunner {
     return parseCaseConflicts(parseLightTickJson(result.text));
   }
   /** 盲解失败时抛出的错误：把第一手诊断挂到 details，由终态保存写进 work 文档（不进对外响应）。 */
-  private unsolvable(work:LearningWork,sources:LearningSource[],draft:Record<string,any>,verdict:SolvabilityVerdict,stage:'before_repair'|'after_repair',message:string):ApplicationError{
+  private unsolvable(work:LearningWork,sources:LearningSource[],draft:Record<string,any>,verdict:SolvabilityVerdict,repairs:number,message:string):ApplicationError{
     const content=typeof draft.content==='string'?draft.content:'';
     const exercise=typeof work.input?.lesson?.exercise==='string'?work.input.lesson.exercise:'';
     const material=content+'\n'+sources.map(source=>source.content??'').join('\n');
     return new ApplicationError(422,'LEARNING_OUTPUT_INVALID',message,{lesson_diagnostics:{
-      stage, answerable:verdict.answerable, confidence:verdict.confidence??null,
+      stage:'after_repair', answerable:verdict.answerable, confidence:verdict.confidence??null,
       missing_conditions:verdict.missing_conditions??[], item_flaws:verdict.item_flaws??[],
-      solved_answer:verdict.solved_answer??null, repairs:stage==='after_repair'?1:0,
+      solved_answer:verdict.solved_answer??null, repairs,
       exercise, element_gaps:elementGaps(exercise,material), content_chars:content.length,
     }});
   }

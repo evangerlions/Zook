@@ -144,7 +144,10 @@ test('personal mode exempts every server work kind from the exhausted platform b
 
 test("ordinary chapter drafting freezes useful points from a long published predecessor without completing it", async () => {
   const f = setup();
-  const saved = await f.routes.save(owner, routeId, { base_revision: 0, ...routeFixture() }, "continuity-route-save");
+  const fixture = routeFixture();
+  fixture.brief.goal = "统一案例：北辰客户门户计划11月22日试用，10项功能完成8项。";
+  fixture.document.lessons[0]!.exercise = "请把事实按类别分类：A. 计划11月22日试用；B. 10项功能完成8项。";
+  const saved = await f.routes.save(owner, routeId, { base_revision: 0, ...fixture }, "continuity-route-save");
   const route = await f.routes.publish(owner, routeId, { base_revision: saved.revision }, "continuity-route-publish");
   const chapterTwo = { kind: "lesson_draft", route_id: routeId, base_revision: route.revision, number: 2 };
   await assert.rejects(f.work.create(owner, chapterTwo, "continuity-out-of-order"), { statusCode: 409 });
@@ -158,6 +161,10 @@ test("ordinary chapter drafting freezes useful points from a long published pred
   const next = await f.work.create(owner, command, "continuity-second-draft");
   const row = await f.work.store.get(owner, next.id);
   assert.equal(row?.input.course_continuity.outline_version, 1);
+  assert.deepEqual(row?.input.course_continuity.review_case.labeled_facts, [
+    { label: "A", fact: "计划11月22日试用" },
+    { label: "B", fact: "10项功能完成8项" },
+  ]);
   const frozen = row?.input.course_continuity.previous;
   assert.equal(frozen.version, previous.content_version);
   assert.ok(frozen.key_points.includes(fact));

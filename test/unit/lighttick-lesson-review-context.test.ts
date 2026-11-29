@@ -3,6 +3,7 @@ import test from "node:test";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
 import { prepareLearningGeneration } from "../../src/modules/lighttick/learning/learning-work-generation.ts";
 import { LIGHTTICK_SCENE_PROMPTS } from "../../src/modules/lighttick/ai/lighttick-ai-prompts.ts";
+import { includeReviewCaseFacts } from "../../src/modules/lighttick/learning/lesson-continuity.ts";
 import type { LearningWork } from "../../src/modules/lighttick/learning/learning-work.types.ts";
 
 const now = "2026-11-26T00:00:00.000Z";
@@ -81,4 +82,18 @@ test("蓝图提示词要求整合型与复习型练习自带素材和标准", ()
   assert.match(prompt, /A review exercise must carry the earlier standards/);
   // 跨课引用学员自己的旧产出同样不可解：那件成品不在这节课里。
   assert.match(prompt, /Never point an exercise at an artifact the learner produced in an earlier lesson/);
+});
+
+test("recap exercise shows the confirmed case and every referenced fact label in its visible material", () => {
+  const work = lessonWork("review", true);
+  const statement = "北辰客户门户计划11月22日试用，10项功能完成8项。";
+  work.input.course_continuity = { review_case: { statement, labeled_facts: [
+    { label: "A", fact: "计划11月22日试用" }, { label: "B", fact: "10项功能完成8项" },
+  ] } };
+  const prompt = userText(work);
+  assert.match(prompt, /Never assume the learner already wrote a conclusion/);
+  const content = includeReviewCaseFacts("## 练习\n依据事实 A、B 写结论。\n\n---\n\n## 参考分析", work.input.course_continuity.review_case);
+  const [visible] = content.split("---");
+  assert.ok(visible?.includes(statement));
+  assert.ok(visible?.includes("事实 A：计划11月22日试用") && visible.includes("事实 B：10项功能完成8项"));
 });

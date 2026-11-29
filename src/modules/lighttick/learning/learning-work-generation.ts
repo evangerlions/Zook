@@ -13,6 +13,7 @@ import { parseScheduleSuggestion, SCHEDULE_SUGGESTION_OUTPUT_SCHEMA } from "./le
 import { LESSON_BASE_SECTIONS, LESSON_DESIGN_SCHEMA, LESSON_DESIGN_SECTIONS, validateLessonDesign } from "./lesson-design.validation.ts";
 import { assertLessonCodeGates } from "./lesson-code-gates.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
+import { includeReviewCaseFacts } from "./lesson-continuity.ts";
 
 function parseLearningOutput(output: string, isLesson: boolean): Record<string, unknown> {
   try {
@@ -111,7 +112,7 @@ export function prepareLearningGeneration(
     isRouteDraft(work.kind) ? LightTickNativeLearningCourseDocumentSchema : LESSON_OUTPUT_SCHEMA;
   const instruction = review ? REPORT_PROMPT : LIGHTTICK_SCENE_PROMPTS[sceneName];
   const continuityRule = input.course_continuity
-    ? "\nThe published brief and current lesson blueprint establish the shared course case and take precedence over examples. Continue the same course thread and case, preserving all established names, counts, dates, status and resource requests. course_continuity.previous.key_points are verbatim extracts from the previous published lesson and provide teaching continuity, not new authority over confirmed facts. Reuse the case where relevant; label changed facts in a transfer scenario or counterexample as hypothetical or incorrect. A target date is not a date already achieved; partially completed work is not finished. Never infer unknown facts. For classification exercises, lettered evidence is data; list the evidence once without formatting it as single-choice options."
+    ? "\nThe published brief is the primary authority for shared case facts. The current lesson blueprint adds teaching scope. Both take precedence over examples. Continue the same course thread and case, preserving all established names, counts, dates, status and resource requests. course_continuity.previous.key_points are verbatim extracts from the previous published lesson and provide teaching continuity, not new authority over confirmed facts. Reuse the case where relevant; label changed facts in a transfer scenario or counterexample as hypothetical or incorrect. A target date is not a date already achieved; partially completed work is not finished. In Reference Analysis, label the answer for the shared case separately from any transfer scenario, so example facts cannot be mistaken for the case facts. Never infer unknown facts. For classification exercises, lettered evidence is data; list the evidence once without formatting it as single-choice options."
     : "";
   const refineRule = refine
     ? "\nUse current_outline as the baseline. Apply explicit feedback to future unpublished lessons only, preserving frozen lesson blueprints and the title and goal of each stage containing a frozen lesson. Return the complete curriculum and keep review and prerequisites valid. Do not copy private feedback into published lesson text."
@@ -143,6 +144,10 @@ export function prepareLearningGeneration(
   // 复习课：prior_lessons 是本节之前所有已发布课节的要点。复习课的价值是「综合应用」，
   // 但单节课装不下前序全文；不把标准复述进正文，练习就只能要求学习者凭空记住课号，
   // 盲解必然判不可解。这里要求正文先把标准讲出来，练习只许引用正文定义过的标准。
+  const reviewCaseRule = input.course_continuity && typeof input.course_continuity === "object" &&
+      "review_case" in input.course_continuity && input.course_continuity.review_case
+    ? "\nThe server inserts course_continuity.review_case verbatim as the exercise fact sheet. Write a self-contained exercise that uses it, including every referenced fact label. Teach a clear formula or draft template from those facts so the learner can construct the first sentence and classify the facts using this lesson alone. Never assume the learner already wrote a conclusion or performed a classification. Do not insert a second fact sheet into the exercise."
+    : "";
   const reviewLessonRule = work.kind === "lesson_draft" && work.input.lesson?.kind === "review" && Array.isArray(work.input.prior_lessons)
     ? "\nprior_lessons lists the published lessons before this review lesson. In the teaching body, restate each prior lesson's standard as one concrete, checkable sentence before reaching the exercise. The exercise may only cite standards this teaching body defines; never ask the learner to recall or cite a lesson number whose content this body does not state."
     : "";
@@ -163,7 +168,7 @@ export function prepareLearningGeneration(
     : "";
   // previous_draft 会把上下文顶到上限：超容量时优先丢掉旧稿重算，
   // 而不是让一次「补写」把整节课判成不可生成。
-  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${bodyBudgetRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
   const capacity = Math.min(scene.maxContextTokens, hard.maxContextTokens);
   let user = compose();
   if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity && typeof input.previous_draft === "string") {
@@ -218,7 +223,10 @@ export function validateLearningGeneration(
     draft = validateReportFeedback(resolveReportQuotes(raw, quotes), work.input.submission, rubric);
   } else {
     keys(raw, ["content", "references", "design"]);
-    const content = text(raw.content, 100000, true);
+    const originalContent = text(raw.content, 100000, true);
+    const content = work.input.lesson.kind === "review"
+      ? includeReviewCaseFacts(originalContent, work.input.course_continuity?.review_case)
+      : originalContent;
     const references = text(raw.references, 100000, true);
     for (const section of LESSON_BASE_SECTIONS) {
       if (!content.includes(section)) fail(422, "Lesson teaching sections are incomplete.");

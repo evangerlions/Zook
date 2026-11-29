@@ -4,12 +4,40 @@ import { lessonRegions } from "./lesson-code-gates.ts";
 
 const MAX_EXCERPT_BYTES = 1800;
 const MAX_POINT_BYTES = 360;
-const CASE_FACT = /\d+\s*(?:月|日|天|项|人|位|次|%|％|元|件|年|\/\d)|\b\d+\s+(?:days?|weeks?|people|items?)\b/i;
+const CASE_FACT = /\d{4}-\d{1,2}-\d{1,2}|\d+\s*(?:月|日|天|项|人|位|次|%|％|元|件|年|\/\d)|\b\d+\s+(?:days?|weeks?|people|items?)\b/i;
 const CASE_SIGNAL = /案例|情境|虚构|示例|项目|场景|case study|scenario|fictional|example|project/i;
 
 export function caseNeedsReview(goal: string, exercise: string): boolean {
   const context = goal + "\n" + exercise;
   return CASE_SIGNAL.test(context) && (CASE_FACT.test(context) || /[「『“][^」』”\n]{2,64}[」』”]/.test(context));
+}
+
+type CaseFacts = {
+  statement?: string;
+  labeled_facts?: { label: string; fact: string }[];
+};
+
+function confirmedCaseFacts(outline: LearningRouteVersion, number: number): CaseFacts | undefined {
+  const statement = outline.brief.goal.split(/(?<=[。！？!?])|\r?\n/)
+    .map(sentence => sentence.trim())
+    .find(sentence => CASE_SIGNAL.test(sentence) && CASE_FACT.test(sentence) && Buffer.byteLength(sentence) <= 1200);
+  if (!statement) return;
+  const exercises = outline.document.lessons.slice(0, number - 1).map(lesson => lesson.exercise);
+  for (const exercise of exercises.reverse()) {
+    if (!/分类|归类|类别|classif/i.test(exercise)) continue;
+    const labeled = [...exercise.matchAll(/(?:^|[\s：:；;])([A-H])[.．、)]\s*([^；;。\r\n]{2,100})/g)]
+      .map(match => ({ label: match[1]!, fact: match[2]!.trim() }));
+    if (labeled.length >= 2 && labeled.length === new Set(labeled.map(item => item.label)).size)
+      return { statement, labeled_facts: labeled };
+  }
+  return { statement };
+}
+
+export function includeReviewCaseFacts(content: string, material?: CaseFacts): string {
+  if (!material?.statement) return content;
+  const header = /^ {0,3}#{1,6}[ \t]+(?:[一二三四五六七八九十\d]+[、.．)）][ \t]*)?练习(?=$|[ \t：:（(])[^\r\n]*$/m;
+  const facts = [material.statement, ...(material.labeled_facts ?? []).map(({ label, fact }) => `- 事实 ${label}：${fact}`)];
+  return content.replace(header, heading => heading + "\n\n**本题案例资料**\n\n" + facts.join("\n") + "\n");
 }
 
 export function chapterContinuity(
@@ -25,6 +53,7 @@ export function chapterContinuity(
     outline_version: outline.version,
     stage: outline.document.stages[lesson.stage - 1]?.title.slice(0, 100),
     neighboring_chapters: neighbors,
+    ...(lesson.kind === "review" && { review_case: confirmedCaseFacts(outline, number) }),
     ...(previous && {
       previous: {
         number: number - 1,
@@ -75,7 +104,7 @@ export const CASE_REVIEW_SCHEMA = {
 };
 
 export const CASE_REVIEW_PROMPT =
-  "Audit course case continuity. Only flag concrete contradictions to established case facts in the confirmed course goal or current chapter blueprint. " +
+  "Audit course case continuity. Only flag concrete contradictions to established case facts. The confirmed course goal takes precedence over the blueprint, and prior extracts are advisory. " +
   "Check dates, amounts, names, status and requests throughout the candidate lesson. A plan is not an accomplished fact. " +
   "For example, saying a project's functions are all done contradicts an established count of eight out of ten with two still being integrated. " +
   "Ignore explanations that clearly label an incorrect statement as incorrect, and hypothetical or transfer scenarios explicitly marked as separate. " +
