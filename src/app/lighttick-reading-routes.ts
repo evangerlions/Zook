@@ -79,12 +79,25 @@ export async function tryHandleLightTickReadingRoutes(
   const body = (request.body ?? {}) as Record<string, unknown>;
 
   if (request.path === ARTICLES) {
-    if (request.method === "GET")
+    if (request.method === "GET") {
+      const createdFrom = request.query?.created_from;
+      const readSince = request.query?.read_since;
+      for (const [name, value] of [["created_from", createdFrom], ["read_since", readSince]] as const)
+        if (value && !isCalendarDate(value))
+          throw new ApplicationError(400, "REQ_FIELD_INVALID", `${name} must be a real calendar date in YYYY-MM-DD.`);
+      const rawLimit = request.query?.limit;
+      const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 500))
+        throw new ApplicationError(400, "REQ_FIELD_INVALID", "limit must be an integer between 1 and 500.");
       return reply(await service.list(owner, {
         q: request.query?.q,
         filter: request.query?.filter,
         topic: request.query?.topic,
+        createdFrom,
+        readSince,
+        limit,
       }));
+    }
     if (request.method === "POST") {
       const result = await service.create(owner, body);
       return reply({ article: result.article, duplicate: result.duplicate });

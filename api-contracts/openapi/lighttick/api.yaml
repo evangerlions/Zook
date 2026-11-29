@@ -3123,6 +3123,29 @@ paths:
         schema:
           type: string
           maxLength: 60
+      - name: created_from
+        in: query
+        required: false
+        description: Only articles added on or after this calendar date (collection time, not read time).
+        schema:
+          type: string
+          format: date
+      - name: read_since
+        in: query
+        required: false
+        description: Only articles whose reading position was saved on or after this calendar date.
+        schema:
+          type: string
+          format: date
+      - name: limit
+        in: query
+        required: false
+        description: Maximum items returned after filtering; total still reports the full match count.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+          default: 200
       responses:
         '200':
           description: Successful response
@@ -11613,6 +11636,7 @@ components:
       - revision
       - created_at
       - updated_at
+      - last_read_at
       - position_ratio
       - completed_at
       - has_guide
@@ -11656,6 +11680,10 @@ components:
         updated_at:
           type: string
           format: date-time
+        last_read_at:
+          type: [string, "null"]
+          format: date-time
+          description: Last time the owner saved a reading position; null when never opened.
         position_ratio:
           type: integer
           minimum: 0
@@ -11701,6 +11729,7 @@ components:
       required:
       - items
       - total
+      - has_more
       properties:
         items:
           type: array
@@ -11709,6 +11738,9 @@ components:
         total:
           type: integer
           minimum: 0
+        has_more:
+          type: boolean
+          description: True when more matches exist beyond the returned page.
     LightTickReadingArticleDetail:
       type: object
       additionalProperties: false
