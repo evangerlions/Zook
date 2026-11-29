@@ -3889,7 +3889,9 @@ test("ai_novel pi-v1 keeps raw context out of the provider request", async () =>
 
 test("ai_novel compacts oversized history before the provider while preserving the latest round", async () => {
   let capturedMessages: LLMMessage[] | undefined;
-  const largeToolOutput = "x".repeat(900_000);
+  // 4 轮 × 240k 字符 ≈ 240k token，越过 90% 窗口（256k×0.9=230k）但清掉旧工具结果后能回到预算内，
+  // 走的是「旧工具结果换占位符」这一档。整轮超限的丢弃行为见下一个用例。
+  const largeToolOutput = "x".repeat(240_000);
   const messages: LLMMessage[] = [];
   for (let index = 0; index < 4; index += 1) {
     const toolCallId = `call_old_${index}`;
@@ -3973,6 +3975,56 @@ test("ai_novel compacts oversized history before the provider while preserving t
   assert.equal(record?.totalTokens, -1);
   assert.equal(record?.reasoningTokens, -1);
   assert.equal(record?.usageSource, "missing");
+});
+
+test("ai_novel drops whole old rounds when a single round already exceeds 90% of the window", async () => {
+  let capturedMessages: LLMMessage[] | undefined;
+  const largeToolOutput = "x".repeat(900_000);
+  const messages: LLMMessage[] = [];
+  for (let index = 0; index < 4; index += 1) {
+    messages.push({ role: "user", content: `old request ${index}` });
+    messages.push({
+      role: "assistant",
+      content: "",
+      toolCalls: [{ id: `call_old_${index}`, name: "read_writing_context", input: {} }],
+    });
+    messages.push({ role: "tool", content: largeToolOutput, toolCallId: `call_old_${index}` });
+  }
+  messages.push({ role: "user", content: "latest request" });
+
+  const { runtime } = await createAiNovelRuntime({
+    llmProvider: {
+      async complete(): Promise<LLMCompletionResult> {
+        throw new Error("oversized history test should use stream");
+      },
+      async *stream(request): AsyncIterable<LLMStreamEvent> {
+        capturedMessages = request.messages;
+        yield { type: "content_delta", text: "ok" };
+        yield { type: "done", finishReason: "stop" };
+      },
+    },
+  });
+
+  for await (const _chunk of runtime.services.aiNovelLlmService.createChatCompletionStream(
+    { scene_key: "write_turn", stream: true, messages },
+    { userId: "user_alice", requestId: "oversized-history-drop-request" },
+  )) {
+    // drain
+  }
+
+  assert.ok(capturedMessages);
+  // 每轮约 225k token，清占位符后仍超 230k 预算，只能整轮丢弃；最新一轮必须留着。
+  assert.equal(capturedMessages!.filter((item) => item.role === "tool").length, 0);
+  assert.equal(capturedMessages!.at(-1)?.role, "user");
+  assert.equal(capturedMessages!.at(-1)?.content, "latest request");
+  const records = await runtime.database.aiNovelConversationStore.list({
+    appId: "ai_novel",
+    userId: "user_alice",
+  });
+  const record = records.find((item) => item.requestId === "oversized-history-drop-request");
+  assert.ok(record);
+  assert.equal(record?.serverCompacted, true);
+  assert.equal(record?.outcome, "success");
 });
 
 test("ai_novel pi-v1 kickoff keeps Meta out of the provider system prompt", async () => {
