@@ -34,7 +34,7 @@ import { PostgresReadingStore } from "./postgres-lighttick-reading-store.ts";
 import type { LightTickReadingArticleRow, LightTickReadingDailyRow, LightTickReadingFeedbackRow, LightTickReadingGuideRow, LightTickReadingStateRow } from "../../../modules/lighttick/reading/reading.types.ts";
 import type { LightTickReflectionRow } from "../../../modules/lighttick/lighttick-reflection.service.ts";
 import {LightTickOwnerTransactionGate,type Connector,type QueryResult} from "./postgres-lighttick-owner-transaction.ts";
-import type { LightTickRepository, LightTickAtomicWrite } from "../../../modules/lighttick/lighttick.repository.ts";
+import type { LightTickRepository, LightTickAtomicWrite, LightTickGoalCursor } from "../../../modules/lighttick/lighttick.repository.ts";
 import type {
   LightTickAiRunRow, LightTickChangeProposalRow, LightTickChangeRow, LightTickChatMessageRow, LightTickDnaInsightRow, LightTickDeviceRow,
   LightTickAccountUpgradeCommand, LightTickAccountUpgradeResult, LightTickInsightAuditRow, LightTickGoalContextRow, LightTickGoalRow, LightTickGuestIdentityRow,
@@ -184,6 +184,19 @@ export class PostgresLightTickRepository implements LightTickRepository {
   async listGoals(owner: LightTickOwner): Promise<LightTickGoalRow[]> {
     const result = await this.query("SELECT * FROM zook_lighttick_goals WHERE app_id=$1 AND user_id=$2 ORDER BY updated_at DESC", [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickGoalRow>);
+  }
+  async listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor) {
+    const result = await this.query(`
+      SELECT *, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
+      FROM zook_lighttick_goals
+      WHERE app_id=$1 AND user_id=$2
+        AND ($3::timestamptz IS NULL OR (created_at, id COLLATE "C") < ($3::timestamptz, $4::text))
+      ORDER BY created_at DESC, id COLLATE "C" DESC
+      LIMIT $5
+    `, [owner.appId, owner.userId, after?.createdAt ?? null, after?.id ?? null, limit]);
+    return result.rows.map(({ cursor_created_at, ...row }) => ({
+      goal: mapRow<LightTickGoalRow>(row), cursorCreatedAt: String(cursor_created_at),
+    }));
   }
   async getGoal(owner: LightTickOwner, id: string): Promise<LightTickGoalRow | undefined> {
     const result = await this.query("SELECT * FROM zook_lighttick_goals WHERE app_id=$1 AND user_id=$2 AND id=$3", [owner.appId, owner.userId, id]);

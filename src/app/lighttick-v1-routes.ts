@@ -245,8 +245,10 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   const taskPrerequisite = await handleTaskPrerequisiteRequest(context, runtime, owner, request, assertActive);
   if (taskPrerequisite) return taskPrerequisite;
 
-  if (request.path === `${PREFIX}goals` && request.method === "GET")
-    return response(context, request, { items: (await runtime.goals.list(owner)).map(goalData), next_cursor: null });
+  if (request.path === `${PREFIX}goals` && request.method === "GET") {
+    const page = await runtime.goals.listPage(owner, request.query ?? {});
+    return response(context, request, { items: page.goals.map(goalData), next_cursor: page.next_cursor });
+  }
   if (request.path === `${PREFIX}goals` && request.method === "POST") {
     const body = bodyOf(request);
     const data = await idempotent(runtime, owner, request, "goal", "new", "create", async () => goalData(await runtime.goals.create(owner, {

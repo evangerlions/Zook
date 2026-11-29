@@ -22,6 +22,8 @@ import type {
   LightTickReviewRow, LightTickTaskRow, LightTickTaskStepRow, LightTickWeeklyPlanningBudget,
 } from "./lighttick.types.ts";
 
+export type LightTickGoalCursor = { createdAt: string; id: string };
+
 export interface LightTickAtomicWrite {
   event: LightTickExecutionEventRow;
   additionalEvents?: LightTickExecutionEventRow[];
@@ -63,6 +65,8 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getWeeklyPlanningBudget(owner: LightTickOwner): Promise<LightTickWeeklyPlanningBudget | undefined>;
   saveWeeklyPlanningBudget(owner: LightTickOwner, budget: LightTickWeeklyPlanningBudget): Promise<LightTickWeeklyPlanningBudget>;
   listGoals(owner: LightTickOwner): Promise<LightTickGoalRow[]>;
+  listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor):
+    Promise<Array<{ goal: LightTickGoalRow; cursorCreatedAt: string }>>;
   getGoal(owner: LightTickOwner, id: string): Promise<LightTickGoalRow | undefined>;
   saveGoal(row: LightTickGoalRow, write: LightTickAtomicWrite, expectedVersion?: number): Promise<LightTickGoalRow>;
   getGoalContext(owner: LightTickOwner, goalId: string): Promise<LightTickGoalContextRow | undefined>;

@@ -3529,6 +3529,12 @@ With a budget enabled, general AI plan activation requires explicit dates becaus
 
 Use `GET /api/v1/lighttick/planning-capacity/preview?plan_id=…&plan_version=…` to review an owned saved manual draft or the current AI draft from a planning session. The read uses the account's calendar and the current budget. Each affected week reports known current, retained, proposed and projected minutes, shortfall against a configured limit, and counts of unknown time. Subject rows reflect the applicable subject limits. Undated actions are counted separately. A capacity block is reported in `block_reason`. Review stale draft, goal, and source-task conflicts before requesting a new preview. The preview uses `Cache-Control: no-store`. Confirmation still validates the proposed work against the current account state.
 
+### LightTick goal list pagination
+
+Start with `GET /api/v1/lighttick/goals?limit=20`. Paginated results are ordered by creation time, newest first, with ties broken by descending goal ID. Goal edits do not change that order. Pass the returned `next_cursor` unchanged to read the next page. The last page returns `null`.
+
+Page sizes range from 1 to 100. A request with only a cursor defaults to 20 goals. The cursor is scoped to the authenticated LightTick member. Malformed cursors and cursors from another account return 400. Requests that omit both parameters retain the existing complete list for older clients.
+
 ### LightTick review of goal conditions and task dates
 
 Use `POST /api/v1/lighttick/goals/{goalId}/conditions/preview` with `{period_start, period_end, condition, moves}` to review an account-local window of up to 31 days. A move supplies `{task_id, base_version, target_date}` for an upcoming ordinary action in its confirmed plan. Send `condition: null` to reconcile an already saved condition. The preview returns daily limits and reserved effort before and after, task dates and affected shared capacity, without writing; completed records stay visible and read-only, and condition-only reviews may include past dates or a paused goal.

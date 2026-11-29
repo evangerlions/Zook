@@ -20,7 +20,7 @@ import type { PlanningAvailability, PlanningAvailabilityStore } from "../modules
 import type { StageOutcomeEvidenceHistory, StageOutcomeEvidenceRow, StageOutcomeEvidenceStore } from "../modules/lighttick/planning/stage-outcome-evidence-store.ts";
 import type { PlannedRestDate, PlannedRestStore } from "../modules/lighttick/planning/planned-rest-store.ts";
 import type { PlanningSession } from "../modules/lighttick/planning/planning.types.ts";
-import type { LightTickAtomicWrite, LightTickRepository } from "../modules/lighttick/lighttick.repository.ts";
+import type { LightTickAtomicWrite, LightTickRepository, LightTickGoalCursor } from "../modules/lighttick/lighttick.repository.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type {
   LightTickAiRunRow, LightTickChangeProposalRow, LightTickChangeRow, LightTickChatMessageRow, LightTickDnaInsightRow, LightTickDeviceRow,
@@ -479,6 +479,15 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     return clone(budget);
   }
   async listGoals(owner: LightTickOwner) { return clone([...this.goals.values()].filter(row => ownerKey(row) === ownerKey(owner))); }
+  async listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor) {
+    const key = (createdAt: string, id: string) => createdAt + "|" + id;
+    const rows = (await this.listGoals(owner)).map(goal => ({
+      goal, cursorCreatedAt: goal.createdAt.replace(/\.(\d{3})Z$/, (_, milliseconds) => `.${milliseconds}000Z`),
+    }));
+    return rows.filter(row => !after || key(row.cursorCreatedAt, row.goal.id) < key(after.createdAt, after.id))
+      .sort((a, b) => key(a.cursorCreatedAt, a.goal.id) < key(b.cursorCreatedAt, b.goal.id) ? 1 : -1)
+      .slice(0, limit);
+  }
   async getGoal(owner: LightTickOwner, id: string) { return clone(this.goals.get(`${ownerKey(owner)}:${id}`)); }
   async saveGoal(row: LightTickGoalRow, write: LightTickAtomicWrite, expectedVersion?: number) {
     return await this.saveAggregate(this.goals, row, write, expectedVersion);
