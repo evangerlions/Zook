@@ -227,7 +227,10 @@ export class ReadingService {
     return { article: this.detailOf(article), duplicate: false as const };
   }
 
-  async list(owner: LightTickOwner, query: { q?: string; filter?: string; topic?: string } = {}) {
+  async list(owner: LightTickOwner, query: {
+    q?: string; filter?: string; topic?: string;
+    createdFrom?: string; readSince?: string; limit?: number;
+  } = {}) {
     const [articles, states, feedbacks, guides] = await Promise.all([
       this.repository.listReadingArticles(owner),
       this.repository.listReadingStates(owner),
@@ -244,8 +247,11 @@ export class ReadingService {
     if (!["all", "with_feedback", "unread", "read"].includes(filter))
       throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "filter 只能是 all / with_feedback / unread / read。");
     const topic = (query.topic ?? "").trim();
+    const createdFrom = (query.createdFrom ?? "").trim();
+    const readSince = (query.readSince ?? "").trim();
+    const limit = Number.isInteger(query.limit) ? Math.min(Math.max(query.limit as number, 1), 500) : 200;
 
-    const items = articles
+    const matched = articles
       .filter((article) => {
         const state = stateOf.get(article.id);
         const feedback = feedbackOf.get(article.id);
@@ -254,10 +260,15 @@ export class ReadingService {
         if (filter === "unread" && state?.completedAt) return false;
         if (filter === "with_feedback" && !feedbackHasContent(feedback)) return false;
         if (needle && !haystack(article, guideOf.get(article.id), feedback).includes(needle)) return false;
+        // 收录时间与阅读时间是两件事：前者用 created_at，后者只认保存过进度的状态。
+        if (createdFrom && (article.createdAt ?? "").slice(0, 10) < createdFrom) return false;
+        if (readSince && (!state?.updatedAt || state.updatedAt.slice(0, 10) < readSince)) return false;
         return true;
-      })
+      });
+    const items = matched
+      .slice(0, limit)
       .map((article) => this.summaryOf(article, stateOf.get(article.id), feedbackOf.get(article.id), guideOf.get(article.id)));
-    return { items, total: items.length };
+    return { items, total: matched.length, has_more: matched.length > items.length };
   }
 
   private summaryOf(
@@ -271,6 +282,7 @@ export class ReadingService {
       language: article.language, topic: article.topic, summary: article.summary,
       body_kind: article.bodyKind, revision: article.revision,
       created_at: article.createdAt, updated_at: article.updatedAt,
+      last_read_at: state?.updatedAt ?? null,
       position_ratio: state?.positionRatio ?? 0,
       completed_at: state?.completedAt ?? null,
       has_guide: !!guide, guide_basis: guide?.basis ?? null,

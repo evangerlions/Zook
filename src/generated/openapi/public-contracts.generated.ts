@@ -187814,6 +187814,7 @@ export const LightTickReadingArticleSummarySchema = {
     "revision",
     "created_at",
     "updated_at",
+    "last_read_at",
     "position_ratio",
     "completed_at",
     "has_guide",
@@ -187874,6 +187875,14 @@ export const LightTickReadingArticleSummarySchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "last_read_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Last time the owner saved a reading position; null when never opened."
     },
     "position_ratio": {
       "type": "integer",
@@ -187943,6 +187952,7 @@ export type LightTickReadingArticleSummary = {
   "revision": number;
   "created_at": string;
   "updated_at": string;
+  "last_read_at": string | null;
   "position_ratio": number;
   "completed_at": string | null;
   "has_guide": boolean;
@@ -187958,7 +187968,8 @@ export const LightTickReadingArticleListSchema = {
   "additionalProperties": false,
   "required": [
     "items",
-    "total"
+    "total",
+    "has_more"
   ],
   "properties": {
     "items": {
@@ -187978,6 +187989,7 @@ export const LightTickReadingArticleListSchema = {
           "revision",
           "created_at",
           "updated_at",
+          "last_read_at",
           "position_ratio",
           "completed_at",
           "has_guide",
@@ -188039,6 +188051,14 @@ export const LightTickReadingArticleListSchema = {
             "type": "string",
             "format": "date-time"
           },
+          "last_read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Last time the owner saved a reading position; null when never opened."
+          },
           "position_ratio": {
             "type": "integer",
             "minimum": 0,
@@ -188098,6 +188118,10 @@ export const LightTickReadingArticleListSchema = {
     "total": {
       "type": "integer",
       "minimum": 0
+    },
+    "has_more": {
+      "type": "boolean",
+      "description": "True when more matches exist beyond the returned page."
     }
   }
 } as const;
@@ -188116,6 +188140,7 @@ export type LightTickReadingArticleList = {
   "revision": number;
   "created_at": string;
   "updated_at": string;
+  "last_read_at": string | null;
   "position_ratio": number;
   "completed_at": string | null;
   "has_guide": boolean;
@@ -188127,6 +188152,7 @@ export type LightTickReadingArticleList = {
 }
 )[];
   "total": number;
+  "has_more": boolean;
 };
 
 export const LightTickReadingArticleDetailSchema = {
