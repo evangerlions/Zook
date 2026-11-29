@@ -80,6 +80,8 @@ test("legacy import and other steps and scenes keep their normal model selection
   }
   await consume(service.createChatCompletionStream(request("summarize_cold_batch", "write_turn")));
   assert.deepEqual(models, [...Array(4).fill("manual-fixture"), "auto-fixture"]);
+  assert.deepEqual(dispatched.map(({ maxTokens }) => maxTokens),
+    [49_152, 49_152, 49_152, 49_152, 65_536]);
   assert.deepEqual(dispatched.map(({ providerOptions }) => providerOptions?.[IMPORT_LOW_REASONING_OPTION]),
     [true, true, true, true, undefined]);
 });
@@ -149,7 +151,7 @@ test("import repair retains a near-limit request and reduces only the output all
   );
 });
 
-test("final hot repair keeps the requested 32K or rejects before dispatch", async () => {
+test("final hot repair keeps the requested 48K or rejects before dispatch", async () => {
   const { service, dispatched } = fixture();
   const body = {
     ...request("read_final_hot_batch"),
@@ -158,7 +160,7 @@ test("final hot repair keeps the requested 32K or rejects before dispatch", asyn
       suppliedTools: ["submit_chapter_summaries", "submit_import_plan_update", "submit_hot_handoff"],
     },
     agentProtocol: "pi-v1",
-    maxTokens: 32_768,
+    maxTokens: 49_152,
   };
   const repair = [
     {
@@ -172,12 +174,12 @@ test("final hot repair keeps the requested 32K or rejects before dispatch", asyn
     { role: "tool", toolCallId: "summary", content: "Accepted" },
     { role: "user", content: "<system-reminder>\nSubmit the plan and handoff.\n</system-reminder>" },
   ];
-  const messages = [{ role: "user", content: "字".repeat(150_000) }, ...repair];
+  const messages = [{ role: "user", content: "字".repeat(135_000) }, ...repair];
   await service.createChatCompletion({ ...body, messages });
   await consume(service.createChatCompletionStream({ ...body, messages }));
-  assert.deepEqual(dispatched.map(({ maxTokens }) => maxTokens), [32_768, 32_768]);
+  assert.deepEqual(dispatched.map(({ maxTokens }) => maxTokens), [49_152, 49_152]);
 
-  const oversized = [{ role: "user", content: "字".repeat(163_000) }, ...repair];
+  const oversized = [{ role: "user", content: "字".repeat(150_000) }, ...repair];
   const isContextError = (error: unknown) =>
     error instanceof ApplicationError && error.code === "AI_CONTEXT_TOO_LONG";
   await assert.rejects(service.createChatCompletion({ ...body, messages: oversized }), isContextError);

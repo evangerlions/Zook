@@ -26,6 +26,7 @@ export interface AiNovelEmbeddingScene {
 const KICKOFF_MAX_OUTPUT_TOKENS = 32_768;
 const LONG_FORM_MAX_OUTPUT_TOKENS = 65_536;
 const AGENT_MAX_OUTPUT_TOKENS = 32_768;
+const IMPORT_BOOK_MAX_OUTPUT_TOKENS = 49_152;
 const STRUCTURED_MAX_OUTPUT_TOKENS = 16_384;
 const COMPACTION_MAX_OUTPUT_TOKENS = 16_384;
 
@@ -95,7 +96,7 @@ const CHAT_SCENES: Record<string, AiNovelChatScene> = {
     sceneKey: "import_book_agent",
     kind: "chat",
     defaultTemperature: 0.2,
-    defaultMaxTokens: AGENT_MAX_OUTPUT_TOKENS,
+    defaultMaxTokens: IMPORT_BOOK_MAX_OUTPUT_TOKENS,
     responseMode: "text",
     profile: "import_book_agent",
     supportsStream: true,

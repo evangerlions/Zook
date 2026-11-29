@@ -18,7 +18,7 @@ test("long-running AI Novel scenes keep enough completion budget for thinking an
   assert.equal(resolveAiNovelChatScene("chapter_draft").defaultMaxTokens, 65_536);
   assert.equal(
     resolveAiNovelChatScene("import_book_agent").defaultMaxTokens,
-    32_768,
+    49_152,
   );
   for (const sceneKey of [
     "chapter_summary",

@@ -201,6 +201,7 @@ export const IMPORT_BOOK_AGENT_SYSTEM_PROMPT = [
   "",
   "## Quality bar",
   "- Summaries and snapshots must be useful for future writing, not vague audit labels.",
+  "- In generate_cold_snapshot and read_recent_checkpoint_groups, aim for about 4,000 estimated tokens per snapshot when that is enough. Use more space when the manuscript needs it to preserve important continuity details. Put the latest state, open threads, and facts needed immediately for continuation at the end.",
   "- Include concrete events, current situation, character states, factions, causal chain, open and closed threads, important places/objects, style constraints, and cannot-rewrite boundaries when relevant.",
   "- Evidence should mention chapter indexes, titles, source ranges, snippets, or hashes when available.",
   "- Write user-readable artifact text in the manuscript language unless the source context explicitly says otherwise.",

@@ -159,8 +159,13 @@ test("encrypted cold streams fill four slots, cap excess work, and expose paired
   assert.ok((await readEvents(recent)).some((event) => event.type === "done"));
   assert.equal(recent.status, 200);
   assert.equal(observed.at(-1)?.model, "qwen3.6-plus");
-  assert.match(JSON.stringify(observed.at(-1)?.tools), /submit_import_checkpoint_snapshots/);
-  assert.doesNotMatch(JSON.stringify(observed.at(-1)?.tools), /read_imported_chapter_batch/);
+  const tools = observed.at(-1)?.tools as Array<{
+    function: { name: string; parameters: { properties: { snapshots: { minItems: number; maxItems?: number } } } };
+  }>;
+  assert.deepEqual(tools.map((tool) => tool.function.name), ["submit_import_checkpoint_snapshots"]);
+  const snapshots = tools[0].function.parameters.properties.snapshots;
+  assert.equal(snapshots.minItems, 2);
+  assert.equal(snapshots.maxItems, undefined);
 });
 
 async function readEvents(response: Response): Promise<Record<string, unknown>[]> {
