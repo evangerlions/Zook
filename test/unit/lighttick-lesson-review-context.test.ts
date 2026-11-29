@@ -92,6 +92,8 @@ test("recap exercise shows the confirmed case and every referenced fact label in
   ] } };
   const prompt = userText(work);
   assert.match(prompt, /Never assume the learner already wrote a conclusion/);
+  assert.match(prompt, /fill-in template or a partial example/);
+  assert.match(prompt, /time an actual read-aloud/);
   const content = includeReviewCaseFacts("## 练习\n依据事实 A、B 写结论。\n\n---\n\n## 参考分析", work.input.course_continuity.review_case);
   const [visible] = content.split("---");
   assert.ok(visible?.includes(statement));
