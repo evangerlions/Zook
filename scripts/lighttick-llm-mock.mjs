@@ -16,7 +16,8 @@ import { createServer } from "node:http";
  * 至少一个 review）。
  *
  * 覆盖场景：review（日/周/月复盘）、plan（AI 计划，含 steps）、coach、change_proposal、
- * learning_route（AI 课程大纲）、learning_lesson（AI 课时正文）、reading_guide（阅读中文导读）。
+ * learning_route（AI 课程大纲）、learning_lesson（AI 课时正文）、reading_guide（阅读中文导读）、
+ * reading_discovery（AI 找文章筛选）。另提供 /v1/tools/search 搜索上游 mock。
  *
  * 环境变量：
  *   LIGHTTICK_LLM_MOCK_PORT            监听端口，默认 8091
@@ -210,6 +211,7 @@ function inputJsonFrom(prompt) {
 }
 
 function classify(prompt) {
+  if (prompt.includes("Curate web search results")) return "reading_discovery";
   if (prompt.includes('"answerable"') && prompt.includes('"expected_points"')) return "lesson_solvability";
   // 课内家教：TUTOR_SCHEMA 的四个必填字段，必须排在通用 coach 分支之前。
   if (prompt.includes('"answer_quote"') && prompt.includes('"next_step"')) return "learning_tutor";
@@ -380,6 +382,7 @@ function briefIntakeFor(prompt) {
 
 function bodyFor(kind, prompt = "") {
   if (kind === "brief_intake") return briefIntakeFor(prompt);
+  if (kind === "reading_discovery") return discoveryFor(prompt);
   if (kind === "reading_guide") return READING_GUIDE_OUTPUT;
   if (kind === "learning_route") return courseDocumentFor(prompt);
   if (kind === "learning_practice_review") return practiceReviewFor(prompt);
@@ -459,12 +462,69 @@ function writeStream(response, body, model) {
   response.end();
 }
 
+/**
+ * AI 找文章：只按序号引用 INPUT_JSON 里的搜索结果，摘要用中文重写 snippet。
+ * 故意丢掉最后一条（模拟「列表页不值得读」被筛掉），验收能看出筛选真的发生了。
+ */
+function discoveryFor(prompt) {
+  const input = inputJsonFrom(prompt);
+  const rows = Array.isArray(input.results) ? input.results : [];
+  const topic = typeof input.topic === "string" && input.topic ? input.topic : "科技";
+  const picked = rows.slice(0, Math.max(0, rows.length - 1)).slice(0, 5);
+  return {
+    candidates: picked.map(row => ({
+      index: row.index,
+      summary: `这篇文章围绕「${String(row.title).slice(0, 30)}」展开：${String(row.snippet).slice(0, 80)}`,
+      topic,
+      reason: "与查询主题直接相关，且是可以完整阅读的文章页。",
+    })),
+  };
+}
+
 const server = createServer((request, response) => {
   const url = request.url ?? "/";
 
   if (request.method === "GET" && url.startsWith("/v1/models")) {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ object: "list", data: [{ id: "kimi/kimi-k2.5", object: "model" }] }));
+    return;
+  }
+
+  // DeepSeek 兼容的 tools/search 上游：阅读发现（AI 找文章）本地联调用。
+  if (request.method === "POST" && url.startsWith("/v1/tools/search")) {
+    let raw = "";
+    request.on("data", (chunk) => { raw += chunk; });
+    request.on("end", () => {
+      requestCount += 1;
+      let payload = {};
+      try { payload = JSON.parse(raw); } catch { payload = {}; }
+      const query = String(payload.query ?? "");
+      if (mode === "fail" || query.includes("模拟搜索失败")) {
+        response.writeHead(500, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: { message: "mock search upstream failure" } }));
+        console.log(`[mock] #${requestCount} search forced failure`);
+        return;
+      }
+      const count = Math.max(1, Math.min(Number(payload.count) || 5, 10));
+      const results = Array.from({ length: count }, (_, index) => ({
+        title: `${query.slice(0, 20)} · 深度文章 ${index + 1}`,
+        url: `https://articles.example.com/${encodeURIComponent(query.slice(0, 20))}/${index + 1}`,
+        snippet: `第 ${index + 1} 篇候选的搜索摘要：围绕「${query.slice(0, 20)}」的背景、证据与争议展开。`,
+        date: "2026-11-25",
+      }));
+      // 最后一条给列表页，验收「AI 筛掉不值得读的」时能看到它被丢掉。
+      if (results.length > 1) {
+        results[results.length - 1] = {
+          title: `${query.slice(0, 20)} · 标签列表页`,
+          url: `https://articles.example.com/tags/${encodeURIComponent(query.slice(0, 20))}`,
+          snippet: "这是一个标签聚合列表页，不是单篇文章。",
+          date: null,
+        };
+      }
+      console.log(`[mock] #${requestCount} search query=${query} results=${results.length}`);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ results }));
+    });
     return;
   }
 

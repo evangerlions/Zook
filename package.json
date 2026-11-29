@@ -51,7 +51,8 @@
     "grow:import": "node --experimental-transform-types scripts/import-grow-artifact.ts",
     "grow:export-contract": "node --experimental-transform-types scripts/export-grow-contract.ts",
     "check:lighttick-portfolio-types": "node node_modules/typescript/bin/tsc --project tsconfig.lighttick-portfolio.json",
-    "acceptance:lighttick-reading": "node scripts/lighttick-reading-acceptance.mjs"
+    "acceptance:lighttick-reading": "node scripts/lighttick-reading-acceptance.mjs",
+    "acceptance:lighttick-reading-discovery": "node scripts/lighttick-reading-discovery-acceptance.mjs"
   },
   "devDependencies": {
     "@hpke/core": "1.9.0",

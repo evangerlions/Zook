@@ -2838,6 +2838,16 @@ The AASA document includes `/i/*`, `/invite/*`, `/b/*`, `/g/*` and `/invite-code
 
 Buddy pair responses now include optional-compatible `canAcceptInvitation:boolean`, computed for the authenticated viewer: false for the inviter, active/dissolved/expired pairs and legacy pairs without an addressed inviter; true only for the pending recipient. It is a UI affordance, not permission to bypass the accept endpoint. Existing acceptance authorization remains authoritative.
 
+## LightTick 阅读发现（AI 找文章）
+
+`POST /api/v1/lighttick/reading/discovery` 在全网为读者找文章，与文章库本地搜索（`GET /api/v1/lighttick/reading/articles?q=`）是两条独立链路。请求体 `{query, topic?}`：`query` 1–128 个 Unicode 字符（如「最近科技热门」或自由主题），`topic` 可选、≤40 字符，会并入搜索词并作为默认分类。
+
+链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/published_at(可空)`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
+
+同步接口，搜索上游默认 10s、模型默认 25s，客户端应按最长约 35s 等待。错误：422 `REQ_FIELD_INVALID`（query/topic 非法）；502 `READING_DISCOVERY_UPSTREAM_FAILED`（搜索上游失败，不产出假候选）；503 `READING_DISCOVERY_UNAVAILABLE`（未配置或未启用）；401/403 沿用 LightTick 鉴权与访客限制。
+
+搜索上游启停、baseUrl、限额走版本化运营配置 `lighttick.reading_discovery`（`enabled/baseUrl/secretRef/maxResults/upstreamTimeoutMs`），凭证经既有密钥管理按 `secretRef` 解析，不进 env。本接口不写入文章库；收录候选仍走 `POST /api/v1/lighttick/reading/articles`，URL 判重规则不变。
+
 ## 药盒子（Yaohezi）账号接入
 
 公共账号校验仅接受服务端签发的完整 opaque credential；追加分段、非 URL-safe 签名、缺失或类型错误的内部声明均返回 `401 AUTH_INVALID_TOKEN`，不应触发客户端无限刷新。客户端不读取这些内部声明，沿用响应中的有效期和 user 信息。

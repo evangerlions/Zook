@@ -57,7 +57,7 @@ test("onboarding plan prompt prohibits invented dates when no period was request
 });
 
 test("scene registry defines bounded routes, budgets, versions, and fallback policies", () => {
-  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 21);
+  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 22);
   // 课节盲解检查与 learning_lesson 同模型，输出与超时都更小，且不做模板兜底。
   const solve = LIGHTTICK_AI_SCENES.lesson_solvability;
   assert.equal(solve.modelAlias, LIGHTTICK_AI_SCENES.learning_lesson.modelAlias);
@@ -82,7 +82,8 @@ test("scene registry defines bounded routes, budgets, versions, and fallback pol
     // lesson_solvability 是学习域场景（kind=course），只是名字没有 learning_ 前缀。
     const learning = name.startsWith("learning_") || name === "lesson_solvability";
     const annual = name === "annual_plan_draft";
-    const contextCap = name === "learning_practice_review" ? 32_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
+    // reading_discovery 要装下最多 10 条搜索候选（中文按字节计），上下文预算单独放宽。
+    const contextCap = name === "learning_practice_review" ? 32_000 : name === "reading_discovery" ? 20_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
     // learning_lesson 的输出天花板留给运行时覆盖（12k），其余学习场景保持 8k。
     const outputCap = name === "learning_lesson" ? 12_000 : learning ? 8_000 : annual ? 5_000 : 4_000;
     assert.ok(scene.maxContextTokens <= contextCap); assert.ok(scene.maxOutputTokens <= outputCap);

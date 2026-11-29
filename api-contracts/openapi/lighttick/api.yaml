@@ -3466,6 +3466,48 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/discovery:
+    post:
+      operationId: discoverLightTickReadingArticles
+      tags:
+      - lighttick-reading
+      summary: Find articles across the web with AI curation
+      description: Searches a configured web search upstream for the reader's query (optionally
+        narrowed by a topic), then asks the model to select readable articles, write Chinese
+        summaries and assign topics. URLs and titles always come from the search results; the
+        model only references them by index. basis=ai_curated means the model filtered the
+        candidates; basis=search_only means the model step failed or was skipped and the raw
+        search snippets are returned unchanged. This endpoint does not search the owner's
+        library and does not add anything to it; collecting a candidate is a separate
+        POST /reading/articles call. Synchronous; expect up to about 35 seconds.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickReadingDiscoveryRequest'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LightTickReadingDiscoveryResult'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '502':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/today:
     get:
       operationId: getLightTickToday
@@ -10209,6 +10251,8 @@ components:
       - LIGHTTICK_SYNC_BATCH_TOO_LARGE
       - LIGHTTICK_SYNC_OPERATION_REJECTED
       - LIGHTTICK_TIMEZONE_INVALID
+      - READING_DISCOVERY_UNAVAILABLE
+      - READING_DISCOVERY_UPSTREAM_FAILED
       - RATE_LIMITED
       - INTERNAL_ERROR
       - VALIDATION_ERROR
@@ -11971,6 +12015,83 @@ components:
           $ref: '#/components/schemas/LightTickReadingArticleDetail'
         duplicate:
           type: boolean
+    LightTickReadingDiscoveryRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - query
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: What the reader wants to read, e.g. 最近科技热门 or a free-form subject.
+        topic:
+          type: string
+          maxLength: 40
+          description: Optional topic hint appended to the search query and used as the default category.
+    LightTickReadingDiscoveryCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - url
+      - source
+      - summary
+      - topic
+      - reason
+      - published_at
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        url:
+          type: string
+          maxLength: 2048
+        source:
+          type: string
+          maxLength: 253
+          description: Hostname of the article URL.
+        summary:
+          type: string
+          maxLength: 800
+          description: Chinese summary when ai_curated; raw search snippet when search_only.
+        topic:
+          type: string
+          maxLength: 40
+        reason:
+          type: string
+          maxLength: 120
+          description: Why this article fits the query; empty when search_only.
+        published_at:
+          type: [string, "null"]
+          maxLength: 40
+          description: Publication date reported by the search upstream, if any.
+    LightTickReadingDiscoveryResult:
+      type: object
+      additionalProperties: false
+      required:
+      - query_used
+      - basis
+      - searched_at
+      - candidates
+      properties:
+        query_used:
+          type: string
+          maxLength: 200
+        basis:
+          type: string
+          enum:
+          - ai_curated
+          - search_only
+        searched_at:
+          type: string
+          format: date-time
+        candidates:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/LightTickReadingDiscoveryCandidate'
     LightTickReadingArticleUpdate:
       type: object
       additionalProperties: false
