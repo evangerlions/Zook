@@ -5,7 +5,7 @@ import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-r
 import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
 import { routeProgress } from "../../src/modules/lighttick/learning/learning-route.progress.ts";
 import { LearningWorkRunner } from "../../src/modules/lighttick/learning/learning-work.runner.ts";
-import { LearningWorkService } from "../../src/modules/lighttick/learning/learning-work.service.ts";
+import { LearningWorkService, LEARNING_WORK_LIMITS } from "../../src/modules/lighttick/learning/learning-work.service.ts";
 import { NativeLearningService } from "../../src/modules/lighttick/learning/native-learning.service.ts";
 import { STRUCTURED_THINKING, STRUCTURED_THINKING_FOLLOWUP, tutorMaterial } from "../../src/modules/lighttick/learning/tutor-material.ts";
 import { TutorWork } from "../../src/modules/lighttick/learning/tutor-work.ts";
@@ -389,4 +389,40 @@ test("raw AI runs cannot bypass the tutor work service", async () => {
   const runner = new LightTickAiRunner(f.repository, f.llm);
   await assert.rejects(runner.execute(owner, "an-unowned-run", "learning_tutor"), { statusCode: 400 });
   assert.equal(f.calls.length, 0);
+});
+
+test("personal tutor turns bypass the exhausted platform daily budget and reserve nothing", async () => {
+  const f = setup();
+  const { lessonId, version } = await publishFirstLesson(f);
+  // 用尚未创建的课程填满平台每日任务数，使平台家教轮次必然触发预算拒绝。
+  let filled = 0;
+  for (let i = 0; i < LEARNING_WORK_LIMITS.dailyJobs + 5; i++) {
+    try {
+      await f.work.create(owner, { kind: "route_draft", route_id: "plan-tutor-budget-fill", base_revision: 0, brief: routeFixture().brief }, "tutor-budget-fill-" + i);
+      filled++;
+    } catch (error: any) {
+      assert.equal(error.statusCode, 429);
+      break;
+    }
+  }
+  assert.ok(filled > 0);
+  await assert.rejects(f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-platform-over-budget", authorize), { statusCode: 429 });
+  await f.repository.personalModels.save(owner, { mode: "personal", revision: 1, base_url: "https://model.example/v1", model_name: "my-model", secret: null, updated_at: null }, 0);
+  const turn = await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-personal-over-budget", authorize);
+  const stored = await f.work.store.get(owner, turn.id);
+  assert.equal(stored!.reservedMicros, 0);
+  assert.deepEqual(stored!.input.model_selection, { mode: "personal", revision: 1 });
+  assert.ok(stored!.input.material, "personal turns still freeze the teaching material");
+});
+
+test("personal tutor turns do not use up the platform task count after switching back", async () => {
+  const f = setup();
+  const { lessonId, version } = await publishFirstLesson(f);
+  await f.repository.personalModels.save(owner, { mode: "personal", revision: 1, base_url: "https://model.example/v1", model_name: "my-model", secret: null, updated_at: null }, 0);
+  for (let i = 0; i < LEARNING_WORK_LIMITS.dailyJobs + 1; i++) {
+    await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-personal-count-" + i, authorize);
+  }
+  await f.repository.personalModels.save(owner, { mode: "platform", revision: 2, base_url: null, model_name: null, secret: null, updated_at: null }, 1);
+  const turn = await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-platform-after-personal", authorize);
+  assert.equal((await f.work.store.get(owner, turn.id))!.reservedMicros, 30000);
 });

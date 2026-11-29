@@ -53,16 +53,16 @@ export class LearningWorkService {
       const now=this.native.clock().toISOString(),today=now.slice(0,10)+'T00:00:00.000Z';
       const recentAll=await this.store.recent(owner,today);
       // 浏览器围栏生成（browser）由客户端直接调用个人模型，只受并发上限约束；
-      // 服务端生成沿用统一预算，但个人模型生成不计入平台估算成本。
+      // 服务端生成只要账号当前选用个人模型，就不预留平台费用、不受每日预算限制，
+      // 且所有个人模型历史任务都不占用切回平台后的额度（与汇报批改同一口径）。
       let reserve=0;
       let selection:any=undefined;
       if(browser){
         if(recentAll.filter(row=>row.status==='running'&&row.leaseUntil!>now).length>=LEARNING_WORK_LIMITS.concurrentPerOwner)fail(429,"Too many learning work items are running.");
       }else{
         selection=await captureModel(this.native.repository,owner);
-        const personalGeneration=['route_draft','route_refine','lesson_draft','brief_intake'].includes(kind)&&selection.mode==='personal';
-        const recent=recentAll.filter(r=>
-          !(['route_draft','route_refine','lesson_draft','report_review','brief_intake'].includes(r.kind)&&r.input.model_selection?.mode==='personal'));
+        const personalGeneration=selection.mode==='personal';
+        const recent=recentAll.filter(r=>r.input.model_selection?.mode!=='personal');
         reserve=personalGeneration?0:['route_draft','route_refine'].includes(kind)?750000:kind==='lesson_draft'?450000:kind==='brief_intake'?30000:kind==='schedule_draft'?250000:0;
         if(!personalGeneration&&(recent.length>=LEARNING_WORK_LIMITS.dailyJobs||recent.reduce((n,r)=>n+r.reservedMicros,0)+reserve>LEARNING_WORK_LIMITS.dailyEstimatedMicros))fail(429,"Daily learning work budget is exhausted.");
       }

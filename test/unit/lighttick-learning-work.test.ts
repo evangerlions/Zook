@@ -128,3 +128,16 @@ test('personal tasks do not use up platform task count after switching models',a
   const job=await f.work.create(owner,request(),'platform-after-personal');
   assert.equal((await f.work.store.get(owner,job.id))!.reservedMicros,750000);
 });
+
+test('personal mode exempts every server work kind from the exhausted platform budget',async()=>{
+  const f=setup();
+  for(let i=0;i<platformCapacity;i++)await f.work.create(owner,request(),'platform-fill-'+i);
+  await assert.rejects(f.work.create(owner,request(),'platform-over-budget'),{statusCode:429});
+  await f.repo.personalModels.save(owner,{mode:'personal',revision:1,base_url:'https://model.example/v1',model_name:'my-model',secret:null,updated_at:null},0);
+  const file=await f.work.create(owner,{kind:'file_ingest',route_id:routeId,base_revision:0,file_name:'notes.txt',content:'Personal mode text'},'personal-file-ingest');
+  const stored=await f.work.store.get(owner,file.id);
+  assert.equal(stored!.reservedMicros,0);
+  assert.deepEqual(stored!.input.model_selection,{mode:'personal',revision:1});
+  const collect=await f.work.create(owner,{kind:'collect_sources',route_id:routeId,base_revision:0,sources:[{kind:'text',title:'Note',text:'Personal source'}]},'personal-collect-sources');
+  assert.equal((await f.work.store.get(owner,collect.id))!.reservedMicros,0);
+});

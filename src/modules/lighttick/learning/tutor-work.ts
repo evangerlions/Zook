@@ -111,14 +111,22 @@ export class TutorWork {
       }
       if (allRows.length >= 50) fail(429, "This lesson has reached the tutor turn limit.");
       const now = this.work.native.clock().toISOString();
-      const reservedMicros = action === "reference" ? 0 : reserveMicros;
-      if (reservedMicros) {
-        const recent = await this.work.store.recent(owner, now.slice(0, 10) + "T00:00:00.000Z");
-        if (recent.length >= LEARNING_WORK_LIMITS.dailyJobs ||
-          recent.reduce((sum, row) => sum + row.reservedMicros, 0) + reservedMicros > LEARNING_WORK_LIMITS.dailyEstimatedMicros) {
-          fail(429, "Daily learning work budget is exhausted.");
+      let reservedMicros = 0;
+      if (action !== "reference") {
+        // 个人模型的家教轮次与课节/大纲生成同一口径：不预留平台费用、不受每日预算限制，
+        // 也不占用切回平台后的额度；reference 不调用模型，保持原样。
+        const selection = await captureModel(this.work.native.repository, owner);
+        const personalGeneration = selection.mode === "personal";
+        reservedMicros = personalGeneration ? 0 : reserveMicros;
+        if (!personalGeneration) {
+          const recent = (await this.work.store.recent(owner, now.slice(0, 10) + "T00:00:00.000Z"))
+            .filter(row => row.input.model_selection?.mode !== "personal");
+          if (recent.length >= LEARNING_WORK_LIMITS.dailyJobs ||
+            recent.reduce((sum, row) => sum + row.reservedMicros, 0) + reservedMicros > LEARNING_WORK_LIMITS.dailyEstimatedMicros) {
+            fail(429, "Daily learning work budget is exhausted.");
+          }
         }
-        input.model_selection = await captureModel(this.work.native.repository, owner);
+        input.model_selection = selection;
         input.material = {
           source: material.source.text,
           excerpt: tutorPublication(material.topic, publication.content).body.slice(0, 900),
