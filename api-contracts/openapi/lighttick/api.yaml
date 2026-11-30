@@ -23656,6 +23656,120 @@ components:
         updated_at:
           type: string
           format: date-time
+    LightTickNativeLearningTaskRef:
+      type: object
+      additionalProperties: false
+      required:
+      - path
+      - label
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+    LightTickNativeLearningTaskError:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LightTickNativeLearningTaskSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - title
+      - status
+      - progress
+      - error
+      - resultRef
+      - retryRef
+      - createdAt
+      - completedAt
+      properties:
+        id:
+          type: string
+          pattern: ^work-[a-zA-Z0-9-]+$
+        type:
+          type: string
+          enum:
+          - route_draft
+          - route_refine
+          - lesson_draft
+          - collect_sources
+          - file_ingest
+          - report_review
+          - brief_intake
+          - tutor_turn
+          - schedule_draft
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        progress:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningWorkProgress'
+        error:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskError'
+        resultRef:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskRef'
+        retryRef:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskRef'
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          oneOf:
+          - type: 'null'
+          - type: string
+            format: date-time
+    LightTickNativeLearningActiveTaskListEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - requestId
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightTickNativeLearningTaskSummary'
+        requestId:
+          type: string
     LightTickGoalRoadmapData:
       type: object
       additionalProperties: false
