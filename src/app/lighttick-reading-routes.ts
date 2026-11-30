@@ -91,6 +91,10 @@ export async function tryHandleLightTickReadingRoutes(
       const limit = rawLimit === undefined ? undefined : Number(rawLimit);
       if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 500))
         throw new ApplicationError(400, "REQ_FIELD_INVALID", "limit must be an integer between 1 and 500.");
+      const rawOffset = request.query?.offset;
+      const offset = rawOffset === undefined ? undefined : Number(rawOffset);
+      if (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset > 2000))
+        throw new ApplicationError(400, "REQ_FIELD_INVALID", "offset must be an integer between 0 and 2000.");
       return reply(await service.list(owner, {
         q: request.query?.q,
         filter: request.query?.filter,
@@ -98,6 +102,7 @@ export async function tryHandleLightTickReadingRoutes(
         createdFrom,
         readSince,
         limit,
+        offset,
       }));
     }
     if (request.method === "POST") {

@@ -87,3 +87,17 @@ test("文章列表按收录时间与最近阅读时间筛选，并限制返回�
   assert.equal(sinceRead.total, 1, "只有刚保存过进度的那篇算最近阅读");
   assert.equal(sinceRead.items[0]!.id, recent.items[0]!.id);
 });
+
+test("文章列表 offset 翻页：页与页不重叠，末页 has_more 变为 false", async () => {
+  const { service } = await seed(() => new Date("2026-11-29T00:00:00.000Z"));
+  const first = await service.list(owner, { limit: 2, offset: 0 });
+  const second = await service.list(owner, { limit: 2, offset: 2 });
+  assert.equal(first.items.length, 2);
+  assert.equal(second.items.length, 1);
+  assert.equal(first.total, 3);
+  assert.equal(second.total, 3);
+  assert.equal(first.has_more, true);
+  assert.equal(second.has_more, false);
+  const ids = new Set([...first.items, ...second.items].map((item) => item.id));
+  assert.equal(ids.size, 3, "两页合起来正好三篇，没有重复");
+});

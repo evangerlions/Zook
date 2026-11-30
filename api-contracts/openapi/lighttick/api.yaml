@@ -3148,6 +3148,15 @@ paths:
           minimum: 1
           maximum: 500
           default: 200
+      - name: offset
+        in: query
+        required: false
+        description: Zero-based offset after filtering; use with limit to page through the library. total still reports the full match count.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2000
+          default: 0
       responses:
         '200':
           description: Successful response

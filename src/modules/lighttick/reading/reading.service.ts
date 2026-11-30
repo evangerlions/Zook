@@ -250,7 +250,7 @@ export class ReadingService {
 
   async list(owner: LightTickOwner, query: {
     q?: string; filter?: string; topic?: string;
-    createdFrom?: string; readSince?: string; limit?: number;
+    createdFrom?: string; readSince?: string; limit?: number; offset?: number;
   } = {}) {
     const [articles, states, feedbacks, guides] = await Promise.all([
       this.repository.listReadingArticles(owner),
@@ -272,6 +272,7 @@ export class ReadingService {
     const createdFrom = (query.createdFrom ?? "").trim();
     const readSince = (query.readSince ?? "").trim();
     const limit = Number.isInteger(query.limit) ? Math.min(Math.max(query.limit as number, 1), 500) : 200;
+    const offset = Number.isInteger(query.offset) ? Math.min(Math.max(query.offset as number, 0), MAX_ARTICLES) : 0;
 
     const matched = articles
       .filter((article) => {
@@ -292,9 +293,9 @@ export class ReadingService {
         return true;
       });
     const items = matched
-      .slice(0, limit)
+      .slice(offset, offset + limit)
       .map((article) => this.summaryOf(article, stateOf.get(article.id), feedbackOf.get(article.id), guideOf.get(article.id)));
-    return { items, total: matched.length, has_more: matched.length > items.length };
+    return { items, total: matched.length, has_more: matched.length > offset + items.length };
   }
 
   private summaryOf(
