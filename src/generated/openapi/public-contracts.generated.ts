@@ -188196,6 +188196,7 @@ export const LightTickReadingArticleDetailSchema = {
     "body_kind",
     "revision",
     "archived_at",
+    "body_fetched_at",
     "created_at",
     "updated_at"
   ],
@@ -188250,6 +188251,14 @@ export const LightTickReadingArticleDetailSchema = {
       ],
       "format": "date-time"
     },
+    "body_fetched_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the body was fetched from the original page; null for manually pasted text."
+    },
     "revision": {
       "type": "integer",
       "minimum": 1
@@ -188276,6 +188285,7 @@ export type LightTickReadingArticleDetail = {
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188489,6 +188499,7 @@ export const LightTickReadingArticleViewSchema = {
         "body_kind",
         "revision",
         "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -188542,6 +188553,14 @@ export const LightTickReadingArticleViewSchema = {
             "null"
           ],
           "format": "date-time"
+        },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
         },
         "revision": {
           "type": "integer",
@@ -188737,6 +188756,7 @@ export type LightTickReadingArticleView = {
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188859,6 +188879,7 @@ export const LightTickReadingArticleCreateResultSchema = {
         "body_kind",
         "revision",
         "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -188913,6 +188934,14 @@ export const LightTickReadingArticleCreateResultSchema = {
           ],
           "format": "date-time"
         },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
+        },
         "revision": {
           "type": "integer",
           "minimum": 1
@@ -188945,6 +188974,7 @@ export type LightTickReadingArticleCreateResult = {
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;

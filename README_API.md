@@ -2856,6 +2856,12 @@ Buddy pair responses now include optional-compatible `canAcceptInvitation:boolea
 
 新增 `POST /api/v1/lighttick/reading/daily/replace {ordinal, date?}`：把当天第 `ordinal`（1–3）条换成下一篇可推文章。排除项与首次选文一致——今天另外两条、近 7 天推过或已读完的文章、已归档文章；排序用 `{businessDate}:replace:{ordinal}` 作盐，避免换出来还是同一篇。成功返回与 `GET /reading/daily` 相同的 `{business_date, timezone, items, shortfall}`，调用方可原地重渲染。池子为空时返回 `409 READING_DAILY_NO_CANDIDATE` 且不做任何修改；当天该序号不存在返回 404 `LIGHTTICK_RESOURCE_NOT_FOUND`；`ordinal` 非 1–3 整数或 `date` 非法返回 422/400 `REQ_FIELD_INVALID`。
 
+## LightTick 站内阅读：抓取正文（2026-11-30）
+
+`POST /api/v1/lighttick/reading/articles/{id}/content` 把已收录文章的公开网页抓回来，抽出正文并以 `body_kind=full` 存入库，客户端不用再跳出站外。请求体可选 `{force:boolean}`：已有全文时默认不重抓（人工粘贴的正文更可信），要刷新才传 `true`。成功返回 `{article, fetched:{chars, at}}`，其中 `article.body_fetched_at` 记录抓取时间（人工粘贴保持 `null`）。
+
+抓取边界写在接口里而不是文档里：只允许公网 http/https，`localhost`/内网段/`.local`/带账号密码的 URL 一律 422 `READING_FETCH_BLOCKED`；原站非 2xx 或 12 秒超时返回 502 `READING_FETCH_FAILED`；只抓到导航/脚本、抽不出 200 字以上正文时返回 422 `READING_FETCH_EMPTY`，原有摘要或节选保持不变，不写半截内容。响应体最大读取 2 MB，正文最多存 20 万字符；不执行 JS，需要登录或强前端渲染的页面通常抓不到，属于已知限制。
+
 ## 药盒子（Yaohezi）账号接入
 
 公共账号校验仅接受服务端签发的完整 opaque credential；追加分段、非 URL-safe 签名、缺失或类型错误的内部声明均返回 `401 AUTH_INVALID_TOKEN`，不应触发客户端无限刷新。客户端不读取这些内部声明，沿用响应中的有效期和 user 信息。

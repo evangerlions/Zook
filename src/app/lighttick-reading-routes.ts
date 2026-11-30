@@ -23,7 +23,7 @@ const ARTICLES = `${PREFIX}/articles`;
 const DAILY = `${PREFIX}/daily`;
 const DAILY_REPLACE = `${PREFIX}/daily/replace`;
 const DISCOVERY = `${PREFIX}/discovery`;
-const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide))?$/;
+const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide|content))?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isCalendarDate(value: string): boolean {
@@ -137,6 +137,12 @@ export async function tryHandleLightTickReadingRoutes(
   const match = ARTICLE_PATH.exec(request.path);
   if (!match) return undefined;
   const [, id, action] = match;
+
+  if (action === "content") {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to fetch the article body.");
+    return reply(await service.fetchContent(owner, id!, body));
+  }
 
   if (action === "state") {
     if (request.method !== "PUT")

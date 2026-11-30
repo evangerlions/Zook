@@ -3429,6 +3429,62 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/articles/{id}/content:
+    post:
+      operationId: fetchLightTickReadingArticleContent
+      tags:
+      - lighttick-reading
+      summary: Fetch the original page and store its body for in-app reading
+      description: Fetches the article URL server-side, extracts the main text, and stores it
+        as body_kind=full with body_fetched_at. Only public http/https URLs are fetched; private
+        hosts are refused. Pages that need a login or client-side rendering usually yield no
+        usable text and fail with 422 READING_FETCH_EMPTY, leaving the existing summary or excerpt
+        untouched. If the article already has a full body the call is a no-op unless force=true.
+        Never returns the raw HTML; the client only receives the cleaned text via the article detail.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                force:
+                  type: boolean
+                  description: Re-fetch even when a full body already exists.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LightTickReadingFetchResult'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '502':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/reading/daily:
     get:
       operationId: getLightTickReadingDaily
@@ -11866,6 +11922,7 @@ components:
       - body_kind
       - revision
       - archived_at
+      - body_fetched_at
       - created_at
       - updated_at
       properties:
@@ -11902,6 +11959,12 @@ components:
           - string
           - 'null'
           format: date-time
+        body_fetched_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the body was fetched from the original page; null for manually pasted text.
         revision:
           type: integer
           minimum: 1
@@ -12021,6 +12084,30 @@ components:
         updated_at:
           type: string
           format: date-time
+    LightTickReadingFetchResult:
+      type: object
+      additionalProperties: false
+      required:
+      - article
+      - fetched
+      properties:
+        article:
+          $ref: '#/components/schemas/LightTickReadingArticleDetail'
+        fetched:
+          type: object
+          additionalProperties: false
+          required:
+          - chars
+          - at
+          properties:
+            chars:
+              type: integer
+              minimum: 0
+            at:
+              type:
+              - string
+              - 'null'
+              format: date-time
     LightTickReadingArticleView:
       type: object
       additionalProperties: false

@@ -5,6 +5,7 @@ import { businessDateAt } from "../lighttick-today.service.ts";
 import { addDays } from "../growth/lighttick-growth.service.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
+import { fetchReadableDocument, isUsableText } from "./reading-fetcher.ts";
 import type {
   LightTickReadingArticleRow, LightTickReadingFeedbackRow, LightTickReadingGuideRow,
   LightTickReadingStateRow, ReadingBodyKind, ReadingLanguage,
@@ -176,6 +177,9 @@ export class ReadingService {
     private readonly repository: LightTickRepository,
     private readonly clock: () => Date = () => new Date(),
     private readonly assertActive: () => Promise<void> = async () => {},
+    /** 抓正文可注入：单测不打真实网络，线上用默认实现。 */
+    private readonly reader: { fetch(url: string): Promise<{ text: string; title: string; finalUrl: string; bytes: number }> } =
+      { fetch: (url: string) => fetchReadableDocument(url) },
   ) {}
 
   private async timezone(owner: LightTickOwner): Promise<string> {
@@ -196,6 +200,7 @@ export class ReadingService {
       language: article.language, topic: article.topic, summary: article.summary,
       body: article.body, body_kind: article.bodyKind, revision: article.revision,
       archived_at: article.archivedAt,
+      body_fetched_at: article.bodyFetchedAt,
       created_at: article.createdAt, updated_at: article.updatedAt,
     };
   }
@@ -224,6 +229,7 @@ export class ReadingService {
       body,
       bodyKind: bodyKindOf(body, input.body_kind),
       archivedAt: null,
+      bodyFetchedAt: null,
       revision: 1, createdAt: now, updatedAt: now,
     });
     return { article: this.detailOf(article), duplicate: false as const };
@@ -363,6 +369,30 @@ export class ReadingService {
       updatedAt: this.clock().toISOString(),
     }, base as number);
     return this.detailOf(saved);
+  }
+
+  /**
+   * 站内阅读：抓原站正文，存成全文。
+   * 已有全文默认不重抓（人工粘贴的可能性更高），要刷新必须显式 force。
+   * 抓不到就 422 并保留原有摘要/节选，绝不覆盖成半截导航。
+   */
+  async fetchContent(owner: LightTickOwner, id: string, input: Record<string, unknown> = {}) {
+    await this.assertActive();
+    const article = await this.article(owner, id);
+    if (article.bodyKind === "full" && article.body && input.force !== true)
+      return { article: this.detailOf(article), fetched: { chars: article.body.length, at: article.bodyFetchedAt } };
+    if (input.force !== undefined && typeof input.force !== "boolean")
+      throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "force 只能是布尔值。");
+    const document = await this.reader.fetch(article.url);
+    if (!isUsableText(document.text))
+      throw new ApplicationError(422, "READING_FETCH_EMPTY",
+        "只抓到导航和脚本，正文没取出来；这篇先保留摘要。");
+    const body = document.text.slice(0, 200_000);
+    const now = this.clock().toISOString();
+    const saved = await this.repository.saveReadingArticle({
+      ...article, body, bodyKind: "full", bodyFetchedAt: now, updatedAt: now,
+    }, article.revision);
+    return { article: this.detailOf(saved), fetched: { chars: body.length, at: now } };
   }
 
   async remove(owner: LightTickOwner, id: string) {
