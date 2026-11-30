@@ -210,8 +210,21 @@ export class ReadingService {
     const url = text(input.url, "链接", 1500, true);
     const urlHash = urlHashOf(url);
     const existing = await this.repository.findReadingArticleByUrlHash(owner, urlHash);
-    // 同一链接重复添加不是错误：把已有那篇原样交回，界面据此提示「已在库里」。
-    if (existing) return { article: this.detailOf(existing), duplicate: true as const };
+    // 同一链接重复添加不是错误：把已有那篇交回，界面据此提示「已在库里」。
+    if (existing) {
+      // 例外：之前只存了链接，这次搜索上游带回节选，就把正文补上——否则这篇永远没法站内读。
+      const incomingBody = text(input.body, "正文", 200_000);
+      if (existing.bodyKind === "none" && incomingBody) {
+        const upgraded = await this.repository.saveReadingArticle({
+          ...existing,
+          body: incomingBody,
+          bodyKind: bodyKindOf(incomingBody, input.body_kind),
+          updatedAt: this.clock().toISOString(),
+        }, existing.revision);
+        return { article: this.detailOf(upgraded), duplicate: true as const };
+      }
+      return { article: this.detailOf(existing), duplicate: true as const };
+    }
 
     const body = text(input.body, "正文", 200_000);
     const now = this.clock().toISOString();

@@ -105,3 +105,15 @@ test("force 只收布尔值", async () => {
     (error: any) => error?.code === "LIGHTTICK_PLAN_CONSTRAINT_FAILED",
   );
 });
+
+test("重复收录时，如果旧文章只有链接、这次带回节选，就把正文补上", async () => {
+  const { service } = await seed();
+  const again = await service.create(owner, {
+    url: "https://example.com/fetch-me", title: "待抓正文", topic: "科技", summary: "新摘要",
+    body: "这是搜索上游带回的节选正文，足够长，可以让这篇从只有链接变成有正文。",
+    body_kind: "excerpt",
+  } as Record<string, unknown>);
+  assert.equal(again.duplicate, true);
+  assert.equal(again.article.body_kind, "excerpt");
+  assert.match(again.article.body, /搜索上游带回的节选/);
+});
