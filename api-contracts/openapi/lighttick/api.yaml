@@ -3108,14 +3108,16 @@ paths:
       - name: filter
         in: query
         required: false
-        description: all (default), with_feedback, unread or read.
+        description: all (default, excludes archived), with_feedback, unread, reading, read or archived.
         schema:
           type: string
           enum:
           - all
           - with_feedback
           - unread
+          - reading
           - read
+          - archived
       - name: topic
         in: query
         required: false
@@ -3463,6 +3465,63 @@ paths:
         '401':
           $ref: '#/components/responses/LightTickError'
         '403':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/daily/replace:
+    post:
+      operationId: replaceLightTickReadingDaily
+      tags:
+      - lighttick-reading
+      summary: Swap one of today's picks for another article
+      description: Replaces a single ordinal of the current business date's picks with the
+        next best unread article, never reusing the other two picks of the day or anything
+        picked or completed in the last seven days. Archived articles are never picked.
+        The response is the full updated daily payload so the caller can re-render in place.
+        When the pool is empty the call fails with 409 READING_DAILY_NO_CANDIDATE and nothing
+        is changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - ordinal
+              properties:
+                ordinal:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                  description: Which of today's picks to replace.
+                date:
+                  type: string
+                  format: date
+                  description: Optional business date; defaults to the user's current local date.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LightTickReadingDaily'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
@@ -11689,6 +11748,7 @@ components:
       - tags
       - value_rating
       - difficulty
+      - archived_at
       properties:
         id:
           type: string
@@ -11767,6 +11827,12 @@ components:
           - 'null'
           minimum: 1
           maximum: 5
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Non-null when the article is archived; archived articles are excluded from the default list and daily picks.
     LightTickReadingArticleList:
       type: object
       additionalProperties: false
@@ -11799,6 +11865,7 @@ components:
       - body
       - body_kind
       - revision
+      - archived_at
       - created_at
       - updated_at
       properties:
@@ -11830,6 +11897,11 @@ components:
           maxLength: 200000
         body_kind:
           $ref: '#/components/schemas/LightTickReadingBodyKind'
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         revision:
           type: integer
           minimum: 1
@@ -12131,6 +12203,9 @@ components:
           maxLength: 200000
         body_kind:
           $ref: '#/components/schemas/LightTickReadingBodyKind'
+        archived:
+          type: boolean
+          description: true archives the article (hidden from the default library list and daily picks); false restores it.
     LightTickReadingStateCommand:
       type: object
       additionalProperties: false

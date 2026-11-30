@@ -195,6 +195,7 @@ export class ReadingService {
       id: article.id, url: article.url, title: article.title, source: article.source,
       language: article.language, topic: article.topic, summary: article.summary,
       body: article.body, body_kind: article.bodyKind, revision: article.revision,
+      archived_at: article.archivedAt,
       created_at: article.createdAt, updated_at: article.updatedAt,
     };
   }
@@ -222,6 +223,7 @@ export class ReadingService {
       summary: text(input.summary, "摘要", 4000),
       body,
       bodyKind: bodyKindOf(body, input.body_kind),
+      archivedAt: null,
       revision: 1, createdAt: now, updatedAt: now,
     });
     return { article: this.detailOf(article), duplicate: false as const };
@@ -244,8 +246,9 @@ export class ReadingService {
     const guideOf = new Map(guides.map((row) => [row.articleId, row]));
     const needle = (query.q ?? "").trim().toLowerCase();
     const filter = query.filter ?? "all";
-    if (!["all", "with_feedback", "unread", "read"].includes(filter))
-      throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "filter 只能是 all / with_feedback / unread / read。");
+    if (!["all", "with_feedback", "unread", "reading", "read", "archived"].includes(filter))
+      throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED",
+        "filter 只能是 all / with_feedback / unread / reading / read / archived。");
     const topic = (query.topic ?? "").trim();
     const createdFrom = (query.createdFrom ?? "").trim();
     const readSince = (query.readSince ?? "").trim();
@@ -256,8 +259,12 @@ export class ReadingService {
         const state = stateOf.get(article.id);
         const feedback = feedbackOf.get(article.id);
         if (topic && article.topic !== topic) return false;
+        // 归档默认不出现在「全部」里；要看归档必须显式选「已归档」，否则收起等于白收。
+        if (filter === "archived" ? !article.archivedAt : !!article.archivedAt) return false;
         if (filter === "read" && !state?.completedAt) return false;
         if (filter === "unread" && state?.completedAt) return false;
+        // 「在读」= 动过进度但没读完；位置为 0 的仍算未读，读完的算已读。
+        if (filter === "reading" && (state?.completedAt || !state || state.positionRatio <= 0)) return false;
         if (filter === "with_feedback" && !feedbackHasContent(feedback)) return false;
         if (needle && !haystack(article, guideOf.get(article.id), feedback).includes(needle)) return false;
         // 收录时间与阅读时间是两件事：前者用 created_at，后者只认保存过进度的状态。
@@ -281,6 +288,7 @@ export class ReadingService {
       id: article.id, url: article.url, title: article.title, source: article.source,
       language: article.language, topic: article.topic, summary: article.summary,
       body_kind: article.bodyKind, revision: article.revision,
+      archived_at: article.archivedAt ?? null,
       created_at: article.createdAt, updated_at: article.updatedAt,
       last_read_at: state?.updatedAt ?? null,
       position_ratio: state?.positionRatio ?? 0,
@@ -335,9 +343,16 @@ export class ReadingService {
     const language = String(input.language ?? current.language);
     if (!["zh", "en"].includes(language))
       throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "language 只能是 zh 或 en。");
+    // 归档是独立动作：只改 archived_at，不动正文版本语义之外的任何内容。
+    if (input.archived !== undefined && typeof input.archived !== "boolean")
+      throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "archived 只能是布尔值。");
+    const archivedAt = input.archived === undefined
+      ? current.archivedAt
+      : input.archived ? (current.archivedAt ?? this.clock().toISOString()) : null;
     const saved = await this.repository.saveReadingArticle({
       ...current,
       url, urlHash,
+      archivedAt,
       title: input.title === undefined ? current.title : text(input.title, "标题", 300, true),
       source: input.source === undefined ? current.source : text(input.source, "来源", 200),
       language: language as ReadingLanguage,
@@ -435,7 +450,7 @@ export class ReadingService {
     if (!picks.length) {
       const recent = await this.repository.listReadingDailySince(owner, addDays(businessDate, -7));
       const candidates: ReadingCandidate[] = articles
-        .filter((article) => !completed.has(article.id))
+        .filter((article) => !completed.has(article.id) && !article.archivedAt)
         .map((article) => ({ id: article.id, topic: article.topic }));
       const planned = pickDaily(candidates, new Set(recent.map((row) => row.articleId)), businessDate);
       if (planned.length) {
@@ -474,6 +489,45 @@ export class ReadingService {
     return article.bodyKind === "full" ? "full_text" : "summary";
   }
 
+  /**
+   * 换一篇：只替换当天某一条选文。
+   * 排除「刚读过/已推荐过的」和今天另外两条，池子空了就如实 409，不拿读过的凑。
+   */
+  async replaceDaily(owner: LightTickOwner, input: Record<string, unknown>) {
+    await this.assertActive();
+    const ordinal = Number(input.ordinal);
+    if (!Number.isInteger(ordinal) || ordinal < 1 || ordinal > 3)
+      throw new ApplicationError(422, "REQ_FIELD_INVALID", "ordinal must be an integer between 1 and 3.");
+    const requested = typeof input.date === "string" ? input.date.trim() : "";
+    const timezone = await this.timezone(owner);
+    const businessDate = requested || businessDateAt(this.clock(), timezone);
+    const stored = await this.repository.listReadingDaily(owner, businessDate);
+    if (!stored.some((pick) => pick.ordinal === ordinal))
+      throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "That daily pick does not exist yet.");
+
+    const [articles, states, recent] = await Promise.all([
+      this.repository.listReadingArticles(owner),
+      this.repository.listReadingStates(owner),
+      this.repository.listReadingDailySince(owner, addDays(businessDate, -7)),
+    ]);
+    const completed = new Set(states.filter((row) => row.completedAt).map((row) => row.articleId));
+    const excluded = new Set(stored.map((pick) => pick.articleId));
+    for (const pick of recent) excluded.add(pick.articleId);
+    // 盐（ordinal）让「换一篇」和当天首次选文的排序不同，否则换出来还是同一篇。
+    const planned = pickDaily(
+      articles.filter((article) => !completed.has(article.id) && !article.archivedAt)
+        .map((article) => ({ id: article.id, topic: article.topic })),
+      excluded, `${businessDate}:replace:${ordinal}`, 1,
+    );
+    if (!planned.length)
+      throw new ApplicationError(409, "READING_DAILY_NO_CANDIDATE",
+        "No other unread article is available today; nothing was replaced.");
+    const topic = articles.find((article) => article.id === planned[0]!.articleId)?.topic ?? "";
+    await this.repository.replaceReadingDaily(owner, businessDate, ordinal, planned[0]!.articleId,
+      `换一篇：${topic || "未分类"}`);
+    return this.daily(owner, businessDate);
+  }
+
   /** 未读文章数，供今日页入口显示，避免点进去才发现是空的。 */
   async unreadCount(owner: LightTickOwner): Promise<number> {
     const [articles, states] = await Promise.all([
@@ -481,6 +535,6 @@ export class ReadingService {
       this.repository.listReadingStates(owner),
     ]);
     const completed = new Set(states.filter((row) => row.completedAt).map((row) => row.articleId));
-    return articles.filter((article) => !completed.has(article.id)).length;
+    return articles.filter((article) => !completed.has(article.id) && !article.archivedAt).length;
   }
 }

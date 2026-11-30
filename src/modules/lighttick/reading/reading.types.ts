@@ -28,6 +28,8 @@ export interface LightTickReadingArticleRow {
   summary: string;
   body: string;
   bodyKind: ReadingBodyKind;
+  /** 归档时间：非空即「已归档」，默认不计入文章库列表与今日选文。 */
+  archivedAt: string | null;
   revision: number;
   createdAt: string;
   updatedAt: string;
@@ -88,6 +90,8 @@ export interface ReadingRepository {
   getReadingArticle(owner: LightTickOwner, id: string): Promise<LightTickReadingArticleRow | undefined>;
   findReadingArticleByUrlHash(owner: LightTickOwner, urlHash: string): Promise<LightTickReadingArticleRow | undefined>;
   saveReadingArticle(row: LightTickReadingArticleRow, expectedRevision?: number): Promise<LightTickReadingArticleRow>;
+  replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number,
+    articleId: string, reason: string): Promise<void>;
   deleteReadingArticle(owner: LightTickOwner, id: string): Promise<void>;
   getReadingGuide(owner: LightTickOwner, articleId: string): Promise<LightTickReadingGuideRow | undefined>;
   saveReadingGuide(row: LightTickReadingGuideRow, expectedRevision?: number): Promise<LightTickReadingGuideRow>;

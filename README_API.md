@@ -2848,6 +2848,14 @@ Buddy pair responses now include optional-compatible `canAcceptInvitation:boolea
 
 搜索上游启停、baseUrl、限额走版本化运营配置 `lighttick.reading_discovery`（`enabled/baseUrl/secretRef/maxResults/upstreamTimeoutMs`），凭证经既有密钥管理按 `secretRef` 解析，不进 env。本接口不写入文章库；收录候选仍走 `POST /api/v1/lighttick/reading/articles`，URL 判重规则不变。
 
+## LightTick 文章库整理：归档、在读筛选与「换一篇」（2026-11-30）
+
+文章库新增归档：`PATCH /api/v1/lighttick/reading/articles/{id}` 的请求体多一个可选 `archived:boolean`，与 `base_version` 一起走版本校验。`archived:true` 首次归档时写入 `archived_at`（`timestamptz`，已归档重复归档保持原值），`false` 清空。归档是整理动作，不改标题/正文/版本语义之外的任何内容，也不删除文章；`DELETE` 仍是真删除。
+
+归档文章默认不出现在库里：`GET /api/v1/lighttick/reading/articles` 的 `filter ∈ all|with_feedback|unread|reading|read|archived`，`all`（默认）与 `unread` 会排除归档，只有显式 `filter=archived` 才返回归档集合；`reading` 表示「有进度但没读完」（`position_ratio>0` 且 `completed_at` 为空）。列表项与详情都新增 `archived_at`（未归档为 `null`）。归档文章不参与「今日三篇」候选，也不计入未读数。
+
+新增 `POST /api/v1/lighttick/reading/daily/replace {ordinal, date?}`：把当天第 `ordinal`（1–3）条换成下一篇可推文章。排除项与首次选文一致——今天另外两条、近 7 天推过或已读完的文章、已归档文章；排序用 `{businessDate}:replace:{ordinal}` 作盐，避免换出来还是同一篇。成功返回与 `GET /reading/daily` 相同的 `{business_date, timezone, items, shortfall}`，调用方可原地重渲染。池子为空时返回 `409 READING_DAILY_NO_CANDIDATE` 且不做任何修改；当天该序号不存在返回 404 `LIGHTTICK_RESOURCE_NOT_FOUND`；`ordinal` 非 1–3 整数或 `date` 非法返回 422/400 `REQ_FIELD_INVALID`。
+
 ## 药盒子（Yaohezi）账号接入
 
 公共账号校验仅接受服务端签发的完整 opaque credential；追加分段、非 URL-safe 签名、缺失或类型错误的内部声明均返回 `401 AUTH_INVALID_TOKEN`，不应触发客户端无限刷新。客户端不读取这些内部声明，沿用响应中的有效期和 user 信息。

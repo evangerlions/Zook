@@ -54,18 +54,27 @@ export class PostgresReadingStore {
   async saveReadingArticle(row: LightTickReadingArticleRow, expectedRevision?: number): Promise<LightTickReadingArticleRow> {
     const result = expectedRevision === undefined
       ? await this.query(`INSERT INTO zook_lighttick_reading_articles
-        (app_id,user_id,id,url,url_hash,title,source,language,topic,summary,body,body_kind,revision,created_at,updated_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,1,$13,$14) ON CONFLICT DO NOTHING RETURNING *`,
+        (app_id,user_id,id,url,url_hash,title,source,language,topic,summary,body,body_kind,archived_at,revision,created_at,updated_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,1,$14,$15) ON CONFLICT DO NOTHING RETURNING *`,
         [row.appId, row.userId, row.id, row.url, row.urlHash, row.title, row.source, row.language, row.topic,
-          row.summary, row.body, row.bodyKind, row.createdAt, row.updatedAt])
+          row.summary, row.body, row.bodyKind, row.archivedAt, row.createdAt, row.updatedAt])
       : await this.query(`UPDATE zook_lighttick_reading_articles SET
-        url=$1,url_hash=$2,title=$3,source=$4,language=$5,topic=$6,summary=$7,body=$8,body_kind=$9,
-        revision=revision+1,updated_at=$10
-        WHERE app_id=$11 AND user_id=$12 AND id=$13 AND revision=$14 RETURNING *`,
+        url=$1,url_hash=$2,title=$3,source=$4,language=$5,topic=$6,summary=$7,body=$8,body_kind=$9,archived_at=$10,
+        revision=revision+1,updated_at=$11
+        WHERE app_id=$12 AND user_id=$13 AND id=$14 AND revision=$15 RETURNING *`,
         [row.url, row.urlHash, row.title, row.source, row.language, row.topic, row.summary, row.body, row.bodyKind,
-          row.updatedAt, row.appId, row.userId, row.id, expectedRevision]);
+          row.archivedAt, row.updatedAt, row.appId, row.userId, row.id, expectedRevision]);
     if (!result.rows[0]) throw conflict("Reading article version changed.");
     return this.article(result.rows[0]);
+  }
+
+  /** 换一篇：只改当天的某一条选文，不动其它两条，也不改历史日期。 */
+  async replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number,
+    articleId: string, reason: string): Promise<void> {
+    const result = await this.query(`UPDATE zook_lighttick_reading_daily SET article_id=$1, reason=$2
+      WHERE app_id=$3 AND user_id=$4 AND business_date=$5::date AND ordinal=$6 RETURNING ordinal`,
+      [articleId, reason, owner.appId, owner.userId, businessDate, ordinal]);
+    if (!result.rows[0]) throw conflict("Reading daily pick changed.");
   }
 
   async deleteReadingArticle(owner: LightTickOwner, id: string): Promise<void> {

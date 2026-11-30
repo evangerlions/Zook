@@ -21,6 +21,7 @@ import type { BackendRouteContext } from "./backend-route-context.ts";
 const PREFIX = "/api/v1/lighttick/reading";
 const ARTICLES = `${PREFIX}/articles`;
 const DAILY = `${PREFIX}/daily`;
+const DAILY_REPLACE = `${PREFIX}/daily/replace`;
 const DISCOVERY = `${PREFIX}/discovery`;
 const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide))?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -113,6 +114,14 @@ export async function tryHandleLightTickReadingRoutes(
     if (requested && !isCalendarDate(requested))
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "date must be a real calendar date in YYYY-MM-DD.");
     return reply(await service.daily(owner, requested || undefined));
+  }
+
+  if (request.path === DAILY_REPLACE) {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to replace a daily pick.");
+    if (typeof body.date === "string" && body.date.trim() && !isCalendarDate(body.date.trim()))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "date must be a real calendar date in YYYY-MM-DD.");
+    return reply(await service.replaceDaily(owner, body));
   }
 
   if (request.path === DISCOVERY) {
