@@ -34,6 +34,7 @@ const READING_TITLE = /^(阅读验收|闭环文章|冒烟文章|候选\s*[0-9]|�
 const GOAL_TITLE = /验收|验证|测试|冒烟|闭环|步骤|教练|节奏|成长|缺陷|复盘|^浏览器个人模型规划 \d{8,}/;
 const NOTE_TEXT = /验收|测试|闭环|接续浏览器/;
 const REFLECTION_TEXT = /验收|测试|闭环/;
+const WORK_TEXT = /验收|验证|测试|冒烟|闭环|超时修复|受控|复测|实测|AI 课程/;
 
 function log(step, detail) {
   console.log(`${step}: ${JSON.stringify(detail)}`);
@@ -112,6 +113,11 @@ try {
 
   const reading = await readingArticles();
   const articles = reading.items.filter((item) => READING_TITLE.test(item.title));
+  const work = (await db.query(
+    `SELECT id, payload->>'kind' AS kind FROM zook_lighttick_learning_work
+      WHERE user_id = 'user_alice' AND payload::text ~ $1`,
+    [WORK_TEXT.source],
+  )).rows;
 
   const manifest = {
     generated_at: new Date().toISOString(),
@@ -120,6 +126,7 @@ try {
     goals: goals.map(({ id, title }) => ({ id, title })),
     notes: notes.map(({ revision }) => ({ revision })),
     reflections: reflections.map(({ id, content }) => ({ id, content: content?.slice(0, 80) })),
+    work: work.map(({ id, kind }) => ({ id, kind })),
     reading: { total: reading.items.length, matched: articles.length, articles: articles.map(({ id, title, url }) => ({ id, title, url })) },
   };
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
@@ -131,6 +138,7 @@ try {
     goals: goals.length,
     notes: notes.length,
     reflections: reflections.length,
+    work: work.length,
     reading_matched: articles.length,
     reading_total: reading.items.length,
   });
@@ -205,6 +213,13 @@ try {
           [REFLECTION_TEXT.source],
         );
         log("deleted", { table: "zook_lighttick_reflections", rows: removedReflections.rowCount });
+      }
+      if (work.length) {
+        const removedWork = await db.query(
+          "DELETE FROM zook_lighttick_learning_work WHERE user_id = 'user_alice' AND payload::text ~ $1",
+          [WORK_TEXT.source],
+        );
+        log("deleted", { table: "zook_lighttick_learning_work", rows: removedWork.rowCount });
       }
       await db.query("COMMIT");
     } catch (error) {
