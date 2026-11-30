@@ -83,3 +83,51 @@ test("抓取：非网页、5xx、超时都按真实原因报错", async () => {
     (error: any) => error?.code === "READING_FETCH_FAILED" && /12 秒/.test(error.message),
   );
 });
+
+test("抓取：重定向到内网必须再校验并拒绝，不能跟随", async () => {
+  const seen: string[] = [];
+  const redirector = (async (url: unknown) => {
+    seen.push(String(url));
+    return new Response(null, { status: 302, headers: { location: "http://127.0.0.1:8080/secret" } });
+  }) as unknown as typeof fetch;
+  await assert.rejects(
+    () => fetchReadableDocument("https://example.com/a", { fetchImpl: redirector }),
+    (error: any) => error?.code === "READING_FETCH_BLOCKED",
+  );
+  assert.deepEqual(seen, ["https://example.com/a"], "内网这一跳不允许真的发出去");
+});
+
+test("抓取：相对重定向按当前地址解析，多跳后正常抽取", async () => {
+  let call = 0;
+  const chained = (async () => {
+    call += 1;
+    if (call === 1) return new Response(null, { status: 301, headers: { location: "/next" } });
+    return new Response(articleHtml, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }) as unknown as typeof fetch;
+  const document = await fetchReadableDocument("https://example.com/start", { fetchImpl: chained });
+  assert.equal(call, 2);
+  assert.equal(document.finalUrl, "https://example.com/next");
+  assert.match(document.text, /第 1 段/);
+});
+
+test("抓取：重定向死循环按失败处理，不会一直跟", async () => {
+  const loop = (async () => new Response(null, { status: 302, headers: { location: "/loop" } })) as unknown as typeof fetch;
+  await assert.rejects(
+    () => fetchReadableDocument("https://example.com/loop", { fetchImpl: loop }),
+    (error: any) => error?.code === "READING_FETCH_FAILED" && /重定向次数过多/.test(error.message),
+  );
+});
+
+test("抓取：按响应 charset 解码 GBK 页面，不出现乱码", async () => {
+  // 真实 GBK 字节：<html><head><meta charset="gbk">…正文重复 80 遍“中文正文编码验收。”
+  const gbk = Buffer.from(
+    "PGh0bWw+PGhlYWQ+PG1ldGEgY2hhcnNldD0iZ2JrIj48dGl0bGU+R0JLINKzw+Y8L3RpdGxlPjwvaGVhZD48Ym9keT48YXJ0aWNsZT7W0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaPW0M7E1f3OxLHgwuvR6crVoaM8L2FydGljbGU+PC9ib2R5PjwvaHRtbD4=",
+    "base64",
+  );
+  const fetchGbk = (async () => new Response(gbk, {
+    status: 200, headers: { "content-type": "text/html; charset=gbk" },
+  })) as unknown as typeof fetch;
+  const document = await fetchReadableDocument("https://example.com/gbk", { fetchImpl: fetchGbk });
+  assert.match(document.text, /中文正文编码验收/);
+  assert.doesNotMatch(document.text, /�/);
+});

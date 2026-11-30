@@ -106,6 +106,15 @@ test("force 只收布尔值", async () => {
   );
 });
 
+test("已有全文时 force 传非布尔也要拒绝，不能静默返回缓存", async () => {
+  const { service, article } = await seed();
+  await service.fetchContent(owner, article.id);
+  await assert.rejects(
+    () => service.fetchContent(owner, article.id, { force: 1 }),
+    (error: any) => error?.code === "LIGHTTICK_PLAN_CONSTRAINT_FAILED",
+  );
+});
+
 test("重复收录时，如果旧文章只有链接、这次带回节选，就把正文补上", async () => {
   const { service } = await seed();
   const again = await service.create(owner, {

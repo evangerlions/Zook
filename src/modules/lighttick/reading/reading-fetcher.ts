@@ -13,6 +13,8 @@ import { ApplicationError } from "../../../shared/errors.ts";
 
 const MAX_BYTES = 2_000_000;
 const TIMEOUT_MS = 12_000;
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
 const MIN_TEXT = 200;
 
 const PRIVATE_HOST = /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$|.*\.local$|.*\.internal$)/i;
@@ -140,15 +142,33 @@ export async function fetchReadableDocument(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await (options.fetchImpl ?? fetch)(url, {
-      redirect: "follow",
-      signal: controller.signal,
-      headers: {
-        accept: "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8",
-        "accept-language": "zh-CN,zh;q=0.9,en;q=0.7",
-        "user-agent": "LightTickReader/1.0 (personal read-later; contact: local)",
-      },
-    });
+    const doFetch = options.fetchImpl ?? fetch;
+    /**
+     * 手动跟随重定向：每一跳都重新过 assertFetchableUrl，避免「公网链接 302 到
+     * 127.0.0.1 / 云元数据地址」绕过入口的 SSRF 校验。
+     */
+    let current = url;
+    let response: Response | undefined;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+      response = await doFetch(current, {
+        redirect: "manual",
+        signal: controller.signal,
+        headers: {
+          accept: "text/html,application/xhtml+xml;q=0.9,text/plain;q=0.8",
+          "accept-language": "zh-CN,zh;q=0.9,en;q=0.7",
+          "user-agent": "LightTickReader/1.0 (personal read-later; contact: local)",
+        },
+      });
+      if (!REDIRECT_STATUS.has(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location)
+        throw new ApplicationError(502, "READING_FETCH_FAILED", "原站重定向没有给地址，正文没抓到。");
+      await response.body?.cancel().catch(() => {});
+      if (hop === MAX_REDIRECTS)
+        throw new ApplicationError(502, "READING_FETCH_FAILED", "原站重定向次数过多，正文没抓到。");
+      current = assertFetchableUrl(new URL(location, current).toString());
+    }
+    if (!response) throw new ApplicationError(502, "READING_FETCH_FAILED", "抓取正文失败，原站可能拒绝了请求。");
     if (!response.ok)
       throw new ApplicationError(502, "READING_FETCH_FAILED", `原站返回 ${response.status}，正文没抓到。`);
     const contentType = response.headers.get("content-type") ?? "";
@@ -160,7 +180,7 @@ export async function fetchReadableDocument(
     const { title, text } = /text\/plain/i.test(contentType)
       ? { title: "", text: html.replace(/\n{3,}/g, "\n\n").trim() }
       : extractReadableText(html);
-    return { text, title, finalUrl: response.url || url.toString(), contentType, bytes: bytes.length };
+    return { text, title, finalUrl: response.url || current.toString(), contentType, bytes: bytes.length };
   } catch (error) {
     if (error instanceof ApplicationError) throw error;
     const aborted = (error as { name?: string })?.name === "AbortError";

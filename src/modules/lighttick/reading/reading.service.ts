@@ -393,10 +393,10 @@ export class ReadingService {
   async fetchContent(owner: LightTickOwner, id: string, input: Record<string, unknown> = {}) {
     await this.assertActive();
     const article = await this.article(owner, id);
-    if (article.bodyKind === "full" && article.body && input.force !== true)
-      return { article: this.detailOf(article), fetched: { chars: article.body.length, at: article.bodyFetchedAt } };
     if (input.force !== undefined && typeof input.force !== "boolean")
       throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "force 只能是布尔值。");
+    if (article.bodyKind === "full" && article.body && input.force !== true)
+      return { article: this.detailOf(article), fetched: { chars: article.body.length, at: article.bodyFetchedAt } };
     const document = await this.reader.fetch(article.url);
     if (!isUsableText(document.text))
       throw new ApplicationError(422, "READING_FETCH_EMPTY",
