@@ -12040,6 +12040,7 @@ components:
       - summary
       - topic
       - reason
+      - excerpt
       - published_at
       properties:
         title:
@@ -12063,6 +12064,10 @@ components:
           type: string
           maxLength: 120
           description: Why this article fits the query; empty when search_only.
+        excerpt:
+          type: string
+          maxLength: 2000
+          description: Article text excerpt returned by the search upstream; may be truncated. Store it as body with body_kind=excerpt, never as full text. Empty when the upstream returned none.
         published_at:
           type: [string, "null"]
           maxLength: 40

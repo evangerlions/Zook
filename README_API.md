@@ -2842,7 +2842,7 @@ Buddy pair responses now include optional-compatible `canAcceptInvitation:boolea
 
 `POST /api/v1/lighttick/reading/discovery` 在全网为读者找文章，与文章库本地搜索（`GET /api/v1/lighttick/reading/articles?q=`）是两条独立链路。请求体 `{query, topic?}`：`query` 1–128 个 Unicode 字符（如「最近科技热门」或自由主题），`topic` 可选、≤40 字符，会并入搜索词并作为默认分类。
 
-链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/published_at(可空)`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
+链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/excerpt/published_at(可空)`。`excerpt` 是搜索上游在 `need_content=true` 时带回的正文节选（≤2000 字，可能被截断，上游没给时为空串）；收录时按 `body_kind=excerpt` 存入文章正文，不得标成全文，导读依据仍按服务端判定为 `summary`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
 
 同步接口，搜索上游默认 10s、模型默认 25s，客户端应按最长约 35s 等待。错误：422 `REQ_FIELD_INVALID`（query/topic 非法）；502 `READING_DISCOVERY_UPSTREAM_FAILED`（搜索上游失败，不产出假候选）；503 `READING_DISCOVERY_UNAVAILABLE`（未配置或未启用）；401/403 沿用 LightTick 鉴权与访客限制。
 

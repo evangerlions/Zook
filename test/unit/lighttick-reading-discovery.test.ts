@@ -11,9 +11,9 @@ import { ApplicationError } from "../../src/shared/errors.ts";
 const owner = { appId: "lighttick" as const, userId: "alice" };
 
 const results: ReadingSearchResult[] = [
-  { title: "文章一", url: "https://example.com/a", snippet: "第一篇的搜索摘要", publishedAt: "2026-11-20" },
-  { title: "文章二", url: "https://example.org/b", snippet: "第二篇的搜索摘要", publishedAt: null },
-  { title: "文章三", url: "https://example.net/c", snippet: "第三篇的搜索摘要", publishedAt: null },
+  { title: "文章一", url: "https://example.com/a", snippet: "第一篇的搜索摘要", excerpt: "第一篇正文开头……", publishedAt: "2026-11-20" },
+  { title: "文章二", url: "https://example.org/b", snippet: "第二篇的搜索摘要", excerpt: "", publishedAt: null },
+  { title: "文章三", url: "https://example.net/c", snippet: "第三篇的搜索摘要", excerpt: "第三篇正文开头……", publishedAt: null },
 ];
 
 function service(options: {
@@ -79,6 +79,19 @@ test("AI 筛选成功：URL/标题只能来自搜索结果，顺序按 AI 排序
   assert.equal(result.candidates[0]!.summary, "第二篇的中文摘要");
   assert.equal(result.candidates[0]!.published_at, null);
   assert.equal(result.candidates[1]!.published_at, "2026-11-20");
+  // 候选必须带上游节选，前端收录时才有正文可存；没给就如实为空。
+  assert.equal(result.candidates[0]!.excerpt, "", "文章二上游没给正文，候选节选必须为空");
+  assert.equal(result.candidates[1]!.excerpt, "第一篇正文开头……");
+});
+
+test("候选节选截到 2000 字，search_only 降级也带节选", async () => {
+  const { instance } = service({
+    search: async () => [{ title: "长文", url: "https://example.com/long", snippet: "摘要", excerpt: "字".repeat(3_000), publishedAt: null }],
+    llmText: () => { throw new Error("down"); },
+  });
+  const result = await instance.discover(owner, { query: "科技" });
+  assert.equal(result.basis, "search_only");
+  assert.equal([...result.candidates[0]!.excerpt].length, 2_000);
 });
 
 test("AI 失败 → search_only：原始摘要如实回传，reason 为空", async () => {
@@ -125,14 +138,16 @@ test("配置解析：默认关闭；非法 secretRef/baseUrl/限额拒绝", () =
 
 test("搜索响应投影：去重、丢非法链接、截断摘要", () => {
   const projected = projectReadingSearchResults({ results: [
-    { title: "A", url: "https://example.com/a#frag", snippet: "s1" },
+    { title: "A", url: "https://example.com/a#frag", snippet: "s1", content: "正文".repeat(3_000) },
     { title: "A2", url: "https://example.com/a", snippet: "s2" },
     { title: "B", url: "javascript:alert(1)", snippet: "s3" },
     { title: "C", url: "https://example.com/c", snippet: "x".repeat(900), summary: "优先用 summary" },
   ] }, 8);
   assert.equal(projected.length, 2);
   assert.equal(projected[0]!.url, "https://example.com/a");
+  assert.equal([...projected[0]!.excerpt].length, 4_000, "正文节选按 4000 字截断，不整段透传");
   assert.equal(projected[1]!.snippet, "优先用 summary");
+  assert.equal(projected[1]!.excerpt, "", "上游没给正文时如实为空，不拿摘要冒充节选");
   assert.throws(() => projectReadingSearchResults({ nope: true }, 8));
 });
 
@@ -145,7 +160,8 @@ test("搜索客户端：请求体与鉴权头正确，上游非 200 抛错", asy
   const rows = await client.search("科技", 5, "k", AbortSignal.timeout(1000));
   assert.equal(seen.url, "http://127.0.0.1:8091/v1/tools/search");
   assert.equal((seen.init!.headers as Record<string, string>).Authorization, "Bearer k");
-  assert.deepEqual(JSON.parse(String(seen.init!.body)), { query: "科技", count: 5, need_content: false });
+  // 收录要存节选、导读要读节选，所以必须向上游要正文。
+  assert.deepEqual(JSON.parse(String(seen.init!.body)), { query: "科技", count: 5, need_content: true });
   assert.equal(rows.length, 1);
   const failing = new ReadingSearchClient("http://127.0.0.1:8091", (async () => new Response("no", { status: 500 })) as typeof fetch);
   await assert.rejects(() => failing.search("科技", 5, "k", AbortSignal.timeout(1000)));

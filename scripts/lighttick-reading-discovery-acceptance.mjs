@@ -93,6 +93,8 @@ for (const candidate of curated.candidates) {
   assert.ok(candidate.url.startsWith("https://articles.example.com/"), "URL 必须来自搜索上游");
   assert.ok(!candidate.url.includes("/tags/"), "列表页必须被 AI 筛掉");
   assert.ok(candidate.summary.length > 0 && candidate.reason.length > 0);
+  // 搜索上游在 need_content=true 时必须带正文节选，否则收录进库还是「只有链接」。
+  assert.ok(typeof candidate.excerpt === "string" && candidate.excerpt.length > 20, "候选必须带上游节选");
   assert.equal(candidate.topic, "科技");
   assert.equal(candidate.source, "articles.example.com");
 }
@@ -107,7 +109,7 @@ assert.equal(upstream.code, "READING_DISCOVERY_UPSTREAM_FAILED");
 const pick = curated.candidates[0];
 const created = await request("collect candidate", ARTICLES, {
   method: "POST", token, expected: [200, 201],
-  body: { url: pick.url, title: pick.title, topic: pick.topic, summary: pick.summary },
+  body: { url: pick.url, title: pick.title, topic: pick.topic, summary: pick.summary, body: pick.excerpt, body_kind: "excerpt" },
 });
 assert.equal(created.data.duplicate, false);
 const again = await request("collect duplicate", ARTICLES, {
@@ -117,7 +119,15 @@ const again = await request("collect duplicate", ARTICLES, {
 assert.equal(again.data.duplicate, true);
 assert.equal(again.data.article.id, created.data.article.id);
 
-record("discovery acceptance passed", { candidates: curated.candidates.length, collected: created.data.article.id });
+// 收录后必须真的能读到节选，且只标「节选」而不是全文。
+const stored = created.data.article;
+assert.equal(stored.body_kind, "excerpt", "收录的正文必须标为节选");
+assert.ok(stored.body.includes("正文节选"), "收录后正文不能为空，否则导读还是只能靠标题");
+
+record("discovery acceptance passed", {
+  candidates: curated.candidates.length, collected: stored.id,
+  body_kind: stored.body_kind, body_chars: [...stored.body].length,
+});
 if (evidencePath) {
   mkdirSync(dirname(evidencePath), { recursive: true });
   writeFileSync(evidencePath, JSON.stringify({ ...evidence, finished_at: new Date().toISOString() }, null, 2));
