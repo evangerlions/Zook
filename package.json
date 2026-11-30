@@ -34,6 +34,7 @@
     "preflight:lighttick-providers": "node scripts/lighttick-provider-preflight.mjs",
     "observe:frogsleep-buddy-rollout": "node --experimental-transform-types scripts/frogsleep-buddy-rollout-observation.ts",
     "worker": "node --experimental-transform-types src/worker.ts",
+    "cleanup:acceptance": "node scripts/lighttick-acceptance-cleanup.mjs",
     "test": "node --experimental-transform-types --test test/unit/*.test.ts",
     "test:postgres:account-data": "node --experimental-transform-types --test test/integration/frogsleep-account-data-postgres.test.ts",
     "test:postgres:buddy": "node --experimental-transform-types --test test/integration/frogsleep-buddy-postgres-concurrency.test.ts",
