@@ -3,7 +3,7 @@ import { defineAiNovelTool, type AiNovelToolDefinition } from "./ai-novel-tool-d
 export const contextReadTools: AiNovelToolDefinition[] = [
   defineAiNovelTool({
     name: "read_writing_context",
-    description: "Read the complete current Writing context in one call.",
+    description: "Read the bound chapter's draft, goal, book plan and recent story context. For indentation, use firstLineIndentEnabled when present.",
     visibility: {},
     inputSchema: {
       type: "object",

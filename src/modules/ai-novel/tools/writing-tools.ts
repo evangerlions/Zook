@@ -130,7 +130,7 @@ export const writeStateTools: AiNovelToolDefinition[] = [
 
 export const writeDraftTool = defineAiNovelTool({
   name: "write_draft",
-  description: "Persist a full replacement of the bound chapter draft.",
+  description: "Save a full replacement of the bound chapter only. Use for edits or continuation of that chapter.",
   visibility: {},
   inputSchema: {
     type: "object",

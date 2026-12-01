@@ -51,7 +51,7 @@ import {
   logAiNovelRejectedChapterInput,
   mapAndLogAiNovelUpstreamError,
 } from "./ai-novel-upstream-errors.ts";
-import { compactAiNovelRequestPlan } from "./ai-novel-context-compaction.ts";
+import { compactAiNovelRequestPlan, resolveWritingReminderIndex } from "./ai-novel-context-compaction.ts";
 import {
   assertAiNovelImportStepFits,
   isAiNovelFinalHotStep,
@@ -223,6 +223,7 @@ export class AiNovelLlmService {
           requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
           preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
           preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+          writingReminderIndex: resolveWritingReminderIndex(scene.sceneKey, agentProtocol, body.context),
         },
       );
       assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
@@ -417,6 +418,7 @@ export class AiNovelLlmService {
           requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
           preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
           preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+          writingReminderIndex: resolveWritingReminderIndex(scene.sceneKey, agentProtocol, body.context),
         },
       );
       assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);

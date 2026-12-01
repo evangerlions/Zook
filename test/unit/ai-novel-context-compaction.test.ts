@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   AI_NOVEL_SOFT_COMPACT_TOOL_PLACEHOLDER,
   compactAiNovelContext,
+  compactAiNovelRequestPlan,
+  resolveWritingReminderIndex,
 } from "../../src/modules/ai-novel/ai-novel-context-compaction.ts";
 import type { LLMMessage } from "../../src/services/llm-manager.ts";
 
@@ -317,4 +319,47 @@ test("can keep an established round when an internal retry appends a user messag
   assert.equal(result.droppedTurnCount, 0);
   assert.equal(result.withinBudget, false);
   assert.strictEqual(result.messages, messages);
+});
+
+test("provider compaction retains the typed Writing reminder and the active request", () => {
+  const reminder = message("user", "<system-reminder>\nchapterIndex=5\n</system-reminder>");
+  const author = message("user", "Write a reply");
+  const plan = { messages: [
+    message("system", "Writing assistant"),
+    message("user", text(100)),
+    message("assistant", text(100)),
+    reminder,
+    author,
+  ] };
+  const index = resolveWritingReminderIndex("write_turn", "pi-v1", { writingReminderIndex: 2 });
+  assert.equal(index, 2);
+  for (const [sceneKey, protocol, hint] of [
+    ["history_chapter_qa", "pi-v1", 2],
+    ["write_turn", undefined, 2],
+    ["write_turn", "pi-v1", -1],
+  ] as const) {
+    assert.equal(resolveWritingReminderIndex(sceneKey, protocol, { writingReminderIndex: hint }), undefined);
+  }
+  const compacted = compactAiNovelRequestPlan(plan, 0, undefined, {
+    maxContextTokens: 65,
+    writingReminderIndex: index,
+  });
+  assert.ok(compacted.compaction.didCompact);
+  assert.ok(compacted.plan.messages.includes(reminder));
+  assert.ok(compacted.plan.messages.includes(author));
+});
+
+test("provider compaction keeps the reminder prefix with the latest user message", () => {
+  const author = message("user", "<system-reminder>\nCurrent chapter: 5\n</system-reminder>\nWrite a reply");
+  const plan = { messages: [
+    message("system", "Writing assistant"),
+    message("user", text(100)),
+    message("assistant", text(100)),
+    author,
+  ] };
+  const compacted = compactAiNovelRequestPlan(plan, 0, undefined, {
+    maxContextTokens: 65,
+  });
+  assert.ok(compacted.compaction.didCompact);
+  assert.strictEqual(compacted.plan.messages.at(-1), author);
 });
