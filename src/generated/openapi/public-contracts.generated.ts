@@ -117907,8 +117907,7 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1,
-                                    "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                                    "so it can exceed tolerance.": null
+                                    "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                                   }
                                 }
                               }
@@ -122800,8 +122799,7 @@ export const LightTickNativeLearningLessonDraftOutputSchema = {
               "type": "number",
               "minimum": 0,
               "maximum": 1,
-              "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-              "so it can exceed tolerance.": null
+              "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
             }
           }
         }
@@ -123089,8 +123087,7 @@ export const LightTickLessonDesignSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-          "so it can exceed tolerance.": null
+          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
         }
       }
     }
@@ -123183,8 +123180,7 @@ export const LightTickLessonDesignCheckSchema = {
       "type": "number",
       "minimum": 0,
       "maximum": 1,
-      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-      "so it can exceed tolerance.": null
+      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
     }
   }
 } as const;
@@ -123734,8 +123730,7 @@ export const LightTickNativeLearningWorkSchema = {
                       "type": "number",
                       "minimum": 0,
                       "maximum": 1,
-                      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                      "so it can exceed tolerance.": null
+                      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                     }
                   }
                 }
@@ -125656,8 +125651,7 @@ export const LightTickNativeLearningWorkPageSchema = {
                             "type": "number",
                             "minimum": 0,
                             "maximum": 1,
-                            "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                            "so it can exceed tolerance.": null
+                            "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                           }
                         }
                       }
@@ -128108,8 +128102,7 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1,
-                          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                          "so it can exceed tolerance.": null
+                          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                         }
                       }
                     }
@@ -130015,8 +130008,7 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                 "type": "number",
                                 "minimum": 0,
                                 "maximum": 1,
-                                "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                                "so it can exceed tolerance.": null
+                                "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                               }
                             }
                           }
