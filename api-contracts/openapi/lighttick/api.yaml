@@ -9036,6 +9036,21 @@ components:
           $ref: '#/components/schemas/LightTickPlanningValue'
         existing_plan:
           $ref: '#/components/schemas/LightTickPlanningExistingPlanValue'
+    LightTickPlanningHorizon:
+      type: object
+      additionalProperties: false
+      required: [starts_on, ends_on, weekly_available_minutes]
+      properties:
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        weekly_available_minutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
     LightTickPlanningSession:
       type: object
       additionalProperties: false
@@ -9086,6 +9101,8 @@ components:
           minimum: 1
         context:
           $ref: '#/components/schemas/LightTickPlanningContext'
+        horizon:
+          $ref: '#/components/schemas/LightTickPlanningHorizon'
         questions:
           type: array
           maxItems: 3
@@ -9219,11 +9236,18 @@ components:
       additionalProperties: false
       required:
       - base_version
-      - fields
+      anyOf:
+      - required: [fields]
+      - required: [horizon]
       properties:
         base_version:
           type: integer
           minimum: 1
+        horizon:
+          description: Set an inclusive account-local planning range of up to twelve calendar months, or clear it with null.
+          oneOf:
+          - $ref: '#/components/schemas/LightTickPlanningHorizon'
+          - type: 'null'
         fields:
           type: object
           minProperties: 1
@@ -11115,6 +11139,23 @@ components:
             type: string
             minLength: 1
             maxLength: 180
+        monthly_focus:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: One focus per rolling month of a long-range planning horizon.
+          items:
+            type: object
+            additionalProperties: false
+            required: [starts_on, focus]
+            properties:
+              starts_on:
+                type: string
+                format: date
+              focus:
+                type: string
+                minLength: 1
+                maxLength: 400
         stages:
           type: array
           minItems: 1

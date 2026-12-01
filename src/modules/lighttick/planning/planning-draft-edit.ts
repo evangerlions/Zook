@@ -90,6 +90,7 @@ export async function editPlanningDraft(
       periodStart: plan!.periodStart.slice(0, 10),
       periodEnd: plan!.periodEnd.slice(0, 10),
       timezone,
+      ...(session.horizon ? { requireActionDetails: true } : {}),
       ...savedActionBriefConstraints(plan!, session.context),
     },
   );

@@ -158171,6 +158171,31 @@ export const LightTickPlanningFrameworkSchema = {
         "maxLength": 180
       }
     },
+    "monthly_focus": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "One focus per rolling month of a long-range planning horizon.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "starts_on",
+          "focus"
+        ],
+        "properties": {
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    },
     "stages": {
       "type": "array",
       "minItems": 1,
@@ -158220,6 +158245,12 @@ export type LightTickPlanningFramework = {
   "available_minutes": number;
   "budget_note"?: string;
   "missing_materials": string[];
+  "monthly_focus"?: (
+{
+  "starts_on": string;
+  "focus": string;
+}
+)[];
   "stages": (
 {
   "title": string;
@@ -159175,6 +159206,30 @@ export const LightTickPlanningSessionSchema = {
         }
       }
     },
+    "horizon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "starts_on",
+        "ends_on",
+        "weekly_available_minutes"
+      ],
+      "properties": {
+        "starts_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "ends_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "weekly_available_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080
+        }
+      }
+    },
     "questions": {
       "type": "array",
       "maxItems": 3,
@@ -159439,6 +159494,11 @@ export type LightTickPlanningSession = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -159822,13 +159882,56 @@ export const LightTickPlanningContextRequestSchema = {
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "base_version",
-    "fields"
+    "base_version"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "fields"
+      ]
+    },
+    {
+      "required": [
+        "horizon"
+      ]
+    }
   ],
   "properties": {
     "base_version": {
       "type": "integer",
       "minimum": 1
+    },
+    "horizon": {
+      "description": "Set an inclusive account-local planning range of up to twelve calendar months, or clear it with null.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "fields": {
       "type": "object",
@@ -160157,8 +160260,14 @@ export const LightTickPlanningContextRequestSchema = {
   }
 } as const;
 
-export type LightTickPlanningContextRequest = {
+export type LightTickPlanningContextRequest = (
+{
   "base_version": number;
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
   "fields": {
   "objective"?: {
   "value": string | null;
@@ -160209,7 +160318,67 @@ export type LightTickPlanningContextRequest = {
   "source": "user" | "confirmed";
 };
 };
+}
+) | (
+{
+  "base_version": number;
+  "horizon": {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
+  "fields"?: {
+  "objective"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
 };
+  "outcome"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "experience"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "available_minutes"?: {
+  "value": number | null;
+  "source": "user" | "confirmed";
+};
+  "period_start"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "period_end"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "constraints"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "secondary_mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "materials"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "identity"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "existing_plan"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+};
+}
+);
 
 export const LightTickPlanningDraftRequestSchema = {
   "type": "object",
@@ -160981,6 +161150,30 @@ export const LightTickPlanningMutationDataSchema = {
             }
           }
         },
+        "horizon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -161285,6 +161478,11 @@ export type LightTickPlanningMutationData = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -161818,6 +162016,30 @@ export const LightTickPlanningEnvelopeSchema = {
             }
           }
         },
+        "horizon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -162090,6 +162312,11 @@ export type LightTickPlanningEnvelope = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -162626,6 +162853,30 @@ export const LightTickPlanningMutationEnvelopeSchema = {
                 }
               }
             },
+            "horizon": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "starts_on",
+                "ends_on",
+                "weekly_available_minutes"
+              ],
+              "properties": {
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "weekly_available_minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10080
+                }
+              }
+            },
             "questions": {
               "type": "array",
               "maxItems": 3,
@@ -162938,6 +163189,11 @@ export type LightTickPlanningMutationEnvelope = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
 };
   "questions": string[];
   "mode_recommendation"?: {

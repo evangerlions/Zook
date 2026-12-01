@@ -9,13 +9,18 @@ import { PLANNING_MODES, type PlanningMode, type PlanningSession } from "./plann
 import { subjectIdForPlan } from "./goal-subjects.ts";
 import { checkedClarification } from "./planning-clarification.ts";
 import { MAX_PLANNING_QUESTIONS, originalPlanLines } from "./planning-personal-context.ts";
-import { PLANNING_FRAMEWORK_SCHEMA, validatePlanningFramework, type PlanningFrameworkLimits } from "./planning-framework.ts";
+import { LONG_RANGE_FRAMEWORK_SCHEMA, PLANNING_FRAMEWORK_SCHEMA, validatePlanningFramework, type PlanningFrameworkLimits } from "./planning-framework.ts";
+import { horizonFocusDates, readPlanningHorizon } from "./planning-horizon.ts";
 import { TASK_PREPARATION_MAX_LENGTH } from "../lighttick-task-details.ts";
 import { reviewedPlanningMaterials } from "./planning-action-brief.ts";
 
 export interface PlanningCalendarForGeneration {
   allowed_dates: string[];
   timezone: string;
+}
+
+export function planningPromptVersion(version: string, isLongRange: boolean) {
+  return isLongRange ? version + "+horizon.1" : version;
 }
 
 const CLARIFICATION_FIELDS = ["objective", "outcome", "experience", "available_minutes", "period_start", "period_end", "constraints"] as const;
@@ -116,24 +121,30 @@ export async function preparePlanningGeneration(
   delete input.planning_subject_id;
   const context = input.context as PlanningSession["context"];
   const calendar = input.planning_calendar as PlanningCalendarForGeneration | undefined;
+  const horizon = input.planning_horizon === undefined ? undefined : readPlanningHorizon(input.planning_horizon);
   const frameworkLimits: PlanningFrameworkLimits | undefined = !clarify && input.include_framework === true ? {
     periodStart: String(context.period_start!.value), periodEnd: String(context.period_end!.value),
+    ...(horizon ? { horizon, periodStart: horizon.starts_on, periodEnd: horizon.ends_on } : {}),
     ...(typeof input.target_date === "string" ? { targetDate: input.target_date } : {}),
   } : undefined;
   const actionBriefMaterials = !clarify && input.include_action_brief === true ? reviewedPlanningMaterials(context) : undefined;
   const planSchema = actionBriefMaterials ? actionBriefPlanSchema : basePlanSchema;
   const schema = clarify ? CLARIFY_SCHEMA : frameworkLimits ? {
     ...planSchema, required: [...planSchema.required, "framework"],
-    properties: { ...planSchema.properties, framework: PLANNING_FRAMEWORK_SCHEMA },
+    properties: { ...planSchema.properties, framework: horizon ? LONG_RANGE_FRAMEWORK_SCHEMA : PLANNING_FRAMEWORK_SCHEMA },
   } : planSchema;
   const constraints = clarify ? "Fields are candidate assumptions requiring user review. Use questions for at most three needed questions and keep message explanatory."
     : `PLAN_CONSTRAINTS: Existing tasks remain active; do not duplicate them. total estimated_minutes at most ${context.available_minutes!.value}; scheduled_for must be from ${context.period_start!.value} through ${context.period_end!.value}.`;
   const stageScope = input.roadmap_stage ? "\nFocus on the selected roadmap stage, using its stated outcome criteria. Do not invent stage completion." : "";
   const subjectScope = input.goal_subject ? "\nPlan only for the selected subject and honor its stated weekly effort limit when present." : "";
   const calendarScope = calendar ? "\nSet scheduled_for on each task to a YYYY-MM-DD date selected from planning_calendar.allowed_dates." : "";
-  const frameworkScope = frameworkLimits
+  const frameworkScope = frameworkLimits && horizon
+    ? `\nPlan the roadmap over planning_horizon and give dated, non-overlapping stages. The first stage must contain the entire execution window. Include one monthly_focus row per date in this order: ${horizonFocusDates(horizon).join(", ")}. Generate executable tasks only in the execution window. Give each task its local date, steps, and an observable completion criterion.`
+    : frameworkLimits
     ? "\nDescribe observable roadmap stages in framework without generating future tasks. Keep uncertain stage dates or dates beyond the known horizon null in both fields. Use only verified materials or name a missing material and offer a self-contained alternative."
     : "";
+  const horizonScope = horizon && !clarify
+    ? "\nGive each task its local execution date, ordered steps, and an observable completion criterion." : "";
   const briefScope = actionBriefMaterials
     ? "\nEvery action needs a local scheduled date, ordered steps, an observable output and a completion criterion. preparation.kind=provided requires selecting exact whole entries in action_brief_materials; use their text unchanged. Only those selected materials can supply links or named resources for this action. A resource mentioned elsewhere is not confirmed available. When no selected material is needed, use preparation.kind=self_contained, materials=[], and instructions for a realistic action that can be done without external material. Do not invent links, books, chapters, exam information or completed prerequisites."
     : "";
@@ -152,7 +163,7 @@ export async function preparePlanningGeneration(
     input.context = briefContext;
     input.action_brief_materials = actionBriefMaterials;
   }
-  const prefix = `${LIGHTTICK_SCENE_PROMPTS[name]}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${calendarScope}${frameworkScope}${modes}${reviewScope}${briefScope}\nINPUT_JSON=`;
+  const prefix = `${LIGHTTICK_SCENE_PROMPTS[name]}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${calendarScope}${frameworkScope}${horizonScope}${modes}${reviewScope}${briefScope}\nINPUT_JSON=`;
   const tooLarge = () => Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + prefix + JSON.stringify(input)) > scene.maxContextTokens;
   while (tooLarge() && input.conversation?.length) input.conversation.shift();
   if (frameworkLimits || originalPlan || modes || context.materials || actionBriefMaterials) {
@@ -166,12 +177,12 @@ export async function preparePlanningGeneration(
     maxTokens: scene.maxOutputTokens,
     temperature: 0.2,
   };
-  return { clarify, context, calendar, frameworkLimits, actionBriefMaterials, request, schema };
+  return { clarify, context, calendar, frameworkLimits, actionBriefMaterials, requireActionDetails: !!horizon, request, schema };
 }
 
 export function validatePlanningGeneration(prepared: Pick<Awaited<ReturnType<typeof preparePlanningGeneration>>, "clarify" | "context"> &
-  { calendar?: PlanningCalendarForGeneration; frameworkLimits?: PlanningFrameworkLimits; actionBriefMaterials?: string[] }, response: string) {
-  const { clarify, context, calendar, frameworkLimits, actionBriefMaterials } = prepared;
+  { calendar?: PlanningCalendarForGeneration; frameworkLimits?: PlanningFrameworkLimits; actionBriefMaterials?: string[]; requireActionDetails?: boolean }, response: string) {
+  const { clarify, context, calendar, frameworkLimits, actionBriefMaterials, requireActionDetails } = prepared;
   const output = parseLightTickJson(response);
   if (clarify) {
     const clarification = checkedClarification(output);
@@ -188,6 +199,7 @@ export function validatePlanningGeneration(prepared: Pick<Awaited<ReturnType<typ
       periodEnd: String(context.period_end!.value),
       ...(calendar ? { timezone: calendar.timezone, allowedDates: new Set(calendar.allowed_dates) } : {}),
       ...(actionBriefMaterials ? { actionBriefMaterials } : {}),
+      requireActionDetails,
     });
     if (frameworkLimits) {
       output.framework = { ...validatePlanningFramework(output.framework, frameworkLimits), available_minutes: Number(context.available_minutes!.value) };

@@ -17,6 +17,7 @@ export function parseLightTickJson(text: string): Record<string, unknown> {
 
 export function validatePlanOutput(output: Record<string, unknown>, constraints: {
   availableMinutes: number; periodStart: string; periodEnd: string; timezone?: string; allowedDates?: ReadonlySet<string>; actionBriefMaterials?: readonly string[];
+  requireActionDetails?: boolean;
 }) {
   if (!Number.isFinite(constraints.availableMinutes) || constraints.availableMinutes < 1)
     throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "AI plan requires a positive time budget.");
@@ -41,6 +42,9 @@ export function validatePlanOutput(output: Record<string, unknown>, constraints:
       throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "AI plan task is outside the requested period.");
     if (constraints.allowedDates && !constraints.allowedDates.has(scheduledDay))
       throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "AI plan task needs a date from the confirmed planning calendar.");
+    if (constraints.requireActionDetails && (!scheduledDay || typeof task.completion_criteria !== "string" ||
+        !task.completion_criteria.trim() || !Array.isArray(task.steps) || task.steps.length === 0))
+      throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Each action needs a date, steps, and a completion criterion.");
     taskDetailsFromOutput(task);
     if (constraints.actionBriefMaterials) assertPlanningActionBrief(task, constraints.actionBriefMaterials);
     else if (task.guidance?.preparation)

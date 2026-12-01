@@ -72,6 +72,7 @@ export function canonical(value: unknown): string {
 export function sessionData(row: PlanningSession, targetDate?: string, goalWritable = true) {
   return { id: row.id, goal_id: row.goalId, thread_id: row.threadId, status: row.status, version: row.version,
     context_revision: row.contextRevision, context: row.context, questions: row.questions, clarification_rounds: row.clarificationRounds,
+    ...(row.horizon ? { horizon: row.horizon } : {}),
     mode_recommendation: recommendPlanningMode(row.context, targetDate), unknown_fields: unknownPlanningFields(row.context),
     ...(row.existingPlanReview ? { existing_plan_review: row.existingPlanReview } : {}),
     active_run_id: row.activeRunId ?? null, draft_plan_id: row.draftPlanId ?? null, draft_revision: row.draftRevision ?? null,

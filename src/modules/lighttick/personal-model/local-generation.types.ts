@@ -46,7 +46,7 @@ export interface LocalGenerationPackage extends Omit<LocalGenerationContract, "s
 
 export type LocalGenerationSnapshot =
   | { kind: "plan"; context: GenericContext; businessDigest: string }
-  | { kind: "planning"; context: PlanningContext; clarify: boolean; calendar?: PlanningCalendarForGeneration; frameworkLimits?: PlanningFrameworkLimits; actionBriefMaterials?: string[] }
+  | { kind: "planning"; context: PlanningContext; clarify: boolean; calendar?: PlanningCalendarForGeneration; frameworkLimits?: PlanningFrameworkLimits; actionBriefMaterials?: string[]; requireActionDetails?: boolean }
   | { kind: "learning"; sources: LearningSource[]; consentRevision: number };
 
 export interface LocalGeneration extends LightTickOwner {

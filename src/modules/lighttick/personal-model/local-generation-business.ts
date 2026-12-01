@@ -41,6 +41,7 @@ export class LocalGenerationBusiness {
       const start = await this.planning.command(owner, fence.id, clarify ? "messages" : "drafts", planning_session_id, input, this.authorize, fence.id);
       const prepared = await preparePlanningGeneration(this.repository, owner, start.run!, settings);
       const snapshot: LocalGenerationSnapshot = { kind: "planning", clarify, context: prepared.context,
+        ...(prepared.requireActionDetails ? { requireActionDetails: true } : {}),
         ...(prepared.calendar ? { calendar: prepared.calendar } : {}),
         ...(prepared.frameworkLimits ? { frameworkLimits: prepared.frameworkLimits } : {}),
         ...(prepared.actionBriefMaterials ? { actionBriefMaterials: prepared.actionBriefMaterials } : {}) };
