@@ -159333,6 +159333,14 @@ export const LightTickPlanningSessionSchema = {
               },
               "code": {
                 "type": "string"
+              },
+              "dates": {
+                "type": "array",
+                "maxItems": 7,
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                }
               }
             }
           }
@@ -159628,6 +159636,7 @@ export type LightTickPlanningSession = {
 {
   "starts_on": string;
   "code": string;
+  "dates"?: string[];
 }
 )[];
 };
@@ -161551,6 +161560,14 @@ export const LightTickPlanningMutationDataSchema = {
                   },
                   "code": {
                     "type": "string"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
                   }
                 }
               }
@@ -161886,6 +161903,7 @@ export type LightTickPlanningMutationData = {
 {
   "starts_on": string;
   "code": string;
+  "dates"?: string[];
 }
 )[];
 };
@@ -162548,6 +162566,14 @@ export const LightTickPlanningEnvelopeSchema = {
                   },
                   "code": {
                     "type": "string"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
                   }
                 }
               }
@@ -162851,6 +162877,7 @@ export type LightTickPlanningEnvelope = {
 {
   "starts_on": string;
   "code": string;
+  "dates"?: string[];
 }
 )[];
 };
@@ -163516,6 +163543,14 @@ export const LightTickPlanningMutationEnvelopeSchema = {
                       },
                       "code": {
                         "type": "string"
+                      },
+                      "dates": {
+                        "type": "array",
+                        "maxItems": 7,
+                        "items": {
+                          "type": "string",
+                          "format": "date"
+                        }
                       }
                     }
                   }
@@ -163859,6 +163894,7 @@ export type LightTickPlanningMutationEnvelope = {
 {
   "starts_on": string;
   "code": string;
+  "dates"?: string[];
 }
 )[];
 };

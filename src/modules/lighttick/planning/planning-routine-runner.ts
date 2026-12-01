@@ -39,7 +39,7 @@ export class PlanningRoutineRunner {
 
   private async runCandidate(owner: LightTickOwner & { id: string }, now: Date) {
     const repository = this.repository;
-    let attempted: { sessionVersion: number; week: string } | undefined;
+    let attempted: { sessionVersion: number; week: string; dates: string[] } | undefined;
     try {
       return await repository.transaction(owner, async () => {
         await repository.lockPlanningOwner(owner);
@@ -57,8 +57,8 @@ export class PlanningRoutineRunner {
           await repository.savePlanningSession({ ...session, routineSchedule: { ...schedule, paused: true }, updatedAt: now.toISOString() }, session.version);
           return;
         }
-        attempted = { sessionVersion: session.version, week };
         const tasks = routinePlanTasks(session.routine, schedule.templates, session.horizon, week, today);
+        attempted = { sessionVersion: session.version, week, dates: tasks.map(task => task.scheduledFor!) };
         if (tasks.length) {
           tasks.forEach(task => assertGoalDeadlinePlacement(goal, task.scheduledFor!));
           await materializeRoutineWeek(repository, session, week, tasks, now);
@@ -68,7 +68,9 @@ export class PlanningRoutineRunner {
       });
     } catch (error) {
       if (!attempted || !reviewable(error)) throw error;
-      const { sessionVersion, week } = attempted;
+      const { sessionVersion, week, dates } = attempted;
+      const details = error.details as { planned_rest_dates?: string[]; unavailable_dates?: string[] } | undefined;
+      const affectedDates = details?.planned_rest_dates ?? details?.unavailable_dates ?? dates;
       return repository.transaction(owner, async () => {
         await repository.lockPlanningOwner(owner);
         const session = await repository.getPlanningSession(owner, owner.id);
@@ -76,7 +78,7 @@ export class PlanningRoutineRunner {
         const schedule = session.routineSchedule;
         await repository.savePlanningSession({ ...session, updatedAt: now.toISOString(), routineSchedule: {
           ...schedule, next_week: nextRoutineWeek(session.horizon, week),
-          blocked_weeks: [...schedule.blocked_weeks, { starts_on: week, code: error.code }],
+          blocked_weeks: [...schedule.blocked_weeks, { starts_on: week, code: error.code, dates: affectedDates }],
         } }, session.version);
         return "blocked" as const;
       });

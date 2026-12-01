@@ -20,7 +20,7 @@ export interface RoutineSchedule {
   templates: RoutineTemplate[];
   next_week: string | null;
   paused: boolean;
-  blocked_weeks: { starts_on: string; code: string }[];
+  blocked_weeks: { starts_on: string; code: string; dates?: string[] }[];
 }
 
 export function readRoutineRule(input: unknown): RoutineRule {

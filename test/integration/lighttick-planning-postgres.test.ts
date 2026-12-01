@@ -121,7 +121,9 @@ test("a recurring schedule rolls over once, respects rest and accepts reviewed d
   assert.equal((await rollover.runBatch()).blocked, 1);
   const adjustment = new LightTickPlanningService(fresh, () => now);
   const current = await adjustment.get(owner, f.session.id);
-  assert.deepEqual(current.routineSchedule?.blocked_weeks, [{ starts_on: "2026-09-21", code: "LIGHTTICK_PLANNED_REST_CONFLICT" }]);
+  assert.deepEqual(current.routineSchedule?.blocked_weeks, [{
+    starts_on: "2026-09-21", code: "LIGHTTICK_PLANNED_REST_CONFLICT", dates: ["2026-09-22"],
+  }]);
   const review = {
     base_version: current.version, review_week: "2026-09-21", replacement_dates: ["2026-09-23", "2026-09-27"],
   };

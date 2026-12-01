@@ -9097,6 +9097,10 @@ components:
             properties:
               starts_on: {type: string, format: date}
               code: {type: string}
+              dates:
+                type: array
+                maxItems: 7
+                items: {type: string, format: date}
     LightTickRoutineUpdateRequest:
       type: object
       additionalProperties: false
