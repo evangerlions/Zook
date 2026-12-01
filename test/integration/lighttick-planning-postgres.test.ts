@@ -14,6 +14,8 @@ import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan
 import { LightTickPlanningService } from "../../src/modules/lighttick/planning/planning.service.ts";
 import { GoalRoadmapService, readGoalRoadmap } from "../../src/modules/lighttick/planning/goal-roadmap.ts";
 import { sessionData } from "../../src/modules/lighttick/planning/planning-context.ts";
+import { PlanningRoutineRunner } from "../../src/modules/lighttick/planning/planning-routine-runner.ts";
+import { savePlannedRest } from "../../src/modules/lighttick/planning/planned-rest.ts";
 import { saveGoalSubjectFixture } from "../support/lighttick-subject-plan-fixture.ts";
 import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-runner.ts";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
@@ -77,6 +79,48 @@ test("long-range confirmation commits roadmap and first-week tasks once across r
   assert.equal(stages.length, 1);
   assert.equal(confirmed[0]?.session.stageId, stages[0]?.id);
   assert.equal((await freshRepository.listTasks(owner)).length, 1);
+});
+
+test("a recurring schedule rolls over once, respects rest and accepts reviewed dates", async () => {
+  const f = await setup();
+  const horizon = { starts_on: "2026-09-13", ends_on: "2026-10-12", weekly_available_minutes: 60 };
+  await f.service.command(owner, "routine-horizon", "context", f.session.id, {
+    base_version: f.session.version, horizon, routine: { weekdays: [2, 7], session_minutes: 30 },
+  });
+  const generated = await draft(f);
+  const result = await runner(f.repository, { routine_templates: [
+    { weekday: 2, title: "力量", steps: ["完成坐站"], completion_criteria: "记录实际时长" },
+    { weekday: 7, title: "快走", steps: ["完成一段快走"], completion_criteria: "记录实际路线" },
+  ] }).execute(owner, generated.run!.id, "week_plan");
+  assert.equal(result.status, "succeeded");
+  const input = await confirmInput(f);
+  const confirmed = await f.service.command(owner, "confirm-routine", "confirm", f.session.id, input);
+  assert.equal(confirmed.session.routineSchedule?.next_week, "2026-09-14");
+  assert.deepEqual((await f.repository.listTasks(owner)).map(t => t.scheduledFor), ["2026-09-13"]);
+  const fresh = new PostgresLightTickRepository(pool);
+  let now = new Date("2026-09-13T09:00:00Z");
+  const rollover = new PlanningRoutineRunner(f.repository, async () => true, async () => true, () => now);
+  const duplicate = new PlanningRoutineRunner(fresh, async () => true, async () => true, () => now);
+  const results = await Promise.all([rollover.runBatch(), duplicate.runBatch()]);
+  assert.equal(results.reduce((sum, result) => sum + result.scheduled, 0), 1);
+  assert.deepEqual((await fresh.listTasks(owner)).map(t => t.scheduledFor).sort(), ["2026-09-13", "2026-09-15", "2026-09-20"]);
+
+  now = new Date("2026-09-18T00:00:00Z");
+  await savePlannedRest(fresh, owner, now, { date: "2026-09-22", planned_rest: true, base_version: 0 });
+  assert.equal((await rollover.runBatch()).blocked, 1);
+  const adjustment = new LightTickPlanningService(fresh, () => now);
+  const current = await adjustment.get(owner, f.session.id);
+  assert.deepEqual(current.routineSchedule?.blocked_weeks, [{ starts_on: "2026-09-21", code: "LIGHTTICK_PLANNED_REST_CONFLICT" }]);
+  const review = {
+    base_version: current.version, review_week: "2026-09-21", replacement_dates: ["2026-09-23", "2026-09-27"],
+  };
+  const applied = await adjustment.command(owner, "review-routine", "routine", f.session.id, review);
+  assert.deepEqual(applied.session.routineSchedule?.blocked_weeks, []);
+  assert.deepEqual((await fresh.listTasks(owner)).map(t => t.scheduledFor).sort(),
+    ["2026-09-13", "2026-09-15", "2026-09-20", "2026-09-23", "2026-09-27"]);
+  await adjustment.command(owner, "pause-routine", "routine", f.session.id, { base_version: applied.session.version, paused: true });
+  now = new Date("2026-09-25T00:00:00Z");
+  assert.equal((await rollover.runBatch()).scheduled, 0);
 });
 test("stage-scoped session history filters before the limit and survives a new repository instance", async () => {
   const f = await setup();

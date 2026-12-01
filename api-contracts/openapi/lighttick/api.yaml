@@ -9051,6 +9051,75 @@ components:
           type: integer
           minimum: 1
           maximum: 10080
+    LightTickRoutineRule:
+      type: object
+      additionalProperties: false
+      required: [weekdays, session_minutes]
+      properties:
+        weekdays:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items: {type: integer, minimum: 1, maximum: 7}
+          description: ISO weekdays with Monday equal to 1.
+        session_minutes: {type: integer, minimum: 1, maximum: 1440}
+    LightTickRoutineTemplate:
+      type: object
+      additionalProperties: false
+      required: [weekday, title, steps, completion_criteria]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7}
+        title: {type: string, minLength: 1, maxLength: 200}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: {type: string, minLength: 1, maxLength: 1000}
+        completion_criteria: {type: string, minLength: 1, maxLength: 1000}
+    LightTickRoutineSchedule:
+      type: object
+      additionalProperties: false
+      required: [paused, next_week, templates, blocked_weeks]
+      properties:
+        paused: {type: boolean}
+        next_week: {type: [string, 'null'], format: date}
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
+        blocked_weeks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [starts_on, code]
+            properties:
+              starts_on: {type: string, format: date}
+              code: {type: string}
+    LightTickRoutineUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [base_version]
+      properties:
+        base_version: {type: integer, minimum: 1}
+        paused: {type: boolean}
+        rule:
+          $ref: '#/components/schemas/LightTickRoutineRule'
+        templates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
+        weekly_available_minutes: {type: integer, minimum: 1, maximum: 10080}
+        review_week: {type: string, format: date}
+        replacement_dates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items: {type: string, format: date}
     LightTickPlanningSession:
       type: object
       additionalProperties: false
@@ -9103,6 +9172,10 @@ components:
           $ref: '#/components/schemas/LightTickPlanningContext'
         horizon:
           $ref: '#/components/schemas/LightTickPlanningHorizon'
+        routine:
+          $ref: '#/components/schemas/LightTickRoutineRule'
+        routine_schedule:
+          $ref: '#/components/schemas/LightTickRoutineSchedule'
         questions:
           type: array
           maxItems: 3
@@ -9239,6 +9312,7 @@ components:
       anyOf:
       - required: [fields]
       - required: [horizon]
+      - required: [routine]
       properties:
         base_version:
           type: integer
@@ -9247,6 +9321,10 @@ components:
           description: Set an inclusive account-local planning range of up to twelve calendar months, or clear it with null.
           oneOf:
           - $ref: '#/components/schemas/LightTickPlanningHorizon'
+          - type: 'null'
+        routine:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickRoutineRule'
           - type: 'null'
         fields:
           type: object
@@ -11227,6 +11305,12 @@ components:
               type: array
               items:
                 type: string
+            framework:
+              $ref: '#/components/schemas/LightTickPlanningFramework'
+            routine_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/LightTickRoutineTemplate'
             tasks:
               type: array
               items:
@@ -17114,7 +17198,9 @@ components:
       - context_revision
       - draft_plan_id
       - plan_version
-      - tasks
+      oneOf:
+      - required: [tasks]
+      - required: [routine_templates]
       properties:
         base_version:
           type: integer
@@ -17135,6 +17221,12 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/LightTickPlanningTaskEdit'
+        routine_templates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
     LightTickNativeLearningAuthority:
       type: object
       additionalProperties: false

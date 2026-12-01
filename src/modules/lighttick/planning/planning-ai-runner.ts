@@ -30,7 +30,8 @@ export class LightTickPlanningAiRunner {
       // Retried delivery gets a new attempt token; only the latest attempt can persist output.
       return { run: await this.repository.saveAiRun({ ...run!,status:"running",attemptCount:run!.attemptCount+1,
         promptVersion: planningPromptVersion(LIGHTTICK_PROMPT_VERSION,
-          !!run!.inputContext.planning_horizon && run!.inputContext.planning_action === "drafts"),
+          !!run!.inputContext.planning_horizon && run!.inputContext.planning_action === "drafts",
+          !!run!.inputContext.routine_rule && run!.inputContext.planning_action === "drafts"),
         startedAt:this.clock().toISOString(),updatedAt:this.clock().toISOString() }), execute:true };
     });
     if (!claim.execute) return claim.run;

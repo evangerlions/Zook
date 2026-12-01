@@ -309,6 +309,16 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   async getPlanningSession(owner: LightTickOwner, id: string) {
     this.assertOwner(owner); return clone(this.planningSessions.get(rowKey({ ...owner, id })));
   }
+  async listDueRoutineSessions(now: Date, limit: number) {
+    return [...this.planningSessions.values()].flatMap(session => {
+      const schedule = session.routineSchedule;
+      const timezone = this.profiles.get(ownerKey(session))?.timezone ?? "UTC";
+      const today = new Intl.DateTimeFormat("sv-SE", {timeZone: timezone, year:"numeric", month:"2-digit", day:"2-digit"}).format(now);
+      const cutoff = new Date(Date.parse(today) + 3 * 86_400_000).toISOString().slice(0, 10);
+      return schedule?.next_week && !schedule.paused && schedule.next_week <= cutoff
+        ? [{ appId: session.appId, userId: session.userId, id: session.id, week: schedule.next_week }] : [];
+    }).sort((a, b) => a.week.localeCompare(b.week) || a.id.localeCompare(b.id)).slice(0, limit);
+  }
   async listPlanningSessions(owner: LightTickOwner, limit: number, goalId?: string, stageId?: string, subjectId?: string) {
     this.assertOwner(owner);
     return [...this.planningSessions.values()]

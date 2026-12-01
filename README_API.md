@@ -2523,6 +2523,8 @@ LightTick 周承诺保存仍要求两次有效行动（或用户明确 deep_plan
 
 目标级会话可通过 context PATCH 提交 `horizon:{starts_on,ends_on,weekly_available_minutes}`，范围含首尾，以账号业务日为准，最长 12 个日历月。`horizon:null` 清除该模式。执行日期派生为起日起最多七天，时间预算派生为已确认的周分钟。范围超过七天时，草案自动包含有日期的阶段和 `monthly_focus`。确认按版本原子保存阶段、关联首段并实例化近期任务；重叠的既有阶段、超出固定截止日或已过的开始日须重新审阅。
 
+在 context PATCH 同时提供 `routine:{weekdays,session_minutes}` 可启用周期打卡，星期一为 1。周分钟须覆盖所有所选日，首周须至少有一次安排。草案包含 `proposal.routine_templates`，每项有星期、标题、步骤和完成标准。草案 PATCH 使用 `routine_templates` 提交全部模板。确认后只排首周，账号当地周五起预排下周，遇到冲突时在会话的 `routine_schedule.blocked_weeks` 返回原因。通过 `PATCH /planning-sessions/{id}/routine` 和 `base_version` 暂停、恢复或修订尚未排的周，或提交 `review_week` 与可选的 `replacement_dates` 处理该周尚可安排的打卡。
+
 所有写请求必须带 `Idempotency-Key`（非空，最多 128 字符）。同 key 同请求重放同一结果；不同请求返回 409 `LIGHTTICK_IDEMPOTENCY_MISMATCH`。读取最新版本后执行新操作应使用新 key。异步请求中的 run 包含 id/status/scene/prompt_version，可继续使用已有 GET /api/v1/lighttick/runs/{id} 查询；完成后重新读取 session，草案通过已有计划读取接口获取。消息保存到 session.thread_id 对应的已有聊天记录。
 
 摘要 context 允许 objective、outcome、experience、available_minutes、period_start、period_end、constraints。每项包含 value、source，可含服务器记录的 source_message_id。来源为 user / confirmed / imported / assumption；用户 PATCH 只允许 user 或 confirmed。模型仅填充缺失项或 assumption，不覆盖已确认和导入的信息。available_minutes 为周期总分钟数（1–10080）；objective/outcome 最多 200 字符，其他文本最多 1000；日期必须是合法 YYYY-MM-DD，周期有序且跨度不超过 90 天。

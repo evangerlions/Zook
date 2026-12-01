@@ -51,6 +51,7 @@ export async function finalizePlanningGeneration(
           periodStart:String(session.context.period_start!.value),periodEnd:String(session.context.period_end!.value),source:"ai",
           tasks:output.tasks.map((task:any)=>({title:task.title,estimatedMinutes:task.estimated_minutes,priority:task.priority,scheduledFor:task.scheduled_for,...taskDetailsFromOutput(task)})),
           metadata:{summary:typeof output.summary === "string" ? output.summary : undefined, assumptions:Array.isArray(output.assumptions)?output.assumptions:[], planning_session_id:session.id,
+            ...(session.routine ? { routine_templates: output.routine_templates } : {}),
             ...(run.inputContext.include_framework === true && output.framework ? { framework: output.framework } : {}),
             ...(run.inputContext.include_action_brief === true ? { action_brief_required: true } : {}),
             ...(session.previousPlanId ? { previous_plan_id: session.previousPlanId } : {}),

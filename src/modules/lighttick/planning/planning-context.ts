@@ -73,6 +73,8 @@ export function sessionData(row: PlanningSession, targetDate?: string, goalWrita
   return { id: row.id, goal_id: row.goalId, thread_id: row.threadId, status: row.status, version: row.version,
     context_revision: row.contextRevision, context: row.context, questions: row.questions, clarification_rounds: row.clarificationRounds,
     ...(row.horizon ? { horizon: row.horizon } : {}),
+    ...(row.routine ? { routine: row.routine } : {}),
+    ...(row.routineSchedule ? { routine_schedule: row.routineSchedule } : {}),
     mode_recommendation: recommendPlanningMode(row.context, targetDate), unknown_fields: unknownPlanningFields(row.context),
     ...(row.existingPlanReview ? { existing_plan_review: row.existingPlanReview } : {}),
     active_run_id: row.activeRunId ?? null, draft_plan_id: row.draftPlanId ?? null, draft_revision: row.draftRevision ?? null,

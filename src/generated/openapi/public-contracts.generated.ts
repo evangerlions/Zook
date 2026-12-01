@@ -159230,6 +159230,115 @@ export const LightTickPlanningSessionSchema = {
         }
       }
     },
+    "routine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weekdays",
+        "session_minutes"
+      ],
+      "properties": {
+        "weekdays": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "description": "ISO weekdays with Monday equal to 1."
+        },
+        "session_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        }
+      }
+    },
+    "routine_schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paused",
+        "next_week",
+        "templates",
+        "blocked_weeks"
+      ],
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        },
+        "next_week": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "weekday",
+              "title",
+              "steps",
+              "completion_criteria"
+            ],
+            "properties": {
+              "weekday": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "completion_criteria": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
+        "blocked_weeks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "starts_on",
+              "code"
+            ],
+            "properties": {
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
     "questions": {
       "type": "array",
       "maxItems": 3,
@@ -159499,6 +159608,28 @@ export type LightTickPlanningSession = {
   "starts_on": string;
   "ends_on": string;
   "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -159894,6 +160025,11 @@ export const LightTickPlanningContextRequestSchema = {
       "required": [
         "horizon"
       ]
+    },
+    {
+      "required": [
+        "routine"
+      ]
     }
   ],
   "properties": {
@@ -159925,6 +160061,40 @@ export const LightTickPlanningContextRequestSchema = {
               "type": "integer",
               "minimum": 1,
               "maximum": 10080
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "routine": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
             }
           }
         },
@@ -160268,6 +160438,10 @@ export type LightTickPlanningContextRequest = (
   "ends_on": string;
   "weekly_available_minutes": number;
 } | unknown;
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+} | unknown;
   "fields": {
   "objective"?: {
   "value": string | null;
@@ -160326,6 +160500,73 @@ export type LightTickPlanningContextRequest = (
   "starts_on": string;
   "ends_on": string;
   "weekly_available_minutes": number;
+} | unknown;
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+} | unknown;
+  "fields"?: {
+  "objective"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "outcome"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "experience"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "available_minutes"?: {
+  "value": number | null;
+  "source": "user" | "confirmed";
+};
+  "period_start"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "period_end"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "constraints"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "secondary_mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "materials"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "identity"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "existing_plan"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+};
+}
+) | (
+{
+  "base_version": number;
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
+  "routine": {
+  "weekdays": number[];
+  "session_minutes": number;
 } | unknown;
   "fields"?: {
   "objective"?: {
@@ -160552,8 +160793,19 @@ export const LightTickPlanningDraftEditRequestSchema = {
     "base_version",
     "context_revision",
     "draft_plan_id",
-    "plan_version",
-    "tasks"
+    "plan_version"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "tasks"
+      ]
+    },
+    {
+      "required": [
+        "routine_templates"
+      ]
+    }
   ],
   "properties": {
     "base_version": {
@@ -160646,31 +160898,53 @@ export const LightTickPlanningDraftEditRequestSchema = {
           }
         }
       }
+    },
+    "routine_templates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekday",
+          "title",
+          "steps",
+          "completion_criteria"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "completion_criteria": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
+      }
     }
   }
 } as const;
 
-export type LightTickPlanningDraftEditRequest = {
-  "base_version": number;
-  "context_revision": number;
-  "draft_plan_id": string;
-  "plan_version": number;
-  "tasks": (
-{
-  "title": string;
-  "estimated_minutes": number;
-  "scheduled_for"?: string;
-  "completion_criteria"?: string;
-  "steps"?: string[];
-  "guidance"?: {
-  "purpose"?: string;
-  "materials"?: string[];
-  "expected_output"?: string;
-};
-  "priority"?: number;
-}
-)[];
-};
+export type LightTickPlanningDraftEditRequest = unknown | unknown;
 
 export const LightTickPlanningMutationDataSchema = {
   "type": "object",
@@ -161174,6 +161448,115 @@ export const LightTickPlanningMutationDataSchema = {
             }
           }
         },
+        "routine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          }
+        },
+        "routine_schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paused",
+            "next_week",
+            "templates",
+            "blocked_weeks"
+          ],
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "next_week": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "weekday",
+                  "title",
+                  "steps",
+                  "completion_criteria"
+                ],
+                "properties": {
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            },
+            "blocked_weeks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "code"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -161483,6 +161866,28 @@ export type LightTickPlanningMutationData = {
   "starts_on": string;
   "ends_on": string;
   "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -162040,6 +162445,115 @@ export const LightTickPlanningEnvelopeSchema = {
             }
           }
         },
+        "routine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          }
+        },
+        "routine_schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paused",
+            "next_week",
+            "templates",
+            "blocked_weeks"
+          ],
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "next_week": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "weekday",
+                  "title",
+                  "steps",
+                  "completion_criteria"
+                ],
+                "properties": {
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            },
+            "blocked_weeks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "code"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "code": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -162317,6 +162831,28 @@ export type LightTickPlanningEnvelope = {
   "starts_on": string;
   "ends_on": string;
   "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -162877,6 +163413,115 @@ export const LightTickPlanningMutationEnvelopeSchema = {
                 }
               }
             },
+            "routine": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "weekdays",
+                "session_minutes"
+              ],
+              "properties": {
+                "weekdays": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "description": "ISO weekdays with Monday equal to 1."
+                },
+                "session_minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1440
+                }
+              }
+            },
+            "routine_schedule": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "paused",
+                "next_week",
+                "templates",
+                "blocked_weeks"
+              ],
+              "properties": {
+                "paused": {
+                  "type": "boolean"
+                },
+                "next_week": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "templates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "weekday",
+                      "title",
+                      "steps",
+                      "completion_criteria"
+                    ],
+                    "properties": {
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "steps": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "completion_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    }
+                  }
+                },
+                "blocked_weeks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "starts_on",
+                      "code"
+                    ],
+                    "properties": {
+                      "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "code": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "questions": {
               "type": "array",
               "maxItems": 3,
@@ -163194,6 +163839,28 @@ export type LightTickPlanningMutationEnvelope = {
   "starts_on": string;
   "ends_on": string;
   "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -177403,6 +178070,149 @@ export const LightTickPlanDataSchema = {
             "type": "string"
           }
         },
+        "framework": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rationale",
+            "stages",
+            "available_minutes",
+            "missing_materials"
+          ],
+          "properties": {
+            "rationale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            },
+            "available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080,
+              "description": "Confirmed time budget for the reviewed window."
+            },
+            "budget_note": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "missing_materials": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              }
+            },
+            "monthly_focus": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "description": "One focus per rolling month of a long-range planning horizon.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "focus"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "outcome_criteria",
+                  "starts_on",
+                  "ends_on"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "outcome_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "starts_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "ends_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "routine_templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "weekday",
+              "title",
+              "steps",
+              "completion_criteria"
+            ],
+            "properties": {
+              "weekday": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "completion_criteria": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
         "tasks": {
           "type": "array",
           "items": {
@@ -178070,6 +178880,34 @@ export type LightTickPlanData = {
   "proposal"?: {
   "summary"?: string;
   "assumptions"?: string[];
+  "framework"?: {
+  "rationale": string;
+  "available_minutes": number;
+  "budget_note"?: string;
+  "missing_materials": string[];
+  "monthly_focus"?: (
+{
+  "starts_on": string;
+  "focus": string;
+}
+)[];
+  "stages": (
+{
+  "title": string;
+  "outcome_criteria": string;
+  "starts_on": string | null;
+  "ends_on": string | null;
+}
+)[];
+};
+  "routine_templates"?: (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
   "tasks"?: (
 {
   "title": string;

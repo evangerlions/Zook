@@ -8,7 +8,7 @@ import { getHeader } from "../shared/utils.ts";
 
 export async function tryHandleLightTickPlanningRoutes(context: BackendRouteContext, enabled: boolean,
   runtime: LightTickRuntime | undefined, request: HttpRequest): Promise<HttpResponse<unknown> | undefined> {
-  const match = request.path.match(/^\/api\/v1\/lighttick\/planning-sessions(?:\/([^/]+)(?:\/(messages|context|drafts|draft|confirm))?)?$/);
+  const match = request.path.match(/^\/api\/v1\/lighttick\/planning-sessions(?:\/([^/]+)(?:\/(messages|context|drafts|draft|confirm|routine))?)?$/);
   if (!match) return undefined;
   if (!enabled || !runtime) planningError(503,"LIGHTTICK_APP_DISABLED","Conversational planning is not enabled.");
   const auth = await context.authenticateProductRequest(request,"lighttick");
@@ -29,11 +29,12 @@ export async function tryHandleLightTickPlanningRoutes(context: BackendRouteCont
     request = {...request, method:"PATCH"};
   }
   const action = !match[1] ? "create" : match[2];
-  if (!action || request.method !== (["context","draft"].includes(action!) ? "PATCH" : "POST")) planningError(405,"REQ_METHOD_NOT_ALLOWED","Method is not supported.");
+  if (!action || request.method !== (["context","draft","routine"].includes(action!) ? "PATCH" : "POST")) planningError(405,"REQ_METHOD_NOT_ALLOWED","Method is not supported.");
   if (!request.body || typeof request.body !== "object" || Array.isArray(request.body)) planningError(400,"REQ_INVALID_BODY","JSON body is required.");
   const body = request.body as Record<string,unknown>;
-  const allowed: Record<string,string[]> = {create:["goal_id","goal_title","previous_plan_id","stage_id","subject_id","period_start","period_end"],context:["base_version","fields","horizon"],messages:["base_version","message"],
-    draft:["base_version","context_revision","draft_plan_id","plan_version","tasks"],drafts:["base_version","context_revision","instruction","deep_planning","include_framework","include_action_brief"],confirm:["base_version","context_revision","draft_plan_id","plan_version"]};
+  const allowed: Record<string,string[]> = {create:["goal_id","goal_title","previous_plan_id","stage_id","subject_id","period_start","period_end"],context:["base_version","fields","horizon","routine"],messages:["base_version","message"],
+    draft:["base_version","context_revision","draft_plan_id","plan_version","tasks","routine_templates"],drafts:["base_version","context_revision","instruction","deep_planning","include_framework","include_action_brief"],confirm:["base_version","context_revision","draft_plan_id","plan_version"],
+    routine:["base_version","paused","rule","templates","weekly_available_minutes","review_week","replacement_dates"]};
   if (Object.keys(body).some(k=>!allowed[action!].includes(k))) planningError(400,"REQ_FIELD_INVALID","Unknown planning request field.");
   if (body.deep_planning !== undefined && typeof body.deep_planning !== "boolean") planningError(400,"REQ_FIELD_INVALID","deep_planning must be boolean.");
   const accepted = await runtime!.repository.getOperation(owner, "planning:"+getHeader(request.headers,"idempotency-key"));

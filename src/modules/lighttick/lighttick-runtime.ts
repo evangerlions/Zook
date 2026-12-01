@@ -1,4 +1,5 @@
 import type { LearningContinuationService } from "./learning/learning-continuation.service.ts";
+import type { PlanningRoutineRunner } from "./planning/planning-routine-runner.ts";
 import { LightTickScopePolicy } from "./lighttick-runtime-scope.ts";
 import {NativeLearningService} from "./learning/native-learning.service.ts";
 import {LearningActionProjection} from "./learning/learning-action-projection.ts";
@@ -44,6 +45,7 @@ export interface LightTickRuntime {
   investmentLedger?:import("./investments/ledger.service.ts").InvestmentLedgerService;
   learningWork?:LearningWorkService;
   learningContinuation?: LearningContinuationService;
+  planningRoutines?: PlanningRoutineRunner;
   nativeLearning:NativeLearningService;
   recordHandoffEnabled:boolean;
   recordTransfers:RecordTransferService;
