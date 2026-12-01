@@ -44,7 +44,10 @@ import type {
 import { ApplicationError } from "../../../shared/errors.ts";
 import { taskExecutionProgressData } from "../../../modules/lighttick/lighttick-task-progress.ts";
 
+import { PostgresLightTickCaseStore } from "./postgres-lighttick-case-store.ts";
+
 export class PostgresLightTickRepository implements LightTickRepository {
+  readonly cases = new PostgresLightTickCaseStore((sql, args) => this.query(sql, args));
   readonly planningAvailability = new PostgresLightTickPlanningAvailabilityStore((sql, args) => this.query(sql, args));
   readonly stageOutcomeEvidence = new PostgresLightTickStageOutcomeStore((sql, args) => this.query(sql, args));
   readonly plannedRest = new PostgresLightTickPlannedRestStore((sql, args) => this.query(sql, args));

@@ -18,6 +18,7 @@ export interface LightTickPublicConfiguration {
     notifications: boolean;
     ai_coach: boolean;
     conversational_planning: boolean;
+    case_catalog?: true;
   };
   privacy_policy_url: string;
   terms_of_service_url: string;
@@ -153,6 +154,8 @@ export function buildLightTickPublicConfiguration(
       ai_coach: enabled && runtimeScope(raw) === "full" && flags.aiPlanning === true,
       conversational_planning:
         enabled && runtimeScope(raw) === "full" && planningEnabled && flags.conversationalPlanning === true,
+      ...(enabled && runtimeScope(raw) === "full" && Array.isArray(settings.casePilotAuthors) && settings.casePilotAuthors.length
+        ? { case_catalog: true as const } : {}),
     },
     privacy_policy_url: httpsUrl(
       legal.privacyPolicyUrl,

@@ -16,15 +16,21 @@ await runPostgresMigrations({ connectionString: url.toString(), log: () => {} })
 const repository = new PostgresLightTickRepository(new Pool({ connectionString: url.toString() }));
 const seed = buildDefaultSeed(undefined, { includeLightTick: true });
 const owner = { appId: "lighttick" as const, userId: "user_alice" };
+const reader = { ...owner, userId: "user_bob" };
+const casesEnabled = process.env.LIGHTTICK_CASE_ACCEPTANCE === "1";
 seed.appUsers.push({ id: "rolling-qa", ...owner, status: "ACTIVE", accountRegion: "GLOBAL", joinedAt: new Date().toISOString() });
+if (casesEnabled) seed.appUsers.push({ id: "cases-qa", ...reader, status: "ACTIVE", accountRegion: "GLOBAL", joinedAt: new Date().toISOString() });
 const delivery = seed.appConfigs.find(row => row.appId === owner.appId && row.configKey === "admin.delivery_config")!;
 const configuration = JSON.parse(delivery.configValue);
 configuration.settings.runtimeScope = "full";
+if (casesEnabled) configuration.settings.casePilotAuthors = [owner.userId];
 configuration.enabled = true;
 configuration.minimumClientVersions = { ios: "0.1.0", android: "0.1.0" };
 configuration.featureFlags = { aiPlanning: true, conversationalPlanning: true };
 delivery.configValue = JSON.stringify(configuration);
-const runtime = await createApplication({ seed, lighttickEnabled: true, lighttickRepository: repository });
+const runtime = await createApplication({ seed, lighttickEnabled: true, lighttickRepository: repository,
+  adminBasicAuth: casesEnabled ? { username: "admin", password: "AdminPass123!" } : undefined,
+  adminSensitiveOperation: casesEnabled ? { secondaryPassword: "701234" } : undefined });
 const lighttick = runtime.services.lighttickRuntime;
 lighttick.planningEnabled = true;
 await runtime.database.upsertAppConfig(delivery);
@@ -47,6 +53,10 @@ const runner = new LightTickAiRunner(repository, { complete: async (input) => {
   return { provider: "acceptance-fake", providerModel: "fake", text: JSON.stringify(output), finishReason: "stop" };
 } });
 const worker = new LightTickWorker(runner);
+if (casesEnabled && !await repository.getLearningAuthority(reader)) {
+  await repository.saveLearningAuthority({ ...reader, module: "learning", phase: "zook", epoch: 1, revision: 1,
+    readingEnabled: true, privateEnabled: true, manifestHash: null, sourceBinding: null, updatedAt: new Date().toISOString() }, 0);
+}
 let draining = false;
 setInterval(async () => {
   if (draining) return;
@@ -70,6 +80,31 @@ http.createServer(async (request, response) => {
       const items = (await repository.listTasks(owner)).map(({ id, title, status, scheduledFor, version }) =>
         ({ id, title, status, scheduled_for: scheduledFor, version }));
       response.end(JSON.stringify({ items }));
+      return;
+    }
+    if (casesEnabled && target.pathname === "/__case-course" && request.method === "POST") {
+      const id = "plan-case-acceptance-" + crypto.randomUUID();
+      const now = new Date().toISOString();
+      const version = "c".repeat(64);
+      const brief = { title: "结构化练习", goal: "写出一份提纲", level: "入门", pacing: "self_paced" as const, minutes: 15, lesson_count: 2 };
+      const document = { prerequisites: "", stages: [{ title: "动手练习", goal: "完善提纲" }], lessons: [1, 2].map(number => ({
+        number, topic: "练习 " + number, goal: "写出提纲", exercise: "整理三条证据", assessment: "检查内容和证据对应", minutes: 15,
+        stage: 1, kind: "lesson" as const, requires: [],
+      })) };
+      await repository.transaction(owner, async () => {
+        await repository.learningRoutes.saveLearningRoute({ ...owner, id, brief, document, updatedAt: now, revision: 1, publishedVersion: 1, status: "active" }, 0);
+        await repository.learningRoutes.insertLearningRouteVersion({ ...owner, routeId: id, brief, document, createdAt: now, version: 1, digest: version });
+        await repository.saveLearningCollection({ ...owner, id, moduleId: null, title: brief.title, description: "", revision: 1, archived: false, updatedAt: now }, 0);
+        for (const number of [1, 2]) {
+          const lessonId = id + "-" + number;
+          await repository.saveNativeLesson({ ...owner, id: lessonId, moduleId: null, collectionId: id, number, title: "练习 " + number,
+            revision: 1, publishedVersion: version, archived: false, updatedAt: now }, 0);
+          await repository.insertLessonPublication({ ...owner, lessonId, contentVersion: version, content: "公开课文 " + number,
+            references: "", sourceUrl: "", createdAt: now });
+          await repository.learningRoutes.insertRouteLessonLink({ ...owner, routeId: id, number, lessonId, routeVersion: 1, firstContentVersion: version });
+        }
+      });
+      response.end(JSON.stringify({ id }));
       return;
     }
     let body = "";

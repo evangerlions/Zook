@@ -13,6 +13,7 @@ import { LONG_RANGE_FRAMEWORK_SCHEMA, PLANNING_FRAMEWORK_SCHEMA, validatePlannin
 import { horizonFocusDates, readPlanningHorizon, type PlanningHorizon } from "./planning-horizon.ts";
 import { ROUTINE_TEMPLATE_SCHEMA, readRoutineRule, readRoutineTemplates, routineTaskOutput, type RoutineRule } from "./planning-routine.ts";
 import { startOfWeek } from "../growth/lighttick-growth.service.ts";
+import { CASE_GENERATION_GUIDANCE, currentCaseExample } from "../cases/case-reference.ts";
 import { TASK_PREPARATION_MAX_LENGTH } from "../lighttick-task-details.ts";
 import { reviewedPlanningMaterials } from "./planning-action-brief.ts";
 
@@ -123,6 +124,11 @@ export async function preparePlanningGeneration(
   input.existing_tasks = existingTasks;
   delete input.model_selection; delete input.planning_session_id; delete input.snapshot; delete input.browser_generation_id;
   delete input.planning_subject_id;
+  const example = input.source_case && await currentCaseExample(repository, input.source_case, "plan");
+  if (input.source_case && !example)
+    planningError(409, "LIGHTTICK_PLANNING_STALE", "The selected case is no longer available for reuse.");
+  delete input.source_case;
+  if (example) input.shared_example = example;
   const context = input.context as PlanningSession["context"];
   const calendar = input.planning_calendar as PlanningCalendarForGeneration | undefined;
   const horizon = input.planning_horizon === undefined ? undefined : readPlanningHorizon(input.planning_horizon);
@@ -171,7 +177,7 @@ export async function preparePlanningGeneration(
     input.action_brief_materials = actionBriefMaterials;
   }
   const scenePrompt = routine ? MODE_GUIDANCE.routine : LIGHTTICK_SCENE_PROMPTS[name];
-  const prefix = `${scenePrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${calendarScope}${frameworkScope}${horizonScope}${modes}${reviewScope}${briefScope}\nINPUT_JSON=`;
+  const prefix = `${scenePrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${calendarScope}${frameworkScope}${horizonScope}${modes}${reviewScope}${briefScope}${example ? CASE_GENERATION_GUIDANCE : ""}\nINPUT_JSON=`;
   const tooLarge = () => Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + prefix + JSON.stringify(input)) > scene.maxContextTokens;
   while (tooLarge() && input.conversation?.length) input.conversation.shift();
   if (frameworkLimits || originalPlan || modes || context.materials || actionBriefMaterials) {

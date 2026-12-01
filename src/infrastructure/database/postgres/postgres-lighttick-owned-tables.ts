@@ -1,5 +1,6 @@
 // Children before parents. Shared by product, platform owner deletion and whole-app deletion.
 export const LIGHTTICK_OWNED_TABLES = [
+ "case_enrollments", "cases",
  "investment_bucket_versions",
  "investment_journal",
  "portfolio_saved", "portfolio_versions", "portfolio_facts", "portfolio_work",

@@ -3,6 +3,7 @@ import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConfl
 import { randomUUID } from "node:crypto";
 import type { LLMManager, LLMCompletionRequest, LLMCompletionResult, LLMStreamingCompletionCapability } from "../../../services/llm-manager.ts";
 import { courseGenerationContext } from "./learning-generation-context.ts";
+import { CASE_GENERATION_GUIDANCE, currentCaseExample } from "../cases/case-reference.ts";
 import { LIGHTTICK_AI_SCENES, type LightTickAiSceneName } from "../ai/lighttick-ai-scenes.ts";
 import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
@@ -177,6 +178,8 @@ export class LearningWorkRunner {
       // A newer owner transaction may withdraw consent after the network call finished.
       const a=await this.repo.getLearningAuthority(owner),route=await this.repo.learningRoutes.getLearningRoute(owner,work.routeId);
       if(!a?.readingEnabled||(work.kind==='report_review'&&!a.privateEnabled)||a.phase!=='zook'||a.epoch!==work.epoch||(route?.revision??0)!==work.baseRouteRevision||route?.status==='archived')failure='LEARNING_CONTEXT_STALE';
+      if (work.input.source_case && !await currentCaseExample(this.repo, work.input.source_case, "course", true))
+        failure = "LEARNING_CONTEXT_STALE";
       const retry=!singleInvocation(work.kind)&&work.input.model_selection?.mode!=='personal'&&failure&&['LEARNING_PROVIDER_UNAVAILABLE','LEARNING_TIMEOUT'].includes(failure)&&current.attempt<LEARNING_WORK_LIMITS.attempts;
       const next:LearningWork={...current,revision:current.revision+1,status:failure?retry?'queued':'failed':'succeeded',fence:null,leaseUntil:null,output:failure?null:output,errorCode:failure,
         errorMessage:failure?detail??null:null,diagnostics:failure?diagnostics??null:null,repairNotes:work.repairNotes??null,updatedAt:this.native.clock().toISOString(),
@@ -206,6 +209,10 @@ export class LearningWorkRunner {
     // 3.1/3.2：判定口径取自随工作冻结的 rubric 快照；历史回落仍是通用工作汇报 rubric。
     const rubric=review?normalizeReportRubric(work.input.rubric):REPORT_RUBRIC;
     const input:Record<string,any>=briefIntake?{text:work.input.text}:review?{submission_segments:quotes,rubric}:{...work.input,sources};
+    const example = work.input.source_case && await currentCaseExample(this.service.native.repository, work.input.source_case, "course");
+    if (work.input.source_case && !example) fail(409, "The selected case is no longer available for reuse.");
+    delete input.source_case;
+    if (example) input.shared_example = example;
     if(!review&&!briefIntake)delete input.collected_sources;
     // 家教带教的课程草稿把首课的边界（概念、来源、练习）显式交给模型，避免它自行扩写范围。
     let starterRule="";
@@ -217,7 +224,7 @@ export class LearningWorkRunner {
     const context=briefIntake?null:routeWork?courseGenerationContext(courseBrief(work.input.brief)):null;
     const schema=briefIntake?BRIEF_INTAKE_SCHEMA:review?reportQuoteSchema(quotes,rubric):context?context.schema:{type:'object',additionalProperties:false,required:['content','references'],properties:{content:{type:'string',maxLength:100000},references:{type:'string',maxLength:100000}}};
     const instruction=review?REPORT_PROMPT:LIGHTTICK_SCENE_PROMPTS[sceneName];
-    const user=`${instruction}${starterRule}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    const user=`${instruction}${starterRule}${example ? CASE_GENERATION_GUIDANCE : ""}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
     if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))fail(422,'Reviewed source context exceeds learning scene capacity.');
     await report({phase:'calling_model'});
     const request:LLMCompletionRequest={modelKey:scene.modelAlias,messages:[{role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],

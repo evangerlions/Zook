@@ -27,6 +27,7 @@ import { assertHorizonDates, horizonExecutionEnd, readPlanningHorizon, saveHoriz
 import { validatePlanningFramework } from "./planning-framework.ts";
 import { firstRoutineWeekEnd, nextRoutineWeek, readRoutineRule, readRoutineTemplates, routineDates } from "./planning-routine.ts";
 import { editConfirmedRoutine } from "./planning-routine-adjustment.ts";
+import { caseReference, currentCaseExample } from "../cases/case-reference.ts";
 
 type Input = Record<string, any>;
 
@@ -285,6 +286,9 @@ export class LightTickPlanningService {
     const includeFramework = action === "drafts" && !session.routine &&
       (input.include_framework === true || !!horizon && horizon.ends_on > horizonExecutionEnd(horizon));
     const includeActionBrief = action === "drafts" && !session.routine && input.include_action_brief === true;
+    const sourceCase = action === "drafts" && input.source_case !== undefined ? caseReference(input.source_case) : undefined;
+    if (sourceCase && !await currentCaseExample(this.repository, sourceCase, "plan", true))
+      planningError(409, "LIGHTTICK_PLANNING_STALE", "The selected case is no longer available for reuse.");
     const targetDate = includeFramework ? goal.targetDate?.slice(0, 10) : undefined;
     if (action === "drafts") {
       if (input.include_framework !== undefined && typeof input.include_framework !== "boolean")
@@ -326,6 +330,7 @@ export class LightTickPlanningService {
           outcome_criteria: subject.outcome_criteria, priority: subject.priority, weekly_minutes: subject.weekly_minutes } } : {}),
         ...(calendar ? { planning_calendar: calendar } : {}),
         ...(includeActionBrief ? { include_action_brief: true } : {}),
+        ...(sourceCase ? { source_case: sourceCase } : {}),
         ...(includeFramework ? { include_framework: true, ...(dateOnly(targetDate) ? { target_date: targetDate } : {}) } : {}),
         ...(horizon ? { planning_horizon: horizon } : {}),
         ...(session.routine ? { routine_rule: session.routine } : {}),
@@ -378,6 +383,8 @@ export class LightTickPlanningService {
     const planVersion = positiveVersion(input.plan_version);
     if (draft!.version !== planVersion)
       planningError(409, "LIGHTTICK_VERSION_CONFLICT", "The draft changed. Review its latest version before confirming.");
+    if (draft!.proposal.source_case && !await currentCaseExample(this.repository, draft!.proposal.source_case, "plan", true))
+      planningError(409, "LIGHTTICK_PLANNING_STALE", "The selected case is no longer available for reuse.");
     await this.checkFollowUp(session);
     if (session.stageId) this.selectRoadmapStage(goal!, session.stageId, draft!.periodStart, draft!.periodEnd);
     else assertGoalDeadlinePlacement(goal!, draft!.periodEnd.slice(0, 10));

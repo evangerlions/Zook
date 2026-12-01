@@ -33,12 +33,15 @@ export async function tryHandleLightTickPlanningRoutes(context: BackendRouteCont
   if (!request.body || typeof request.body !== "object" || Array.isArray(request.body)) planningError(400,"REQ_INVALID_BODY","JSON body is required.");
   const body = request.body as Record<string,unknown>;
   const allowed: Record<string,string[]> = {create:["goal_id","goal_title","previous_plan_id","stage_id","subject_id","period_start","period_end"],context:["base_version","fields","horizon","routine"],messages:["base_version","message"],
-    draft:["base_version","context_revision","draft_plan_id","plan_version","tasks","routine_templates"],drafts:["base_version","context_revision","instruction","deep_planning","include_framework","include_action_brief"],confirm:["base_version","context_revision","draft_plan_id","plan_version"],
+    draft:["base_version","context_revision","draft_plan_id","plan_version","tasks","routine_templates"],drafts:["base_version","context_revision","instruction","deep_planning","include_framework","include_action_brief","source_case"],confirm:["base_version","context_revision","draft_plan_id","plan_version"],
     routine:["base_version","paused","rule","templates","weekly_available_minutes","review_week","replacement_dates"]};
   if (Object.keys(body).some(k=>!allowed[action!].includes(k))) planningError(400,"REQ_FIELD_INVALID","Unknown planning request field.");
   if (body.deep_planning !== undefined && typeof body.deep_planning !== "boolean") planningError(400,"REQ_FIELD_INVALID","deep_planning must be boolean.");
   const accepted = await runtime!.repository.getOperation(owner, "planning:"+getHeader(request.headers,"idempotency-key"));
-  const writeEnabled = buildLightTickPublicConfiguration(true, await runtime!.scopePolicy.record(), undefined, runtime!.planningEnabled).features.conversational_planning;
+  const flags = buildLightTickPublicConfiguration(true, await runtime!.scopePolicy.record(), undefined, runtime!.planningEnabled).features;
+  const writeEnabled = flags.conversational_planning;
+  if (!flags.case_catalog && !accepted && body.source_case !== undefined)
+    planningError(403,"APP_SCOPE_FORBIDDEN","Shared case generation is currently unavailable.");
   if (!writeEnabled && !accepted) planningError(503,"LIGHTTICK_APP_DISABLED","New planning writes are disabled; history remains readable.");
   if (["messages","drafts"].includes(action!) && !runtime!.jobs && !accepted) planningError(503,"LIGHTTICK_AI_UNAVAILABLE","Planning worker is not available.");
   const result = await service.command(owner,text(getHeader(request.headers,"idempotency-key"),128),action!,match[1],body,async()=>{await context.authenticateProductRequest(request,"lighttick");await runtime!.scopePolicy.assertRequest(request);});

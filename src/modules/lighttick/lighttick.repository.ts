@@ -42,6 +42,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   readonly knowledge: import("./knowledge/knowledge.types.ts").KnowledgeRepository;
   readonly learningRoutes: LearningRouteRepository;
   readonly learningContinuations: LearningContinuationRepository;
+  readonly cases?: import("./cases/case-catalog.types.ts").CaseCatalogStore;
   lockRecordOwner(owner: LightTickOwner): Promise<void>;
   getRecord(owner: LightTickOwner, id: string): Promise<LightTickRecordRow | undefined>;
   listRecords(owner: LightTickOwner, query?: RecordQuery): Promise<LightTickRecordRow[]>;
