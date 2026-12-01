@@ -11,6 +11,8 @@ after(()=>pool.end());
 
 import { LightTickGoalService } from "../../src/modules/lighttick/lighttick-goal.service.ts";
 import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan.service.ts";
+import { LightTickTaskService } from "../../src/modules/lighttick/lighttick-task.service.ts";
+import { LightTickTodayService } from "../../src/modules/lighttick/lighttick-today.service.ts";
 import { LightTickPlanningService } from "../../src/modules/lighttick/planning/planning.service.ts";
 import { GoalRoadmapService, readGoalRoadmap } from "../../src/modules/lighttick/planning/goal-roadmap.ts";
 import { sessionData } from "../../src/modules/lighttick/planning/planning-context.ts";
@@ -104,6 +106,15 @@ test("a recurring schedule rolls over once, respects rest and accepts reviewed d
   const results = await Promise.all([rollover.runBatch(), duplicate.runBatch()]);
   assert.equal(results.reduce((sum, result) => sum + result.scheduled, 0), 1);
   assert.deepEqual((await fresh.listTasks(owner)).map(t => t.scheduledFor).sort(), ["2026-09-13", "2026-09-15", "2026-09-20"]);
+  now = new Date("2026-09-15T09:00:00Z");
+  const today = new LightTickTodayService(fresh, () => now);
+  const [sessionTask] = (await today.get(owner)).executableTasks;
+  assert.equal(sessionTask?.title, "力量");
+  assert.equal(sessionTask?.completionCriteria, "记录实际时长");
+  await new LightTickTaskService(fresh, () => now).command(owner, sessionTask!.id, sessionTask!.version, {
+    action: "complete", actualMinutes: 25,
+  });
+  assert.equal((await today.get(owner)).completedTasks[0]?.id, sessionTask!.id);
 
   now = new Date("2026-09-18T00:00:00Z");
   await savePlannedRest(fresh, owner, now, { date: "2026-09-22", planned_rest: true, base_version: 0 });
