@@ -366,6 +366,17 @@ function tutorFor(prompt) {
       answer_quote: "",
     };
   }
+  // answer_quote 验收要覆盖「反馈引用了作答里不存在的句子」这条拒收路径（tutor 5.2）。
+  // 用作答正文或反馈留言里的固定短语触发，返回一段确定不在作答正文里的引用，服务端必须按
+  // 「证据不匹配」拒收（LEARNING_OUTPUT_INVALID），不得落成可用的 tutor turn。
+  if (String(input.message ?? "").includes("模拟引用不存在的句子") || submission.includes("模拟引用不存在的句子")) {
+    return {
+      message: "这份答案把结论和证据对上了：先说清还缺什么，再用两条事实支撑。",
+      next_step: "把这套写法迁移到本周一次真实汇报。",
+      verdict: "supported",
+      answer_quote: "这句引用并不存在于学生的作答正文中",
+    };
+  }
   const grounded = /尚未|还没|未全部|缺数据|缺少数/.test(submission);
   if (grounded) {
     const quote = (submission.match(/仍有[^。；]*缺数据/) ?? [""])[0] || submission.slice(0, 20);
@@ -609,6 +620,7 @@ const server = createServer((request, response) => {
     const kind = classify(prompt);
     // 故障注入：课内家教验收要覆盖「上游不可用」和「等不到结果」两种失败，
     // 用学员问题里的固定短语触发，避免前端为这两种情况造假数据。
+    // 「模拟引用不存在的句子」是第三种注入（answer_quote 拒收路径），在 tutorFor 内处理。
     if (prompt.includes("模拟模型不可用")) {
       console.log(`[mock] #${requestCount} injected outage`);
       response.writeHead(500, { "content-type": "application/json" });
