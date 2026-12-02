@@ -60,75 +60,85 @@ assert.equal(typeof token, "string", "login must return an access token");
 
 const DISCOVERY = "/api/v1/lighttick/reading/discovery";
 const ARTICLES = "/api/v1/lighttick/reading/articles";
+const tracked = [];
 
-// 0. 未登录 401；非法输入 422；GET 405
-await request("discovery without token", DISCOVERY, { method: "POST", body: { query: "科技" }, expected: [401] });
-await request("discovery empty query", DISCOVERY, { method: "POST", token, body: {}, expected: [422] });
-await request("discovery wrong method", DISCOVERY, { token, expected: [405] });
+try {
+  // 0. 未登录 401；非法输入 422；GET 405
+  await request("discovery without token", DISCOVERY, { method: "POST", body: { query: "科技" }, expected: [401] });
+  await request("discovery empty query", DISCOVERY, { method: "POST", token, body: {}, expected: [422] });
+  await request("discovery wrong method", DISCOVERY, { token, expected: [405] });
 
-// 1. 配置缓存最长 30s：种子刚写时可能仍 503，轮询到可用为止。
-// 查询带 runId：mock 的候选 URL 由查询派生，保证跨次运行不撞判重。
-const discoveryQuery = `最近科技热门-${runId}`;
-let curated;
-for (let attempt = 0; attempt < 20; attempt += 1) {
-  const response = await fetch(`${baseUrl}${DISCOVERY}`, {
-    method: "POST",
-    headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}`, "x-app-id": "lighttick", "x-client-platform": "web", "x-lighttick-task-schema": "2" },
-    body: JSON.stringify({ query: discoveryQuery, topic: "科技" }),
-  });
-  const payload = await response.json().catch(() => ({}));
-  if (response.status === 200) { curated = payload.data; record("discovery curated", { status: 200, basis: curated.basis, candidates: curated.candidates.length }); break; }
-  if (response.status !== 503 || payload.code !== "READING_DISCOVERY_UNAVAILABLE") {
-    record("discovery curated FAILED", { status: response.status, code: payload.code });
-    throw new Error(`discovery failed: HTTP ${response.status} ${payload.code}`);
+  // 1. 配置缓存最长 30s：种子刚写时可能仍 503，轮询到可用为止。
+  // 查询带 runId：mock 的候选 URL 由查询派生，保证跨次运行不撞判重。
+  const discoveryQuery = `最近科技热门-${runId}`;
+  let curated;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const response = await fetch(`${baseUrl}${DISCOVERY}`, {
+      method: "POST",
+      headers: { accept: "application/json", "content-type": "application/json", authorization: `Bearer ${token}`, "x-app-id": "lighttick", "x-client-platform": "web", "x-lighttick-task-schema": "2" },
+      body: JSON.stringify({ query: discoveryQuery, topic: "科技" }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 200) { curated = payload.data; record("discovery curated", { status: 200, basis: curated.basis, candidates: curated.candidates.length }); break; }
+    if (response.status !== 503 || payload.code !== "READING_DISCOVERY_UNAVAILABLE") {
+      record("discovery curated FAILED", { status: response.status, code: payload.code });
+      throw new Error(`discovery failed: HTTP ${response.status} ${payload.code}`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 2000));
   }
-  await new Promise(resolve => setTimeout(resolve, 2000));
-}
-assert.ok(curated, "discovery must become available after local config seeding");
-assert.equal(curated.basis, "ai_curated", "mock 上游齐全时必须走 AI 筛选，而不是降级");
-assert.ok(curated.candidates.length >= 1 && curated.candidates.length <= 7);
-// query 已含「科技」时不重复拼接 topic。
-assert.equal(curated.query_used, discoveryQuery);
-for (const candidate of curated.candidates) {
-  assert.ok(candidate.url.startsWith("https://articles.example.com/"), "URL 必须来自搜索上游");
-  assert.ok(!candidate.url.includes("/tags/"), "列表页必须被 AI 筛掉");
-  assert.ok(candidate.summary.length > 0 && candidate.reason.length > 0);
-  // 搜索上游在 need_content=true 时必须带正文节选，否则收录进库还是「只有链接」。
-  assert.ok(typeof candidate.excerpt === "string" && candidate.excerpt.length > 20, "候选必须带上游节选");
-  assert.equal(candidate.topic, "科技");
-  assert.equal(candidate.source, "articles.example.com");
-}
+  assert.ok(curated, "discovery must become available after local config seeding");
+  assert.equal(curated.basis, "ai_curated", "mock 上游齐全时必须走 AI 筛选，而不是降级");
+  assert.ok(curated.candidates.length >= 1 && curated.candidates.length <= 7);
+  // query 已含「科技」时不重复拼接 topic。
+  assert.equal(curated.query_used, discoveryQuery);
+  for (const candidate of curated.candidates) {
+    assert.ok(candidate.url.startsWith("https://articles.example.com/"), "URL 必须来自搜索上游");
+    assert.ok(!candidate.url.includes("/tags/"), "列表页必须被 AI 筛掉");
+    assert.ok(candidate.summary.length > 0 && candidate.reason.length > 0);
+    // 搜索上游在 need_content=true 时必须带正文节选，否则收录进库还是「只有链接」。
+    assert.ok(typeof candidate.excerpt === "string" && candidate.excerpt.length > 20, "候选必须带上游节选");
+    assert.equal(candidate.topic, "科技");
+    assert.equal(candidate.source, "articles.example.com");
+  }
 
-// 2. 搜索上游失败 → 502，不产出假候选
-const upstream = await request("discovery upstream failure", DISCOVERY, {
-  method: "POST", token, body: { query: "模拟搜索失败" }, expected: [502],
-});
-assert.equal(upstream.code, "READING_DISCOVERY_UPSTREAM_FAILED");
+  // 2. 搜索上游失败 → 502，不产出假候选
+  const upstream = await request("discovery upstream failure", DISCOVERY, {
+    method: "POST", token, body: { query: "模拟搜索失败" }, expected: [502],
+  });
+  assert.equal(upstream.code, "READING_DISCOVERY_UPSTREAM_FAILED");
 
-// 3. 收录候选：走既有文章库接口，判重仍生效
-const pick = curated.candidates[0];
-const created = await request("collect candidate", ARTICLES, {
-  method: "POST", token, expected: [200, 201],
-  body: { url: pick.url, title: pick.title, topic: pick.topic, summary: pick.summary, body: pick.excerpt, body_kind: "excerpt" },
-});
-assert.equal(created.data.duplicate, false);
-const again = await request("collect duplicate", ARTICLES, {
-  method: "POST", token, expected: [200, 201],
-  body: { url: `${pick.url}?utm_source=${runId}`, title: pick.title, topic: pick.topic, summary: pick.summary },
-});
-assert.equal(again.data.duplicate, true);
-assert.equal(again.data.article.id, created.data.article.id);
+  // 3. 收录候选：走既有文章库接口，判重仍生效
+  const pick = curated.candidates[0];
+  const created = await request("collect candidate", ARTICLES, {
+    method: "POST", token, expected: [200, 201],
+    body: { url: pick.url, title: pick.title, topic: pick.topic, summary: pick.summary, body: pick.excerpt, body_kind: "excerpt" },
+  });
+  assert.equal(created.data.duplicate, false);
+  tracked.push(created.data.article.id);
+  const again = await request("collect duplicate", ARTICLES, {
+    method: "POST", token, expected: [200, 201],
+    body: { url: `${pick.url}?utm_source=${runId}`, title: pick.title, topic: pick.topic, summary: pick.summary },
+  });
+  assert.equal(again.data.duplicate, true);
+  assert.equal(again.data.article.id, created.data.article.id);
 
-// 收录后必须真的能读到节选，且只标「节选」而不是全文。
-const stored = created.data.article;
-assert.equal(stored.body_kind, "excerpt", "收录的正文必须标为节选");
-assert.ok(stored.body.includes("正文节选"), "收录后正文不能为空，否则导读还是只能靠标题");
+  // 收录后必须真的能读到节选，且只标「节选」而不是全文。
+  const stored = created.data.article;
+  assert.equal(stored.body_kind, "excerpt", "收录的正文必须标为节选");
+  assert.ok(stored.body.includes("正文节选"), "收录后正文不能为空，否则导读还是只能靠标题");
 
-record("discovery acceptance passed", {
-  candidates: curated.candidates.length, collected: stored.id,
-  body_kind: stored.body_kind, body_chars: [...stored.body].length,
-});
-if (evidencePath) {
-  mkdirSync(dirname(evidencePath), { recursive: true });
-  writeFileSync(evidencePath, JSON.stringify({ ...evidence, finished_at: new Date().toISOString() }, null, 2));
+  record("discovery acceptance passed", {
+    candidates: curated.candidates.length, collected: stored.id,
+    body_kind: stored.body_kind, body_chars: [...stored.body].length,
+  });
+  if (evidencePath) {
+    mkdirSync(dirname(evidencePath), { recursive: true });
+    writeFileSync(evidencePath, JSON.stringify({ ...evidence, finished_at: new Date().toISOString() }, null, 2));
+  }
+} finally {
+  // 断言失败也要收回：收录验收造的文章不删，就会在文章库里留下假候选。
+  for (const id of tracked) {
+    await request(`delete ${id}`, `${ARTICLES}/${id}`, { method: "DELETE", token, expected: [200, 204, 404] })
+      .catch(() => {});
+  }
 }

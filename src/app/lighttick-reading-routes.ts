@@ -3,6 +3,7 @@ import { LIGHTTICK_AI_SCENES } from "../modules/lighttick/ai/lighttick-ai-scenes
 import { captureModel } from "../modules/lighttick/personal-model/personal-model.service.ts";
 import { runData } from "./lighttick-route-mappers.ts";
 import { ReadingService } from "../modules/lighttick/reading/reading.service.ts";
+import { readingSources } from "../modules/lighttick/reading/reading-source-catalog.ts";
 import type { LightTickRuntime } from "../modules/lighttick/lighttick-runtime.ts";
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import { ApplicationError } from "../shared/errors.ts";
@@ -23,7 +24,9 @@ const ARTICLES = `${PREFIX}/articles`;
 const DAILY = `${PREFIX}/daily`;
 const DAILY_REPLACE = `${PREFIX}/daily/replace`;
 const DISCOVERY = `${PREFIX}/discovery`;
-const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide|content))?$/;
+const DISCOVERY_STREAM = `${DISCOVERY}/stream`;
+const DISCOVERY_SOURCES = `${DISCOVERY}/sources`;
+const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide|content|translation))?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isCalendarDate(value: string): boolean {
@@ -36,7 +39,7 @@ function isCalendarDate(value: string): boolean {
  * 建导读 run。和 v1 路由里的 createRun 同一套字段，但那边是文件内私有函数，
  * 这里不为了复用去改一个同时在并行改动中的共享文件，先把 8 行重复写清楚。
  */
-async function createGuideRun(runtime: LightTickRuntime, owner: LightTickOwner, articleId: string) {
+async function createGuideRun(runtime: LightTickRuntime, owner: LightTickOwner, articleId: string, articleRevision: number) {
   await runtime.scopePolicy.assertFull();
   const now = new Date().toISOString();
   const scene = LIGHTTICK_AI_SCENES.reading_guide;
@@ -44,7 +47,7 @@ async function createGuideRun(runtime: LightTickRuntime, owner: LightTickOwner, 
     ...owner, id: randomId("lighttick_run"), kind: "reading_guide", status: "queued",
     resourceId: articleId, sceneKey: scene.key, promptVersion: scene.promptVersion,
     schemaVersion: scene.schemaVersion, attemptCount: 0,
-    inputContext: { article_id: articleId, model_selection: await captureModel(runtime.repository, owner) },
+    inputContext: { article_id: articleId, article_revision: articleRevision, model_selection: await captureModel(runtime.repository, owner) },
     usage: {}, createdAt: now, updatedAt: now,
   });
 }
@@ -129,6 +132,37 @@ export async function tryHandleLightTickReadingRoutes(
     return reply(await service.replaceDaily(owner, body));
   }
 
+  if (request.path === DISCOVERY_SOURCES) {
+    if (request.method !== "GET")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use GET for reading sources.");
+    await runtime.scopePolicy.assertFull();
+    return reply({ sources: readingSources });
+  }
+
+  if (request.path === DISCOVERY_STREAM) {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST for reading discovery.");
+    const discovery = runtime.readingDiscovery;
+    if (!discovery)
+      throw new ApplicationError(503, "READING_DISCOVERY_UNAVAILABLE", "Reading discovery is unavailable.");
+    await runtime.scopePolicy.assertFull();
+    const streamBody = async function* () {
+      try {
+        for await (const event of discovery.discoverStream(owner, body, request.signal)) yield JSON.stringify(event) + "\n";
+      } catch (error) {
+        if (request.signal?.aborted) return;
+        const code = error instanceof ApplicationError ? error.code : "READING_DISCOVERY_UPSTREAM_FAILED";
+        yield JSON.stringify({ type: "error", code }) + "\n";
+      }
+    };
+    return {
+      ...reply(null, 200),
+      contentType: "application/x-ndjson; charset=utf-8",
+      headers: { "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" },
+      streamBody: streamBody(),
+    };
+  }
+
   if (request.path === DISCOVERY) {
     if (request.method !== "POST")
       throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST for reading discovery.");
@@ -142,6 +176,14 @@ export async function tryHandleLightTickReadingRoutes(
   const match = ARTICLE_PATH.exec(request.path);
   if (!match) return undefined;
   const [, id, action] = match;
+
+  if (action === "translation") {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to translate an article passage.");
+    if (!runtime.readingTranslation)
+      throw new ApplicationError(503, "LIGHTTICK_AI_UNAVAILABLE", "Reading translation is unavailable.");
+    return reply(await runtime.readingTranslation.translate(owner, id!, body));
+  }
 
   if (action === "content") {
     if (request.method !== "POST")
@@ -163,8 +205,10 @@ export async function tryHandleLightTickReadingRoutes(
     if (request.method !== "POST")
       throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to generate a reading guide.");
     // 先确认文章属于本人，再建 run；异步生成，前端轮询 /runs/{id} 后重取详情。
-    await service.detail(owner, id!);
-    const run = await createGuideRun(runtime, owner, id!);
+    const { article } = await service.detail(owner, id!);
+    if (!article.body && !article.summary)
+      throw new ApplicationError(422, "REQ_FIELD_INVALID", "Add a body or a summary before requesting analysis.");
+    const run = await createGuideRun(runtime, owner, id!, article.revision);
     await runtime.jobs?.enqueueAiRun(owner, run.id, "reading_guide");
     return reply(runData(run), 202);
   }

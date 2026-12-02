@@ -60,6 +60,7 @@
     "@types/node": "^25.3.5",
     "@types/nodemailer": "^6.4.24",
     "@types/pg": "8.15.6",
+    "@types/turndown": "5.0.6",
     "typescript": "5.9.3"
   },
   "dependencies": {
@@ -70,11 +71,13 @@
     "alipay-sdk": "4.14.0",
     "bailian-cli": "2.10.5",
     "decimal.js": "10.6.0",
+    "fast-xml-parser": "5.12.1",
     "libphonenumber-js": "1.13.17",
     "nodemailer": "10.1.4",
     "pg": "^8.20.0",
     "playwright": "1.65.1",
-    "redis": "^5.11.0"
+    "redis": "^5.11.0",
+    "turndown": "7.2.5"
   },
   "overrides": {
     "alipay-sdk": {

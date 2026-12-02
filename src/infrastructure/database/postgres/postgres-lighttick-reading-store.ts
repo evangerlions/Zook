@@ -54,16 +54,16 @@ export class PostgresReadingStore {
   async saveReadingArticle(row: LightTickReadingArticleRow, expectedRevision?: number): Promise<LightTickReadingArticleRow> {
     const result = expectedRevision === undefined
       ? await this.query(`INSERT INTO zook_lighttick_reading_articles
-        (app_id,user_id,id,url,url_hash,title,source,language,topic,summary,body,body_kind,archived_at,body_fetched_at,revision,created_at,updated_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,1,$15,$16) ON CONFLICT DO NOTHING RETURNING *`,
+        (app_id,user_id,id,url,url_hash,title,source,language,topic,summary,body,body_kind,archived_at,body_fetched_at,body_markdown,revision,created_at,updated_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,1,$16,$17) ON CONFLICT DO NOTHING RETURNING *`,
         [row.appId, row.userId, row.id, row.url, row.urlHash, row.title, row.source, row.language, row.topic,
-          row.summary, row.body, row.bodyKind, row.archivedAt, row.bodyFetchedAt, row.createdAt, row.updatedAt])
+          row.summary, row.body, row.bodyKind, row.archivedAt, row.bodyFetchedAt, row.bodyMarkdown ?? null, row.createdAt, row.updatedAt])
       : await this.query(`UPDATE zook_lighttick_reading_articles SET
         url=$1,url_hash=$2,title=$3,source=$4,language=$5,topic=$6,summary=$7,body=$8,body_kind=$9,archived_at=$10,
-        body_fetched_at=$11,revision=revision+1,updated_at=$12
-        WHERE app_id=$13 AND user_id=$14 AND id=$15 AND revision=$16 RETURNING *`,
+        body_fetched_at=$11,body_markdown=$12,revision=revision+1,updated_at=$13
+        WHERE app_id=$14 AND user_id=$15 AND id=$16 AND revision=$17 RETURNING *`,
         [row.url, row.urlHash, row.title, row.source, row.language, row.topic, row.summary, row.body, row.bodyKind,
-          row.archivedAt, row.bodyFetchedAt, row.updatedAt, row.appId, row.userId, row.id, expectedRevision]);
+          row.archivedAt, row.bodyFetchedAt, row.bodyMarkdown ?? null, row.updatedAt, row.appId, row.userId, row.id, expectedRevision]);
     if (!result.rows[0]) throw conflict("Reading article version changed.");
     return this.article(result.rows[0]);
   }

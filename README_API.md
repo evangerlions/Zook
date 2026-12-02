@@ -2860,6 +2860,14 @@ Buddy pair responses now include optional-compatible `canAcceptInvitation:boolea
 
 `POST /api/v1/lighttick/reading/articles/{id}/content` 把已收录文章的公开网页抓回来，抽出正文并以 `body_kind=full` 存入库，客户端不用再跳出站外。请求体可选 `{force:boolean}`：已有全文时默认不重抓（人工粘贴的正文更可信），要刷新才传 `true`。成功返回 `{article, fetched:{chars, at}}`，其中 `article.body_fetched_at` 记录抓取时间（人工粘贴保持 `null`）。
 
+HTML 正文抓取成功时，文章详情和抓取回执可同时包含可选的 `article.body_markdown`，用于站内展示标题、段落、列表、引用、强调和代码。既有 `article.body` 保持纯文本，供导读和旧客户端消费。旧文章、手工正文、纯文本来源或超过格式上限的网页仍可直接读纯文本。修改正文、正文类型或来源 URL 后，先前的格式快照随之失效。
+
+`article.body_language` 返回从正文识别的语言，信息不足时沿用文章语言。既有 `POST /reading/articles/{id}/guide` 对中英文文章生成简体中文总结和分析，标明全文或摘要依据。新增 `POST /api/v1/lighttick/reading/articles/{id}/translation`，传入当前文章 `{revision,start,end}`。零基 UTF-16 范围按 `body_markdown` 或 `body` 计，最多 4000 个字符单元。服务端仅发送当前账号的所选英文片段，模型使用阅读导读的路由配置并沿用个人模型设置。返回 `{translation,notes}`，文章变更返回 409，翻译结果不写入文章。
+
+`POST /api/v1/lighttick/reading/discovery` 可传 `source_domain` 指定一个来源域名，结果仅包含该域名及其子域名。返回的 `search_status=no_matches` 表示搜索范围内没有候选，`ai_failed` 表示 AI 筛选失败并返回了原始候选。搜索服务失败仍走明确的 502。
+
+`GET /api/v1/lighttick/reading/discovery/sources` 返回默认国内外来源的 `domain/name/language`。`POST /api/v1/lighttick/reading/discovery/stream` 复用搜索请求，并补充实时发布源和主题精选。`{mode:"recommendations"}` 在不输入关键词时读取近期文章及精选，排序依据是来源与发布时间。响应为 NDJSON，每行一个事件。检索阶段发送 `{type:"progress",stage:"searching"}`，实际获得候选后发送 `{type:"progress",stage:"screening",candidate_count}`，以 `{type:"result",result}` 或 `{type:"error",code}` 结束。`coverage` 区分全网服务是否成功，`search_status=source_matches` 表示 AI 未选出条目时展示仍匹配关键词的默认来源文章。
+
 抓取边界写在接口里而不是文档里：只允许公网 http/https，`localhost`/内网段/`.local`/带账号密码的 URL 一律 422 `READING_FETCH_BLOCKED`；原站非 2xx 或 12 秒超时返回 502 `READING_FETCH_FAILED`；只抓到导航/脚本、抽不出 200 字以上正文时返回 422 `READING_FETCH_EMPTY`，原有摘要或节选保持不变，不写半截内容。响应体最大读取 2 MB，正文最多存 20 万字符；不执行 JS，需要登录或强前端渲染的页面通常抓不到，属于已知限制。
 
 ## 药盒子（Yaohezi）账号接入
@@ -3125,7 +3133,7 @@ brief 保留 weekly（weeks×sessions）与 self_paced（lesson_count）节奏�
 普通 `lesson_draft` 在正式大纲发布且路线在学时可创建。按发布顺序提交下一未发布课次的 `number`，上一课的学习完成状态与生成无关。可省略补充资料，也可提交 `sources` 或 `source_job_id`。服务端以当前正式大纲为依据并从上一课正式正文提取限长要点。含明确案例事实的服务端草稿会核对事实冲突，可定向修复或返回既有 `LEARNING_OUTPUT_INVALID`。采用仍需要明确确认；提交和发布课节不会写入学完状态。
 
 已有结构化思维家教第一课明确学完、当前课程在学且大纲包含尚未发布的第二课时，课程进度可返回 `next_tutor_lesson` 及已核对的材料标题。明确选择第二课家教练习时，提交 `kind: "lesson_draft"`、`number: 2` 和 `tutor_topic: "structured-thinking-followup-v1"`。服务使用第二课专属原始材料，并在生成及发布前核对第一课正文版本、完成状态和权限。课次任务回读包含 `lesson_number`，第二课家教任务还包含 `tutor_topic`，便于刷新后定位草案。用户核对并采用草案后才发布第二课。
-route_draft 使用服务端计算的确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及当次模型 schema；模型输出仍需通过原有完整校验，不因生成失败而缩短课程或补写占位课次。
+route_draft 使用确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及模型 schema。创建普通新课程时（base_revision 为 0），self_paced 的 brief 可以省略 lesson_count，由模型按学习目的、当前基础和每课时间建议 2–24 课。服务端校验完整大纲，把实际课数写回 output.brief.lesson_count，供学习者审阅采纳。显式填写的课数、每周安排、既有课程与家教起步课程仍使用精确课数；课程保存时仍须提交确定的课数。服务端和浏览器生成均使用相同校验，生成失败不会缩短课程或补写占位课次。
 
 `/learning/authority` 返回 `route_refinement_ai_enabled=true` 时，可为已发布且在学的课程提交 `kind: "route_refine"`，附上本次 `feedback`（评分、关注重点、问题、保留内容或补充说明）或显式选择 `observation_source: {lesson_id, content_version, observation_revision, goal_id}`。可同时提供两种依据，`goal_id` 在课程未关联进行中目标时为 `null`。服务端继续核对课程、正文、观察修订及范围。模型接收课程蓝图、本次反馈和所选有效观察的最小摘要。生成结果保持原已发布蓝图及其阶段，修改范围为未来未发布课。当生成工作成功后，`adopt` 按精确回执保存可编辑草案，`POST /learning/routes/{routeId}/publish` 再显式发布。观察撤回后待采用建议显示失效，已采用的未发布草案也需要重新审阅。当前课文、学习记录、已确认日期和旧版本仍可回读。
 

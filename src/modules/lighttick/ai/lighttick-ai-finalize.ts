@@ -68,7 +68,9 @@ export class LightTickAiFinalizer {
       const articleId = String(run.resourceId ?? run.inputContext.article_id ?? "");
       if (!articleId) return undefined;
       const article = await this.repository.getReadingArticle(owner, articleId);
-      if (!article) return undefined;
+      if (!article) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Reading article was not found.");
+      if (typeof run.inputContext.article_revision === "number" && article.revision !== run.inputContext.article_revision)
+        throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "The article was updated while analysis was running.");
       const existing = await this.repository.getReadingGuide(owner, articleId);
       const now = this.clock().toISOString();
       // basis 已在 validate 里按服务端判定纠正过（含正文被截断的情况），这里直接采用。

@@ -1,9 +1,9 @@
-import { LightTickNativeLearningCourseDocumentSchema } from "../../../generated/openapi/public-contracts.generated.ts";
+import { courseDraftResult, courseGenerationContext } from "./learning-generation-context.ts";
 import type { LLMCompletionRequest, LLMCompletionResult } from "../../../services/llm-manager-types.ts";
 import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
-import { assertRefinementPreservesStages, courseBrief, courseDocument } from "./learning-route.validation.ts";
+import { assertRefinementPreservesStages } from "./learning-route.validation.ts";
 import { isRouteDraft, type LearningSource, type LearningWork, type LearningWorkKind } from "./learning-work.types.ts";
 import { canonical, text, keys, fail } from "./native-learning.validation.ts";
 import { REPORT_PROMPT, REPORT_RUBRIC, normalizeReportRubric, reportQuoteOptions, reportQuoteSchema, resolveReportQuotes, validateReportFeedback } from "./work-report-practice.ts";
@@ -108,8 +108,9 @@ export function prepareLearningGeneration(
   delete input.collected_sources;
   delete input.model_selection;
   delete input.tutor_prerequisite;
+  const course = isRouteDraft(work.kind) ? courseGenerationContext(work.input.brief) : null;
   const schema = schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
-    isRouteDraft(work.kind) ? LightTickNativeLearningCourseDocumentSchema : LESSON_OUTPUT_SCHEMA;
+    course?.schema ?? LESSON_OUTPUT_SCHEMA;
   const instruction = review ? REPORT_PROMPT : LIGHTTICK_SCENE_PROMPTS[sceneName];
   const continuityRule = input.course_continuity
     ? "\nThe published brief is the primary authority for shared case facts. The current lesson blueprint adds teaching scope. Both take precedence over examples. Continue the same course thread and case, preserving all established names, counts, dates, status and resource requests. course_continuity.previous.key_points are verbatim extracts from the previous published lesson and provide teaching continuity, not new authority over confirmed facts. Reuse the case where relevant; label changed facts in a transfer scenario or counterexample as hypothetical or incorrect. A target date is not a date already achieved; partially completed work is not finished. In Reference Analysis, label the answer for the shared case separately from any transfer scenario, so example facts cannot be mistaken for the case facts. Never infer unknown facts. For classification exercises, lettered evidence is data; list the evidence once without formatting it as single-choice options."
@@ -168,7 +169,8 @@ export function prepareLearningGeneration(
     : "";
   // previous_draft 会把上下文顶到上限：超容量时优先丢掉旧稿重算，
   // 而不是让一次「补写」把整节课判成不可生成。
-  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+  const courseConstraints = course ? `COURSE_CONSTRAINTS=${JSON.stringify(course.constraints)}\n` : "";
+  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}\n${courseConstraints}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
   const capacity = Math.min(scene.maxContextTokens, hard.maxContextTokens);
   let user = compose();
   if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity && typeof input.previous_draft === "string") {
@@ -206,7 +208,7 @@ export function validateLearningGeneration(
   const { work, sources, quotes, rubric, rollout } = prepared;
   const review = work.kind === "report_review";
   // C6：课节草稿被 max_tokens 截断时会留下半截正文与缺段，必须先拒，不能当完整草稿入库。
-  if ((work.kind === "tutor_turn" || work.kind === "schedule_draft" || work.kind === "route_refine" || work.kind === "lesson_draft") && result.finishReason === "length")
+  if ((work.kind === "tutor_turn" || work.kind === "schedule_draft" || isRouteDraft(work.kind) || work.kind === "lesson_draft") && result.finishReason === "length")
     fail(422, "The learning output was truncated.");
   const raw = parseLearningOutput(result.text, work.kind === "lesson_draft");
   let draft: Record<string, unknown>;
@@ -216,8 +218,7 @@ export function validateLearningGeneration(
   } else if (work.kind === "tutor_turn") {
     draft = tutorOutput(raw, work.input);
   } else if (isRouteDraft(work.kind)) {
-    const brief = courseBrief(work.input.brief);
-    const document = courseDocument(raw, brief);
+    const { brief, document } = courseDraftResult(work.input.brief, raw);
     for (const old of work.input.frozen ?? []) {
       if (canonical(old) !== canonical(document.lessons[old.number - 1])) fail(422, "AI draft changed an already published lesson blueprint.");
     }

@@ -188259,6 +188259,19 @@ export const LightTickReadingArticleDetailSchema = {
       "format": "date-time",
       "description": "When the body was fetched from the original page; null for manually pasted text."
     },
+    "body_markdown": {
+      "type": "string",
+      "maxLength": 200000,
+      "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+    },
+    "body_language": {
+      "type": "string",
+      "enum": [
+        "zh",
+        "en"
+      ],
+      "description": "Detected language of the readable body, with stored language as the fallback."
+    },
     "revision": {
       "type": "integer",
       "minimum": 1
@@ -188286,6 +188299,8 @@ export type LightTickReadingArticleDetail = {
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
   "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188562,6 +188577,19 @@ export const LightTickReadingArticleViewSchema = {
           "format": "date-time",
           "description": "When the body was fetched from the original page; null for manually pasted text."
         },
+        "body_markdown": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+        },
+        "body_language": {
+          "type": "string",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "description": "Detected language of the readable body, with stored language as the fallback."
+        },
         "revision": {
           "type": "integer",
           "minimum": 1
@@ -188757,6 +188785,8 @@ export type LightTickReadingArticleView = {
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
   "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188942,6 +188972,19 @@ export const LightTickReadingArticleCreateResultSchema = {
           "format": "date-time",
           "description": "When the body was fetched from the original page; null for manually pasted text."
         },
+        "body_markdown": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+        },
+        "body_language": {
+          "type": "string",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "description": "Detected language of the readable body, with stored language as the fallback."
+        },
         "revision": {
           "type": "integer",
           "minimum": 1
@@ -188975,6 +189018,8 @@ export type LightTickReadingArticleCreateResult = {
   "body_kind": "full" | "excerpt" | "none";
   "archived_at": string | null;
   "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;

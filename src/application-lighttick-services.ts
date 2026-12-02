@@ -34,6 +34,7 @@ import { LearningWorkService } from "./modules/lighttick/learning/learning-work.
 import { LearningWorkRunner } from "./modules/lighttick/learning/learning-work.runner.ts";
 import { fetchLearningSource } from "./modules/lighttick/learning/learning-sources.ts";
 import { ReadingDiscoveryService, READING_DISCOVERY_CONFIG_KEY, defaultReadingDiscoveryConfig, parseReadingDiscoveryConfig } from "./modules/lighttick/reading/reading-discovery.service.ts";
+import { ReadingTranslationService } from "./modules/lighttick/reading/reading-translation.service.ts";
 import type { StorageService } from "./infrastructure/files/storage.service.ts";
 import type { PersistentFileStore } from "./infrastructure/files/persistent-file-store.ts";
 import { ApplicationError } from "./shared/errors.ts";
@@ -117,6 +118,8 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
         return key.trim() ? { config, key } : undefined;
       } catch { return undefined; }
     });
+  input.runtime.readingTranslation = new ReadingTranslationService(input.repository, personalLlm,
+    () => input.appAiRoutingConfigService.resolveLightTickScene("reading_guide"), authorizeOwner);
   const portfolio=new PortfolioService(input.repository,queue);input.runtime.portfolio=portfolio;
   const strategies=new StrategyService(input.repository,queue);input.runtime.strategies=strategies;
   const observations=new ObservationWorkService(input.repository,queue);input.runtime.observations=observations;

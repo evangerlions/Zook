@@ -128,7 +128,7 @@ test("a well designed lesson passes the design gate and records its blind solve 
   assert.ok(Math.abs(result.output.design.design_check.workload_deviation) <= 0.3);
   assert.equal(result.output.solvability.answerable, true);
   assert.equal(result.output.solvability.repairs, 0);
-  assert.equal(result.output.prompt_version, "1.25.0");
+  assert.equal(result.output.prompt_version, "1.25.1");
   assert.doesNotMatch(result.output.content, /answerable|missing_conditions/);
   assert.equal(f.calls.length, 2, "one lesson call plus one blind solve call");
   // 3.2 盲解输入只拿目标、评分标准、回忆检查至练习的正文与来源摘要。
@@ -482,7 +482,7 @@ async function withEnv<T>(values: Record<string, string | undefined>, body: () =
 test("rollout policy defaults to enforcing every gate and never invents a waiver", () => {
   const current = lessonRollout(owner, {});
   assert.equal(current.gateWaiver, null);
-  assert.equal(current.promptVersion, "1.25.0");
+  assert.equal(current.promptVersion, "1.25.1");
   assert.match(current.solvabilityPrompt, /solved_answer/);
   assert.throws(() => lessonRollout(owner, { LIGHTTICK_LESSON_GATE_POLICY: "half" }), { statusCode: 503 });
   assert.throws(() => lessonRollout(owner, { LIGHTTICK_LESSON_GATE_POLICY: "off" }), { statusCode: 503 });

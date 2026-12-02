@@ -1,3 +1,4 @@
+import TurndownService from "turndown";
 import { ApplicationError } from "../../../shared/errors.ts";
 
 /**
@@ -21,6 +22,7 @@ const PRIVATE_HOST = /^(localhost|127\.|0\.0\.0\.0|10\.|192\.168\.|169\.254\.|17
 
 export interface FetchedDocument {
   text: string;
+  markdown?: string;
   title: string;
   finalUrl: string;
   contentType: string;
@@ -74,7 +76,7 @@ function textWeight(html: string): number {
 function pickRegion(html: string): string {
   const cleaned = html
     .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|svg|iframe|form|nav|header|footer|aside|template)\b[\s\S]*?<\/\1>/gi, " ");
+    .replace(/<(head|script|style|noscript|svg|iframe|form|nav|header|footer|aside|template)\b[\s\S]*?<\/\1>/gi, " ");
   for (const tag of ["article", "main"]) {
     const matches = [...cleaned.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi"))];
     const best = matches.map((match) => match[1] ?? "").sort((a, b) => textWeight(b) - textWeight(a))[0];
@@ -87,7 +89,7 @@ function pickRegion(html: string): string {
  * 从 HTML 抽正文：块级标签换行、去标签、解实体、按行清理。
  * 不做「智能」分段，宁可老实多留空行，也不要为了排版把正文删掉。
  */
-export function extractReadableText(html: string): { title: string; text: string } {
+export function extractReadableText(html: string): { title: string; text: string; markdown: string } {
   const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)
     ?? /<meta[^>]+property=["']og:title["'][^>]*content=["']([^"']+)["']/i.exec(html)
     ?? /<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html);
@@ -112,7 +114,14 @@ export function extractReadableText(html: string): { title: string; text: string
     seen.add(line);
     lines.push(line);
   }
-  return { title, text: lines.join("\n\n").trim() };
+  const text = lines.join("\n\n").trim();
+  const converter = new TurndownService({ headingStyle: "atx", codeBlockStyle: "fenced", bulletListMarker: "-" });
+  converter.addRule("articleLinkText", { filter: "a", replacement: (content) => content });
+  converter.addRule("omitRemoteMedia", {
+    filter: ["img", "picture", "video", "audio", "button", "script", "style", "iframe", "svg"],
+    replacement: () => "",
+  });
+  return { title, text, markdown: converter.turndown(region) };
 }
 
 function charsetOf(contentType: string, head: string): string {
@@ -177,10 +186,10 @@ export async function fetchReadableDocument(
     const raw = new Uint8Array(await response.arrayBuffer());
     const bytes = raw.slice(0, maxBytes);
     const html = decodeBody(bytes, contentType);
-    const { title, text } = /text\/plain/i.test(contentType)
-      ? { title: "", text: html.replace(/\n{3,}/g, "\n\n").trim() }
+    const { title, text, markdown } = /text\/plain/i.test(contentType)
+      ? { title: "", text: html.replace(/\n{3,}/g, "\n\n").trim(), markdown: undefined }
       : extractReadableText(html);
-    return { text, title, finalUrl: response.url || current.toString(), contentType, bytes: bytes.length };
+    return { text, markdown, title, finalUrl: response.url || current.toString(), contentType, bytes: bytes.length };
   } catch (error) {
     if (error instanceof ApplicationError) throw error;
     const aborted = (error as { name?: string })?.name === "AbortError";

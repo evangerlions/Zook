@@ -6,6 +6,7 @@ import type { LightTickRepository } from "../../src/modules/lighttick/lighttick.
 const owner = { appId: "lighttick" as const, userId: "alice" };
 const now = "2026-11-30T03:00:00.000Z";
 const longText = "这是抓回来的正文。".repeat(30);
+const markdown = `## 正文小标题\n\n${longText}`;
 
 function fakeRepository() {
   const articles: Array<Record<string, any>> = [];
@@ -38,7 +39,7 @@ async function seed() {
   const reader = {
     async fetch(url: string) {
       calls += 1;
-      return { text: longText, title: "标题", finalUrl: url, bytes: 2048 };
+      return { text: longText, markdown, title: "标题", finalUrl: url, bytes: 2048 };
     },
   };
   const service = new ReadingService(
@@ -60,10 +61,21 @@ test("抓正文成功：存成全文并记录抓取时间，不改标题/主题"
   assert.equal(calls(), 1);
   assert.equal(result.article.body_kind, "full");
   assert.equal(result.article.body_fetched_at, now);
+  assert.equal(result.article.body_markdown, markdown);
   assert.ok(result.article.body.includes("抓回来的正文"));
   assert.equal(result.fetched.chars, result.article.body.length);
   assert.equal(result.article.title, "待抓正文");
   assert.equal(result.article.topic, "科技");
+});
+
+test("编辑文章信息保留已抓取排版，替换正文时清除旧排版", async () => {
+  const { service, article } = await seed();
+  const fetched = await service.fetchContent(owner, article.id);
+  const updated = await service.update(owner, article.id, { base_version: fetched.article.revision, title: "修改标题" });
+  assert.equal(updated.body_markdown, markdown);
+  const replaced = await service.update(owner, article.id, { base_version: updated.revision, body: "手动替换正文" });
+  assert.equal(replaced.body_markdown, undefined);
+  assert.equal(replaced.body_fetched_at, null);
 });
 
 test("已有全文时默认不重抓；force=true 才重新抓", async () => {

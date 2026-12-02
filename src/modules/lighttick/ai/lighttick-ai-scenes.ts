@@ -71,7 +71,7 @@ export const LIGHTTICK_AI_SCENES = {
     maxOutputTokens: 2_000, maxEstimatedCostUsd: 0.04, fallback: "none" },
   // 阅读导读不做模板兜底：没有模型就不生成，界面上写「还没有导读」比给一份假导读诚实。
   reading_guide: { key: "lighttick.reading_guide.v1", kind: "reading_guide", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
-    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 10_000,
+    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 24_000,
     maxOutputTokens: 2_500, maxEstimatedCostUsd: 0.06, fallback: "none" },
   // AI 找文章：同步调用，不建 run。模型只筛选搜索候选并写中文摘要；
   // 失败降级为 search_only（原始搜索摘要），所以 fallback 语义是 facts_only。

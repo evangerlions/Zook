@@ -60,6 +60,17 @@ test("未配置搜索上游时如实 503，不假装搜过", async () => {
     error instanceof ApplicationError && error.statusCode === 503 && error.code === "READING_DISCOVERY_UNAVAILABLE");
 });
 
+test("指定来源时向上游传递 site 范围并拒绝不属于该域的候选", async () => {
+  const { instance, calls } = service({ llmText: JSON.stringify({ candidates: [{ index: 1, summary: "摘要", topic: "科技", reason: "相关" }] }) });
+  const result = await instance.discover(owner, { query: "学习", source_domain: "EXAMPLE.COM" });
+  assert.equal(calls.query, "学习 site:example.com");
+  assert.equal(result.source_domain, "example.com");
+  assert.deepEqual(result.candidates.map(article => article.url), ["https://example.com/a"]);
+  const empty = await instance.discover(owner, { query: "学习", source_domain: "no-matches.org" });
+  assert.equal(empty.search_status, "no_matches");
+  await assert.rejects(() => instance.discover(owner, { query: "学习", source_domain: "org.net OR site:example.com" }), { statusCode: 422 });
+});
+
 test("搜索上游失败 → 502，不产出假候选", async () => {
   const { instance } = service({ search: async () => { throw new Error("upstream down"); } });
   await assert.rejects(() => instance.discover(owner, { query: "科技" }), (error: unknown) =>

@@ -87,7 +87,8 @@ export class LearningWorkService {
         input.text=text(b.text,4000,true);
       }else if(isRouteDraft(kind)){
         const previous = route?.publishedVersion && await this.native.repository.learningRoutes.getLearningRouteVersion(owner, routeId, route.publishedVersion);
-        input.brief = courseBrief(b.brief ?? (kind === "route_refine" && previous ? previous.brief : route?.brief));
+        const allowSuggestedLessonCount = kind === "route_draft" && base === 0 && !tutor;
+        input.brief = courseBrief(b.brief ?? (kind === "route_refine" && previous ? previous.brief : route?.brief), allowSuggestedLessonCount);
         input.frozen = previous ? (await this.native.repository.learningRoutes.listRouteLessonLinks(owner,routeId))
           .map(link => previous.document.lessons[link.number - 1]) : [];
         if (kind === "route_refine") {

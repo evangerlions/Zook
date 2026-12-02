@@ -2,7 +2,7 @@ import {selectionOption} from "../personal-model/personal-model.dispatcher.ts";
 import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConflicts } from "./lesson-continuity.ts";
 import { randomUUID } from "node:crypto";
 import type { LLMManager, LLMCompletionRequest, LLMCompletionResult, LLMStreamingCompletionCapability } from "../../../services/llm-manager.ts";
-import { courseGenerationContext } from "./learning-generation-context.ts";
+import { courseDraftResult, courseGenerationContext } from "./learning-generation-context.ts";
 import { LIGHTTICK_AI_SCENES, type LightTickAiSceneName } from "../ai/lighttick-ai-scenes.ts";
 import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
@@ -10,7 +10,6 @@ import type { LearningSource, LearningWork, LearningWorkProgress } from "./learn
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LEARNING_WORK_LIMITS, LearningWorkService } from "./learning-work.service.ts";
 import { collectLearningSources, type LearningSourceAdapters } from "./learning-sources.ts";
-import { courseBrief, courseDocument } from "./learning-route.validation.ts";
 import { REPORT_PROMPT, REPORT_RUBRIC, normalizeReportRubric, reportQuoteOptions, reportQuoteSchema, resolveReportQuotes, validateReportFeedback } from "./work-report-practice.ts";
 import { createProgressCoalescer, type ProgressCoalescer } from "./learning-stream-progress.ts";
 import { canonical, integer, keys, object, text, digest, fail } from "./native-learning.validation.ts";
@@ -214,7 +213,7 @@ export class LearningWorkRunner {
       input.starter_scope={concept:material.concept,source:material.source.text,practice:material.question.prompt};
       starterRule="\nUse starter_scope as the lesson's boundary. Focus the first lesson on its selected concept. The dedicated exercise is rendered separately. Use the source example for teaching and do not solve starter_scope.practice in the visible lesson sections.";
     }
-    const context=briefIntake?null:routeWork?courseGenerationContext(courseBrief(work.input.brief)):null;
+    const context=routeWork?courseGenerationContext(work.input.brief):null;
     const schema=briefIntake?BRIEF_INTAKE_SCHEMA:review?reportQuoteSchema(quotes,rubric):context?context.schema:{type:'object',additionalProperties:false,required:['content','references'],properties:{content:{type:'string',maxLength:100000},references:{type:'string',maxLength:100000}}};
     const instruction=review?REPORT_PROMPT:LIGHTTICK_SCENE_PROMPTS[sceneName];
     const user=`${instruction}${starterRule}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
@@ -238,7 +237,8 @@ export class LearningWorkRunner {
     if(briefIntake){
       draft=briefIntakeOutput(raw);
     }else if(routeWork){
-      const brief=courseBrief(work.input.brief),document=courseDocument(raw,brief);
+      if(result.finishReason==='length')fail(422,'The learning output was truncated.');
+      const {brief,document}=courseDraftResult(work.input.brief,raw);
       for(const old of work.input.frozen??[])if(canonical(old)!==canonical(document.lessons[old.number-1]))fail(422,'AI draft changed an already published lesson blueprint.');
       await report({lesson_count_so_far:document.lessons.length});
       draft={brief,document};

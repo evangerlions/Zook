@@ -4,6 +4,7 @@ import { LIGHTTICK_SYSTEM_PROMPT, LIGHTTICK_SCENE_PROMPTS } from "../ai/lighttic
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
+import { ReadingSourceCatalog, matchesReadingDomain, readingSources } from "./reading-source-catalog.ts";
 
 /**
  * 阅读发现（AI 找文章）。
@@ -26,8 +27,19 @@ export interface ReadingDiscoveryCandidate {
 
 export interface ReadingDiscoveryResult {
   query_used: string; basis: "ai_curated" | "search_only"; searched_at: string;
+  search_status?: "no_matches" | "ai_failed" | "source_matches";
+  coverage?: "web_and_sources" | "selected_sources";
+  origin?: "recommendations";
+  source_domain?: string;
   candidates: ReadingDiscoveryCandidate[];
 }
+
+type DiscoveryInput = { query?: unknown; topic?: unknown; source_domain?: unknown; mode?: unknown };
+
+export type ReadingDiscoveryEvent =
+  | { type: "progress"; stage: "searching" }
+  | { type: "progress"; stage: "screening"; candidate_count: number }
+  | { type: "result"; result: ReadingDiscoveryResult };
 
 export interface ReadingDiscoveryConfig {
   enabled: boolean; baseUrl: string; secretRef: string; maxResults: number; upstreamTimeoutMs: number;
@@ -94,6 +106,10 @@ export class ReadingSearchClient {
   constructor(private readonly baseUrl: string, private readonly fetchImpl: typeof fetch = fetch) {}
 
   async search(query: string, limit: number, key: string, signal: AbortSignal): Promise<ReadingSearchResult[]> {
+    return (await this.searchWithCoverage(query, limit, key, signal)).items;
+  }
+
+  async searchWithCoverage(query: string, limit: number, key: string, signal: AbortSignal) {
     const response = await this.fetchImpl(`${this.baseUrl}/v1/tools/search`, {
       method: "POST", redirect: "error", signal,
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
@@ -114,7 +130,10 @@ export class ReadingSearchClient {
         chunks.push(value);
       }
     } finally { await reader.cancel(); }
-    return projectReadingSearchResults(JSON.parse(Buffer.concat(chunks).toString("utf8")), limit);
+    return {
+      items: projectReadingSearchResults(JSON.parse(Buffer.concat(chunks).toString("utf8")), limit),
+      fixture: response.headers.get("x-lighttick-search-fixture") === "1",
+    };
   }
 }
 
@@ -123,6 +142,28 @@ export interface ReadingDiscoveryAccess { config: ReadingDiscoveryConfig; key: s
 /** 运营侧 routing 覆盖会把字面量拓宽成 string/number，这里只要求结构形状。 */
 interface ResolvedScene { modelAlias: string; timeoutMs: number; maxContextTokens: number; maxOutputTokens: number }
 
+function parseDiscoveryInput(input: DiscoveryInput, recommendations = false) {
+  const query = typeof input.query === "string" ? input.query.trim() : "";
+  if ((!recommendations && !query) || [...query].length > 128)
+    throw new ApplicationError(422, "REQ_FIELD_INVALID", "query must contain 1 to 128 Unicode characters.");
+  const topic = typeof input.topic === "string" ? input.topic.trim() : "";
+  if ([...topic].length > 40)
+    throw new ApplicationError(422, "REQ_FIELD_INVALID", "topic must contain at most 40 Unicode characters.");
+  const domain = typeof input.source_domain === "string" ? input.source_domain.trim().toLowerCase() : "";
+  if (input.source_domain !== undefined && (domain.length > 253 ||
+    !/^(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(domain)))
+    throw new ApplicationError(422, "REQ_FIELD_INVALID", "source_domain must be a public domain name.");
+  return { query, topic, domain };
+}
+
+function candidateFromSource(row: ReadingSearchResult, topic: string): ReadingDiscoveryCandidate {
+  return { title: row.title, url: row.url, source: new URL(row.url).hostname,
+    summary: clip(row.snippet, 200), topic, reason: "", excerpt: clip(row.excerpt, 2_000),
+    published_at: row.publishedAt };
+}
+
+type DiscoveryMetadata = Pick<ReadingDiscoveryResult, "query_used" | "searched_at" | "source_domain" | "origin" | "coverage">;
+
 export class ReadingDiscoveryService {
   constructor(
     private readonly llm: Pick<LLMManager, "complete">,
@@ -130,38 +171,93 @@ export class ReadingDiscoveryService {
     private readonly access: () => Promise<ReadingDiscoveryAccess | undefined>,
     private readonly clientFactory: (baseUrl: string) => ReadingSearchClient = (baseUrl) => new ReadingSearchClient(baseUrl),
     private readonly clock: () => Date = () => new Date(),
+    private readonly catalog = new ReadingSourceCatalog(),
   ) {}
 
-  async discover(owner: LightTickOwner, input: { query?: unknown; topic?: unknown }): Promise<ReadingDiscoveryResult> {
-    const query = typeof input.query === "string" ? input.query.trim() : "";
-    if (!query || [...query].length > 128)
-      throw new ApplicationError(422, "REQ_FIELD_INVALID", "query must contain 1 to 128 Unicode characters.");
-    const topic = typeof input.topic === "string" ? input.topic.trim() : "";
-    if ([...topic].length > 40)
-      throw new ApplicationError(422, "REQ_FIELD_INVALID", "topic must contain at most 40 Unicode characters.");
+  async discover(owner: LightTickOwner, input: DiscoveryInput): Promise<ReadingDiscoveryResult> {
+    const { query, topic, domain } = parseDiscoveryInput(input);
 
     const access = await this.access();
     if (!access)
       throw new ApplicationError(503, "READING_DISCOVERY_UNAVAILABLE", "Web discovery is not configured for this deployment.");
     const { config, key } = access;
     const queryUsed = topic && !query.includes(topic) ? `${query} ${topic}` : query;
+    const upstreamQuery = domain ? `${queryUsed} site:${domain}` : queryUsed;
 
     let results: ReadingSearchResult[];
     try {
       results = await this.clientFactory(config.baseUrl)
-        .search(queryUsed, config.maxResults, key, AbortSignal.timeout(config.upstreamTimeoutMs));
+        .search(upstreamQuery, config.maxResults, key, AbortSignal.timeout(config.upstreamTimeoutMs));
+      if (domain) results = results.filter(result => matchesReadingDomain(result.url, domain));
     } catch {
       throw new ApplicationError(502, "READING_DISCOVERY_UPSTREAM_FAILED", "Web search upstream failed; no candidates were produced.");
     }
-    const searchedAt = this.clock().toISOString();
-    const hostOf = (url: string) => { try { return new URL(url).hostname; } catch { return ""; } };
+    return this.curate(owner, query, topic, results, this.metadata(queryUsed, domain));
+  }
+
+  private metadata(query: string, domain: string): DiscoveryMetadata {
+    return { query_used: query, searched_at: this.clock().toISOString(), ...(domain ? { source_domain: domain } : {}) };
+  }
+
+  private async searchWeb(query: string, requestSignal?: AbortSignal) {
+    try {
+      const access = await this.access();
+      if (!access) return { searched: false, items: [] };
+      const { config, key } = access;
+      const timeout = AbortSignal.timeout(Math.min(config.upstreamTimeoutMs, 10_000));
+      const signal = requestSignal ? AbortSignal.any([timeout, requestSignal]) : timeout;
+      const { items, fixture } = await this.clientFactory(config.baseUrl).searchWithCoverage(query, config.maxResults, key, signal);
+      return fixture ? { searched: false, items: [] } : { searched: true, items };
+    } catch {
+      return { searched: false, items: [] };
+    }
+  }
+
+  async *discoverStream(owner: LightTickOwner, input: DiscoveryInput, signal?: AbortSignal): AsyncGenerator<ReadingDiscoveryEvent> {
+    if (input.mode !== undefined && input.mode !== "recommendations")
+      throw new ApplicationError(422, "REQ_FIELD_INVALID", "Invalid discovery mode.");
+    const recommendations = input.mode === "recommendations";
+    const { query, topic, domain } = parseDiscoveryInput(input, recommendations);
+    const queryUsed = topic && !query.includes(topic) ? `${query} ${topic}` : query;
+    const metadata = this.metadata(recommendations ? query || "热门推荐" : queryUsed, domain);
+    yield { type: "progress", stage: "searching" };
+    if (recommendations) {
+      const articles = await this.catalog.find(query, domain, true);
+      signal?.throwIfAborted();
+      yield { type: "result", result: { ...metadata, basis: "search_only", coverage: "selected_sources", origin: "recommendations",
+        candidates: articles.map(article => candidateFromSource(article, query || article.topics[0] || "")),
+        ...(articles.length ? {} : { search_status: "no_matches" }) } };
+      return;
+    }
+
+    const [selected, web] = await Promise.all([
+      this.catalog.find(queryUsed, domain, false),
+      this.searchWeb(domain ? `${queryUsed} site:${domain}` : queryUsed, signal),
+    ]);
+    signal?.throwIfAborted();
+    if (domain && !web.searched && !readingSources.some(source =>
+      source.domain === domain || source.domain.endsWith("." + domain) || domain.endsWith("." + source.domain)))
+      throw new ApplicationError(503, "READING_DISCOVERY_UNAVAILABLE", "This custom source requires an available web search provider.");
+    const matchesScope = (item: ReadingSearchResult) => !domain || matchesReadingDomain(item.url, domain);
+    const catalogUrls = new Set(selected.map(item => item.url));
+    const results = [...selected.slice(0, 6), ...web.items.filter(item => matchesScope(item) && !catalogUrls.has(item.url)), ...selected.slice(6)].slice(0, 10);
+    metadata.coverage = web.searched ? "web_and_sources" : "selected_sources";
+    if (results.length) yield { type: "progress", stage: "screening", candidate_count: results.length };
+    const result = await this.curate(owner, query, topic, results, metadata, signal);
+    signal?.throwIfAborted();
+    if (!result.candidates.length && selected.length) {
+      yield { type: "result", result: { ...metadata, basis: "search_only", search_status: "source_matches",
+        candidates: selected.map(item => candidateFromSource(item, topic || item.topics[0] || "")) } };
+      return;
+    }
+    yield { type: "result", result };
+  }
+
+  private async curate(owner: LightTickOwner, query: string, topic: string, results: ReadingSearchResult[],
+    metadata: DiscoveryMetadata, signal?: AbortSignal): Promise<ReadingDiscoveryResult> {
     const plain = (): ReadingDiscoveryResult => ({
-      query_used: queryUsed, basis: "search_only", searched_at: searchedAt,
-      candidates: results.map((row) => ({
-        title: row.title, url: row.url, source: hostOf(row.url),
-        summary: clip(row.snippet, 200), topic, reason: "",
-        excerpt: clip(row.excerpt, 2_000), published_at: row.publishedAt,
-      })),
+      ...metadata, basis: "search_only", search_status: results.length ? "ai_failed" : "no_matches",
+      candidates: results.map(row => candidateFromSource(row, topic)),
     });
     if (!results.length) return plain();
 
@@ -189,11 +285,12 @@ export class ReadingDiscoveryService {
       const user = `${LIGHTTICK_SCENE_PROMPTS.reading_discovery}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(payload)}`;
       if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > Math.min(scene.maxContextTokens, hard.maxContextTokens))
         return plain();
+      const timeout = AbortSignal.timeout(Math.min(scene.timeoutMs, hard.timeoutMs));
       const result = await this.llm.complete({
         modelKey: scene.modelAlias,
         messages: [{ role: "system", content: LIGHTTICK_SYSTEM_PROMPT }, { role: "user", content: user }],
         maxTokens: Math.min(scene.maxOutputTokens, hard.maxOutputTokens), temperature: 0.2,
-        signal: AbortSignal.timeout(Math.min(scene.timeoutMs, hard.timeoutMs)),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         usageOwner: { appId: owner.appId, userId: owner.userId },
         providerOptions: {
           zookLightTickTimeoutMs: Math.min(scene.timeoutMs, hard.timeoutMs),
@@ -204,7 +301,7 @@ export class ReadingDiscoveryService {
       const rows = raw.candidates;
       if (!Array.isArray(rows) || rows.length > results.length) return plain();
       // AI 明确判定「没有值得读的」时返回空清单，仍是 ai_curated，不回落成原始结果。
-      if (!rows.length) return { query_used: queryUsed, basis: "ai_curated", searched_at: searchedAt, candidates: [] };
+      if (!rows.length) return { ...metadata, basis: "ai_curated", candidates: [] };
       const candidates: ReadingDiscoveryCandidate[] = [];
       const used = new Set<number>();
       for (const row of rows) {
@@ -218,12 +315,12 @@ export class ReadingDiscoveryService {
         used.add(index as number);
         const source = results[(index as number) - 1]!;
         candidates.push({
-          title: source.title, url: source.url, source: hostOf(source.url),
+          title: source.title, url: source.url, source: new URL(source.url).hostname,
           summary: item.summary.trim(), topic: item.topic.trim() || topic, reason: item.reason.trim(),
           excerpt: clip(source.excerpt, 2_000), published_at: source.publishedAt,
         });
       }
-      return { query_used: queryUsed, basis: "ai_curated", searched_at: searchedAt, candidates };
+      return { ...metadata, basis: "ai_curated", candidates };
     } catch {
       return plain();
     }

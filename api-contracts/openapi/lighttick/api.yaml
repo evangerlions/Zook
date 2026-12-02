@@ -3414,7 +3414,7 @@ paths:
       operationId: generateLightTickReadingGuide
       tags:
       - lighttick-reading
-      summary: Queue a Chinese reading guide for one article
+      summary: Queue a Chinese summary and analysis for a Chinese or English article
       description: Asynchronous. Returns an AI run to poll at /lighttick/runs/{runId},
         then re-read the article detail for the stored guide. The guide is generated
         from the article alone; the owner's private feedback is never placed in the
@@ -3438,6 +3438,65 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/articles/{id}/translation:
+    post:
+      operationId: translateLightTickReadingArticlePassage
+      tags:
+      - lighttick-reading
+      summary: Translate an English article passage to Simplified Chinese
+      description: Offsets are zero-based UTF-16 code units in body_markdown when available, otherwise body. Send no article text. The server reads the same article revision owned by the caller and returns the translation and optional language-learning notes.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, start, end]
+              properties:
+                revision: {type: integer, minimum: 1}
+                start: {type: integer, minimum: 0}
+                end: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Translated passage and learning notes.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required: [translation, notes]
+                      properties:
+                        translation: {type: string, maxLength: 6000}
+                        notes:
+                          type: array
+                          maxItems: 3
+                          items: {type: string, maxLength: 240}
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '502':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/reading/articles/{id}/content:
     post:
       operationId: fetchLightTickReadingArticleContent
@@ -3449,7 +3508,8 @@ paths:
         hosts are refused. Pages that need a login or client-side rendering usually yield no
         usable text and fail with 422 READING_FETCH_EMPTY, leaving the existing summary or excerpt
         untouched. If the article already has a full body the call is a no-op unless force=true.
-        Never returns the raw HTML; the client only receives the cleaned text via the article detail.
+        Returns cleaned plain text and, for HTML pages with a formatted snapshot, optional Markdown
+        via the article detail. Raw HTML is never returned as the article body.
       parameters:
       - name: id
         in: path
@@ -3587,6 +3647,60 @@ paths:
         '409':
           $ref: '#/components/responses/LightTickError'
         '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/discovery/sources:
+    get:
+      operationId: listLightTickReadingDiscoverySources
+      tags: [lighttick-reading]
+      summary: List the default reading sources available to discovery
+      responses:
+        '200':
+          description: Default source domains and display names.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required: [sources]
+                      properties:
+                        sources:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/LightTickReadingDiscoverySource'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/discovery/stream:
+    post:
+      operationId: streamLightTickReadingDiscovery
+      tags: [lighttick-reading]
+      summary: Stream the progress of article discovery and curated recommendations
+      description: Search default sources and the configured web provider. When mode is recommendations, return recent publications and curated selections without requiring a query. Each NDJSON line is a JSON event.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickReadingDiscoveryStreamRequest'
+      responses:
+        '200':
+          description: One object per newline. Progress starts at searching and, when there are candidates, screening includes candidate_count. A result or error event terminates the stream.
+          content:
+            application/x-ndjson:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
@@ -11974,6 +12088,14 @@ components:
           - 'null'
           format: date-time
           description: When the body was fetched from the original page; null for manually pasted text.
+        body_markdown:
+          type: string
+          maxLength: 200000
+          description: Optional reader formatting from the same fetch as the plain-text body. Use body when omitted.
+        body_language:
+          type: string
+          enum: [zh, en]
+          description: Detected language of the readable body, with stored language as the fallback.
         revision:
           type: integer
           minimum: 1
@@ -12183,6 +12305,27 @@ components:
           $ref: '#/components/schemas/LightTickReadingArticleDetail'
         duplicate:
           type: boolean
+    LightTickReadingDiscoverySource:
+      type: object
+      additionalProperties: false
+      required: [domain, name, language]
+      properties:
+        domain: {type: string, maxLength: 253}
+        name: {type: string}
+        language: {type: string, enum: [zh, en]}
+    LightTickReadingDiscoveryStreamRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        query: {type: string, minLength: 1, maxLength: 128}
+        topic: {type: string, maxLength: 40}
+        source_domain: {type: string, maxLength: 253}
+        mode:
+          type: string
+          enum: [recommendations]
+      anyOf:
+      - required: [query]
+      - required: [mode]
     LightTickReadingDiscoveryRequest:
       type: object
       additionalProperties: false
@@ -12198,6 +12341,10 @@ components:
           type: string
           maxLength: 40
           description: Optional topic hint appended to the search query and used as the default category.
+        source_domain:
+          type: string
+          maxLength: 253
+          description: Restricts returned articles to this domain and its subdomains.
     LightTickReadingDiscoveryCandidate:
       type: object
       additionalProperties: false
@@ -12260,6 +12407,20 @@ components:
         searched_at:
           type: string
           format: date-time
+        search_status:
+          type: string
+          enum: [no_matches, ai_failed, source_matches]
+          description: No candidates, raw results after AI failure, or matching curated-source articles after AI selected none.
+        coverage:
+          type: string
+          enum: [web_and_sources, selected_sources]
+          description: Whether the configured web provider ran successfully in addition to the default sources.
+        origin:
+          type: string
+          enum: [recommendations]
+        source_domain:
+          type: string
+          maxLength: 253
         candidates:
           type: array
           maxItems: 10
@@ -18840,6 +19001,7 @@ components:
             maximum: 2147483647
           brief:
             $ref: '#/components/schemas/LightTickNativeLearningCourseBrief'
+            description: With base_revision 0 and self_paced pacing, omit lesson_count to generate a suggested total of 2–24 lessons for the learner's goal and current level. The draft output brief contains the resulting total. An explicit total is used exactly. Omission is unavailable for the tutor starter.
           tutor_topic:
             type: string
             enum:

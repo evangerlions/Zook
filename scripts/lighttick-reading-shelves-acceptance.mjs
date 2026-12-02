@@ -46,84 +46,87 @@ assert.equal(typeof token, "string");
 
 const ARTICLES = "/api/v1/lighttick/reading/articles";
 
-// 1. 建 5 篇，URL 带 runId 避免和上次运行判重。
 const created = [];
-for (let index = 0; index < 5; index += 1) {
-  const result = await request(`create article ${index}`, ARTICLES, {
-    method: "POST", token,
-    body: {
-      url: `https://example.com/shelves-${runId}-${index}`,
-      title: `整理验收 ${index}`,
-      source: "验收",
-      topic: index % 2 === 0 ? "心理" : "科技",
-      summary: "摘要",
-      body: "正文",
-      body_kind: "full",
-    },
+try {
+  // 1. 建 5 篇，URL 带 runId 避免和上次运行判重。
+  for (let index = 0; index < 5; index += 1) {
+    const result = await request(`create article ${index}`, ARTICLES, {
+      method: "POST", token,
+      body: {
+        url: `https://example.com/shelves-${runId}-${index}`,
+        title: `整理验收 ${index}`,
+        source: "验收",
+        topic: index % 2 === 0 ? "心理" : "科技",
+        summary: "摘要",
+        body: "正文",
+        body_kind: "full",
+      },
+    });
+    created.push(result.data.article);
+  }
+
+  // 2. 归档一篇：默认列表 / 未读 都看不到，archived 才看得到，archived_at 有值。
+  const target = created[0];
+  const archived = await request("archive article", `${ARTICLES}/${target.id}`, {
+    method: "PATCH", token, body: { base_version: target.revision, archived: true },
   });
-  created.push(result.data.article);
-}
+  assert.ok(archived.data.archived_at, "archived_at must be set");
 
-// 2. 归档一篇：默认列表 / 未读 都看不到，archived 才看得到，archived_at 有值。
-const target = created[0];
-const archived = await request("archive article", `${ARTICLES}/${target.id}`, {
-  method: "PATCH", token, body: { base_version: target.revision, archived: true },
-});
-assert.ok(archived.data.archived_at, "archived_at must be set");
+  const allList = await request("list all", `${ARTICLES}?limit=500`, { token });
+  assert.ok(!allList.data.items.some((item) => item.id === target.id), "default list must exclude archived");
+  const archivedList = await request("list archived", `${ARTICLES}?filter=archived&limit=500`, { token });
+  assert.ok(archivedList.data.items.some((item) => item.id === target.id), "archived filter must include it");
 
-const allList = await request("list all", `${ARTICLES}?limit=500`, { token });
-assert.ok(!allList.data.items.some((item) => item.id === target.id), "default list must exclude archived");
-const archivedList = await request("list archived", `${ARTICLES}?filter=archived&limit=500`, { token });
-assert.ok(archivedList.data.items.some((item) => item.id === target.id), "archived filter must include it");
-
-// 3. 在读筛选：给一篇写 30% 进度，reading 只应含它。
-const reading = created[1];
-await request("save progress", `${ARTICLES}/${reading.id}/state`, {
-  method: "PUT", token, body: { base_version: 0, position_ratio: 30 },
-});
-const readingList = await request("list reading", `${ARTICLES}?filter=reading&limit=500`, { token });
-assert.ok(readingList.data.items.some((item) => item.id === reading.id), "reading filter must include the article in progress");
-for (const item of readingList.data.items) {
-  assert.ok(item.position_ratio > 0, "reading filter must only return started articles");
-  assert.equal(item.completed_at, null, "reading filter must exclude completed articles");
-}
-
-// 4. 今日三篇，且归档文章不应出现。
-const daily = await request("daily", "/api/v1/lighttick/reading/daily", { token });
-assert.ok(daily.data.items.length >= 1, "daily should pick at least one");
-assert.ok(!daily.data.items.some((item) => item.id === target.id), "archived must not be picked");
-
-// 5. 换一篇 ordinal=1：返回整组，且换了、且不与另一条重复。
-const before = daily.data.items.map((item) => item.id);
-if (daily.data.items.length >= 2) {
-  const replaced = await request("replace daily", "/api/v1/lighttick/reading/daily/replace", {
-    method: "POST", token, body: { ordinal: 1 },
+  // 3. 在读筛选：给一篇写 30% 进度，reading 只应含它。
+  const reading = created[1];
+  await request("save progress", `${ARTICLES}/${reading.id}/state`, {
+    method: "PUT", token, body: { base_version: 0, position_ratio: 30 },
   });
-  assert.equal(replaced.data.items.length, daily.data.items.length);
-  const next = replaced.data.items.find((item) => item.ordinal === 1);
-  assert.notEqual(next.id, before[0], "must swap to a different article");
-  assert.ok(!replaced.data.items.some((item) => item.ordinal !== 1 && item.id === next.id), "must not collide with sibling picks");
-  record("replace swapped", { from: before[0], to: next.id, reason: next.reason });
-} else {
-  record("replace skipped", { reason: "only one daily item" });
+  const readingList = await request("list reading", `${ARTICLES}?filter=reading&limit=500`, { token });
+  assert.ok(readingList.data.items.some((item) => item.id === reading.id), "reading filter must include the article in progress");
+  for (const item of readingList.data.items) {
+    assert.ok(item.position_ratio > 0, "reading filter must only return started articles");
+    assert.equal(item.completed_at, null, "reading filter must exclude completed articles");
+  }
+
+  // 4. 今日三篇，且归档文章不应出现。
+  const daily = await request("daily", "/api/v1/lighttick/reading/daily", { token });
+  assert.ok(daily.data.items.length >= 1, "daily should pick at least one");
+  assert.ok(!daily.data.items.some((item) => item.id === target.id), "archived must not be picked");
+
+  // 5. 换一篇 ordinal=1：返回整组，且换了、且不与另一条重复。
+  const before = daily.data.items.map((item) => item.id);
+  if (daily.data.items.length >= 2) {
+    const replaced = await request("replace daily", "/api/v1/lighttick/reading/daily/replace", {
+      method: "POST", token, body: { ordinal: 1 },
+    });
+    assert.equal(replaced.data.items.length, daily.data.items.length);
+    const next = replaced.data.items.find((item) => item.ordinal === 1);
+    assert.notEqual(next.id, before[0], "must swap to a different article");
+    assert.ok(!replaced.data.items.some((item) => item.ordinal !== 1 && item.id === next.id), "must not collide with sibling picks");
+    record("replace swapped", { from: before[0], to: next.id, reason: next.reason });
+  } else {
+    record("replace skipped", { reason: "only one daily item" });
+  }
+
+  // 6. 非法输入：ordinal=9 → 422；GET → 405。
+  await request("replace bad ordinal", "/api/v1/lighttick/reading/daily/replace", {
+    method: "POST", token, body: { ordinal: 9 }, expected: [422],
+  });
+  await request("replace wrong method", "/api/v1/lighttick/reading/daily/replace", { token, expected: [405] });
+
+  // 7. 取消归档后回到默认列表。
+  const restored = await request("restore article", `${ARTICLES}/${target.id}`, {
+    method: "PATCH", token, body: { base_version: archived.data.revision, archived: false },
+  });
+  assert.equal(restored.data.archived_at, null);
+  const afterRestore = await request("list all again", `${ARTICLES}?limit=500`, { token });
+  assert.ok(afterRestore.data.items.some((item) => item.id === target.id), "restored article must be back");
+} finally {
+  // 失败也要删：这些是验收造的数据，留在库里会变成「有全文却只有占位正文」的假文章。
+  for (const article of created) {
+    await request(`delete ${article.id}`, `${ARTICLES}/${article.id}`, { method: "DELETE", token, expected: [200, 204, 404] })
+      .catch(() => {});
+  }
+  record("done", { run_id: runId, cleaned: created.length });
 }
-
-// 6. 非法输入：ordinal=9 → 422；GET → 405。
-await request("replace bad ordinal", "/api/v1/lighttick/reading/daily/replace", {
-  method: "POST", token, body: { ordinal: 9 }, expected: [422],
-});
-await request("replace wrong method", "/api/v1/lighttick/reading/daily/replace", { token, expected: [405] });
-
-// 7. 取消归档后回到默认列表。
-const restored = await request("restore article", `${ARTICLES}/${target.id}`, {
-  method: "PATCH", token, body: { base_version: archived.data.revision, archived: false },
-});
-assert.equal(restored.data.archived_at, null);
-const afterRestore = await request("list all again", `${ARTICLES}?limit=500`, { token });
-assert.ok(afterRestore.data.items.some((item) => item.id === target.id), "restored article must be back");
-
-// 清理：删掉本轮创建的文章。
-for (const article of created) {
-  await request(`delete ${article.id}`, `${ARTICLES}/${article.id}`, { method: "DELETE", token });
-}
-record("done", { run_id: runId });

@@ -1,10 +1,13 @@
 import { canonical, text, identity, integer, object, keys, fail, version } from "./native-learning.validation.ts";
 import type { CourseBrief, CourseDocument, CourseLessonSpec, RouteRefinementObservationSource } from "./learning-route.types.ts";
-export function courseBrief(input: unknown): CourseBrief {
+export function courseBrief(input: unknown, allowSuggestedLessonCount = false): CourseBrief {
   const b = object(input);
   keys(b, ["title", "goal", "level", "minutes", "pacing", "weeks", "sessions", "lesson_count"]);
   const base = { title: text(b.title, 4000, true), goal: text(b.goal, 4000, true), level: text(b.level, 4000, true), minutes: integer(b.minutes, 5, 120) };
-  if (b.pacing === "self_paced") return { ...base, pacing: "self_paced", lesson_count: integer(b.lesson_count, 2, 364) };
+  if (b.pacing === "self_paced") {
+    if (allowSuggestedLessonCount && b.lesson_count === undefined) return { ...base, pacing: "self_paced" };
+    return { ...base, pacing: "self_paced", lesson_count: integer(b.lesson_count, 2, 364) };
+  }
   if (b.pacing !== "weekly" && b.pacing !== undefined) fail(422, "Unknown course pacing.");
   return { ...base, pacing: "weekly", weeks: integer(b.weeks, 1, 52), sessions: integer(b.sessions, 1, 7) };
 }

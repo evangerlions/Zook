@@ -6,6 +6,7 @@ import { addDays } from "../growth/lighttick-growth.service.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
 import { fetchReadableDocument, isUsableText } from "./reading-fetcher.ts";
+import { readingLanguage } from "./reading-language.ts";
 import type {
   LightTickReadingArticleRow, LightTickReadingFeedbackRow, LightTickReadingGuideRow,
   LightTickReadingStateRow, ReadingBodyKind, ReadingLanguage,
@@ -178,7 +179,7 @@ export class ReadingService {
     private readonly clock: () => Date = () => new Date(),
     private readonly assertActive: () => Promise<void> = async () => {},
     /** 抓正文可注入：单测不打真实网络，线上用默认实现。 */
-    private readonly reader: { fetch(url: string): Promise<{ text: string; title: string; finalUrl: string; bytes: number }> } =
+    private readonly reader: { fetch(url: string): Promise<{ text: string; markdown?: string; title: string; finalUrl: string; bytes: number }> } =
       { fetch: (url: string) => fetchReadableDocument(url) },
   ) {}
 
@@ -199,6 +200,8 @@ export class ReadingService {
       id: article.id, url: article.url, title: article.title, source: article.source,
       language: article.language, topic: article.topic, summary: article.summary,
       body: article.body, body_kind: article.bodyKind, revision: article.revision,
+      ...(article.bodyMarkdown ? { body_markdown: article.bodyMarkdown } : {}),
+      body_language: readingLanguage(article),
       archived_at: article.archivedAt,
       body_fetched_at: article.bodyFetchedAt,
       created_at: article.createdAt, updated_at: article.updatedAt,
@@ -358,6 +361,8 @@ export class ReadingService {
     const body = input.body === undefined ? current.body : text(input.body, "正文", 200_000);
     const url = input.url === undefined ? current.url : text(input.url, "链接", 1500, true);
     const urlHash = input.url === undefined ? current.urlHash : urlHashOf(url);
+    const bodyKind = bodyKindOf(body, input.body_kind ?? current.bodyKind);
+    const keepFetchedBody = body === current.body && urlHash === current.urlHash && bodyKind === "full";
     if (urlHash !== current.urlHash && await this.repository.findReadingArticleByUrlHash(owner, urlHash))
       throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "这个链接已经在库里。");
     const language = String(input.language ?? current.language);
@@ -379,7 +384,9 @@ export class ReadingService {
       topic: input.topic === undefined ? current.topic : text(input.topic, "主题", 60),
       summary: input.summary === undefined ? current.summary : text(input.summary, "摘要", 4000),
       body,
-      bodyKind: bodyKindOf(body, input.body_kind ?? current.bodyKind),
+      bodyKind,
+      bodyMarkdown: keepFetchedBody ? current.bodyMarkdown : null,
+      bodyFetchedAt: keepFetchedBody ? current.bodyFetchedAt : null,
       updatedAt: this.clock().toISOString(),
     }, base as number);
     return this.detailOf(saved);
@@ -402,9 +409,10 @@ export class ReadingService {
       throw new ApplicationError(422, "READING_FETCH_EMPTY",
         "只抓到导航和脚本，正文没取出来；这篇先保留摘要。");
     const body = document.text.slice(0, 200_000);
+    const bodyMarkdown = document.markdown && document.markdown.length <= 200_000 ? document.markdown : null;
     const now = this.clock().toISOString();
     const saved = await this.repository.saveReadingArticle({
-      ...article, body, bodyKind: "full", bodyFetchedAt: now, updatedAt: now,
+      ...article, body, bodyMarkdown, bodyKind: "full", bodyFetchedAt: now, updatedAt: now,
     }, article.revision);
     return { article: this.detailOf(saved), fetched: { chars: body.length, at: now } };
   }

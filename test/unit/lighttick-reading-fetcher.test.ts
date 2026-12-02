@@ -40,6 +40,22 @@ test("抽正文：只有导航的页面抽不出可用正文", () => {
   assert.equal(isUsableText(text), false);
 });
 
+test("格式化正文保留阅读结构并移除远端媒体和原文内嵌链接", () => {
+  const html = `<article><h2>先看方法</h2>${longBody}
+    <ol><li>第一步</li><li>第二步</li></ol><blockquote>示例引用</blockquote>
+    <pre><code>const value = 1;</code></pre>
+    <p><a href="https://example.com/more">延伸说明</a></p>
+    <img src="https://example.com/pixel" alt="跟踪图"><script>window.tracker = 1;</script></article>`;
+  const { text, markdown } = extractReadableText(html);
+  assert.match(text, /先看方法/);
+  assert.match(markdown!, /^## 先看方法/m);
+  assert.match(markdown!, /^1\. {1,4}第一步/m);
+  assert.match(markdown!, /^> 示例引用/m);
+  assert.match(markdown!, /const value = 1;/);
+  assert.match(markdown!, /延伸说明/);
+  assert.doesNotMatch(markdown!, /example\.com|跟踪图|window\.tracker/);
+});
+
 test("抓取地址：只放公网 http/https，本机与内网一律拒绝", () => {
   assert.equal(assertFetchableUrl("https://example.com/a").hostname, "example.com");
   for (const url of [

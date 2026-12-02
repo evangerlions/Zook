@@ -27,6 +27,7 @@ export interface LightTickReadingArticleRow {
   topic: string;
   summary: string;
   body: string;
+  bodyMarkdown?: string | null;
   bodyKind: ReadingBodyKind;
   /** 归档时间：非空即「已归档」，默认不计入文章库列表与今日选文。 */
   archivedAt: string | null;

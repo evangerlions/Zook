@@ -82,8 +82,8 @@ test("scene registry defines bounded routes, budgets, versions, and fallback pol
     // lesson_solvability 是学习域场景（kind=course），只是名字没有 learning_ 前缀。
     const learning = name.startsWith("learning_") || name === "lesson_solvability";
     const annual = name === "annual_plan_draft";
-    // reading_discovery 要装下最多 10 条搜索候选（中文按字节计），上下文预算单独放宽。
-    const contextCap = name === "learning_practice_review" ? 32_000 : name === "reading_discovery" ? 20_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
+    // reading_discovery 要装下最多 10 条搜索候选（中文按字节计），reading_guide 要装下整篇文章正文，上下文预算各自单独放宽。
+    const contextCap = name === "learning_practice_review" ? 32_000 : name === "reading_discovery" ? 20_000 : name === "reading_guide" ? 24_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
     // learning_lesson 的输出天花板留给运行时覆盖（12k），其余学习场景保持 8k。
     const outputCap = name === "learning_lesson" ? 12_000 : learning ? 8_000 : annual ? 5_000 : 4_000;
     assert.ok(scene.maxContextTokens <= contextCap); assert.ok(scene.maxOutputTokens <= outputCap);

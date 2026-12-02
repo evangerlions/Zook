@@ -29,8 +29,31 @@ import { createServer } from "node:http";
 
 const port = Number(process.env.LIGHTTICK_LLM_MOCK_PORT ?? 8091);
 const mode = process.env.LIGHTTICK_LLM_MOCK_MODE ?? "ok";
+const publicReadingFixtures = process.argv.includes("--public-reading-fixtures");
 const recommendationShape = process.env.LIGHTTICK_LLM_MOCK_RECOMMENDATIONS ?? "mixed";
 let requestCount = 0;
+
+const PUBLIC_READING_FIXTURES = [
+  {
+    title: "Go 并发模式：流水线与取消（联调样例）",
+    url: "https://go.dev/blog/pipelines",
+    snippet: "Go 官方博客用代码示例介绍并发流水线、扇入和扇出，以及如何取消流水线。",
+    date: "2014-03-13",
+  },
+  {
+    title: "Swift 6.2 发布（联调样例）",
+    url: "https://www.swift.org/blog/swift-6.2-released/",
+    snippet: "Swift 官方博客介绍 6.2 版本的并发改进、性能优化与开发工具。",
+    date: "2025-09-15",
+  },
+];
+
+const SOCIAL_READING_FIXTURES = [
+  { title: "Loneliness and Social Connections（联调样例）", url: "https://ourworldindata.org/social-connections-and-loneliness",
+    snippet: "以跨国数据和研究讨论社会联系、孤独感和幸福感之间的关系。", date: null },
+  { title: "Happiness and Life Satisfaction（联调样例）", url: "https://ourworldindata.org/happiness-and-life-satisfaction",
+    snippet: "用跨国调查分析影响生活满意度的因素，以及测量幸福感的局限。", date: null },
+];
 
 const STRING_RECOMMENDATIONS = [
   "下一周期只排 1 个必须完成的关键任务，降低同日多任务的切换成本。",
@@ -221,6 +244,7 @@ function classify(prompt) {
   if (prompt.includes('"lesson_count"') && prompt.includes('"sessions"')) return "brief_intake";
   if (prompt.includes('"checks"') && prompt.includes('"criterion_id"')) return "learning_practice_review";
   if (prompt.includes('"core_points"') && prompt.includes('"application_questions"')) return "reading_guide";
+  if (prompt.includes("Translate one English article passage")) return "reading_translation";
   if (prompt.includes('"insights"')) return "review";
   // 变更提案的上下文里也带 tasks/estimated_minutes；必须先按 diff+impact 判定，
   // 否则会被计划分支截走，返回 tasks 形状，提案校验必然失败。
@@ -262,7 +286,8 @@ function courseDocumentFor(prompt) {
   const sessions = Number((prompt.match(/"sessions"\s*:\s*(\d+)/) ?? [])[1] ?? 2);
   const perLesson = Number((prompt.match(/"minutes"\s*:\s*(\d+)/) ?? [])[1] ?? 30);
   const lessonCount = Number((prompt.match(/"lesson_count"\s*:\s*(\d+)/) ?? [])[1] ?? 0);
-  const count = Math.max(2, Math.min(lessonCount || weeks * sessions, 364));
+  const isSuggestedCount = /"min_lesson_count"\s*:/.test(prompt);
+  const count = Math.max(2, Math.min(lessonCount || (isSuggestedCount ? 4 : weeks * sessions), 364));
   const minutes = Math.max(5, Math.min(perLesson, 30));
   const lessons = Array.from({ length: count }, (_, index) => {
     const number = index + 1;
@@ -361,13 +386,13 @@ function tutorFor(prompt) {
 
 /**
  * 一句话填表：只填能从愿望里稳定读到的字段。
- * title/goal 必填（后端 text(...,true)），level/weeks/sessions 保持 null，
- * 让前端如实提示「待补」，而不是替人编造周期。
+ * 总课次只从明确表述中提取，留空时由大纲生成阶段建议。
  */
 function briefIntakeFor(prompt) {
   const wish =
     (prompt.match(/"text"\s*:\s*"([^"]{1,200})"/) ?? [])[1] ??
     "用两周时间学会用 Python 处理 Excel 数据";
+  const total = Number(wish.match(/(?:总共|总计|一共|共)\s*(\d+)\s*(?:课次|节课|课)/)?.[1]);
   return {
     title: wish.slice(0, 60),
     goal: wish.slice(0, 500),
@@ -376,7 +401,7 @@ function briefIntakeFor(prompt) {
     pacing: "self_paced",
     weeks: null,
     sessions: null,
-    lesson_count: 2,
+    lesson_count: total >= 2 && total <= 364 ? total : null,
   };
 }
 
@@ -384,6 +409,10 @@ function bodyFor(kind, prompt = "") {
   if (kind === "brief_intake") return briefIntakeFor(prompt);
   if (kind === "reading_discovery") return discoveryFor(prompt);
   if (kind === "reading_guide") return READING_GUIDE_OUTPUT;
+  if (kind === "reading_translation") return {
+    translation: "这是一条用于验证英文段落翻译界面的联调示例。",
+    notes: ["真实模型会按当前英文段落讲解词汇或句式。"],
+  };
   if (kind === "learning_route") return courseDocumentFor(prompt);
   if (kind === "learning_practice_review") return practiceReviewFor(prompt);
   if (kind === "learning_tutor") return tutorFor(prompt);
@@ -470,13 +499,15 @@ function discoveryFor(prompt) {
   const input = inputJsonFrom(prompt);
   const rows = Array.isArray(input.results) ? input.results : [];
   const topic = typeof input.topic === "string" && input.topic ? input.topic : "科技";
-  const picked = rows.slice(0, Math.max(0, rows.length - 1)).slice(0, 5);
+  const picked = (publicReadingFixtures ? rows : rows.slice(0, -1)).slice(0, 5);
   return {
     candidates: picked.map(row => ({
       index: row.index,
-      summary: `这篇文章围绕「${String(row.title).slice(0, 30)}」展开：${String(row.snippet).slice(0, 80)}`,
+      summary: publicReadingFixtures
+        ? ([...String(row.snippet ?? "")].slice(0, 200).join("").trim() || "可打开原文查看文章详情。")
+        : `这篇文章围绕「${String(row.title).slice(0, 30)}」展开：${String(row.snippet).slice(0, 80)}`,
       topic,
-      reason: "与查询主题直接相关，且是可以完整阅读的文章页。",
+      reason: publicReadingFixtures ? "" : "与查询主题直接相关，且是可以完整阅读的文章页。",
     })),
   };
 }
@@ -492,6 +523,7 @@ const server = createServer((request, response) => {
 
   // DeepSeek 兼容的 tools/search 上游：阅读发现（AI 找文章）本地联调用。
   if (request.method === "POST" && url.startsWith("/v1/tools/search")) {
+    response.setHeader("X-LightTick-Search-Fixture", "1");
     let raw = "";
     request.on("data", (chunk) => { raw += chunk; });
     request.on("end", () => {
@@ -506,6 +538,20 @@ const server = createServer((request, response) => {
         return;
       }
       const count = Math.max(1, Math.min(Number(payload.count) || 5, 10));
+      if (publicReadingFixtures) {
+        // 固定公开链接只用于验收，避免把样例冒充任意主题的实时搜索结果。
+        const site = / site:([a-z\d.-]+)$/i.exec(query)?.[1];
+        const text = query.replace(/ site:[a-z\d.-]+$/i, "");
+        const topicMatches = /科技|技术|编程|swift|\bgo\b|并发/i.test(text) ? PUBLIC_READING_FIXTURES
+          : /社会|心理|孤独|幸福|成长|social|happiness|loneliness/i.test(text) ? SOCIAL_READING_FIXTURES : [];
+        const results = topicMatches.filter(row => {
+          const host = new URL(row.url).hostname;
+          return !site || host === site || host.endsWith(`.${site}`);
+        }).slice(0, count);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ results }));
+        return;
+      }
       // need_content=true 时返回正文节选：本地联调要看「收录后能读到节选、导读有料可写」。
       const withContent = payload.need_content === true;
       const results = Array.from({ length: count }, (_, index) => ({
