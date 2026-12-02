@@ -3110,14 +3110,16 @@ paths:
       - name: filter
         in: query
         required: false
-        description: all (default), with_feedback, unread or read.
+        description: all (default, excludes archived), with_feedback, unread, reading, read or archived.
         schema:
           type: string
           enum:
           - all
           - with_feedback
           - unread
+          - reading
           - read
+          - archived
       - name: topic
         in: query
         required: false
@@ -3148,6 +3150,15 @@ paths:
           minimum: 1
           maximum: 500
           default: 200
+      - name: offset
+        in: query
+        required: false
+        description: Zero-based offset after filtering; use with limit to page through the library. total still reports the full match count.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 2000
+          default: 0
       responses:
         '200':
           description: Successful response
@@ -3429,6 +3440,62 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/articles/{id}/content:
+    post:
+      operationId: fetchLightTickReadingArticleContent
+      tags:
+      - lighttick-reading
+      summary: Fetch the original page and store its body for in-app reading
+      description: Fetches the article URL server-side, extracts the main text, and stores it
+        as body_kind=full with body_fetched_at. Only public http/https URLs are fetched; private
+        hosts are refused. Pages that need a login or client-side rendering usually yield no
+        usable text and fail with 422 READING_FETCH_EMPTY, leaving the existing summary or excerpt
+        untouched. If the article already has a full body the call is a no-op unless force=true.
+        Never returns the raw HTML; the client only receives the cleaned text via the article detail.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                force:
+                  type: boolean
+                  description: Re-fetch even when a full body already exists.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LightTickReadingFetchResult'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '502':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/reading/daily:
     get:
       operationId: getLightTickReadingDaily
@@ -3465,6 +3532,63 @@ paths:
         '401':
           $ref: '#/components/responses/LightTickError'
         '403':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/reading/daily/replace:
+    post:
+      operationId: replaceLightTickReadingDaily
+      tags:
+      - lighttick-reading
+      summary: Swap one of today's picks for another article
+      description: Replaces a single ordinal of the current business date's picks with the
+        next best unread article, never reusing the other two picks of the day or anything
+        picked or completed in the last seven days. Archived articles are never picked.
+        The response is the full updated daily payload so the caller can re-render in place.
+        When the pool is empty the call fails with 409 READING_DAILY_NO_CANDIDATE and nothing
+        is changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - ordinal
+              properties:
+                ordinal:
+                  type: integer
+                  minimum: 1
+                  maximum: 3
+                  description: Which of today's picks to replace.
+                date:
+                  type: string
+                  format: date
+                  description: Optional business date; defaults to the user's current local date.
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/LightTickEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/LightTickReadingDaily'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
@@ -12309,6 +12433,7 @@ components:
       - tags
       - value_rating
       - difficulty
+      - archived_at
       properties:
         id:
           type: string
@@ -12387,6 +12512,12 @@ components:
           - 'null'
           minimum: 1
           maximum: 5
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Non-null when the article is archived; archived articles are excluded from the default list and daily picks.
     LightTickReadingArticleList:
       type: object
       additionalProperties: false
@@ -12419,6 +12550,8 @@ components:
       - body
       - body_kind
       - revision
+      - archived_at
+      - body_fetched_at
       - created_at
       - updated_at
       properties:
@@ -12450,6 +12583,17 @@ components:
           maxLength: 200000
         body_kind:
           $ref: '#/components/schemas/LightTickReadingBodyKind'
+        archived_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        body_fetched_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the body was fetched from the original page; null for manually pasted text.
         revision:
           type: integer
           minimum: 1
@@ -12569,6 +12713,30 @@ components:
         updated_at:
           type: string
           format: date-time
+    LightTickReadingFetchResult:
+      type: object
+      additionalProperties: false
+      required:
+      - article
+      - fetched
+      properties:
+        article:
+          $ref: '#/components/schemas/LightTickReadingArticleDetail'
+        fetched:
+          type: object
+          additionalProperties: false
+          required:
+          - chars
+          - at
+          properties:
+            chars:
+              type: integer
+              minimum: 0
+            at:
+              type:
+              - string
+              - 'null'
+              format: date-time
     LightTickReadingArticleView:
       type: object
       additionalProperties: false
@@ -12660,6 +12828,7 @@ components:
       - summary
       - topic
       - reason
+      - excerpt
       - published_at
       properties:
         title:
@@ -12683,6 +12852,10 @@ components:
           type: string
           maxLength: 120
           description: Why this article fits the query; empty when search_only.
+        excerpt:
+          type: string
+          maxLength: 2000
+          description: Article text excerpt returned by the search upstream; may be truncated. Store it as body with body_kind=excerpt, never as full text. Empty when the upstream returned none.
         published_at:
           type: [string, "null"]
           maxLength: 40
@@ -12746,6 +12919,9 @@ components:
           maxLength: 200000
         body_kind:
           $ref: '#/components/schemas/LightTickReadingBodyKind'
+        archived:
+          type: boolean
+          description: true archives the article (hidden from the default library list and daily picks); false restores it.
     LightTickReadingStateCommand:
       type: object
       additionalProperties: false
@@ -24122,6 +24298,120 @@ components:
         updated_at:
           type: string
           format: date-time
+    LightTickNativeLearningTaskRef:
+      type: object
+      additionalProperties: false
+      required:
+      - path
+      - label
+      properties:
+        path:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        label:
+          type: string
+          minLength: 1
+          maxLength: 60
+    LightTickNativeLearningTaskError:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 80
+        message:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LightTickNativeLearningTaskSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - title
+      - status
+      - progress
+      - error
+      - resultRef
+      - retryRef
+      - createdAt
+      - completedAt
+      properties:
+        id:
+          type: string
+          pattern: ^work-[a-zA-Z0-9-]+$
+        type:
+          type: string
+          enum:
+          - route_draft
+          - route_refine
+          - lesson_draft
+          - collect_sources
+          - file_ingest
+          - report_review
+          - brief_intake
+          - tutor_turn
+          - schedule_draft
+        title:
+          type: string
+          minLength: 1
+          maxLength: 300
+        status:
+          type: string
+          enum:
+          - queued
+          - running
+          - succeeded
+          - failed
+        progress:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningWorkProgress'
+        error:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskError'
+        resultRef:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskRef'
+        retryRef:
+          oneOf:
+          - type: 'null'
+          - $ref: '#/components/schemas/LightTickNativeLearningTaskRef'
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          oneOf:
+          - type: 'null'
+          - type: string
+            format: date-time
+    LightTickNativeLearningActiveTaskListEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - requestId
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightTickNativeLearningTaskSummary'
+        requestId:
+          type: string
     LightTickGoalRoadmapData:
       type: object
       additionalProperties: false

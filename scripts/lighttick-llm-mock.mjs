@@ -506,10 +506,13 @@ const server = createServer((request, response) => {
         return;
       }
       const count = Math.max(1, Math.min(Number(payload.count) || 5, 10));
+      // need_content=true 时返回正文节选：本地联调要看「收录后能读到节选、导读有料可写」。
+      const withContent = payload.need_content === true;
       const results = Array.from({ length: count }, (_, index) => ({
         title: `${query.slice(0, 20)} · 深度文章 ${index + 1}`,
         url: `https://articles.example.com/${encodeURIComponent(query.slice(0, 20))}/${index + 1}`,
         snippet: `第 ${index + 1} 篇候选的搜索摘要：围绕「${query.slice(0, 20)}」的背景、证据与争议展开。`,
+        ...(withContent ? { content: `这是第 ${index + 1} 篇的正文节选开头：文章先交代「${query.slice(0, 20)}」的背景，再列出证据与反例，最后给出作者自己的判断。节选到此为止，正文后半段没有返回。` } : {}),
         date: "2026-11-25",
       }));
       // 最后一条给列表页，验收「AI 筛掉不值得读的」时能看到它被丢掉。
@@ -518,6 +521,7 @@ const server = createServer((request, response) => {
           title: `${query.slice(0, 20)} · 标签列表页`,
           url: `https://articles.example.com/tags/${encodeURIComponent(query.slice(0, 20))}`,
           snippet: "这是一个标签聚合列表页，不是单篇文章。",
+          ...(withContent ? { content: "列表页内容：多篇文章的标题与链接汇总。" } : {}),
           date: null,
         };
       }

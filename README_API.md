@@ -2846,11 +2846,25 @@ Buddy pair responses now include optional-compatible `canAcceptInvitation:boolea
 
 `POST /api/v1/lighttick/reading/discovery` 在全网为读者找文章，与文章库本地搜索（`GET /api/v1/lighttick/reading/articles?q=`）是两条独立链路。请求体 `{query, topic?}`：`query` 1–128 个 Unicode 字符（如「最近科技热门」或自由主题），`topic` 可选、≤40 字符，会并入搜索词并作为默认分类。
 
-链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/published_at(可空)`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
+链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/excerpt/published_at(可空)`。`excerpt` 是搜索上游在 `need_content=true` 时带回的正文节选（≤2000 字，可能被截断，上游没给时为空串）；收录时按 `body_kind=excerpt` 存入文章正文，不得标成全文，导读依据仍按服务端判定为 `summary`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
 
 同步接口，搜索上游默认 10s、模型默认 25s，客户端应按最长约 35s 等待。错误：422 `REQ_FIELD_INVALID`（query/topic 非法）；502 `READING_DISCOVERY_UPSTREAM_FAILED`（搜索上游失败，不产出假候选）；503 `READING_DISCOVERY_UNAVAILABLE`（未配置或未启用）；401/403 沿用 LightTick 鉴权与访客限制。
 
-搜索上游启停、baseUrl、限额走版本化运营配置 `lighttick.reading_discovery`（`enabled/baseUrl/secretRef/maxResults/upstreamTimeoutMs`），凭证经既有密钥管理按 `secretRef` 解析，不进 env。本接口不写入文章库；收录候选仍走 `POST /api/v1/lighttick/reading/articles`，URL 判重规则不变。
+搜索上游启停、baseUrl、限额走版本化运营配置 `lighttick.reading_discovery`（`enabled/baseUrl/secretRef/maxResults/upstreamTimeoutMs`），凭证经既有密钥管理按 `secretRef` 解析，不进 env。本接口不写入文章库；收录候选仍走 `POST /api/v1/lighttick/reading/articles`，URL 判重规则不变。判重时若旧文章只有链接、本次候选带回了节选或正文，会顺带把正文补上（`body_kind` 按实际内容升级），已收录的旧链接因此也能站内读。
+
+## LightTick 文章库整理：归档、在读筛选与「换一篇」（2026-11-30）
+
+文章库新增归档：`PATCH /api/v1/lighttick/reading/articles/{id}` 的请求体多一个可选 `archived:boolean`，与 `base_version` 一起走版本校验。`archived:true` 首次归档时写入 `archived_at`（`timestamptz`，已归档重复归档保持原值），`false` 清空。归档是整理动作，不改标题/正文/版本语义之外的任何内容，也不删除文章；`DELETE` 仍是真删除。
+
+归档文章默认不出现在库里：`GET /api/v1/lighttick/reading/articles` 的 `filter ∈ all|with_feedback|unread|reading|read|archived`，`all`（默认）与 `unread` 会排除归档，只有显式 `filter=archived` 才返回归档集合；`reading` 表示「有进度但没读完」（`position_ratio>0` 且 `completed_at` 为空）。列表项与详情都新增 `archived_at`（未归档为 `null`）。归档文章不参与「今日三篇」候选，也不计入未读数。
+
+新增 `POST /api/v1/lighttick/reading/daily/replace {ordinal, date?}`：把当天第 `ordinal`（1–3）条换成下一篇可推文章。排除项与首次选文一致——今天另外两条、近 7 天推过或已读完的文章、已归档文章；排序用 `{businessDate}:replace:{ordinal}` 作盐，避免换出来还是同一篇。成功返回与 `GET /reading/daily` 相同的 `{business_date, timezone, items, shortfall}`，调用方可原地重渲染。池子为空时返回 `409 READING_DAILY_NO_CANDIDATE` 且不做任何修改；当天该序号不存在返回 404 `LIGHTTICK_RESOURCE_NOT_FOUND`；`ordinal` 非 1–3 整数或 `date` 非法返回 422/400 `REQ_FIELD_INVALID`。
+
+## LightTick 站内阅读：抓取正文（2026-11-30）
+
+`POST /api/v1/lighttick/reading/articles/{id}/content` 把已收录文章的公开网页抓回来，抽出正文并以 `body_kind=full` 存入库，客户端不用再跳出站外。请求体可选 `{force:boolean}`：已有全文时默认不重抓（人工粘贴的正文更可信），要刷新才传 `true`。成功返回 `{article, fetched:{chars, at}}`，其中 `article.body_fetched_at` 记录抓取时间（人工粘贴保持 `null`）。
+
+抓取边界写在接口里而不是文档里：只允许公网 http/https，`localhost`/内网段/`.local`/带账号密码的 URL 一律 422 `READING_FETCH_BLOCKED`；原站非 2xx 或 12 秒超时返回 502 `READING_FETCH_FAILED`；只抓到导航/脚本、抽不出 200 字以上正文时返回 422 `READING_FETCH_EMPTY`，原有摘要或节选保持不变，不写半截内容。响应体最大读取 2 MB，正文最多存 20 万字符；不执行 JS，需要登录或强前端渲染的页面通常抓不到，属于已知限制。
 
 ## 药盒子（Yaohezi）账号接入
 

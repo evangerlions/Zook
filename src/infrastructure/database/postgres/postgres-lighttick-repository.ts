@@ -458,6 +458,9 @@ export class PostgresLightTickRepository implements LightTickRepository {
   listReadingFeedback(owner: LightTickOwner) { return this.reading().listReadingFeedback(owner); }
   listReadingGuides(owner: LightTickOwner) { return this.reading().listReadingGuides(owner); }
   saveReadingDaily(rows: LightTickReadingDailyRow[]) { return this.reading().saveReadingDaily(rows); }
+  replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number, articleId: string, reason: string) {
+    return this.reading().replaceReadingDaily(owner, businessDate, ordinal, articleId, reason);
+  }
   async listReviews(owner: LightTickOwner): Promise<LightTickReviewRow[]> {
     const result = await this.query("SELECT * FROM zook_lighttick_reviews WHERE app_id=$1 AND user_id=$2 ORDER BY period_start DESC", [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickReviewRow>);

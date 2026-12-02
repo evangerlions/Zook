@@ -106,6 +106,8 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getReadingFeedback(owner: LightTickOwner, articleId: string): Promise<LightTickReadingFeedbackRow | undefined>;
   saveReadingFeedback(row: LightTickReadingFeedbackRow, expectedRevision?: number): Promise<LightTickReadingFeedbackRow>;
   listReadingDaily(owner: LightTickOwner, businessDate: string): Promise<LightTickReadingDailyRow[]>;
+  replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number,
+    articleId: string, reason: string): Promise<void>;
   listReadingDailySince(owner: LightTickOwner, sinceDate: string): Promise<LightTickReadingDailyRow[]>;
   listReadingStates(owner: LightTickOwner): Promise<LightTickReadingStateRow[]>;
   listReadingFeedback(owner: LightTickOwner): Promise<LightTickReadingFeedbackRow[]>;

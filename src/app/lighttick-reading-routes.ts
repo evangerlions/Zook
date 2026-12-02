@@ -21,8 +21,9 @@ import type { BackendRouteContext } from "./backend-route-context.ts";
 const PREFIX = "/api/v1/lighttick/reading";
 const ARTICLES = `${PREFIX}/articles`;
 const DAILY = `${PREFIX}/daily`;
+const DAILY_REPLACE = `${PREFIX}/daily/replace`;
 const DISCOVERY = `${PREFIX}/discovery`;
-const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide))?$/;
+const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide|content))?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isCalendarDate(value: string): boolean {
@@ -90,6 +91,10 @@ export async function tryHandleLightTickReadingRoutes(
       const limit = rawLimit === undefined ? undefined : Number(rawLimit);
       if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 500))
         throw new ApplicationError(400, "REQ_FIELD_INVALID", "limit must be an integer between 1 and 500.");
+      const rawOffset = request.query?.offset;
+      const offset = rawOffset === undefined ? undefined : Number(rawOffset);
+      if (offset !== undefined && (!Number.isInteger(offset) || offset < 0 || offset > 2000))
+        throw new ApplicationError(400, "REQ_FIELD_INVALID", "offset must be an integer between 0 and 2000.");
       return reply(await service.list(owner, {
         q: request.query?.q,
         filter: request.query?.filter,
@@ -97,6 +102,7 @@ export async function tryHandleLightTickReadingRoutes(
         createdFrom,
         readSince,
         limit,
+        offset,
       }));
     }
     if (request.method === "POST") {
@@ -115,6 +121,14 @@ export async function tryHandleLightTickReadingRoutes(
     return reply(await service.daily(owner, requested || undefined));
   }
 
+  if (request.path === DAILY_REPLACE) {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to replace a daily pick.");
+    if (typeof body.date === "string" && body.date.trim() && !isCalendarDate(body.date.trim()))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "date must be a real calendar date in YYYY-MM-DD.");
+    return reply(await service.replaceDaily(owner, body));
+  }
+
   if (request.path === DISCOVERY) {
     if (request.method !== "POST")
       throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST for reading discovery.");
@@ -128,6 +142,12 @@ export async function tryHandleLightTickReadingRoutes(
   const match = ARTICLE_PATH.exec(request.path);
   if (!match) return undefined;
   const [, id, action] = match;
+
+  if (action === "content") {
+    if (request.method !== "POST")
+      throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST to fetch the article body.");
+    return reply(await service.fetchContent(owner, id!, body));
+  }
 
   if (action === "state") {
     if (request.method !== "PUT")

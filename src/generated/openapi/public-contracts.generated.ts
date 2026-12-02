@@ -192924,7 +192924,8 @@ export const LightTickReadingArticleSummarySchema = {
     "has_feedback",
     "tags",
     "value_rating",
-    "difficulty"
+    "difficulty",
+    "archived_at"
   ],
   "properties": {
     "id": {
@@ -193038,6 +193039,14 @@ export const LightTickReadingArticleSummarySchema = {
       ],
       "minimum": 1,
       "maximum": 5
+    },
+    "archived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Non-null when the article is archived; archived articles are excluded from the default list and daily picks."
     }
   }
 } as const;
@@ -193063,6 +193072,7 @@ export type LightTickReadingArticleSummary = {
   "tags": string[];
   "value_rating": number | null;
   "difficulty": number | null;
+  "archived_at": string | null;
 };
 
 export const LightTickReadingArticleListSchema = {
@@ -193099,7 +193109,8 @@ export const LightTickReadingArticleListSchema = {
           "has_feedback",
           "tags",
           "value_rating",
-          "difficulty"
+          "difficulty",
+          "archived_at"
         ],
         "properties": {
           "id": {
@@ -193213,6 +193224,14 @@ export const LightTickReadingArticleListSchema = {
             ],
             "minimum": 1,
             "maximum": 5
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Non-null when the article is archived; archived articles are excluded from the default list and daily picks."
           }
         }
       }
@@ -193251,6 +193270,7 @@ export type LightTickReadingArticleList = {
   "tags": string[];
   "value_rating": number | null;
   "difficulty": number | null;
+  "archived_at": string | null;
 }
 )[];
   "total": number;
@@ -193271,6 +193291,8 @@ export const LightTickReadingArticleDetailSchema = {
     "body",
     "body_kind",
     "revision",
+    "archived_at",
+    "body_fetched_at",
     "created_at",
     "updated_at"
   ],
@@ -193318,6 +193340,21 @@ export const LightTickReadingArticleDetailSchema = {
         "none"
       ]
     },
+    "archived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "body_fetched_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the body was fetched from the original page; null for manually pasted text."
+    },
     "revision": {
       "type": "integer",
       "minimum": 1
@@ -193343,6 +193380,8 @@ export type LightTickReadingArticleDetail = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -193555,6 +193594,8 @@ export const LightTickReadingArticleViewSchema = {
         "body",
         "body_kind",
         "revision",
+        "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -193601,6 +193642,21 @@ export const LightTickReadingArticleViewSchema = {
             "excerpt",
             "none"
           ]
+        },
+        "archived_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
         },
         "revision": {
           "type": "integer",
@@ -193795,6 +193851,8 @@ export type LightTickReadingArticleView = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -193916,6 +193974,8 @@ export const LightTickReadingArticleCreateResultSchema = {
         "body",
         "body_kind",
         "revision",
+        "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -193963,6 +194023,21 @@ export const LightTickReadingArticleCreateResultSchema = {
             "none"
           ]
         },
+        "archived_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
+        },
         "revision": {
           "type": "integer",
           "minimum": 1
@@ -193994,6 +194069,8 @@ export type LightTickReadingArticleCreateResult = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -194050,6 +194127,10 @@ export const LightTickReadingArticleUpdateSchema = {
         "excerpt",
         "none"
       ]
+    },
+    "archived": {
+      "type": "boolean",
+      "description": "true archives the article (hidden from the default library list and daily picks); false restores it."
     }
   }
 } as const;
@@ -194064,6 +194145,7 @@ export type LightTickReadingArticleUpdate = {
   "summary"?: string;
   "body"?: string;
   "body_kind"?: "full" | "excerpt" | "none";
+  "archived"?: boolean;
 };
 
 export const LightTickReadingStateCommandSchema = {

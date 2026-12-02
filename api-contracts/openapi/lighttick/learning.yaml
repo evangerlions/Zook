@@ -1242,6 +1242,34 @@ paths:
           application/json:
             schema:
               $ref: ./api.yaml#/components/schemas/LightTickNativeLearningWorkAdopt
+  /api/v1/lighttick/learning/tasks/active:
+    get:
+      operationId: nativeLearningTasksActive
+      tags:
+      - lighttick-learning
+      summary: ActiveTasks
+      description: Owner-scoped recent durable learning tasks for the cross-page task center. Private tutor/report/schedule work is excluded. The endpoint returns summaries with optional result and retry references; paths are client-route hints, not server redirects.
+      parameters:
+      - name: since
+        in: query
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Recent active learning task summaries.
+          content:
+            application/json:
+              schema:
+                $ref: ./api.yaml#/components/schemas/LightTickNativeLearningActiveTaskListEnvelope
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '403':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
   /api/v1/lighttick/learning/lessons/{lessonId}:
     get:
       operationId: nativeLearningCurrentPublication

@@ -15,10 +15,12 @@ import type { LightTickOwner } from "../lighttick.types.ts";
  * 2. AI 失败时降级为 search_only（原始搜索摘要），并在 basis 里写明，不假装筛选过。
  */
 
-export interface ReadingSearchResult { title: string; url: string; snippet: string; publishedAt: string | null }
+export interface ReadingSearchResult { title: string; url: string; snippet: string; excerpt: string; publishedAt: string | null }
 
 export interface ReadingDiscoveryCandidate {
   title: string; url: string; source: string; summary: string; topic: string; reason: string;
+  /** 搜索上游带回的正文节选（可能被截断）：收录时存入 body（body_kind=excerpt），不当作全文。 */
+  excerpt: string;
   published_at: string | null;
 }
 
@@ -78,6 +80,8 @@ export function projectReadingSearchResults(payload: unknown, limit: number): Re
     output.push({
       title: clip(item.title, 200), url: url.href,
       snippet: clip(typeof item.summary === "string" && item.summary ? item.summary : item.snippet, 800),
+      // need_content=true 时上游会带正文；可能被截断或只是预览，所以只当节选用，不标全文字段。
+      excerpt: clip(typeof item.content === "string" ? item.content : "", 4_000),
       publishedAt: typeof item.date === "string" && Number.isFinite(Date.parse(item.date)) ? item.date : null,
     });
     if (output.length === limit) break;
@@ -93,7 +97,8 @@ export class ReadingSearchClient {
     const response = await this.fetchImpl(`${this.baseUrl}/v1/tools/search`, {
       method: "POST", redirect: "error", signal,
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query, count: limit, need_content: false }),
+      // 要正文：导读和收录都靠它，否则收进来的文章只能靠一句摘要写导读。
+      body: JSON.stringify({ query, count: limit, need_content: true }),
     });
     if (!response.ok) { await response.body?.cancel(); throw new Error(`Search upstream status ${response.status}`); }
     const reader = response.body?.getReader();
@@ -154,7 +159,8 @@ export class ReadingDiscoveryService {
       query_used: queryUsed, basis: "search_only", searched_at: searchedAt,
       candidates: results.map((row) => ({
         title: row.title, url: row.url, source: hostOf(row.url),
-        summary: clip(row.snippet, 200), topic, reason: "", published_at: row.publishedAt,
+        summary: clip(row.snippet, 200), topic, reason: "",
+        excerpt: clip(row.excerpt, 2_000), published_at: row.publishedAt,
       })),
     });
     if (!results.length) return plain();
@@ -176,7 +182,9 @@ export class ReadingDiscoveryService {
       };
       const payload = {
         query, ...(topic ? { topic } : {}),
-        results: results.map((row, index) => ({ index: index + 1, title: row.title, url: row.url, snippet: clip(row.snippet, 300) })),
+        // 带上节选开头：只按标题和一句摘要写中文摘要容易写空，给到原文开头才能写实。
+        results: results.map((row, index) => ({ index: index + 1, title: row.title, url: row.url,
+          snippet: clip(row.snippet, 300), excerpt: clip(row.excerpt, 800) })),
       };
       const user = `${LIGHTTICK_SCENE_PROMPTS.reading_discovery}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(payload)}`;
       if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > Math.min(scene.maxContextTokens, hard.maxContextTokens))
@@ -212,7 +220,7 @@ export class ReadingDiscoveryService {
         candidates.push({
           title: source.title, url: source.url, source: hostOf(source.url),
           summary: item.summary.trim(), topic: item.topic.trim() || topic, reason: item.reason.trim(),
-          published_at: source.publishedAt,
+          excerpt: clip(source.excerpt, 2_000), published_at: source.publishedAt,
         });
       }
       return { query_used: queryUsed, basis: "ai_curated", searched_at: searchedAt, candidates };
