@@ -39,12 +39,15 @@ const runner = new LightTickAiRunner(repository, { complete: async (input) => {
   const context = JSON.parse(user.slice(user.lastIndexOf("INPUT_JSON=") + "INPUT_JSON=".length));
   const task = { title: "记录模型调用结果", estimated_minutes: 15, steps: ["运行一次请求"], completion_criteria: "保存一份输出" };
   const horizon = context.planning_horizon;
+  const tasks = context.context.objective?.value === "计划局部重排验收" ? [
+    { ...task, title: "调整这项行动" }, { ...task, title: "保留这项行动" },
+  ] : [task];
   const output = context.routine_rule ? {
     routine_templates: context.routine_rule.weekdays.map((weekday: number) => ({
       weekday, title: "力量与快走打卡", steps: ["热身后快走", "记录实际用时"], completion_criteria: "保存一次训练记录",
     })),
   } : {
-    tasks: [{ ...task, scheduled_for: context.context.period_start.value }],
+    tasks: tasks.map(item => ({ ...item, scheduled_for: context.context.period_start.value })),
     ...(horizon && { framework: { rationale: "先运行原型，再建立评测。",
       stages: [{ title: "完成 AI 工程原型", outcome_criteria: "演示从调用到评测的流程", starts_on: horizon.starts_on, ends_on: horizon.ends_on }],
       monthly_focus: horizonFocusDates(horizon).map(starts_on => ({ starts_on, focus: "推进 AI 工程练习" })),

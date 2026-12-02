@@ -1,3 +1,4 @@
+import { handleConfirmedPlanReschedule } from "./lighttick-confirmed-plan-reschedule-routes.ts";
 import {
   bodyOf, idempotencyKeyOf, idempotent, numberOf, recordFact, response, stringOf,
 } from "./lighttick-v1-http.ts";
@@ -143,6 +144,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if(taskSchema!=="2"&&/^\/api\/v1\/lighttick\/(today|plans|tasks|sync)(\/|$)/.test(request.path)&&
     (await runtime.repository.listPlans(owner)).some(p=>["manual_native","local_adoption"].includes(p.source)))
     throw new ApplicationError(426,"CONTRACT_UPGRADE_REQUIRED","Update the client to read manual task dates and unknown effort.");
+  const reschedule = await handleConfirmedPlanReschedule(context, runtime, owner, request, assertActive);
+  if (reschedule) return reschedule;
   const recordResult = await handleRecordRequest(runtime.repository, owner, request, async current => {
     const membership=await context.database.findAppUser(current.appId,current.userId),user=await context.database.findUserById(current.userId);
     if(membership?.status!=="ACTIVE"||user?.status!=="ACTIVE")throw new ApplicationError(403,"AUTH_ACCESS_DENIED","Account access is unavailable.");

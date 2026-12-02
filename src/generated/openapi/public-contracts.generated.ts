@@ -167963,6 +167963,444 @@ export type LightTickEnvelope = {
   "requestId": string;
 };
 
+export const LightTickPlanRescheduleTaskSchema = {
+  "type": "object",
+  "required": [
+    "task_id",
+    "title",
+    "version",
+    "from_date",
+    "estimated_minutes"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "from_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "estimated_minutes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleTask = {
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+};
+
+export const LightTickPlanRescheduleDataSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "plan_version",
+    "minimum_date",
+    "maximum_date",
+    "tasks"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minimum_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "maximum_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "version",
+          "from_date",
+          "estimated_minutes"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleData = {
+  "plan_id": string;
+  "plan_version": number;
+  "minimum_date": string;
+  "maximum_date": string;
+  "tasks": (
+{
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+}
+)[];
+};
+
+export const LightTickPlanRescheduleMoveSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "base_version",
+    "target_date"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleMove = {
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+};
+
+export const LightTickPlanRescheduleInputSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_plan_version",
+    "moves"
+  ],
+  "properties": {
+    "base_plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "moves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "description": "One move per selected action. Other actions keep their dates.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "base_version",
+          "target_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "target_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleInput = {
+  "base_plan_version": number;
+  "moves": (
+{
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+}
+)[];
+};
+
+export const LightTickPlanRescheduleConfirmSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_plan_version",
+    "moves",
+    "preview_revision"
+  ],
+  "properties": {
+    "base_plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "moves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "base_version",
+          "target_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "target_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "preview_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleConfirm = {
+  "base_plan_version": number;
+  "moves": (
+{
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+}
+)[];
+  "preview_revision": string;
+};
+
+export const LightTickPlanReschedulePreviewSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "plan_version",
+    "moves",
+    "preview_revision"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "preview_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "task_id",
+              "title",
+              "version",
+              "from_date",
+              "estimated_minutes"
+            ],
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "from_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "estimated_minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "to_date"
+            ],
+            "properties": {
+              "to_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanReschedulePreview = {
+  "plan_id": string;
+  "plan_version": number;
+  "preview_revision": string;
+  "moves": (
+(
+{
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+}
+) & (
+{
+  "to_date": string;
+}
+)
+)[];
+};
+
+export const LightTickPlanRescheduleReceiptSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "moved_tasks"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "moved_tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "version",
+          "scheduled_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleReceipt = {
+  "plan_id": string;
+  "moved_tasks": (
+{
+  "task_id": string;
+  "version": number;
+  "scheduled_date": string;
+}
+)[];
+};
+
 export const LightTickCaseReferenceSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -206018,6 +206456,13 @@ export const GeneratedPublicContractNames = [
   "LightTickPlanData",
   "LightTickPlanDiffItem",
   "LightTickPlanGranularity",
+  "LightTickPlanRescheduleConfirm",
+  "LightTickPlanRescheduleData",
+  "LightTickPlanRescheduleInput",
+  "LightTickPlanRescheduleMove",
+  "LightTickPlanReschedulePreview",
+  "LightTickPlanRescheduleReceipt",
+  "LightTickPlanRescheduleTask",
   "LightTickPlanRunRequest",
   "LightTickPlanStatus",
   "LightTickPlanningAgendaData",

@@ -6929,6 +6929,142 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '503':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule:
+    get:
+      operationId: readLightTickConfirmedPlanReschedule
+      summary: List eligible actions in a confirmed plan
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanRescheduleData'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule/preview:
+    post:
+      operationId: previewLightTickConfirmedPlanReschedule
+      summary: Preview selected date changes for a confirmed plan
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickPlanRescheduleInput'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanReschedulePreview'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule/confirm:
+    post:
+      operationId: confirmLightTickConfirmedPlanReschedule
+      summary: Apply the reviewed date changes to selected actions
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickPlanRescheduleConfirm'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanRescheduleReceipt'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
 components:
   securitySchemes:
     bearerAuth:
@@ -26210,3 +26346,79 @@ components:
         notes: { type: string, maxLength: 10000 }
         answers: { type: string, maxLength: 10000 }
         completed: { type: boolean }
+    LightTickPlanRescheduleTask:
+      type: object
+      required: [task_id, title, version, from_date, estimated_minutes]
+      properties:
+        task_id: { $ref: '#/components/schemas/LightTickId' }
+        title: { type: string }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+        from_date: { type: string, format: date }
+        estimated_minutes: { type: [integer, 'null'], minimum: 0 }
+    LightTickPlanRescheduleData:
+      type: object
+      required: [plan_id, plan_version, minimum_date, maximum_date, tasks]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        minimum_date: { type: string, format: date }
+        maximum_date: { type: string, format: date }
+        tasks: { type: array, items: { $ref: '#/components/schemas/LightTickPlanRescheduleTask' } }
+    LightTickPlanRescheduleMove:
+      type: object
+      additionalProperties: false
+      required: [task_id, base_version, target_date]
+      properties:
+        task_id: { $ref: '#/components/schemas/LightTickId' }
+        base_version: { $ref: '#/components/schemas/LightTickVersion' }
+        target_date: { type: string, format: date }
+    LightTickPlanRescheduleInput:
+      type: object
+      additionalProperties: false
+      required: [base_plan_version, moves]
+      properties:
+        base_plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        moves:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: One move per selected action. Other actions keep their dates.
+          items: { $ref: '#/components/schemas/LightTickPlanRescheduleMove' }
+    LightTickPlanRescheduleConfirm:
+      type: object
+      additionalProperties: false
+      required: [base_plan_version, moves, preview_revision]
+      properties:
+        base_plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        moves: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/LightTickPlanRescheduleMove' } }
+        preview_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+    LightTickPlanReschedulePreview:
+      type: object
+      required: [plan_id, plan_version, moves, preview_revision]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        preview_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+        moves:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/LightTickPlanRescheduleTask'
+            - type: object
+              required: [to_date]
+              properties:
+                to_date: { type: string, format: date }
+    LightTickPlanRescheduleReceipt:
+      type: object
+      required: [plan_id, moved_tasks]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        moved_tasks:
+          type: array
+          items:
+            type: object
+            required: [task_id, version, scheduled_date]
+            properties:
+              task_id: { $ref: '#/components/schemas/LightTickId' }
+              version: { $ref: '#/components/schemas/LightTickVersion' }
+              scheduled_date: { type: string, format: date }

@@ -3644,3 +3644,11 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `GET /api/v1/lighttick/learning/continuation` browses published lessons on active courses after reading consent. It considers private completion only when the member has granted private-learning consent. Pass `collection_id` to limit it to one course.
 
 `GET /api/v1/lighttick/study-notes` supports `q`, `kind`, `page` and `page_size`. `GET /api/v1/lighttick/study-notes/{kind}/{courseId}` returns a note or `data:null`. Save on the same path with `PUT`, `notes`, optional `answers`, `base_revision`, and `Idempotency-Key` or the legacy body `key`. Writes require full scope. A stale revision returns 409 and the original key with the original payload replays the receipt.
+
+## LightTick 已确认计划局部重排
+
+注册用户可通过 `GET /api/v1/lighttick/plans/{planId}/reschedule` 查看本人活动计划可以改期的行动和日期范围。请求使用任务合同版本 `X-LightTick-Task-Schema: 2`。
+
+`POST /api/v1/lighttick/plans/{planId}/reschedule/preview` 接收 `base_plan_version` 和 `moves`。每项指定 `task_id`、`base_version`、`target_date`。预览校验计划范围、休息日、可安排日、阶段截止和容量，返回所选行动的原日期、新日期与 `preview_revision`。预览无任务写入。
+
+`POST /api/v1/lighttick/plans/{planId}/reschedule/confirm` 带同一组选项、`preview_revision` 和 `Idempotency-Key`。服务端再次检查后在同一事务更新指定任务，保留任务 ID，写入既有任务及同步事件。同键同请求返回原回执。版本或约束变化时重新预览。接口响应使用 `Cache-Control: no-store`。
