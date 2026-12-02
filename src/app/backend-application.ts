@@ -12,6 +12,7 @@ import { billingRequestEnvironment, billingDeploymentEnvironment, inBillingEnvir
 import { bindBillingResponseEnvironment } from "../modules/billing/billing-response-environment.ts";
 import { isAppleSandboxCandidate } from "../modules/billing/apple-sandbox-access.ts";
 import { tryHandleLightTickPlanningRoutes } from "./lighttick-planning-routes.ts";
+import { tryHandleLightTickCaseRoutes, tryHandleLightTickCaseModeration } from "./lighttick-case-routes.ts";
 import { AppContextResolver } from "../core/context/app-context.resolver.ts";
 import { HttpExceptionFilter } from "../core/filters/http-exception.filter.ts";
 import { AppAccessGuard } from "../core/guards/app-access.guard.ts";
@@ -282,6 +283,8 @@ export class BackendApplication extends BackendRouteContext {
 
     const yaoheziResponse = await tryHandleYaoheziV1Routes(this, this.yaoheziEnabled, request, this.yaoheziHealthEnabled);
     if (yaoheziResponse) return yaoheziResponse;
+    const caseModeration = await tryHandleLightTickCaseModeration(this, this.lighttickEnabled, this.lighttickRuntime, request);
+    if (caseModeration) return caseModeration;
     const lightTickAdminResponse = await tryHandleLightTickAdminRoutes(this, this.lighttickEnabled, this.lighttickRuntime, request);
     if (lightTickAdminResponse) return lightTickAdminResponse;
     const bodyLogAdminResponse = await tryHandleBodyLogManagementRoutes(this, true, this.bodyLogAdminService, request);
@@ -358,6 +361,8 @@ export class BackendApplication extends BackendRouteContext {
     if(learningResponse)return learningResponse;
     const actionResponse=await tryHandleLightTickActionRoutes(this,this.lighttickEnabled,this.lighttickRuntime,request);
     if(actionResponse)return actionResponse;
+    const caseResponse = await tryHandleLightTickCaseRoutes(this, this.lighttickEnabled, this.lighttickRuntime, request);
+    if (caseResponse) return caseResponse;
     const planningResponse = await tryHandleLightTickPlanningRoutes(this,this.lighttickEnabled,this.lighttickRuntime,request);
     if (planningResponse) return planningResponse;
     const lightTickResponse = await tryHandleLightTickV1Routes(

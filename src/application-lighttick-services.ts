@@ -1,4 +1,5 @@
 import { LearningContinuationService } from "./modules/lighttick/learning/learning-continuation.service.ts";
+import { PlanningRoutineRunner } from "./modules/lighttick/planning/planning-routine-runner.ts";
 import { annualDraftFlagsEnabled, annualDraftScene } from "./modules/lighttick/planning/annual-draft-context.ts";
 import { buildLightTickPublicConfiguration } from "./modules/lighttick/lighttick-public-config.ts";
 import { LightTickScopePolicy, scopeQueue } from "./modules/lighttick/lighttick-runtime-scope.ts";
@@ -160,6 +161,9 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
     notificationsEnabled: async () => (await configuration()).features.notifications,
   });
   input.runtime.learningContinuation = continuation;
+  input.runtime.planningRoutines = new PlanningRoutineRunner(input.repository, async () =>
+    buildLightTickPublicConfiguration(input.lighttickEnabled, await input.runtime.scopePolicy.record(),
+      undefined, input.runtime.planningEnabled).features.conversational_planning, isActiveOwner);
   input.runtime.notifications = new LightTickNotificationService(input.repository, input.queue,
     { dispatch: async request => await input.notificationService.dispatchPush(request) },
     async (payload, error) => await input.database.insertFailedEvent({ id: randomId("failed_event"), appId: "lighttick",

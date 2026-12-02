@@ -11,6 +11,8 @@ import { startCreditsRequestLease } from "./credits-request-lease.ts";
 import { randomId } from "../../../shared/utils.ts";
 import { parseAiNovelClientModelSelection } from "../ai-novel-client-model-selection.ts";
 import { supportsModernAiStream } from "../ai-novel-stream-compatibility.ts";
+import { isAiNovelColdBatch } from "../ai-novel-import-model-routing.ts";
+import { DEFAULT_IMPORT_PARALLEL_BATCHES } from "../ai-novel-import-context-config.ts";
 import { legacyImportQuotaReply } from "./legacy-import-quota-reply.ts";
 
 export interface CreditsRequestOptions {
@@ -28,6 +30,7 @@ export class AiNovelCreditsRequestFlow {
     readonly credits: AiNovelCreditsService,
     private readonly conversations?: AiNovelConversationRecordService,
     private readonly autoFreeActive: () => Promise<boolean> = async () => false,
+    private readonly importParallelBatches: () => Promise<number> = async () => DEFAULT_IMPORT_PARALLEL_BATCHES,
   ) {}
 
   async embeddings<T extends CreditsRequestOptions>(body: Record<string, unknown>, options: T, execute: (options: T) => Promise<AiNovelEmbeddingsResponse>): Promise<AiNovelEmbeddingsResponse> {
@@ -99,14 +102,20 @@ export class AiNovelCreditsRequestFlow {
   }
 
   private async admit(body: Record<string, unknown>, options: CreditsRequestOptions, embedding = false, free = false) {
-    requireSceneKey(body);
+    const sceneKey = requireSceneKey(body);
     if (embedding) normalizeEmbeddingInput(body.input); else normalizeMessages(body.messages);
     if (!options.userId || !options.requestId) {
       throw new ApplicationError(400, "AINOVEL_CREDITS_REQUEST_REQUIRED", "A server-authenticated user and request ID are required.");
     }
     // Client context (including legacy billingJobId/outcome) never controls accounting.
     const jobId = randomId("credit_request");
-    return { jobId, allowed: await this.credits.begin(options.userId, jobId, options.requestId, { allowZeroBalance: free }) === "allowed" };
+    const coldBatchLimit = !embedding && isAiNovelColdBatch(sceneKey, body.context)
+      ? await this.importParallelBatches()
+      : undefined;
+    const admission = await this.credits.begin(options.userId, jobId, options.requestId, {
+      allowZeroBalance: free, coldBatchLimit,
+    });
+    return { jobId, allowed: admission === "allowed" };
   }
 
   private async freeAuto(body: Record<string, unknown>): Promise<boolean> {

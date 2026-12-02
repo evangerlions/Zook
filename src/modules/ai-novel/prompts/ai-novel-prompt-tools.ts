@@ -130,5 +130,30 @@ export const IMPORT_BOOK_AGENT_TOOLS: AiNovelToolDefinition[] = [
   SUBMIT_ROLLING_SNAPSHOT_TOOL,
   SUBMIT_CHAPTER_SUMMARIES_TOOL,
   SUBMIT_SNAPSHOT_TOOL,
+  defineAiNovelTool({
+    name: "submit_import_checkpoint_snapshots",
+    description: "Submit one snapshot per requested chapter checkpoint. Each snapshot must reflect only facts known through its chapter index.",
+    visibility: { agentProtocol: "pi-v1" },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["snapshots"],
+      properties: {
+        snapshots: {
+          type: "array",
+          minItems: 2,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["chapterIndex", "snapshot"],
+            properties: {
+              chapterIndex: { type: "integer", minimum: 1 },
+              snapshot: { type: "string", minLength: 1 },
+            },
+          },
+        },
+      },
+    },
+  }),
   SUBMIT_HOT_HANDOFF_TOOL,
 ];

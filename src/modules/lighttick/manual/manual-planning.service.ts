@@ -260,6 +260,7 @@ export class ManualPlanningService {
           periodEnd: input.period_end,
           proposal: { ...this.proposal(scoped, review.source), condition_basis: manualConditionBasis(goal, scoped),
             ...(typeof p.proposal.next_week_advice_run_id === "string" ? { next_week_advice_run_id: p.proposal.next_week_advice_run_id } : {}),
+            ...(typeof p.proposal.case_id === "string" ? { case_id: p.proposal.case_id, case_version: p.proposal.case_version } : {}),
           },
           updatedAt: this.clock().toISOString(),
         },
@@ -292,6 +293,11 @@ export class ManualPlanningService {
       async () => {
         const p = await this.plan(owner, id);
         this.proposed(p, input.base_version);
+        if (typeof p.proposal.case_id === "string") {
+          const shared = await this.repository.cases?.get(p.proposal.case_id, true);
+          if (!shared?.published || shared.published.version !== p.proposal.case_version)
+            throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "The shared case changed. Review the available version before adopting it.");
+        }
         const g = await this.goal(owner, p.goalId);
         if (g.version !== input.goal_base_version)
           throw new ApplicationError(

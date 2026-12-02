@@ -1,3 +1,4 @@
+import { caseReference, currentCaseExample } from "../cases/case-reference.ts";
 import {captureModel} from "../personal-model/personal-model.service.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 import type { JobQueue } from "../../../infrastructure/queue/job-queue.ts";
@@ -34,17 +35,19 @@ export class LearningWorkService {
     ...(w.kind === "lesson_draft" && w.input.tutor_topic === STRUCTURED_THINKING_FOLLOWUP && { tutor_topic: STRUCTURED_THINKING_FOLLOWUP }),
     attempt:w.attempt,error_code:w.errorCode,output:w.output,output_digest:w.output?digest(w.output):null,adopted:w.adopted??null,progress:w.progress??null,created_at:w.createdAt,updated_at:w.updatedAt};}
   async create(owner:LightTickOwner,b:Record<string,unknown>,key:string,authorize?:()=>Promise<void>, browser?: {id: string; expiresAt: string}){
-    keys(b,["kind","route_id","base_revision","brief","sources","source_job_id","number","file_name","content","tutor_topic","schedule","feedback","observation_source","text"]);
+    keys(b,["kind","route_id","base_revision","brief","sources","source_job_id","number","file_name","content","tutor_topic","schedule","feedback","observation_source","text","source_case"]);
     const kind=b.kind as LearningWorkKind;
     // brief intake 不属于任何课程：合同要求 route_id 形如 plan-，这里落一个只占位的虚拟 id，不指向真实课程。
     const briefIntake=kind==='brief_intake',routeId=briefIntake?'plan-intake-'+digest([owner.userId,key]).slice(0,16):this.routes.routeId(b.route_id),base=briefIntake?0:integer(b.base_revision,0,2147483646);
     const fields:Record<string,string[]> = {
-      route_draft: ["brief", "tutor_topic"], route_refine: ["brief", "feedback", "observation_source"],
+      route_draft: ["brief", "tutor_topic", "source_case"], route_refine: ["brief", "feedback", "observation_source"],
       lesson_draft: ["sources", "source_job_id", "number", "tutor_topic"], collect_sources: ["sources"],
       file_ingest: ["file_name", "content"], schedule_draft: ["schedule"], brief_intake: ["text"],
     };
     if (!Object.hasOwn(fields, kind)) fail(422, "Unsupported learning work kind.");
     keys(b, ["kind", "route_id", "base_revision", ...fields[kind]]);
+    const sourceCase = b.source_case === undefined ? undefined : caseReference(b.source_case);
+    if (sourceCase && (browser || b.tutor_topic !== undefined)) fail(422, "Shared examples use standard server generation.");
     if ((kind === "schedule_draft" || kind === "route_refine") && browser) fail(422, "This suggestion uses server generation.");
     const id='work-'+digest([owner.appId,owner.userId,key]).slice(0,40);
     const result=await this.native.command(owner,key,'work:create',id,b,async a=>{
@@ -67,6 +70,11 @@ export class LearningWorkService {
         if(!personalGeneration&&(recent.length>=LEARNING_WORK_LIMITS.dailyJobs||recent.reduce((n,r)=>n+r.reservedMicros,0)+reserve>LEARNING_WORK_LIMITS.dailyEstimatedMicros))fail(429,"Daily learning work budget is exhausted.");
       }
       const input:Record<string,any>=browser ? {} : {model_selection:selection};
+      if (sourceCase) {
+        if (!await currentCaseExample(this.native.repository, sourceCase, "course", true))
+          fail(409, "The selected case is no longer available for reuse.");
+        input.source_case = sourceCase;
+      }
       const tutor = b.tutor_topic === undefined ? undefined : tutorMaterial(b.tutor_topic);
       const followup = tutor?.topic === STRUCTURED_THINKING_FOLLOWUP;
       if (tutor) {
@@ -175,6 +183,9 @@ export class LearningWorkService {
       fail(403, "This learning permission has changed.");
   }
   private async dataForReview(row: LearningWork) {
+    if (row.input.source_case && row.status === "succeeded" && !row.adopted &&
+      !await currentCaseExample(this.native.repository, row.input.source_case, "course"))
+      return this.data({ ...row, status: "failed", output: null, errorCode: "LEARNING_CONTEXT_STALE" });
     if (row.kind === "route_refine" && row.input.observation_source && row.status === "succeeded" && !row.adopted &&
       !await new TutorObservations(this).refinementSummary(row, row.routeId, row.input.observation_source)) {
       return this.data({ ...row, status: "failed", output: null, errorCode: "LEARNING_CONTEXT_STALE" });
@@ -224,6 +235,8 @@ export class LearningWorkService {
     return this.native.command(owner,key,'work:adopt',identity(id,'work-'),b,async authority=>{
       const row=await this.store.get(owner,id);
       if(!row||row.status!=='succeeded'||row.revision!==b.base_revision||row.epoch!==authority.epoch||row.adopted||!row.output||digest(row.output)!==b.expected_digest)fail(409,"Review the exact successful draft before adopting it.");
+      if (row.input.source_case && !await currentCaseExample(this.native.repository, row.input.source_case, "course", true))
+        fail(409, "The selected case is no longer available for reuse.");
       // 浏览器本地模型只跑了一跳生成，没有盲解结论。发布是不可逆动作，故要求调用方显式确认这次跳过，
       // 而不是让「未做可解性检查」的课节和已核过的一样静默发布。
       if(row.kind==='lesson_draft'&&!row.output.solvability&&b.acknowledge_unverified!==true)

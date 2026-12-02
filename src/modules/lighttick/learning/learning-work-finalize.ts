@@ -27,7 +27,7 @@ export async function finalizeLearningWork(
     if (current.leaseUntil! <= native.clock().toISOString()) return current;
 
     // A newer owner transaction may withdraw consent after the network call finished.
-    if (!await learningWorkContextCurrent(service, work)) {
+    if (!await learningWorkContextCurrent(service, work, true)) {
       failure = "LEARNING_CONTEXT_STALE";
     }
     if (!failure && output && work.kind === "schedule_draft") {

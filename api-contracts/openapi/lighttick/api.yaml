@@ -45,6 +45,8 @@ tags:
   description: Weekly review aggregation, reminders and execution recaps.
 - name: lighttick-learning
   description: Native versioned learning and compatible private-state receipts.
+- name: lighttick-cases
+  description: Moderated course and plan sharing for registered members.
 paths:
   /api/v1/lighttick/form-records/receipts/{request_key}:
     get:
@@ -6554,6 +6556,629 @@ paths:
           $ref: '#/components/responses/LightTickError'
         '403':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases:
+    get:
+      operationId: lightTickCaseFind
+      summary: List discoverable approved cases
+      tags: [lighttick-cases]
+      parameters:
+      - name: after
+        in: query
+        schema: { type: string, maxLength: 128 }
+      - name: kind
+        in: query
+        schema: { type: string, enum: [plan, course] }
+      - name: q
+        in: query
+        schema: { type: string, maxLength: 120 }
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseSnapshotPage'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+    post:
+      operationId: lightTickCaseCreate
+      summary: Save a private case draft
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseCreate'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseReceipt'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/mine:
+    get:
+      operationId: lightTickCaseListMine
+      summary: List the member’s private case drafts
+      tags: [lighttick-cases]
+      parameters:
+      - name: after
+        in: query
+        schema: { type: string, maxLength: 128 }
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseOwnerPage'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/mine/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    get:
+      operationId: lightTickCaseGetMine
+      summary: Read private case metadata and source provenance
+      tags: [lighttick-cases]
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseOwner'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    get:
+      operationId: lightTickCaseRead
+      summary: Read a currently approved case or the first lesson preview
+      tags: [lighttick-cases]
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseSnapshot'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+    patch:
+      operationId: lightTickCaseUpdate
+      summary: Edit the author’s private case draft
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseEdit'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseReceipt'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/{id}/preview:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    get:
+      operationId: lightTickCasePreview
+      summary: Preview the exact frozen snapshot before submitting
+      tags: [lighttick-cases]
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCasePreview'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/{id}/submit:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    post:
+      operationId: lightTickCaseSubmit
+      summary: Submit the exact reviewed snapshot for moderation
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseSubmit'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseReceipt'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/{id}/withdraw:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    post:
+      operationId: lightTickCaseWithdraw
+      summary: Revoke snapshot access and pending review
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseWithdraw'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseReceipt'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/{id}/adopt:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    post:
+      operationId: lightTickCaseAdopt
+      summary: Create an unconfirmed plan draft or enroll in a course
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseAdopt'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseAdoption'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/enrollments:
+    get:
+      operationId: lightTickCaseListEnrollments
+      summary: List the learner’s personal study records
+      tags: [lighttick-cases]
+      parameters:
+      - name: after
+        in: query
+        schema: { type: string, maxLength: 128 }
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseEnrollmentPage'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/cases/enrollments/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+    get:
+      operationId: lightTickCaseReadEnrollment
+      summary: Read course content while authorized and retain personal records after withdrawal
+      tags: [lighttick-cases]
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseEnrollment'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+    patch:
+      operationId: lightTickCaseSaveProgress
+      summary: Save personal study notes and completion
+      tags: [lighttick-cases]
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickCaseProgress'
+      responses:
+        '200':
+          description: Case result. All case responses are non-cacheable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickCaseEnrollment'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule:
+    get:
+      operationId: readLightTickConfirmedPlanReschedule
+      summary: List eligible actions in a confirmed plan
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanRescheduleData'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule/preview:
+    post:
+      operationId: previewLightTickConfirmedPlanReschedule
+      summary: Preview selected date changes for a confirmed plan
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickPlanRescheduleInput'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanReschedulePreview'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/plans/{planId}/reschedule/confirm:
+    post:
+      operationId: confirmLightTickConfirmedPlanReschedule
+      summary: Apply the reviewed date changes to selected actions
+      tags: [lighttick-plans]
+      parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/LightTickId'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickPlanRescheduleConfirm'
+      responses:
+        '200':
+          description: The plan-scoped result. Cache-Control is no-store.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { const: OK }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: '#/components/schemas/LightTickPlanRescheduleReceipt'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '426':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
 components:
   securitySchemes:
     bearerAuth:
@@ -9274,6 +9899,94 @@ components:
           $ref: '#/components/schemas/LightTickPlanningValue'
         existing_plan:
           $ref: '#/components/schemas/LightTickPlanningExistingPlanValue'
+    LightTickPlanningHorizon:
+      type: object
+      additionalProperties: false
+      required: [starts_on, ends_on, weekly_available_minutes]
+      properties:
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        weekly_available_minutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+    LightTickRoutineRule:
+      type: object
+      additionalProperties: false
+      required: [weekdays, session_minutes]
+      properties:
+        weekdays:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items: {type: integer, minimum: 1, maximum: 7}
+          description: ISO weekdays with Monday equal to 1.
+        session_minutes: {type: integer, minimum: 1, maximum: 1440}
+    LightTickRoutineTemplate:
+      type: object
+      additionalProperties: false
+      required: [weekday, title, steps, completion_criteria]
+      properties:
+        weekday: {type: integer, minimum: 1, maximum: 7}
+        title: {type: string, minLength: 1, maxLength: 200}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items: {type: string, minLength: 1, maxLength: 1000}
+        completion_criteria: {type: string, minLength: 1, maxLength: 1000}
+    LightTickRoutineSchedule:
+      type: object
+      additionalProperties: false
+      required: [paused, next_week, templates, blocked_weeks]
+      properties:
+        paused: {type: boolean}
+        next_week: {type: [string, 'null'], format: date}
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
+        blocked_weeks:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [starts_on, code]
+            properties:
+              starts_on: {type: string, format: date}
+              code: {type: string}
+              dates:
+                type: array
+                maxItems: 7
+                items: {type: string, format: date}
+    LightTickRoutineUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [base_version]
+      properties:
+        base_version: {type: integer, minimum: 1}
+        paused: {type: boolean}
+        rule:
+          $ref: '#/components/schemas/LightTickRoutineRule'
+        templates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
+        weekly_available_minutes: {type: integer, minimum: 1, maximum: 10080}
+        review_week: {type: string, format: date}
+        replacement_dates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items: {type: string, format: date}
     LightTickPlanningSession:
       type: object
       additionalProperties: false
@@ -9324,6 +10037,12 @@ components:
           minimum: 1
         context:
           $ref: '#/components/schemas/LightTickPlanningContext'
+        horizon:
+          $ref: '#/components/schemas/LightTickPlanningHorizon'
+        routine:
+          $ref: '#/components/schemas/LightTickRoutineRule'
+        routine_schedule:
+          $ref: '#/components/schemas/LightTickRoutineSchedule'
         questions:
           type: array
           maxItems: 3
@@ -9457,11 +10176,23 @@ components:
       additionalProperties: false
       required:
       - base_version
-      - fields
+      anyOf:
+      - required: [fields]
+      - required: [horizon]
+      - required: [routine]
       properties:
         base_version:
           type: integer
           minimum: 1
+        horizon:
+          description: Set an inclusive account-local planning range of up to twelve calendar months, or clear it with null.
+          oneOf:
+          - $ref: '#/components/schemas/LightTickPlanningHorizon'
+          - type: 'null'
+        routine:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickRoutineRule'
+          - type: 'null'
         fields:
           type: object
           minProperties: 1
@@ -9643,6 +10374,8 @@ components:
         include_action_brief:
           type: boolean
           description: Require a dated, executable brief on each action. References must match reviewed material lines. A self-contained option requires no external material.
+        source_case:
+          $ref: '#/components/schemas/LightTickCaseReference'
     LightTickPlanningConfirmRequest:
       type: object
       additionalProperties: false
@@ -11353,6 +12086,23 @@ components:
             type: string
             minLength: 1
             maxLength: 180
+        monthly_focus:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: One focus per rolling month of a long-range planning horizon.
+          items:
+            type: object
+            additionalProperties: false
+            required: [starts_on, focus]
+            properties:
+              starts_on:
+                type: string
+                format: date
+              focus:
+                type: string
+                minLength: 1
+                maxLength: 400
         stages:
           type: array
           minItems: 1
@@ -11424,6 +12174,12 @@ components:
               type: array
               items:
                 type: string
+            framework:
+              $ref: '#/components/schemas/LightTickPlanningFramework'
+            routine_templates:
+              type: array
+              items:
+                $ref: '#/components/schemas/LightTickRoutineTemplate'
             tasks:
               type: array
               items:
@@ -13417,6 +14173,9 @@ components:
           type: boolean
         ai_coach:
           type: boolean
+        case_catalog:
+          type: boolean
+          description: Available when the signed-in case pilot is enabled.
         conversational_planning:
           type: boolean
           description: Optional native PlanningSession entry; false unless runtime and delivery switches
@@ -17410,7 +18169,9 @@ components:
       - context_revision
       - draft_plan_id
       - plan_version
-      - tasks
+      oneOf:
+      - required: [tasks]
+      - required: [routine_templates]
       properties:
         base_version:
           type: integer
@@ -17431,6 +18192,12 @@ components:
           maxItems: 50
           items:
             $ref: '#/components/schemas/LightTickPlanningTaskEdit'
+        routine_templates:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/LightTickRoutineTemplate'
     LightTickNativeLearningAuthority:
       type: object
       additionalProperties: false
@@ -19002,6 +19769,9 @@ components:
           brief:
             $ref: '#/components/schemas/LightTickNativeLearningCourseBrief'
             description: With base_revision 0 and self_paced pacing, omit lesson_count to generate a suggested total of 2–24 lessons for the learner's goal and current level. The draft output brief contains the resulting total. An explicit total is used exactly. Omission is unavailable for the tutor starter.
+          source_case:
+            $ref: '#/components/schemas/LightTickCaseReference'
+
           tutor_topic:
             type: string
             enum:
@@ -19366,7 +20136,7 @@ components:
         blueprint_minutes: { type: integer, minimum: 5, maximum: 120 }
         workload_deviation: { type: number, minimum: -0.3, maximum: 1 }
         tolerance: { type: number, minimum: 0, maximum: 1 }
-        tolerance_upper: { type: number, minimum: 0, maximum: 1, description: Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance. }
+        tolerance_upper: { type: number, minimum: 0, maximum: 1, description: "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance." }
     LightTickLessonDesign:
       type: object
       additionalProperties: false
@@ -25471,3 +26241,347 @@ components:
       type: array
       items:
         type: string
+    LightTickCaseReference:
+      type: object
+      additionalProperties: false
+      required: [id, version]
+      properties:
+        id: { type: string, pattern: '^case_[a-zA-Z0-9_-]+$', maxLength: 105 }
+        version: { type: integer, minimum: 1 }
+    LightTickCaseDetails:
+      type: object
+      additionalProperties: false
+      required: [title, description, level, attribution, method, share_method, recommend, visibility, include_lessons]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+        level: { type: string, maxLength: 240 }
+        attribution: { type: string, maxLength: 120 }
+        method: { type: string, maxLength: 2500 }
+        share_method: { type: boolean }
+        recommend: { type: boolean }
+        visibility: { type: string, enum: [link, discoverable] }
+        include_lessons: { type: boolean }
+    LightTickCaseSnapshot:
+      type: object
+      additionalProperties: false
+      required: [id, version, title, description, level, attribution, visibility, recommend, content]
+      properties:
+        id: { type: string }
+        version: { type: integer, minimum: 1 }
+        title: { type: string }
+        description: { type: string }
+        level: { type: string }
+        attribution: { type: string }
+        visibility: { type: string, enum: [link, discoverable] }
+        method: { type: string }
+        recommend: { type: boolean }
+        content:
+          oneOf:
+          - type: object
+            required: [kind, days, horizon_days, excluded_actions, actions]
+            properties:
+              kind: { const: plan }
+              days: { type: integer, minimum: 1, maximum: 31 }
+              horizon_days: { type: integer, minimum: 1 }
+              excluded_actions: { type: integer, minimum: 0 }
+              framework:
+                type: object
+                required: [rationale, stages, monthly_focus]
+                properties:
+                  rationale: { type: string }
+                  stages:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, outcome_criteria, start_offset, end_offset]
+                      properties:
+                        title: { type: string }
+                        outcome_criteria: { type: string }
+                        start_offset: { type: [integer, 'null'] }
+                        end_offset: { type: [integer, 'null'] }
+                  monthly_focus:
+                    type: array
+                    items:
+                      type: object
+                      required: [day_offset, focus]
+                      properties:
+                        day_offset: { type: integer }
+                        focus: { type: string }
+              routine:
+                type: object
+                required: [rule, templates]
+                properties:
+                  rule: { $ref: '#/components/schemas/LightTickRoutineRule' }
+                  templates:
+                    type: array
+                    items: { $ref: '#/components/schemas/LightTickRoutineTemplate' }
+              actions:
+                type: array
+                items:
+                  type: object
+                  required: [title, day_offset, minutes, steps, criterion]
+                  properties:
+                    title: { type: string }
+                    day_offset: { type: integer, minimum: 0 }
+                    minutes: { type: integer, minimum: 1 }
+                    steps: { type: array, items: { type: string } }
+                    criterion: { type: string }
+          - $ref: '#/components/schemas/LightTickCaseCourse'
+    LightTickCaseCourse:
+      type: object
+      required: [kind, lesson_minutes, available_lessons, stages, lessons]
+      properties:
+        kind: { const: course }
+        lesson_minutes: { type: integer }
+        available_lessons: { type: integer, minimum: 0 }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [title, goal]
+            properties:
+              title: { type: string }
+              goal: { type: string }
+        lessons:
+          type: array
+          items:
+            type: object
+            required: [number, title, minutes]
+            properties:
+              number: { type: integer }
+              title: { type: string }
+              minutes: { type: integer }
+              body: { type: string }
+    LightTickCaseOwner:
+      type: object
+      required: [id, revision, kind, sourceId, sourceVersion, details]
+      properties:
+        id: { type: string }
+        revision: { type: integer, minimum: 1 }
+        kind: { type: string, enum: [plan, course] }
+        sourceId: { type: string }
+        sourceVersion: { type: integer, minimum: 1 }
+        pending: { type: integer, minimum: 1 }
+        published:
+          description: Currently available frozen version.
+          type: object
+          required: [version, visibility]
+          properties:
+            version: { type: integer, minimum: 1 }
+            visibility: { type: string, enum: [link, discoverable] }
+        reviewReason: { type: string }
+        details: { $ref: '#/components/schemas/LightTickCaseDetails' }
+        provenance:
+          type: object
+          required: [source_version]
+          properties:
+            source_version: { type: integer }
+            scene: { type: string }
+            prompt_version: { type: string }
+            instruction: { type: string }
+            course_brief: { $ref: '#/components/schemas/LightTickNativeLearningCourseBrief' }
+    LightTickCaseSnapshotPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LightTickCaseSnapshot' } }
+        next_cursor: { type: [string, 'null'] }
+    LightTickCaseOwnerPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LightTickCaseOwner' } }
+        next_cursor: { type: [string, 'null'] }
+    LightTickCaseEnrollmentPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/LightTickCaseEnrollment' } }
+        next_cursor: { type: [string, 'null'] }
+    LightTickCaseLessonRecord:
+      type: object
+      required: [notes, answers, completed]
+      properties:
+        notes: { type: string, maxLength: 10000 }
+        answers: { type: string, maxLength: 10000 }
+        completed: { type: boolean }
+    LightTickCaseEnrollment:
+      type: object
+      required: [id, case_id, case_version, title, revision, lessons]
+      properties:
+        id: { type: string }
+        case_id: { type: string }
+        case_version: { type: integer }
+        title: { type: string }
+        revision: { type: integer }
+        content:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickCaseCourse'
+          - type: 'null'
+        lessons:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/LightTickCaseLessonRecord' }
+    LightTickCasePreview:
+      type: object
+      required: [snapshot, preview_hash]
+      properties:
+        snapshot: { $ref: '#/components/schemas/LightTickCaseSnapshot' }
+        preview_hash: { type: string, pattern: '^[a-f0-9]{64}$' }
+    LightTickCaseReceipt:
+      type: object
+      required: [id, revision]
+      properties:
+        id: { type: string }
+        revision: { type: integer }
+        pending: { type: [integer, 'null'] }
+        published:
+          type: [object, 'null']
+          properties:
+            version: { type: integer }
+            visibility: { type: string, enum: [link, discoverable] }
+    LightTickCaseCreate:
+      type: object
+      additionalProperties: false
+      required: [kind, source_id]
+      properties:
+        kind: { type: string, enum: [plan, course] }
+        source_id: { type: string, minLength: 1, maxLength: 128 }
+    LightTickCaseEdit:
+      type: object
+      additionalProperties: false
+      required: [base_revision, details]
+      properties:
+        base_revision: { type: integer, minimum: 1 }
+        details: { $ref: '#/components/schemas/LightTickCaseDetails' }
+    LightTickCaseSubmit:
+      type: object
+      additionalProperties: false
+      required: [base_revision, reviewed, preview_hash]
+      properties:
+        base_revision: { type: integer, minimum: 1 }
+        reviewed: { const: true }
+        preview_hash: { type: string, pattern: '^[a-f0-9]{64}$' }
+    LightTickCaseWithdraw:
+      type: object
+      additionalProperties: false
+      required: [base_revision]
+      properties:
+        base_revision: { type: integer, minimum: 1 }
+    LightTickCaseAdopt:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 1 }
+      - type: object
+        additionalProperties: false
+        required: [version, starts_on, weekdays]
+        properties:
+          version: { type: integer, minimum: 1 }
+          starts_on: { type: string, format: date }
+          weekdays:
+            type: array
+            minItems: 1
+            maxItems: 7
+            uniqueItems: true
+            items: { type: integer, minimum: 1, maximum: 7 }
+          goal_id: { type: string, minLength: 1, maxLength: 128 }
+    LightTickCaseAdoption:
+      oneOf:
+      - type: object
+        required: [enrollment_id]
+        properties:
+          enrollment_id: { type: string }
+      - type: object
+        required: [draft, moved_dates]
+        properties:
+          draft: { $ref: '#/components/schemas/LightTickManualPlan' }
+          moved_dates: { type: integer, minimum: 0 }
+    LightTickCaseProgress:
+      type: object
+      additionalProperties: false
+      required: [base_revision, lesson, notes, answers, completed]
+      properties:
+        base_revision: { type: integer, minimum: 1 }
+        lesson: { type: integer, minimum: 1 }
+        notes: { type: string, maxLength: 10000 }
+        answers: { type: string, maxLength: 10000 }
+        completed: { type: boolean }
+    LightTickPlanRescheduleTask:
+      type: object
+      required: [task_id, title, version, from_date, estimated_minutes]
+      properties:
+        task_id: { $ref: '#/components/schemas/LightTickId' }
+        title: { type: string }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+        from_date: { type: string, format: date }
+        estimated_minutes: { type: [integer, 'null'], minimum: 0 }
+    LightTickPlanRescheduleData:
+      type: object
+      required: [plan_id, plan_version, minimum_date, maximum_date, tasks]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        minimum_date: { type: string, format: date }
+        maximum_date: { type: string, format: date }
+        tasks: { type: array, items: { $ref: '#/components/schemas/LightTickPlanRescheduleTask' } }
+    LightTickPlanRescheduleMove:
+      type: object
+      additionalProperties: false
+      required: [task_id, base_version, target_date]
+      properties:
+        task_id: { $ref: '#/components/schemas/LightTickId' }
+        base_version: { $ref: '#/components/schemas/LightTickVersion' }
+        target_date: { type: string, format: date }
+    LightTickPlanRescheduleInput:
+      type: object
+      additionalProperties: false
+      required: [base_plan_version, moves]
+      properties:
+        base_plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        moves:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: One move per selected action. Other actions keep their dates.
+          items: { $ref: '#/components/schemas/LightTickPlanRescheduleMove' }
+    LightTickPlanRescheduleConfirm:
+      type: object
+      additionalProperties: false
+      required: [base_plan_version, moves, preview_revision]
+      properties:
+        base_plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        moves: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/LightTickPlanRescheduleMove' } }
+        preview_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+    LightTickPlanReschedulePreview:
+      type: object
+      required: [plan_id, plan_version, moves, preview_revision]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        plan_version: { $ref: '#/components/schemas/LightTickVersion' }
+        preview_revision: { type: string, pattern: '^[a-f0-9]{64}$' }
+        moves:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/LightTickPlanRescheduleTask'
+            - type: object
+              required: [to_date]
+              properties:
+                to_date: { type: string, format: date }
+    LightTickPlanRescheduleReceipt:
+      type: object
+      required: [plan_id, moved_tasks]
+      properties:
+        plan_id: { $ref: '#/components/schemas/LightTickId' }
+        moved_tasks:
+          type: array
+          items:
+            type: object
+            required: [task_id, version, scheduled_date]
+            properties:
+              task_id: { $ref: '#/components/schemas/LightTickId' }
+              version: { $ref: '#/components/schemas/LightTickVersion' }
+              scheduled_date: { type: string, format: date }

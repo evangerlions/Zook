@@ -11,8 +11,13 @@ after(()=>pool.end());
 
 import { LightTickGoalService } from "../../src/modules/lighttick/lighttick-goal.service.ts";
 import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan.service.ts";
+import { LightTickTaskService } from "../../src/modules/lighttick/lighttick-task.service.ts";
+import { LightTickTodayService } from "../../src/modules/lighttick/lighttick-today.service.ts";
 import { LightTickPlanningService } from "../../src/modules/lighttick/planning/planning.service.ts";
-import { GoalRoadmapService } from "../../src/modules/lighttick/planning/goal-roadmap.ts";
+import { GoalRoadmapService, readGoalRoadmap } from "../../src/modules/lighttick/planning/goal-roadmap.ts";
+import { sessionData } from "../../src/modules/lighttick/planning/planning-context.ts";
+import { PlanningRoutineRunner } from "../../src/modules/lighttick/planning/planning-routine-runner.ts";
+import { savePlannedRest } from "../../src/modules/lighttick/planning/planned-rest.ts";
 import { saveGoalSubjectFixture } from "../support/lighttick-subject-plan-fixture.ts";
 import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-runner.ts";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
@@ -45,6 +50,90 @@ test("session creation is replayable, isolated, and keeps explicit provenance",a
   assert.equal(f.session.context.period_end?.source,"confirmed"); assert.equal(f.session.status,"ready");
   await assert.rejects(f.service.get({...owner,userId:"other"},f.session.id),{code:"LIGHTTICK_RESOURCE_NOT_FOUND"});
   await assert.rejects(f.service.command(owner,"create","create",undefined,{goal_id:"other"}),{code:"LIGHTTICK_IDEMPOTENCY_MISMATCH"});
+});
+
+test("long-range confirmation commits roadmap and first-week tasks once across repository instances", async () => {
+  const f = await setup();
+  const horizon = { starts_on: "2026-09-13", ends_on: "2026-10-12", weekly_available_minutes: 30 };
+  await f.service.command(owner, "long-horizon", "context", f.session.id, { base_version: f.session.version, horizon });
+  const generated = await draft(f);
+  const result = await runner(f.repository, {
+    tasks: [{ title: "记录基线", scheduled_for: "2026-09-13", estimated_minutes: 10, steps: ["运行并记录"], completion_criteria: "保存一份输出" }],
+    framework: { rationale: "从可执行的基线起步",
+      stages: [{ title: "完成原型", outcome_criteria: "演示可运行原型", starts_on: horizon.starts_on, ends_on: horizon.ends_on }],
+      monthly_focus: [{ starts_on: horizon.starts_on, focus: "完成原型" }] },
+  }).execute(owner, generated.run!.id, "week_plan");
+  assert.equal(result.status, "succeeded");
+  const freshRepository = new PostgresLightTickRepository(pool);
+  const secondService = new LightTickPlanningService(freshRepository, clock);
+  const input = await confirmInput(f);
+  const failWrite = f.repository.saveTask.bind(f.repository);
+  f.repository.saveTask = async () => { throw new Error("task write failed"); };
+  await assert.rejects(f.service.command(owner, "confirm-horizon", "confirm", f.session.id, input), /task write failed/);
+  assert.equal(readGoalRoadmap((await freshRepository.getGoal(owner, f.goal.id))!).stages.length, 0);
+  f.repository.saveTask = failWrite;
+  const confirmed = await Promise.all([
+    f.service.command(owner, "confirm-horizon", "confirm", f.session.id, input),
+    secondService.command(owner, "confirm-horizon", "confirm", f.session.id, input),
+  ]);
+  assert.deepEqual(sessionData(confirmed[0]!.session), sessionData(confirmed[1]!.session));
+  const stages = readGoalRoadmap((await freshRepository.getGoal(owner, f.goal.id))!).stages;
+  assert.equal(stages.length, 1);
+  assert.equal(confirmed[0]?.session.stageId, stages[0]?.id);
+  assert.equal((await freshRepository.listTasks(owner)).length, 1);
+});
+
+test("a recurring schedule rolls over once, respects rest and accepts reviewed dates", async () => {
+  const f = await setup();
+  const horizon = { starts_on: "2026-09-13", ends_on: "2026-10-12", weekly_available_minutes: 60 };
+  await f.service.command(owner, "routine-horizon", "context", f.session.id, {
+    base_version: f.session.version, horizon, routine: { weekdays: [2, 7], session_minutes: 30 },
+  });
+  const generated = await draft(f);
+  const result = await runner(f.repository, { routine_templates: [
+    { weekday: 2, title: "力量", steps: ["完成坐站"], completion_criteria: "记录实际时长" },
+    { weekday: 7, title: "快走", steps: ["完成一段快走"], completion_criteria: "记录实际路线" },
+  ] }).execute(owner, generated.run!.id, "week_plan");
+  assert.equal(result.status, "succeeded");
+  const input = await confirmInput(f);
+  const confirmed = await f.service.command(owner, "confirm-routine", "confirm", f.session.id, input);
+  assert.equal(confirmed.session.routineSchedule?.next_week, "2026-09-14");
+  assert.deepEqual((await f.repository.listTasks(owner)).map(t => t.scheduledFor), ["2026-09-13"]);
+  const fresh = new PostgresLightTickRepository(pool);
+  let now = new Date("2026-09-13T09:00:00Z");
+  const rollover = new PlanningRoutineRunner(f.repository, async () => true, async () => true, () => now);
+  const duplicate = new PlanningRoutineRunner(fresh, async () => true, async () => true, () => now);
+  const results = await Promise.all([rollover.runBatch(), duplicate.runBatch()]);
+  assert.equal(results.reduce((sum, result) => sum + result.scheduled, 0), 1);
+  assert.deepEqual((await fresh.listTasks(owner)).map(t => t.scheduledFor).sort(), ["2026-09-13", "2026-09-15", "2026-09-20"]);
+  now = new Date("2026-09-15T09:00:00Z");
+  const today = new LightTickTodayService(fresh, () => now);
+  const [sessionTask] = (await today.get(owner)).executableTasks;
+  assert.equal(sessionTask?.title, "力量");
+  assert.equal(sessionTask?.completionCriteria, "记录实际时长");
+  await new LightTickTaskService(fresh, () => now).command(owner, sessionTask!.id, sessionTask!.version, {
+    action: "complete", actualMinutes: 25,
+  });
+  assert.equal((await today.get(owner)).completedTasks[0]?.id, sessionTask!.id);
+
+  now = new Date("2026-09-18T00:00:00Z");
+  await savePlannedRest(fresh, owner, now, { date: "2026-09-22", planned_rest: true, base_version: 0 });
+  assert.equal((await rollover.runBatch()).blocked, 1);
+  const adjustment = new LightTickPlanningService(fresh, () => now);
+  const current = await adjustment.get(owner, f.session.id);
+  assert.deepEqual(current.routineSchedule?.blocked_weeks, [{
+    starts_on: "2026-09-21", code: "LIGHTTICK_PLANNED_REST_CONFLICT", dates: ["2026-09-22"],
+  }]);
+  const review = {
+    base_version: current.version, review_week: "2026-09-21", replacement_dates: ["2026-09-23", "2026-09-27"],
+  };
+  const applied = await adjustment.command(owner, "review-routine", "routine", f.session.id, review);
+  assert.deepEqual(applied.session.routineSchedule?.blocked_weeks, []);
+  assert.deepEqual((await fresh.listTasks(owner)).map(t => t.scheduledFor).sort(),
+    ["2026-09-13", "2026-09-15", "2026-09-20", "2026-09-23", "2026-09-27"]);
+  await adjustment.command(owner, "pause-routine", "routine", f.session.id, { base_version: applied.session.version, paused: true });
+  now = new Date("2026-09-25T00:00:00Z");
+  assert.equal((await rollover.runBatch()).scheduled, 0);
 });
 test("stage-scoped session history filters before the limit and survives a new repository instance", async () => {
   const f = await setup();

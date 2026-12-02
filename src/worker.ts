@@ -75,6 +75,10 @@ async function runTick(): Promise<void> {
       });
       return undefined;
     });
+    const planningRoutines = await runtime.services.lighttickRuntime.planningRoutines?.runBatch().catch(error => {
+      runtime.logger.error("LightTick routine tick failed", { jobName: "lighttick.planning.routines", jobId: "scheduler", statusCode: 500, error });
+      return undefined;
+    });
     await drainQueue();
     const buddyNotifications = await runtime.services.buddyNotificationWorkerService.processBatch();
     const buddyInvitationEmails = buddyCapabilities.explicitInviteConsent && buddyCapabilities.emailDelivery
@@ -92,6 +96,9 @@ async function runTick(): Promise<void> {
       learningTasksNeedingAdjustment: learningContinuation?.adjusted ?? 0,
       learningRemindersEnqueued: learningContinuation?.enqueued ?? 0,
       learningContinuationFailures: learningContinuation?.failed ?? 0,
+      routineWeeksScheduled: planningRoutines?.scheduled ?? 0,
+      routineWeeksBlocked: planningRoutines?.blocked ?? 0,
+      routineSchedulerFailures: planningRoutines?.failed ?? 0,
       jobName: "failed-events-replay",
       jobId: "scheduler",
       statusCode: 200,

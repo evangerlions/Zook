@@ -6,7 +6,7 @@ import { LightTickPlanService } from "../lighttick-plan.service.ts";
 import { LightTickProgressiveService } from "../lighttick-progressive.service.ts";
 import { LightTickTaskService } from "../lighttick-task.service.ts";
 import { businessDateAt } from "../lighttick-today.service.ts";
-import { addDays } from "../growth/lighttick-growth.service.ts";
+import { addDays, startOfWeek } from "../growth/lighttick-growth.service.ts";
 import { dateOnly } from "../manual/manual-planning.types.ts";
 import { randomId, sha256 } from "../../../shared/utils.ts";
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
@@ -22,7 +22,12 @@ import { assertGoalDeadlinePlacement, assertRoadmapPlacement } from "./roadmap-p
 import { assertSubjectPlacement, subjectIdForPlan } from "./goal-subjects.ts";
 import { readPlannedRestDates } from "./planned-rest.ts";
 import { readUnavailablePlanningDates } from "./planning-availability.ts";
-import type { PlanningCalendarForGeneration } from "./planning-ai-generation.ts";
+import { planningPromptVersion, type PlanningCalendarForGeneration } from "./planning-ai-generation.ts";
+import { assertHorizonDates, horizonExecutionEnd, readPlanningHorizon, saveHorizonStages } from "./planning-horizon.ts";
+import { validatePlanningFramework } from "./planning-framework.ts";
+import { firstRoutineWeekEnd, nextRoutineWeek, readRoutineRule, readRoutineTemplates, routineDates } from "./planning-routine.ts";
+import { editConfirmedRoutine } from "./planning-routine-adjustment.ts";
+import { caseReference, currentCaseExample } from "../cases/case-reference.ts";
 
 type Input = Record<string, any>;
 
@@ -85,8 +90,10 @@ export class LightTickPlanningService {
         session = await this.get(owner, id!);
         goal = writablePlanningGoal(await this.repository.getGoal(owner, session.goalId));
         if (positiveVersion(input.base_version) !== session.version) planningError(409, "LIGHTTICK_VERSION_CONFLICT", "Session changed; reload it.");
-        if (session.status === "confirmed") planningError(409, "LIGHTTICK_STATE_TRANSITION_INVALID", "This session has already been confirmed.");
-        if (action === "context") session = await this.patch(session, input.fields);
+        if (session.status === "confirmed" && action !== "routine")
+          planningError(409, "LIGHTTICK_STATE_TRANSITION_INVALID", "This session has already been confirmed.");
+        if (action === "routine") session = await this.save(await editConfirmedRoutine(this.repository, session, goal, input, this.clock));
+        else if (action === "context") session = await this.patch(session, input, goal);
         else if (action === "messages" || action === "drafts") ({ session, run } = await this.start(session, goal, action, input, browserGenerationId));
         else if (action === "draft") {
           if (await this.snapshot(session,session.goalId) !== session.baseSnapshot) planningError(409,"LIGHTTICK_VERSION_CONFLICT","The goal or existing work changed; regenerate before editing.");
@@ -211,8 +218,18 @@ export class LightTickPlanningService {
     if (!goal) return planningError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Goal was not found.");
     return this.selectSubject(goal, session.subjectId);
   }
-  private async patch(session: PlanningSession, fields: unknown) {
-    if (!fields || typeof fields !== "object" || Array.isArray(fields) || !Object.keys(fields).length) planningError(400, "REQ_FIELD_INVALID", "Context fields are required.");
+  private async patch(session: PlanningSession, input: Input, goal: LightTickGoalRow) {
+    const hasPlanningOptions = input.horizon !== undefined || input.routine !== undefined;
+    const fields = input.fields === undefined && hasPlanningOptions ? {} : input.fields;
+    if (!fields || typeof fields !== "object" || Array.isArray(fields) ||
+      (!Object.keys(fields).length && !hasPlanningOptions))
+      planningError(400, "REQ_FIELD_INVALID", "Context fields are required.");
+    const horizon = input.horizon === undefined ? session.horizon :
+      input.horizon === null ? undefined : readPlanningHorizon(input.horizon);
+    const routine = input.routine === undefined ? (horizon ? session.routine : undefined) :
+      input.routine === null ? undefined : readRoutineRule(input.routine);
+    if (routine && (!horizon || routine.weekdays.length * routine.session_minutes > horizon.weekly_available_minutes))
+      planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Choose a date range and enough weekly time for all training days.");
     const context = structuredClone(session.context);
     for (const [key, entry] of Object.entries(fields as Input)) {
       if (!(PLANNING_FIELDS as readonly string[]).includes(key) || !entry || typeof entry !== "object" || Array.isArray(entry) ||
@@ -224,12 +241,27 @@ export class LightTickPlanningService {
     }
     const submitted = fields as Input;
     if (submitted.mode?.value === null && submitted.secondary_mode === undefined) delete context.secondary_mode;
+    if (horizon) {
+      if (session.previousPlanId || session.stageId || session.subjectId)
+        planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Use a goal-level session for a long-range plan.");
+      const timezone = (await this.repository.getProfile(session))?.timezone ?? "UTC";
+      assertHorizonDates(horizon, businessDateAt(this.clock(), timezone), goal);
+      if (routine && !routineDates(routine, horizon, startOfWeek(horizon.starts_on)).length)
+        planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Choose a first week with at least one selected day.");
+      const derived = { period_start: horizon.starts_on, period_end: routine ? firstRoutineWeekEnd(horizon) : horizonExecutionEnd(horizon),
+        available_minutes: horizon.weekly_available_minutes } as const;
+      for (const field of ["period_start", "period_end", "available_minutes"] as const) {
+        if (submitted[field] !== undefined && submitted[field].value !== derived[field])
+          planningError(400, "REQ_FIELD_INVALID", "Change the planning horizon to adjust its dates or weekly budget.");
+        context[field] = { value: derived[field], source: "confirmed" };
+      }
+    }
     validatePeriod(context);
     validatePlanningModes(context);
     await this.checkFollowUp(session, context);
     await this.checkRoadmapStage(session, context);
     await this.checkSubject(session);
-    const next = { ...session, context };
+    const next = { ...session, context, horizon, routine };
     const existingPlanReview = await reviewExistingPlan(this.repository, next);
     return await this.save(readyState({ ...next, existingPlanReview, contextRevision: session.contextRevision + 1,
       draftPlanId: undefined, draftRevision: undefined, draftExpiresAt: undefined, lastError: undefined }));
@@ -250,8 +282,13 @@ export class LightTickPlanningService {
     let message = action === "messages" ? text(input.message) : input.instruction === undefined ? undefined : text(input.instruction);
     let messageId: string | undefined;
     let calendar: PlanningCalendarForGeneration | undefined;
-    const includeFramework = action === "drafts" && input.include_framework === true;
-    const includeActionBrief = action === "drafts" && input.include_action_brief === true;
+    const horizon = session.horizon;
+    const includeFramework = action === "drafts" && !session.routine &&
+      (input.include_framework === true || !!horizon && horizon.ends_on > horizonExecutionEnd(horizon));
+    const includeActionBrief = action === "drafts" && !session.routine && input.include_action_brief === true;
+    const sourceCase = action === "drafts" && input.source_case !== undefined ? caseReference(input.source_case) : undefined;
+    if (sourceCase && !await currentCaseExample(this.repository, sourceCase, "plan", true))
+      planningError(409, "LIGHTTICK_PLANNING_STALE", "The selected case is no longer available for reuse.");
     const targetDate = includeFramework ? goal.targetDate?.slice(0, 10) : undefined;
     if (action === "drafts") {
       if (input.include_framework !== undefined && typeof input.include_framework !== "boolean")
@@ -262,10 +299,16 @@ export class LightTickPlanningService {
       if (missing(session.context).length) planningError(409, "LIGHTTICK_PLANNING_NOT_READY", "Review the required context before generating.");
       if (!stage) assertGoalDeadlinePlacement(goal, String(session.context.period_end!.value));
       const profile = await this.repository.getProfile(session);
+      if (horizon) assertHorizonDates(horizon, businessDateAt(this.clock(), profile?.timezone ?? "UTC"), goal);
       const eligibility = await new LightTickProgressiveService(this.repository, new LightTickTaskService(this.repository), this.clock).commitmentState(session);
       if (!eligibility.eligible && !profile?.onboardingDraft.commitment_mode && input.deep_planning !== true)
         planningError(409, "LIGHTTICK_STATE_TRANSITION_INVALID", "Explicit deep planning or existing commitment eligibility is required.");
       calendar = await this.generationCalendar(session, profile?.timezone ?? "UTC");
+      if (session.routine && horizon && calendar) {
+        const firstWeek = routineDates(session.routine, horizon, startOfWeek(horizon.starts_on));
+        if (firstWeek.some(({ date }) => !calendar.allowed_dates.includes(date)))
+          planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "A selected training date conflicts with your planning calendar.");
+      }
     }
     if (message) {
       messageId = randomId("lighttick_chat");
@@ -276,7 +319,9 @@ export class LightTickPlanningService {
     const history = (await this.repository.listChatMessages(session, session.threadId, 8, session.goalId)).map(m=>({ role:m.role, content:m.content.slice(0,1000) }));
     const prior = session.draftPlanId ? await this.repository.getPlan(session, session.draftPlanId) : undefined;
     const run = await this.repository.saveAiRun({ appId: session.appId, userId: session.userId, id: randomId("lighttick_run"), kind: action === "messages" ? "coach_reply" : "plan",
-      status: browserGenerationId ? "running" : "queued", sceneKey: scene.key, promptVersion: scene.promptVersion, schemaVersion: scene.schemaVersion,
+      status: browserGenerationId ? "running" : "queued", sceneKey: scene.key,
+      promptVersion: planningPromptVersion(scene.promptVersion, !!horizon && action === "drafts",
+        !!session.routine && action === "drafts"), schemaVersion: scene.schemaVersion,
       attemptCount: browserGenerationId ? 1 : 0, startedAt: browserGenerationId ? now : undefined,
       inputContext: { ...(browserGenerationId ? { browser_generation_id: browserGenerationId } : { model_selection: await captureModel(this.repository,session) }), planning_session_id: session.id, context_revision: session.contextRevision, goal_id: session.goalId,
         ...(stage ? { roadmap_stage: { title: stage.title, outcome_criteria: stage.outcome_criteria,
@@ -285,7 +330,10 @@ export class LightTickPlanningService {
           outcome_criteria: subject.outcome_criteria, priority: subject.priority, weekly_minutes: subject.weekly_minutes } } : {}),
         ...(calendar ? { planning_calendar: calendar } : {}),
         ...(includeActionBrief ? { include_action_brief: true } : {}),
+        ...(sourceCase ? { source_case: sourceCase } : {}),
         ...(includeFramework ? { include_framework: true, ...(dateOnly(targetDate) ? { target_date: targetDate } : {}) } : {}),
+        ...(horizon ? { planning_horizon: horizon } : {}),
+        ...(session.routine ? { routine_rule: session.routine } : {}),
         confirmed_daily_limits: await this.dailyLimits(session), planning_action: action, context: structuredClone(session.context), conversation: history, message, source_message_id: messageId,
         previous_draft: prior ? prior.proposal.tasks : undefined, snapshot: await this.snapshot(session, session.goalId) },
       usage: {}, createdAt: now, updatedAt: now });
@@ -332,10 +380,17 @@ export class LightTickPlanningService {
     if (!draft || draft.goalId !== session.goalId || draft.proposal.planning_session_id !== session.id ||
       draft.proposal.stage_id !== session.stageId || subjectIdForPlan(draft) !== session.subjectId)
       planningError(409, "LIGHTTICK_PLANNING_STALE", "Draft ownership no longer matches.");
+    const planVersion = positiveVersion(input.plan_version);
+    if (draft!.version !== planVersion)
+      planningError(409, "LIGHTTICK_VERSION_CONFLICT", "The draft changed. Review its latest version before confirming.");
+    if (draft!.proposal.source_case && !await currentCaseExample(this.repository, draft!.proposal.source_case, "plan", true))
+      planningError(409, "LIGHTTICK_PLANNING_STALE", "The selected case is no longer available for reuse.");
     await this.checkFollowUp(session);
     if (session.stageId) this.selectRoadmapStage(goal!, session.stageId, draft!.periodStart, draft!.periodEnd);
     else assertGoalDeadlinePlacement(goal!, draft!.periodEnd.slice(0, 10));
     if (session.subjectId) this.selectSubject(goal!, session.subjectId);
+    const timezone = (await this.repository.getProfile(session))?.timezone ?? "UTC";
+    if (session.horizon) assertHorizonDates(session.horizon, businessDateAt(this.clock(), timezone), goal!);
     const tasks = (draft!.proposal.tasks as any[]).map(task => ({
       title: task.title, estimated_minutes: task.estimatedMinutes, scheduled_for: task.scheduledFor,
       completion_criteria: task.completionCriteria, steps: task.steps, guidance: task.guidance,
@@ -343,11 +398,27 @@ export class LightTickPlanningService {
     validatePlanOutput({ tasks }, {
       availableMinutes: Number(session.context.available_minutes!.value),
       periodStart: draft!.periodStart.slice(0, 10), periodEnd: draft!.periodEnd.slice(0, 10),
-      timezone: (await this.repository.getProfile(session))?.timezone ?? "UTC",
+      timezone,
+      ...(session.horizon ? { requireActionDetails: true } : {}),
       ...savedActionBriefConstraints(draft!, session.context),
     });
-    await new LightTickPlanService(this.repository, this.clock).confirm(session, draft!.id, positiveVersion(input.plan_version), session.id);
-    return await this.save({ ...session, status: "confirmed", lastError: undefined });
+    let stageId: string | undefined;
+    if (!session.routine && session.horizon && session.horizon.ends_on > horizonExecutionEnd(session.horizon)) {
+      const { available_minutes: _budget, ...frameworkContent } = (draft!.proposal.framework ?? {}) as Record<string, unknown>;
+      const framework = validatePlanningFramework(frameworkContent, {
+        periodStart: session.horizon.starts_on,
+        periodEnd: session.horizon.ends_on,
+        horizon: session.horizon,
+      });
+      [stageId] = await saveHorizonStages(this.repository, this.clock, session, goal!, framework.stages);
+    }
+    await new LightTickPlanService(this.repository, this.clock).confirm(session, draft!.id, planVersion, session.id, stageId);
+    const routineSchedule = session.routine && session.horizon ? {
+      templates: readRoutineTemplates(draft!.proposal.routine_templates, session.routine),
+      next_week: nextRoutineWeek(session.horizon, startOfWeek(session.horizon.starts_on)),
+      paused: false, blocked_weeks: [],
+    } : undefined;
+    return await this.save({ ...session, routineSchedule, stageId: stageId ?? session.stageId, status: "confirmed", lastError: undefined });
   }
   async failRun(owner: LightTickOwner, runId: string, browserFailure?: string) {
     await this.repository.transaction(owner, async()=>{

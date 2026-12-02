@@ -44,7 +44,10 @@ import type {
 import { ApplicationError } from "../../../shared/errors.ts";
 import { taskExecutionProgressData } from "../../../modules/lighttick/lighttick-task-progress.ts";
 
+import { PostgresLightTickCaseStore } from "./postgres-lighttick-case-store.ts";
+
 export class PostgresLightTickRepository implements LightTickRepository {
+  readonly cases = new PostgresLightTickCaseStore((sql, args) => this.query(sql, args));
   readonly planningAvailability = new PostgresLightTickPlanningAvailabilityStore((sql, args) => this.query(sql, args));
   readonly stageOutcomeEvidence = new PostgresLightTickStageOutcomeStore((sql, args) => this.query(sql, args));
   readonly plannedRest = new PostgresLightTickPlannedRestStore((sql, args) => this.query(sql, args));
@@ -144,6 +147,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   }
   private readonly planningStore=new PostgresPlanningStore((sql,values)=>this.query(sql,values));
   getPlanningSession=this.planningStore.getPlanningSession.bind(this.planningStore);
+  listDueRoutineSessions=this.planningStore.listDueRoutineSessions.bind(this.planningStore);
   listPlanningSessions=this.planningStore.listPlanningSessions.bind(this.planningStore);
   savePlanningSession=(...args:Parameters<PostgresPlanningStore["savePlanningSession"]>)=>this.transaction(args[0],()=>this.planningStore.savePlanningSession(...args));
   getGuestIdentity(owner: LightTickOwner) { return this.accountUpgrades.getGuestIdentity(owner); }

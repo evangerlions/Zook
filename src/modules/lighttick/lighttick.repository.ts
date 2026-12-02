@@ -42,6 +42,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   readonly knowledge: import("./knowledge/knowledge.types.ts").KnowledgeRepository;
   readonly learningRoutes: LearningRouteRepository;
   readonly learningContinuations: LearningContinuationRepository;
+  readonly cases?: import("./cases/case-catalog.types.ts").CaseCatalogStore;
   lockRecordOwner(owner: LightTickOwner): Promise<void>;
   getRecord(owner: LightTickOwner, id: string): Promise<LightTickRecordRow | undefined>;
   listRecords(owner: LightTickOwner, query?: RecordQuery): Promise<LightTickRecordRow[]>;
@@ -50,6 +51,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   saveRecord(row: LightTickRecordRow, baseVersion: number): Promise<void>;
   lockPlanningOwner(owner: LightTickOwner): Promise<void>;
   getPlanningSession(owner: LightTickOwner, id: string): Promise<PlanningSession | undefined>;
+  listDueRoutineSessions(now: Date, limit: number): Promise<(LightTickOwner & { id: string })[]>;
   listPlanningSessions(owner: LightTickOwner, limit: number, goalId?: string, stageId?: string, subjectId?: string): Promise<PlanningSessionSummary[]>;
   savePlanningSession(row: PlanningSession, expectedVersion?: number): Promise<PlanningSession>;
   transaction<T>(owner: LightTickOwner, operation: () => Promise<T>): Promise<T>;

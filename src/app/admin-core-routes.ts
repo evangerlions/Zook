@@ -15,14 +15,14 @@ export async function tryHandleAdminCoreRoutes(
 ): Promise<HttpResponse<unknown> | undefined> {
   const publicConfigMatch = request.path.match(/^\/api\/v1\/([^/]+)\/public\/config$/);
   if (request.method === "GET" && publicConfigMatch) {
-    const productKey = publicConfigMatch[1] as string;
+    const productKey = decodeURIComponent(publicConfigMatch[1] as string);
     // lighttick 与 bodylog 各自提供专属公开配置（分别见 lighttick-v1-routes /
     // bodylog-v1-routes），不走通用的 admin.delivery_config 模板，
     // 避免匿名请求回退到占位默认值。
     if (productKey === "lighttick" || productKey === "bodylog") {
       return undefined;
     }
-    return await handleGetPublicAppConfig.call(this, request, decodeURIComponent(productKey));
+    return await handleGetPublicAppConfig.call(this, request, productKey);
   }
   const publicReleaseUpdateMatch = request.path.match(/^\/api\/v1\/([^/]+)\/public\/update$/);
   if (request.method === "GET" && publicReleaseUpdateMatch) {

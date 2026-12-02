@@ -14,15 +14,15 @@ export class VolcengineProvider extends BailianOpenAICompatibleProvider {
   }
 
   override complete(request: ResolvedLLMCompletionRequest) {
-    return super.complete(arkRequest(request));
+    return super.complete(applyVolcengineThinkingMode(request));
   }
 
   override stream(request: ResolvedLLMCompletionRequest) {
-    return super.stream(arkRequest(request));
+    return super.stream(applyVolcengineThinkingMode(request));
   }
 }
 
-function arkRequest(request: ResolvedLLMCompletionRequest): ResolvedLLMCompletionRequest {
+export function applyVolcengineThinkingMode(request: ResolvedLLMCompletionRequest): ResolvedLLMCompletionRequest {
   const { enable_thinking, ...options } = request.providerOptions ?? {};
   return { ...request, providerOptions: {
     ...options,

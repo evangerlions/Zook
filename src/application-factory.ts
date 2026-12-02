@@ -341,6 +341,7 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     aiNovelCreditsService,
     aiNovelConversationRecordService,
     async () => (await aiNovelModelSelectionConfigService.getAutoFree()).active,
+    () => aiNovelModelSelectionConfigService.getImportParallelBatches(),
   );
   const adminConsoleService = new AdminConsoleService(
     database,

@@ -1,3 +1,4 @@
+import { applyVolcengineThinkingMode } from "./volcengine-provider.ts";
 import { BailianOpenAICompatibleProvider } from "./bailian-openai-compatible-provider.ts";
 import type { BailianOpenAICompatibleProviderOptions } from "./bailian-openai-compatible-types.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager.ts";
@@ -19,6 +20,9 @@ export class VolcengineAgentPlanProvider extends BailianOpenAICompatibleProvider
   protected override buildChatRequestBody(
     request: ResolvedLLMCompletionRequest,
   ): Record<string, unknown> {
+    if (request.providerOptions?.enable_thinking === false && request.providerOptions.tool_choice === "required") {
+      request = applyVolcengineThinkingMode(request);
+    }
     if (request.model.providerModel === "kimi-k3.1-pro") {
       return super.buildChatRequestBody({ ...request, temperature: 1 });
     }

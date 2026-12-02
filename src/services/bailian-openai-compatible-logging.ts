@@ -1,7 +1,7 @@
 import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 import { describeUnknownError } from "../shared/error-diagnostics.ts";
 import type { OpenAICompatibleResponsePayload } from "./bailian-openai-compatible-types.ts";
-import { redactProviderRequestBody } from "./bailian-openai-compatible-utils.ts";
+import { isRecord, redactProviderRequestBody } from "./bailian-openai-compatible-utils.ts";
 
 export class BailianOpenAICompatibleLocalLogger {
   constructor(
@@ -280,7 +280,8 @@ function summarizeChatRequestBody(body: Record<string, unknown>): Record<string,
     stream: body.stream,
     temperature: body.temperature,
     maxTokens: body.max_tokens,
-    enableThinking: body.enable_thinking,
+    enableThinking: body.enable_thinking ?? (isRecord(body.reasoning) ? body.reasoning.enabled : undefined),
+    reasoningEffort: body.reasoning_effort ?? (isRecord(body.reasoning) ? body.reasoning.effort : undefined),
     toolChoice: body.tool_choice,
     toolCount: tools.length,
     messageCount: messages.length,

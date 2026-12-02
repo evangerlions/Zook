@@ -10,6 +10,7 @@ import type { BackendRouteContext } from "./backend-route-context.ts";
 import type { LightTickRuntime } from "../modules/lighttick/lighttick-runtime.ts";
 import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import { ApplicationError } from "../shared/errors.ts";
+import { buildLightTickPublicConfiguration } from "../modules/lighttick/lighttick-public-config.ts";
 import { handleLearningContinuationRequest } from "./lighttick-rhythm-routes.ts";
 import {
   object,
@@ -152,7 +153,12 @@ export async function tryHandleNativeLearningRoutes(
       const work = runtime.learningWork;
       if (!work) throw new ApplicationError(503,"LIGHTTICK_APP_DISABLED","Learning worker is unavailable.");
       const match = /^\/work\/(work-[a-zA-Z0-9-]+)(?:\/(cancel|adopt))?$/.exec(path);
-      if (path === "/work" && r.method === "POST") result = await work.create(owner,body,key,assertActive);
+      if (path === "/work" && r.method === "POST") {
+        if (body.source_case !== undefined && (!buildLightTickPublicConfiguration(true, await runtime.scopePolicy.record()).features.case_catalog ||
+          await runtime.guestIdentity?.getActive(owner.userId)))
+          throw new ApplicationError(403, "APP_SCOPE_FORBIDDEN", "Shared case generation is currently unavailable.");
+        result = await work.create(owner,body,key,assertActive);
+      }
       else if (path === "/work" && r.method === "GET") result = await work.list(owner,r.query?.cursor??"",r.query?.limit?integer(Number(r.query.limit),1,50):20);
       else if (match && !match[2] && r.method === "GET") result = await work.read(owner,match[1]);
       else if (match && match[2] === "cancel" && r.method === "POST") result = await work.cancel(owner,match[1],body,key,assertActive);

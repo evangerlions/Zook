@@ -34,7 +34,9 @@ export class OpenRouterOpenAICompatibleProvider extends BailianOpenAICompatibleP
   ): ResolvedLLMCompletionRequest {
     const config = request.model.openRouter;
     const options = { ...request.providerOptions };
-    if (typeof options.enable_thinking === "boolean" && options.zookLogBodyMode === "suppress") {
+    const requiresNonThinkingTool = options.enable_thinking === false && options.tool_choice === "required";
+    if (typeof options.enable_thinking === "boolean" &&
+        (options.zookLogBodyMode === "suppress" || requiresNonThinkingTool)) {
       const enabled = options.enable_thinking;
       delete options.enable_thinking;
       const reasoning = options.reasoning;
