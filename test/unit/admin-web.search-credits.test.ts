@@ -32,3 +32,17 @@ test("search records distinguish charged, replayed and legacy missing billing da
   assert.match(html, /replayed/);
   assert.match(html, /—/);
 });
+
+test("search records give the query more room and truncate long user IDs", () => {
+  const { SearchRecordsTable } = load("apps/admin-web/app/components/search-records-table.tsx");
+  const userId = "user_01234567890123456789012345678901";
+  const query = "小说创作中的人物关系与故事背景资料";
+  const html = renderToStaticMarkup(createElement(SearchRecordsTable, { records: [{
+    userId, requestId: "req_1", sceneKey: "write_turn", status: "completed", input: { query },
+  }] }));
+  const widths = [...html.matchAll(/<col style="width:(\d+)px"/g)].map(match => Number(match[1]));
+  const [userWidth, queryWidth] = widths.slice(-2);
+  assert.ok(queryWidth > userWidth, "the query column is wider than the user column");
+  assert.match(html, new RegExp(`<td[^>]*ant-table-cell-ellipsis[^>]*title="${userId}"[^>]*>${userId}</td>`));
+  assert.match(html, new RegExp(`<td[^>]*>${query}</td>`));
+});

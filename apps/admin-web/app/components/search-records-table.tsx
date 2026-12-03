@@ -12,12 +12,24 @@ export function SearchRecordDetails({ record }: { record: SearchRecord }) {
 }
 
 export function SearchRecordsTable({ records }: { records: SearchRecord[] }) {
-  return <Table rowKey="requestId" dataSource={records} scroll={{ x: 1000 }} expandable={{
+  return <Table rowKey="requestId" dataSource={records} tableLayout="fixed" scroll={{ x: 1440 }} expandable={{
     expandedRowRender: record => <SearchRecordDetails record={record} />,
   }} columns={[
     { title: "时间", dataIndex: "timestamp" },
-    { title: "用户", dataIndex: "userId", filters: [...new Set(records.map(x => x.userId))].map(value => ({ text: value, value })), onFilter: (value, record) => record.userId === value },
-    { title: "搜索词", render: (_, record) => record.input?.query ?? "—" },
+    {
+      title: "用户",
+      dataIndex: "userId",
+      width: 160,
+      ellipsis: true,
+      filters: [...new Set(records.map(record => record.userId))].map(value => ({ text: value, value })),
+      onFilter: (value, record) => record.userId === value,
+    },
+    {
+      title: "搜索词",
+      width: 320,
+      onCell: () => ({ style: { overflowWrap: "anywhere" } }),
+      render: (_, record) => record.input?.query ?? "—",
+    },
     { title: "场景", dataIndex: "sceneKey" }, { title: "状态", dataIndex: "status" }, { title: "原因", dataIndex: "code" },
     { title: "扣除创作点", dataIndex: "chargedPoints", render: value => value ?? "—" },
     { title: "计费状态", dataIndex: "billingStatus", render: value => value ?? "—" },
