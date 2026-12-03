@@ -17,14 +17,17 @@ const allTools = [...new Set<AiNovelToolDefinition>([
 ])];
 
 test("all tool variants explicitly own visibility beside their schemas", () => {
-  assert.equal(allTools.length, 40);
+  assert.equal(allTools.length, 44);
   assert.equal(allTools.find((tool) => tool.name === "submit_import_checkpoint_snapshots")?.visibility.agentProtocol, "pi-v1");
   for (const tool of allTools) {
     assert.ok(Object.hasOwn(tool, "visibility"), tool.name);
     assert.ok(tool.description && tool.inputSchema);
-    const requiresVersion = IMPORT_CHAPTER_SEGMENTATION_TOOLS.includes(tool) || writingPageTools.includes(tool);
-    assert.equal(tool.visibility.minAppVersion, requiresVersion ? "1.8.0" : undefined);
-    if (writingPageTools.includes(tool)) assert.equal(tool.visibility.agentProtocol, "pi-v1");
+    if (writingPageTools.includes(tool) || ["edit_draft", "rename_chapter", "read_draft_line", "read_book_context"].includes(tool.name)) {
+      assert.equal(tool.visibility.minAppVersion, "1.9.0");
+      assert.equal(tool.visibility.agentProtocol, "pi-v1");
+      continue;
+    }
+    assert.equal(tool.visibility.minAppVersion, IMPORT_CHAPTER_SEGMENTATION_TOOLS.includes(tool) ? "1.8.0" : undefined);
   }
   const readyVariants = allTools.filter((tool) => tool.name === "ready");
   assert.equal(readyVariants.length, 2);

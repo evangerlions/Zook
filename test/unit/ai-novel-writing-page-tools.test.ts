@@ -6,31 +6,45 @@ import { resolveAiNovelChatScene } from "../../src/modules/ai-novel/ai-novel-llm
 import { buildAiNovelPromptAssembly } from "../../src/modules/ai-novel/ai-novel-llm-prompts.ts";
 import { writingPageTools } from "../../src/modules/ai-novel/tools/writing-page-tools.ts";
 
-const names = writingPageTools.map(tool => tool.name);
+const names = [...writingPageTools.map(tool => tool.name), "edit_draft", "rename_chapter", "read_draft_line", "read_book_context"];
 const messages = [{ role: "user" as const, content: "Generate the next chapter." }];
 const context = { suppliedTools: ["read_draft", ...names] };
 
 test("page tools require Writing Pi, a supported release and the app handler", () => {
   const request = { profile: "write_turn" as const, messages, context, agentProtocol: "pi-v1" as const };
-  for (const appVersion of [undefined, "bad", "1.7.9"]) {
+  for (const appVersion of [undefined, "bad", "1.8.0", "1.8.0+1080000", "1.8.9"]) {
     const assembly = buildAiNovelPromptAssembly({ ...request, appVersion });
     assert.deepEqual(assembly.tools.map(tool => tool.name), ["read_draft"]);
     assert.doesNotMatch(assembly.messages[0]!.content!, /awaiting_confirmation/);
   }
-  const supported = buildAiNovelPromptAssembly({ ...request, appVersion: "1.8.0+1080000" });
+  const supported = buildAiNovelPromptAssembly({ ...request, appVersion: "1.9.0+1090000" });
   assert.deepEqual(new Set(supported.tools.map(tool => tool.name)), new Set(context.suppliedTools));
   assert.match(supported.messages[0]!.content!, /awaiting_confirmation/);
   assert.match(supported.messages[0]!.content!, /call advance_chapter first/);
+  assert.match(supported.messages[0]!.content!, /Use read_book_context/);
+  assert.match(supported.messages[0]!.content!, /use the returned targetChapter and its nearbyChapters/);
+  assert.match(supported.messages[0]!.content!, /If the task needs more text and nextRead is present/);
+  assert.deepEqual(supported.tools.find(tool => tool.name === "read_book_context")?.inputSchema, {
+    type: "object", additionalProperties: false, properties: {
+      chapterIndex: { type: "integer", minimum: 1, description: "One-based chapter number. Supply chapterIndex or title, or omit both for the current chapter." },
+      title: { type: "string", minLength: 1, description: "Exact chapter title. If several match, the result lists the candidates." },
+    },
+  });
+  assert.match(supported.messages[0]!.content!, /DRAFT_LINE_TOO_LONG.*nextLineRead.*read_draft_line/);
+  const readLine = supported.tools.find(tool => tool.name === "read_draft_line")!;
+  assert.deepEqual(readLine.inputSchema.required, ["chapterId", "revisionId", "line"]);
+  assert.deepEqual(Object.keys(readLine.inputSchema.properties as Record<string, unknown>),
+    ["chapterId", "revisionId", "line", "columnOffset"]);
 
   for (const profile of ["chapter_draft", "history_chapter_qa"] as const) {
-    const assembly = buildAiNovelPromptAssembly({ ...request, profile, appVersion: "1.8.0" });
+    const assembly = buildAiNovelPromptAssembly({ ...request, profile, appVersion: "1.9.0" });
     assert.equal(assembly.tools.some(tool => names.includes(tool.name)), false);
   }
   assert.equal(buildAiNovelPromptAssembly({
-    ...request, agentProtocol: undefined, appVersion: "1.8.0",
+    ...request, agentProtocol: undefined, appVersion: "1.9.0",
   }).tools.some(tool => names.includes(tool.name)), false);
   assert.equal(buildAiNovelPromptAssembly({
-    ...request, context: { suppliedTools: ["set_first_line_indent"] }, appVersion: "1.8.0",
+    ...request, context: { suppliedTools: ["set_first_line_indent"] }, appVersion: "1.9.0",
   }).messages[0]!.content!.includes("awaiting_confirmation"), false);
 });
 
@@ -38,29 +52,46 @@ test("historical Writing does not mention absent draft or generation tools", () 
   const assembly = buildAiNovelPromptAssembly({
     profile: "write_turn",
     agentProtocol: "pi-v1",
-    appVersion: "1.8.0",
+    appVersion: "1.9.0",
     messages,
     context: { suppliedTools: ["read_draft", "delete_chapter", "set_first_line_indent"] },
   });
   assert.doesNotMatch(assembly.messages[0]!.content!, /write_draft|advance_chapter|set_main_line/);
-  assert.match(assembly.messages[0]!.content!, /pass chapterIndex, offset and limit to read_draft exactly as shown/);
+  assert.doesNotMatch(assembly.messages[0]!.content!, /read_draft_line/);
+  assert.match(assembly.messages[0]!.content!, /copy chapterId, revisionId, rangeUnit, offset, and limit into read_draft/);
 });
 
-test("Writing page schemas require a boolean and a nonempty array of delete locators", () => {
+test("chapter switches preserve the Writing system prompt and tool definitions", () => {
+  const suppliedTools = ["read_draft", "write_draft", "set_book_contract", "set_main_line", "ask_question", ...names];
+  const planFor = (chapter: number) => buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"),
+    agentProtocol: "pi-v1",
+    appVersion: "1.9.0",
+    context: { suppliedTools },
+    messages: [{ role: "user", content: `<system-reminder>\nCurrent chapter: ${chapter}\nLatest chapter: 10\n</system-reminder>\nContinue.` }],
+  });
+  const historical = planFor(4);
+  const latest = planFor(10);
+  assert.deepEqual(historical.providerOptions?.tools, latest.providerOptions?.tools);
+  assert.deepEqual(historical.messages[0], latest.messages[0]);
+  assert.match(historical.messages[0]!.content!, /Use advance_chapter, set_book_contract, set_main_line, ask_question only when the current chapter is the book's latest chapter/);
+  assert.notDeepEqual(historical.messages[1], latest.messages[1]);
+});
+
+test("Writing page schemas require a boolean and a nonempty array of stable chapter IDs", () => {
   const schema = (name: string) => writingPageTools.find(tool => tool.name === name)!.inputSchema;
   assert.deepEqual(schema("set_first_line_indent").required, ["enabled"]);
   const fields = schema("set_first_line_indent").properties as Record<string, { type: string }>;
   assert.equal(fields.enabled?.type, "boolean");
   const deletion = schema("delete_chapter");
-  assert.deepEqual(deletion.required, ["chapters"]);
-  const chapters = (deletion.properties as Record<string, {
-    type: string; minItems: number; items: { oneOf: unknown };
-  }>).chapters!;
-  assert.equal(chapters.type, "array");
-  assert.equal(chapters.minItems, 1);
-  assert.deepEqual(chapters.items.oneOf, [
-    { required: ["chapterIndex"] }, { required: ["title"] },
-  ]);
+  assert.deepEqual(deletion.required, ["chapterIds"]);
+  const ids = (deletion.properties as Record<string, {
+    type: string; minItems: number; items: { type: string; minimum: number };
+  }>).chapterIds!;
+  assert.equal(ids.type, "array");
+  assert.equal(ids.minItems, 1);
+  assert.equal(ids.items.type, "integer");
+  assert.equal(ids.items.minimum, 0);
   assert.equal(schema("advance_chapter").additionalProperties, false);
   assert.deepEqual(schema("advance_chapter").required, ["generateChapter"]);
   const chapterFields = schema("advance_chapter").properties as Record<string, { type: string }>;
@@ -68,32 +99,117 @@ test("Writing page schemas require a boolean and a nonempty array of delete loca
   assert.equal(chapterFields.authorRequirement?.type, "string");
 });
 
+test("Writing guidance distinguishes new chapters from edits and reads saved generation results", () => {
+  const prompt = buildAiNovelPromptAssembly({
+    profile: "write_turn",
+    agentProtocol: "pi-v1",
+    appVersion: "1.9.0",
+    messages,
+    context: { suppliedTools: ["advance_chapter", "write_draft", "read_draft", "read_book_contract"] },
+  }).messages[0]!.content!;
+  assert.match(prompt, /generateChapter to false if the author wants an empty chapter/);
+  assert.match(prompt, /Set it to true only when the author explicitly asks you to write the new chapter/);
+  assert.match(prompt, /time-consuming workflow: plan, draft, review against the story and chapter plan, and repair when needed/);
+  assert.match(prompt, /including an empty chapter that already exists.*Preserve the chapter count/);
+  assert.match(prompt, /After AI generation succeeds.*read_draft.*read_book_contract.*when the conversation resumes/);
+  assert.match(prompt, /createdChapter.chapterId and createdChapter.revisionId/);
+  assert.match(prompt, /Use write_draft for a complete draft.*target chapterId/);
+  assert.match(prompt, /read the chosen chapter before writing and use the chapterId from the read call/);
+});
+
 test("sparse tool declarations do not refer to unbound tools", () => {
   const prompt = buildAiNovelPromptAssembly({
-    profile: "write_turn", agentProtocol: "pi-v1", appVersion: "1.8.0", messages,
+    profile: "write_turn", agentProtocol: "pi-v1", appVersion: "1.9.0", messages,
     context: { suppliedTools: ["set_book_contract", "set_main_line"] },
   }).messages[0]!.content!;
   assert.doesNotMatch(prompt, /read_draft|write_draft|read_writing_context|ask_question|search_story_history|status succeeded/);
+});
+
+test("Writing uses exact passage edits when the client supports edit_draft", () => {
+  const plan = buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"), appVersion: "1.9.0", agentProtocol: "pi-v1",
+    messages, context: { suppliedTools: ["read_draft", "edit_draft", "write_draft", "rename_chapter"] },
+  });
+  assert.match(plan.messages[0]!.content!, /Use edit_draft for targeted changes.*batch disjoint replacements/);
+  assert.match(plan.messages[0]!.content!, /Use write_draft for a complete draft or an explicitly requested full rewrite/);
+  const tools = plan.providerOptions?.tools as Array<{
+    function: {
+      name: string;
+      parameters: {
+        required: string[];
+        properties: {
+          chapterId?: { type: string; minimum: number };
+          rangeUnit?: { enum: string[] };
+          offset?: { minimum: number };
+          edits?: {
+            type: string;
+            minItems: number;
+            items: { required: string[]; properties: { newText: { description: string } } };
+          };
+        };
+      };
+    };
+  }>;
+  const editParameters = tools.find(tool => tool.function.name === "edit_draft")!.function.parameters;
+  assert.deepEqual(editParameters.required, ["chapterId", "edits"]);
+  assert.equal(editParameters.properties.edits?.type, "array");
+  assert.equal(editParameters.properties.edits?.minItems, 1);
+  assert.deepEqual(editParameters.properties.edits?.items.required, ["oldText", "newText"]);
+  assert.match(editParameters.properties.edits!.items.properties.newText.description, /To append.*unique ending passage/);
+  const readParameters = tools.find(tool => tool.function.name === "read_draft")!.function.parameters;
+  assert.deepEqual(readParameters.properties.rangeUnit?.enum, ["lines"]);
+  assert.equal(readParameters.properties.offset?.minimum, 1);
+  for (const name of ["read_draft", "edit_draft", "write_draft", "rename_chapter"]) {
+    const parameters = tools.find(tool => tool.function.name === name)!.function.parameters;
+    assert.ok(parameters.required.includes("chapterId"));
+    assert.equal(parameters.properties.chapterId?.type, "integer");
+    assert.equal(parameters.properties.chapterId?.minimum, 0);
+  }
+  const legacy = buildAiNovelPromptAssembly({
+    profile: "write_turn", appVersion: "1.8.0", agentProtocol: "pi-v1", messages,
+    context: { suppliedTools: ["read_draft", "edit_draft", "write_draft"] },
+  });
+  assert.doesNotMatch(JSON.stringify(legacy.tools.find(tool => tool.name === "write_draft")?.inputSchema), /"chapterId"/);
+  const legacyRead = legacy.tools.find(tool => tool.name === "read_draft")!.inputSchema;
+  assert.equal(legacyRead.required, undefined);
+  assert.doesNotMatch(JSON.stringify(legacyRead), /"rangeUnit"/);
+});
+
+test("Writing uses a title-only tool and checks saved rules and source facts", () => {
+  const assembly = buildAiNovelPromptAssembly({
+    profile: "write_turn", appVersion: "1.9.0", agentProtocol: "pi-v1", messages,
+    context: { suppliedTools: ["rename_chapter", "edit_draft", "write_draft", "read_draft", "set_book_contract"] },
+  });
+  const rename = assembly.tools.find(tool => tool.name === "rename_chapter")!;
+  assert.deepEqual(rename.inputSchema.required, ["chapterId", "title"]);
+  assert.deepEqual(Object.keys(rename.inputSchema.properties), ["title", "chapterId"]);
+  const prompt = assembly.messages[0]!.content!;
+  assert.match(prompt, /For a title-only change, use rename_chapter/);
+  assert.match(prompt, /with the requested title and target chapterId/);
+  assert.doesNotMatch(prompt, /full rewrite, or a chapter title change/);
+  assert.match(prompt, /Compare the saved value in the set_book_contract result/);
+  assert.match(prompt, /use read_draft for the relevant chapter or passage before asserting a fact/);
 });
 
 test("the model can stay in chat even when advance_chapter is the only tool", () => {
   const plan = buildAiNovelStreamRequestPlan({
     scene: resolveAiNovelChatScene("write_turn"),
     agentProtocol: "pi-v1",
-    appVersion: "1.8.0",
+    appVersion: "1.9.0",
     messages,
     context: { suppliedTools: ["advance_chapter"] },
   });
   assert.equal(plan.providerOptions?.tool_choice, "auto");
   const tools = plan.providerOptions?.tools as Array<{ function: { name: string } }>;
   assert.deepEqual(tools.map(tool => tool.function.name), ["advance_chapter"]);
+  assert.doesNotMatch(plan.messages[0]!.content!, /read_draft|read_book_contract/);
 });
 
 test("optional search does not turn a mixed tool request into required generation", () => {
   const request = {
     scene: resolveAiNovelChatScene("write_turn"),
     agentProtocol: "pi-v1" as const,
-    appVersion: "1.8.0",
+    appVersion: "1.9.0",
     webSearchEnabled: true,
     messages,
     context: { suppliedTools: ["advance_chapter", "web_search"] },
@@ -102,6 +218,8 @@ test("optional search does not turn a mixed tool request into required generatio
   assert.equal(plan.providerOptions?.tool_choice, "auto");
   const tools = plan.providerOptions?.tools as Array<{ function: { name: string } }>;
   assert.deepEqual(tools.map(tool => tool.function.name), ["advance_chapter", "web_search"]);
-  const oldClient = buildAiNovelStreamRequestPlan({ ...request, appVersion: "1.7.9" });
+  const oldClient = buildAiNovelStreamRequestPlan({ ...request, appVersion: "1.8.0" });
+  const oldTools = oldClient.providerOptions?.tools as Array<{ function: { name: string } }>;
+  assert.deepEqual(oldTools.map(tool => tool.function.name), ["web_search"]);
   assert.notEqual(oldClient.providerOptions?.tool_choice, "required");
 });

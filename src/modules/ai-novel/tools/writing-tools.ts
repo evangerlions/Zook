@@ -147,7 +147,99 @@ export const writeDraftTool = defineAiNovelTool({
   }
 });
 
-export const draftTools: AiNovelToolDefinition[] = [readDraftTool, writeDraftTool];
+export const writingChapterId = { type: "integer", minimum: 0, description: "Stable chapter ID from read_book_context or search_story_history." };
+
+const draftRevisionId = { type: "string", minLength: 1, description: "Saved revision ID from the reminder or previous read." };
+
+export const chapterTargetedReadDraftTool = defineAiNovelTool({
+  ...readDraftTool,
+  description: "Read complete lines from a chapter. The JSON result contains content, revisionId, nextRead, and errorMsg. Copy nextRead to continue the same revision. Use rangeUnit: lines with offset or limit. Returns up to 2,000 lines or 50 KiB of UTF-8 text.",
+  inputSchema: {
+    ...readDraftTool.inputSchema,
+    required: ["chapterId"],
+    properties: {
+      chapterId: writingChapterId,
+      revisionId: draftRevisionId,
+      rangeUnit: { type: "string", enum: ["lines"], description: "Pass lines when using offset or limit." },
+      offset: { type: "integer", minimum: 1, description: "One-based line number to start reading from. Defaults to 1." },
+      limit: { type: "integer", minimum: 1, description: "Maximum number of lines to read. Omit to use the response limits." },
+    },
+  },
+});
+
+const readDraftLineTool = defineAiNovelTool({
+  name: "read_draft_line",
+  description: "Read an oversized line in chunks when read_draft suggests this tool in errorMsg. Copy nextLineRead from that result. Copy the returned nextLineRead to continue on the same line.",
+  visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["chapterId", "revisionId", "line"],
+    properties: {
+      chapterId: writingChapterId,
+      revisionId: draftRevisionId,
+      line: { type: "integer", minimum: 1, description: "One-based line from the read_draft error." },
+      columnOffset: { type: "integer", minimum: 0, description: "Zero-based UTF-16 offset within the line. Start at 0 or copy the previous nextColumnOffset." },
+    },
+  },
+});
+
+export const editDraftTool = defineAiNovelTool({
+  name: "edit_draft",
+  description: "Replace one or more passages in a chapter. Each oldText must match exactly once in the latest saved draft. Merge overlapping changes. Saves the batch as one revision and returns the edit count and first edited line.",
+  visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["chapterId", "edits"],
+    properties: {
+      edits: {
+        type: "array",
+        minItems: 1,
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["oldText", "newText"],
+          properties: {
+            oldText: { type: "string", minLength: 1, description: "Exact text from the original draft, including whitespace and line breaks. Use enough context to match once." },
+            newText: { type: "string", description: "Plain-text replacement. Use an empty string to delete. To append, copy a unique ending passage into oldText and use that passage plus the continuation as newText. For example, oldText: 'The lantern went out.' and newText: 'The lantern went out.\\n\\nFootsteps drew closer.'." },
+          },
+        },
+      },
+      chapterId: writingChapterId,
+    },
+  },
+});
+
+export const chapterTargetedWriteDraftTool = defineAiNovelTool({
+  ...writeDraftTool,
+  description: "Save the full body of the specified chapter in the current book.",
+  inputSchema: {
+    ...writeDraftTool.inputSchema,
+    required: ["chapterId", "content"],
+    properties: {
+      ...(writeDraftTool.inputSchema.properties as Record<string, unknown>),
+      chapterId: writingChapterId,
+    },
+  },
+});
+
+export const renameChapterTool = defineAiNovelTool({
+  name: "rename_chapter",
+  description: "Change only the title of the specified chapter in the current book.",
+  visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["chapterId", "title"],
+    properties: {
+      title: { type: "string", minLength: 1 },
+      chapterId: writingChapterId,
+    },
+  },
+});
+
+export const draftTools: AiNovelToolDefinition[] = [readDraftTool, writeDraftTool, editDraftTool, renameChapterTool, readDraftLineTool];
 
 export const interactionTools: AiNovelToolDefinition[] = [
   defineAiNovelTool({

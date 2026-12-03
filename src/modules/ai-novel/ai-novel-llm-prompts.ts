@@ -8,6 +8,8 @@ import type {
 } from "./prompts/ai-novel-prompt-types.ts";
 import type { AiNovelAgentProtocol } from "./ai-novel-llm-request-validation.ts";
 import type { AiNovelToolDefinition } from "./tools/ai-novel-tool-definition.ts";
+import { readDraftTool } from "./tools/context-tools.ts";
+import { chapterTargetedReadDraftTool, chapterTargetedWriteDraftTool, editDraftTool, writeDraftTool } from "./tools/writing-tools.ts";
 import {
   filterAiNovelAgentTools,
   isAiNovelToolVisible,
@@ -68,7 +70,15 @@ export function buildAiNovelPromptAssembly(input: {
   const skillsEnabled = canUseSkills(input) &&
     isAiNovelToolVisible(READ_TOOL, { ...input, skillsEnabled: true });
   if (input.profile === "write_turn") {
-    const tools = filterAiNovelAgentTools(WRITE_TURN_TOOLS, { ...input, skillsEnabled });
+    const visibleTools = filterAiNovelAgentTools(WRITE_TURN_TOOLS, { ...input, skillsEnabled });
+    const usesStableChapterIds = isAiNovelToolVisible(editDraftTool, input);
+    const tools = usesStableChapterIds
+      ? visibleTools.map(tool => {
+          if (tool === readDraftTool) return chapterTargetedReadDraftTool;
+          if (tool === writeDraftTool) return chapterTargetedWriteDraftTool;
+          return tool;
+        })
+      : visibleTools;
     return {
       messages: [
         {
@@ -77,6 +87,7 @@ export function buildAiNovelPromptAssembly(input: {
             new WritingSystemPromptAssembler().assemble(
               tools.map(tool => tool.name),
               input.agentProtocol === "pi-v1",
+              usesStableChapterIds,
             ),
             skillsEnabled,
             input.context,
