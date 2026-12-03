@@ -1,5 +1,7 @@
 import { billingEnvironment } from "../../billing/billing-environment.ts";
 
+const STANDARD_REQUEST_LIMIT = 6;
+
 /** In-process request admission for one application instance. */
 export class AiNovelRequestConcurrency {
   private readonly active = new Map<string, Map<string, { requestId: string; coldBatch: boolean }>>();
@@ -10,7 +12,7 @@ export class AiNovelRequestConcurrency {
     if (requests.has(jobId)) return false;
     const coldBatch = coldBatchLimit !== undefined;
     const count = [...requests.values()].filter((request) => request.coldBatch === coldBatch).length;
-    if (count >= (coldBatchLimit ?? 3)) return false;
+    if (count >= (coldBatchLimit ?? STANDARD_REQUEST_LIMIT)) return false;
     requests.set(jobId, { requestId, coldBatch });
     this.active.set(key, requests);
     return true;

@@ -94,17 +94,17 @@ test("successful calls debit immediately and duplicate callbacks debit once", as
 });
 test("same-account concurrency cannot bypass admission; accounts are independent", async () => {
   const f = fixture();
-  const results = await Promise.allSettled(["a", "b", "c", "d"].map((id) => f.service.begin("u", id, id)));
-  assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
+  const results = await Promise.allSettled(["a", "b", "c", "d", "e", "f", "g"].map((id) => f.service.begin("u", id, id)));
+  assert.equal(results.filter((r) => r.status === "fulfilled").length, 6);
   assert.equal(results.filter((r) => r.status === "rejected").length, 1);
   await assert.rejects(f.service.begin("u", "a", "r3"));
   assert.equal(await f.service.begin("v", "a", "r3"), "allowed");
   await f.service.closeRequest("u", "a", "wrong", "success");
-  await assert.rejects(f.service.begin("u", "d", "d"));
+  await assert.rejects(f.service.begin("u", "g", "g"));
   await Promise.all(["a", "b", "c"].map((id) => f.service.record("u", id, id, receipt(`call:${id}`, 2))));
   assert.equal((await f.service.balance("u")).remainingPoints, 194);
   await f.service.closeRequest("u", "a", "a", "cancelled");
-  assert.equal(await f.service.begin("u", "d", "d"), "allowed");
+  assert.equal(await f.service.begin("u", "g", "g"), "allowed");
 });
 
 test("legacy account lock is ignored and a new process starts with empty concurrency state", async () => {
@@ -127,7 +127,8 @@ test("failed admission releases its in-memory slot", async () => {
   });
   await assert.rejects(service.begin("u", "first", "r"), /membership unavailable/);
   fail = false;
-  assert.deepEqual(await Promise.all(["a", "b", "c"].map(id => service.begin("u", id, id))), ["allowed", "allowed", "allowed"]);
+  const jobs = ["a", "b", "c", "d", "e", "f"];
+  assert.deepEqual(await Promise.all(jobs.map(id => service.begin("u", id, id))), jobs.map(() => "allowed"));
 });
 
 test("services sharing an application concurrency manager share the same account limit", async () => {
@@ -135,10 +136,13 @@ test("services sharing an application concurrency manager share the same account
   const limiter = new AiNovelRequestConcurrency();
   const first = new AiNovelCreditsService(store, async () => "free", undefined, undefined, limiter);
   const second = new AiNovelCreditsService(store, async () => "free", undefined, undefined, limiter);
-  await Promise.all([first.begin("u", "a", "a"), second.begin("u", "b", "b"), first.begin("u", "c", "c")]);
-  await assert.rejects(second.begin("u", "d", "d"), /Too many AI requests/);
+  await Promise.all([
+    ...["a", "c", "e"].map(id => first.begin("u", id, id)),
+    ...["b", "d", "f"].map(id => second.begin("u", id, id)),
+  ]);
+  await assert.rejects(second.begin("u", "g", "g"), /Too many AI requests/);
   await second.closeRequest("u", "b", "b", "success");
-  assert.equal(await first.begin("u", "d", "d"), "allowed");
+  assert.equal(await first.begin("u", "g", "g"), "allowed");
 });
 test("fractional credits debit exactly before request completion", async () => {
   const f = fixture();
