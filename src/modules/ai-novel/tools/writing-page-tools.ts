@@ -7,15 +7,20 @@ const writingPageVisibility = { agentProtocol: "pi-v1", minAppVersion: "1.9.0" }
 export const writingPageTools: readonly AiNovelToolDefinition[] = [
   defineAiNovelTool({
     name: "advance_chapter",
-    description: "Create and open the next chapter on the author’s explicit request, only while the author is on the book’s latest chapter. Choose whether to run the full AI generation workflow or create a blank draft.",
+    description: "Use this tool when the author explicitly asks to create a chapter or generate a full draft. create_next adds a blank chapter. create_next_and_generate adds a chapter and writes its draft. generate_latest writes or replaces the draft of the existing latest chapter. Both generation modes run the full workflow and can take a while.",
     visibility: writingPageVisibility,
     inputSchema: {
       type: "object",
       additionalProperties: false,
-      required: ["generateChapter"],
+      required: ["mode", "chapterId"],
       properties: {
-        generateChapter: { type: "boolean", description: "True runs the time-consuming AI generation workflow. False creates a blank chapter without AI generation." },
-        authorRequirement: { type: "string", minLength: 1, description: "When generating, copy the author's stated requirements. Omit when absent or creating a blank draft." },
+        mode: {
+          type: "string",
+          enum: ["create_next_and_generate", "create_next", "generate_latest"],
+          description: "create_next_and_generate creates and writes the next chapter. create_next creates an empty next chapter. generate_latest generates the existing latest chapter without adding a chapter.",
+        },
+        chapterId: { ...writingChapterId, description: "ID of the book’s latest chapter. This is the starting chapter for next-chapter modes and the target for generate_latest." },
+        authorRequirement: { type: "string", minLength: 1, description: "When generating, copy the author's stated requirements. Omit when absent or using create_next." },
       },
     },
   }),

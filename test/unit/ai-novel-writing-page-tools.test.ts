@@ -19,8 +19,8 @@ test("page tools require Writing Pi, a supported release and the app handler", (
   }
   const supported = buildAiNovelPromptAssembly({ ...request, appVersion: "1.9.0+1090000" });
   assert.deepEqual(new Set(supported.tools.map(tool => tool.name)), new Set(context.suppliedTools));
-  assert.match(supported.messages[0]!.content!, /awaiting_confirmation/);
-  assert.match(supported.messages[0]!.content!, /call advance_chapter first/);
+  assert.doesNotMatch(supported.messages[0]!.content!, /queued|awaiting_confirmation/);
+  assert.match(supported.messages[0]!.content!, /Use advance_chapter only when the author explicitly asks/);
   assert.match(supported.messages[0]!.content!, /Use read_book_context/);
   assert.match(supported.messages[0]!.content!, /use the returned targetChapter and its nearbyChapters/);
   assert.match(supported.messages[0]!.content!, /If the task needs more text and nextRead is present/);
@@ -74,7 +74,7 @@ test("chapter switches preserve the Writing system prompt and tool definitions",
   const latest = planFor(10);
   assert.deepEqual(historical.providerOptions?.tools, latest.providerOptions?.tools);
   assert.deepEqual(historical.messages[0], latest.messages[0]);
-  assert.match(historical.messages[0]!.content!, /Use advance_chapter, set_book_contract, set_main_line, ask_question only when the current chapter is the book's latest chapter/);
+  assert.match(historical.messages[0]!.content!, /Use set_book_contract, set_main_line, ask_question only when the current chapter is the book's latest chapter/);
   assert.notDeepEqual(historical.messages[1], latest.messages[1]);
 });
 
@@ -93,9 +93,14 @@ test("Writing page schemas require a boolean and a nonempty array of stable chap
   assert.equal(ids.items.type, "integer");
   assert.equal(ids.items.minimum, 0);
   assert.equal(schema("advance_chapter").additionalProperties, false);
-  assert.deepEqual(schema("advance_chapter").required, ["generateChapter"]);
+  assert.deepEqual(schema("advance_chapter").required, ["mode", "chapterId"]);
   const chapterFields = schema("advance_chapter").properties as Record<string, { type: string }>;
-  assert.equal(chapterFields.generateChapter?.type, "boolean");
+  assert.equal(chapterFields.mode?.type, "string");
+  assert.equal(chapterFields.chapterId?.type, "integer");
+  assert.deepEqual(schema("advance_chapter").properties?.mode, {
+    type: "string", enum: ["create_next_and_generate", "create_next", "generate_latest"],
+    description: "create_next_and_generate creates and writes the next chapter. create_next creates an empty next chapter. generate_latest generates the existing latest chapter without adding a chapter.",
+  });
   assert.equal(chapterFields.authorRequirement?.type, "string");
 });
 
@@ -107,12 +112,11 @@ test("Writing guidance distinguishes new chapters from edits and reads saved gen
     messages,
     context: { suppliedTools: ["advance_chapter", "write_draft", "read_draft", "read_book_contract"] },
   }).messages[0]!.content!;
-  assert.match(prompt, /generateChapter to false if the author wants an empty chapter/);
-  assert.match(prompt, /Set it to true only when the author explicitly asks you to write the new chapter/);
-  assert.match(prompt, /time-consuming workflow: plan, draft, review against the story and chapter plan, and repair when needed/);
-  assert.match(prompt, /including an empty chapter that already exists.*Preserve the chapter count/);
-  assert.match(prompt, /After AI generation succeeds.*read_draft.*read_book_contract.*when the conversation resumes/);
-  assert.match(prompt, /createdChapter.chapterId and createdChapter.revisionId/);
+  assert.match(prompt, /create_next to add an empty chapter/);
+  assert.match(prompt, /generate_latest to generate the existing latest chapter/);
+  assert.match(prompt, /recoveryChapter identifies the surviving latest chapter/);
+  assert.match(prompt, /confirmation before replacing non-empty text/);
+  assert.match(prompt, /chapter.chapterId and chapter.revisionId/);
   assert.match(prompt, /Use write_draft for a complete draft.*target chapterId/);
   assert.match(prompt, /read the chosen chapter before writing and use the chapterId from the read call/);
 });

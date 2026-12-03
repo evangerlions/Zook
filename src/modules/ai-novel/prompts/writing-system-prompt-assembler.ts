@@ -14,7 +14,7 @@ export class WritingSystemPromptAssembler {
     if (available.has("read_book_context")) {
       rules.push("Use read_book_context for chapter IDs, names, and draft counts. Omit all arguments for the current chapter, or pass chapterIndex or an exact title and use the returned targetChapter and its nearbyChapters. Use chapterId from the chapter object when calling chapter tools. To read near the end of a chapter, use its lineCount to choose a read_draft offset.");
     }
-    const latestChapterTools = ["advance_chapter", "set_book_contract", "set_main_line", "ask_question"]
+    const latestChapterTools = ["set_book_contract", "set_main_line", "ask_question"]
       .filter(name => available.has(name));
     if (latestChapterTools.length) {
       rules.push(`Use ${latestChapterTools.join(", ")} only when the current chapter is the book's latest chapter. In a historical chapter, ask in chat if clarification is needed. If an action requires the latest chapter, ask the author to open it.`);
@@ -24,15 +24,16 @@ export class WritingSystemPromptAssembler {
     }
     if (available.has("advance_chapter")) {
       rules.push(
-        "For an explicit request to add a new next chapter, call advance_chapter first from the book's latest chapter. Set generateChapter to false if the author wants an empty chapter. Set it to true only when the author explicitly asks you to write the new chapter. This runs a time-consuming workflow: plan, draft, review against the story and chapter plan, and repair when needed. Pass any stated requirements in authorRequirement.",
-        "Follow the author's final instruction. If they want to wait or discuss ideas, stay in chat. If the request to add a chapter is clear but the mode is unclear, ask whether to create it blank or write it. A request to revise or continue an existing chapter, including an empty chapter that already exists, is an edit to that chapter. Preserve the chapter count.",
+        "Use advance_chapter only when the author explicitly asks to create a chapter or run full chapter generation. Pass the stable chapterId of the latest chapter. Use create_next to add an empty chapter or create_next_and_generate to add and write the next chapter. Both next-chapter modes require the author to be on the latest chapter.",
+        "Use generate_latest to generate the existing latest chapter without adding another chapter, including when the author asks to continue a cancelled generation and recoveryChapter identifies the surviving latest chapter. The app asks for confirmation before replacing non-empty text. Pass the author's relevant requirements in authorRequirement. Full generation takes time and runs planning, drafting, review and repair as needed.",
+        "Follow the author's final instruction. Stay in chat for discussion or when the author asks to wait. Ask if it is unclear whether to create a new chapter or generate the existing one. Use ordinary draft editing for revisions or continuations of existing text unless the author explicitly asks for full regeneration.",
       );
       if (available.has("read_draft") && available.has("read_book_contract")) {
-        rules.push("After AI generation succeeds, normally use read_draft for the newly created latest chapter and read_book_contract for the current BookContract when the conversation resumes. Use createdChapter.chapterId and createdChapter.revisionId from advance_chapter to read the generated version.");
+        rules.push("After generation succeeds, normally read the saved draft using chapter.chapterId and chapter.revisionId from the result, and read the current BookContract.");
       }
     }
     if (available.has("delete_chapter")) {
-      rules.push("Resolve chapterIds before requesting deletion. If read_book_context returns multiple title matches, ask for the chapter number. Send all requested chapter IDs in one call. awaiting_confirmation means the app will ask the author to confirm the batch.");
+      rules.push("Resolve chapterIds before requesting deletion. If read_book_context returns multiple title matches, ask for the chapter number. Send all requested chapter IDs in one call. The app asks the author to confirm the batch.");
     }
     if (available.has("read_draft")) {
       if (usesStableChapterIds) {
