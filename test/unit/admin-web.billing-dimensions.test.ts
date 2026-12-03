@@ -1,5 +1,6 @@
 import * as billingTerms from '../../apps/admin-web/app/lib/billing-terms.ts';
 import * as revenueModel from '../../apps/admin-web/app/lib/billing-revenue-model.ts';
+import { BILLING_REVENUE_DATE_PRESETS, billingRevenueDateRange } from '../../apps/admin-web/app/lib/billing-revenue-date-presets.ts';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -16,6 +17,11 @@ test('overview shares filters and summarizes all rows after changing dimensions 
   const jsx = (type: any, props: any, key?: string) => ({ type, props, key });
   const modules: Record<string, any> = {
     '../lib/billing-terms': billingTerms, '../lib/billing-revenue-model': revenueModel,
+    '../lib/billing-revenue-date-presets': {
+      BILLING_REVENUE_DATE_PRESETS,
+      billingRevenueDateRange: (preset: Parameters<typeof billingRevenueDateRange>[0]) =>
+        billingRevenueDateRange(preset, new Date('2026-12-03T23:30:00Z')),
+    },
     react: { useState: (initial: any) => { const position = index++; if (!(position in cells)) cells[position] = initial; return [cells[position], (value: any) => { cells[position] = value; }]; }, useMemo: (fn: any) => fn() },
     'react/jsx-runtime': { jsx, jsxs: jsx },
     antd: { Alert: 'Alert', Button: 'Button', Select: 'Select', Space: 'Space', Table: Object.assign('Table', { Summary: { Row: 'SummaryRow', Cell: 'SummaryCell' } }), Tabs: 'Tabs', Tag: 'Tag', DatePicker: { RangePicker: 'RangePicker' } },
@@ -52,4 +58,22 @@ test('overview shares filters and summarizes all rows after changing dimensions 
   assert.equal(table.props.summary().props.children[1].props.children, 'USD:999');
   dimensionSelect().props.onChange([]); tree = render();
   assert.equal(find(tree, 'Select', (p: any) => p['aria-label'] === '收入统计维度').props.value[0], 'appId');
+
+  const presetStarts = [
+    ['近 1 周', '2026-11-27'], ['近 2 周', '2026-11-20'], ['近 1 个月', '2026-11-04'],
+    ['近 3 个月', '2026-09-04'], ['近半年', '2026-06-04'], ['近 1 年', '2025-12-04'],
+  ];
+  for (const [label, start] of presetStarts) {
+    find(tree, 'Button', (props: any) => props.children === label).props.onClick();
+    tree = render();
+    assert.equal(query.from, `${start}T00:00:00.000Z`);
+    assert.equal(query.to, '2026-12-04T00:00:00.000Z');
+    assert.equal(query.environment, 'SANDBOX');
+    assert.equal(find(tree, 'Select', (props: any) => props['aria-label'] === '币种').props.value, 'USD');
+    assert.equal(find(tree, 'RangePicker').props.value[1].format('YYYY-MM-DD'), '2026-12-03');
+  }
+  find(tree, 'RangePicker').props.onChange(null);
+  render();
+  assert.equal(query.from, undefined);
+  assert.equal(query.to, undefined);
 });
