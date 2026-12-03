@@ -223,13 +223,15 @@ function finalizeAiNovelRequestPlan<T extends AiNovelRequestPlanBase>(
   if (search.length) {
     plan = { ...plan, providerOptions: { ...plan.providerOptions, tools: [...(plan.providerOptions?.tools as unknown[] ?? []), ...toOpenAiToolDefinitions(search)] } };
   }
+  const availableTools = (plan.providerOptions?.tools as Array<{ function: { name: string } }> | undefined)
+    ?.map(tool => tool.function.name) ?? [];
   return {
     ...plan,
     messages: applyAiNovelRegionSystemPrompt(assembleAiNovelSystemPrompt(plan.messages, {
       sceneKey: input.scene.sceneKey,
       appVersion: input.appVersion,
       agentProtocol: input.agentProtocol,
-      availableTools: (plan.providerOptions?.tools as Array<{ function: { name: string } }> | undefined)?.map(tool => tool.function.name) ?? [],
+      availableTools,
     }), accountRegion),
   };
 }

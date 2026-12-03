@@ -51,6 +51,7 @@ export function compactAiNovelRequestPlan<T extends {
     maxContextTokens?: number;
     preserveImportHistory?: boolean;
     preserveOutputBudget?: boolean;
+    writingReminderIndex?: number;
   } = {},
 ): AiNovelCompactedRequestPlan<T> {
   const maxTokens = resolveImportRepairOutputBudget(plan, requestedMaxTokens, context);
@@ -59,7 +60,9 @@ export function compactAiNovelRequestPlan<T extends {
     providerOptions: plan.providerOptions,
     maxTokens,
     maxContextTokens: context.maxContextTokens,
-    latestRoundStartIndex: context.preserveImportHistory ? 0 : undefined,
+    latestRoundStartIndex: context.preserveImportHistory
+      ? 0
+      : writingRoundStart(plan.messages, context.writingReminderIndex),
   });
   if (compaction.didCompact) {
     logger?.info("AINovel provider context compacted", {
@@ -90,6 +93,36 @@ export function compactAiNovelRequestPlan<T extends {
     compaction,
     maxTokens,
   };
+}
+
+/** The index refers to the client message array before Zook prepends system text. */
+function writingRoundStart(messages: LLMMessage[], reminderIndex?: number): number | undefined {
+  if (reminderIndex === undefined) return undefined;
+  const index = reminderIndex + (messages[0]?.role === "system" ? 1 : 0);
+  const reminder = messages[index];
+  if (reminder?.role !== "user" ||
+      typeof reminder.content !== "string" ||
+      !/^<system-reminder>\n[\s\S]+\n<\/system-reminder>$/.test(reminder.content)) {
+    return undefined;
+  }
+  const lastUser = latestUserMessageIndex(messages);
+  if (index + 1 === lastUser) return index;
+  if (index === lastUser) {
+    const previousUser = latestUserMessageIndex(messages.slice(0, index));
+    return previousUser >= 0 ? previousUser : index;
+  }
+  return undefined;
+}
+
+export function resolveWritingReminderIndex(
+  sceneKey: string,
+  agentProtocol: string | undefined,
+  context: unknown,
+): number | undefined {
+  if (sceneKey !== "write_turn" || agentProtocol !== "pi-v1" ||
+      !context || typeof context !== "object") return undefined;
+  const index = (context as Record<string, unknown>).writingReminderIndex;
+  return typeof index === "number" && Number.isSafeInteger(index) && index >= 0 ? index : undefined;
 }
 
 function resolveImportRepairOutputBudget(

@@ -1,3 +1,4 @@
+import { writingPageTools } from "../tools/writing-page-tools.ts";
 import { defineAiNovelTool, type AiNovelToolDefinition } from "../tools/ai-novel-tool-definition.ts";
 import { READ_TOOL, contextReadTools, readDraftTool, storyHistoryTools } from "../tools/context-tools.ts";
 import { draftTools, interactionTools, readyCheckpointTool, writeDraftTool, writeStateTools } from "../tools/writing-tools.ts";
@@ -12,6 +13,7 @@ export const WRITE_TURN_TOOLS: AiNovelToolDefinition[] = [
   ...interactionTools,
   ...writeStateTools,
   ...draftTools,
+  ...writingPageTools,
   ...storyHistoryTools,
 ];
 
