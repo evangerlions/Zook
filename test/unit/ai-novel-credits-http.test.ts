@@ -101,6 +101,11 @@ test("fresh HTTP settles successful calls without client confirmation; failures 
     const logs = await readFile(latest.path, "utf8");
     assert.match(logs, /AINovel credits call settled/);
     assert.match(logs, /AINovel credits admission denied/);
+    const entries = logs.trim().split("\n").map((line) => JSON.parse(line));
+    const cancelled = entries.find((entry) => entry.message === "AINovel credits request closed" && entry.outcome === "cancelled");
+    assert.ok(cancelled?.requestId, "disconnect has a server request ID in the closing log");
+    const admission = entries.find((entry) => entry.message === "AINovel credits request admitted" && entry.requestId === cancelled.requestId);
+    assert.equal(admission?.sceneKey, "write_turn", "the cancelled request ID resolves to its scene");
     console.log(JSON.stringify({ evidence: "credits-http", pid: process.pid, url: fixture.url, logFile: latest.path, providerCalls: fixture.calls() }));
   } finally {
     await fixture.close();

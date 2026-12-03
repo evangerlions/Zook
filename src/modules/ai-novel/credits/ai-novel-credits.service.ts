@@ -62,7 +62,7 @@ export class AiNovelCreditsService {
     });
   }
 
-  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean; coldBatchLimit?: number } = {}): Promise<"allowed" | "quota_insufficient"> {
+  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean; coldBatchLimit?: number; sceneKey?: string } = {}): Promise<"allowed" | "quota_insufficient"> {
     requireId(jobId); requireId(requestId);
     if (jobId.startsWith("gift:")) throw conflict("Reserved job ID namespace.");
     if (!this.concurrency.tryAcquire(userId, jobId, requestId, options.coldBatchLimit)) throw conflict("Too many AI requests are active.");
@@ -83,7 +83,9 @@ export class AiNovelCreditsService {
         if (Date.parse(state.job.expiresAt) <= now.getTime()) throw conflict("Request lease expired; use a new server request.");
         state.job.requestId = requestId;
         state.job.expiresAt = new Date(now.getTime() + JOB_LEASE_MS).toISOString();
-        this.logger?.info("AINovel credits request admitted", { userId, jobId, requestId, autoFree: options.allowZeroBalance === true });
+        this.logger?.info("AINovel credits request admitted", {
+          userId, jobId, requestId, sceneKey: options.sceneKey, autoFree: options.allowZeroBalance === true,
+        });
         return "allowed";
       });
       if (result !== "allowed") this.concurrency.release(userId, jobId, requestId);

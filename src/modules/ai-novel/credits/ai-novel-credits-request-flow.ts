@@ -6,6 +6,7 @@ import type { AiNovelConversationRecordService } from "../ai-novel-conversation-
 import { extractAiNovelConversationRecordIds } from "../ai-novel-conversation-record-ids.ts";
 import { latestUserMessageText, recordAiNovelConversationResult } from "../ai-novel-conversation-result.ts";
 import { normalizeMessages, normalizeEmbeddingInput, requireSceneKey } from "../ai-novel-llm-request-validation.ts";
+import { AI_NOVEL_CHAT_SCENE_KEYS, AI_NOVEL_EMBEDDING_SCENE_KEYS } from "../ai-novel-llm-scenes.ts";
 import { quotaReply, syntheticAiNovelReply } from "./synthetic-ai-novel-reply.ts";
 import { startCreditsRequestLease } from "./credits-request-lease.ts";
 import { randomId } from "../../../shared/utils.ts";
@@ -112,8 +113,11 @@ export class AiNovelCreditsRequestFlow {
     const coldBatchLimit = !embedding && isAiNovelColdBatch(sceneKey, body.context)
       ? await this.importParallelBatches()
       : undefined;
+    const sceneKeys = embedding ? AI_NOVEL_EMBEDDING_SCENE_KEYS : AI_NOVEL_CHAT_SCENE_KEYS;
+    const normalizedSceneKey = sceneKey.toLowerCase();
     const admission = await this.credits.begin(options.userId, jobId, options.requestId, {
       allowZeroBalance: free, coldBatchLimit,
+      sceneKey: sceneKeys.includes(normalizedSceneKey) ? normalizedSceneKey : undefined,
     });
     return { jobId, allowed: admission === "allowed" };
   }
