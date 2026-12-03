@@ -13769,29 +13769,25 @@ components:
     LightTickPlanDiffItem:
       type: object
       required:
-      - operation
-      - entity_type
-      - entity_id
+      - action
+      - task_id
       properties:
-        operation:
+        action:
           enum:
-          - add
-          - update
-          - defer
-          - cancel
-        entity_type:
-          enum:
-          - goal
-          - plan
-          - task
-        entity_id:
+          - update_task
+          - cancel_task
+          - defer_task
+        task_id:
           $ref: '#/components/schemas/LightTickId'
-        before:
-          type: object
-          additionalProperties: true
-        after:
-          type: object
-          additionalProperties: true
+        title:
+          type: string
+        estimated_minutes:
+          type: integer
+          minimum: 0
+        scheduled_for:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}(?:T.*)?$
+          description: ISO timestamp or YYYY-MM-DD business date, present for defer_task.
     LightTickProposalImpact:
       type: object
       required:

@@ -166541,39 +166541,34 @@ export const LightTickFactsProposalsDataSchema = {
             "items": {
               "type": "object",
               "required": [
-                "operation",
-                "entity_type",
-                "entity_id"
+                "action",
+                "task_id"
               ],
               "properties": {
-                "operation": {
+                "action": {
                   "enum": [
-                    "add",
-                    "update",
-                    "defer",
-                    "cancel"
+                    "update_task",
+                    "cancel_task",
+                    "defer_task"
                   ]
                 },
-                "entity_type": {
-                  "enum": [
-                    "goal",
-                    "plan",
-                    "task"
-                  ]
-                },
-                "entity_id": {
+                "task_id": {
                   "type": "string",
                   "minLength": 8,
                   "maxLength": 128,
                   "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
                 },
-                "before": {
-                  "type": "object",
-                  "additionalProperties": true
+                "title": {
+                  "type": "string"
                 },
-                "after": {
-                  "type": "object",
-                  "additionalProperties": true
+                "estimated_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scheduled_for": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+                  "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
                 }
               }
             }
@@ -166606,15 +166601,11 @@ export type LightTickFactsProposalsData = {
   "reason": string;
   "diff": (
 {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 }
 )[];
   "impact": {
@@ -195337,39 +195328,34 @@ export const LightTickChangeProposalDataSchema = {
       "items": {
         "type": "object",
         "required": [
-          "operation",
-          "entity_type",
-          "entity_id"
+          "action",
+          "task_id"
         ],
         "properties": {
-          "operation": {
+          "action": {
             "enum": [
-              "add",
-              "update",
-              "defer",
-              "cancel"
+              "update_task",
+              "cancel_task",
+              "defer_task"
             ]
           },
-          "entity_type": {
-            "enum": [
-              "goal",
-              "plan",
-              "task"
-            ]
-          },
-          "entity_id": {
+          "task_id": {
             "type": "string",
             "minLength": 8,
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
           },
-          "before": {
-            "type": "object",
-            "additionalProperties": true
+          "title": {
+            "type": "string"
           },
-          "after": {
-            "type": "object",
-            "additionalProperties": true
+          "estimated_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scheduled_for": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+            "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
           }
         }
       }
@@ -195423,15 +195409,11 @@ export type LightTickChangeProposalData = {
   "reason": string;
   "diff": (
 {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 }
 )[];
   "impact": {
@@ -195449,53 +195431,44 @@ export type LightTickChangeProposalData = {
 export const LightTickPlanDiffItemSchema = {
   "type": "object",
   "required": [
-    "operation",
-    "entity_type",
-    "entity_id"
+    "action",
+    "task_id"
   ],
   "properties": {
-    "operation": {
+    "action": {
       "enum": [
-        "add",
-        "update",
-        "defer",
-        "cancel"
+        "update_task",
+        "cancel_task",
+        "defer_task"
       ]
     },
-    "entity_type": {
-      "enum": [
-        "goal",
-        "plan",
-        "task"
-      ]
-    },
-    "entity_id": {
+    "task_id": {
       "type": "string",
       "minLength": 8,
       "maxLength": 128,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
     },
-    "before": {
-      "type": "object",
-      "additionalProperties": true
+    "title": {
+      "type": "string"
     },
-    "after": {
-      "type": "object",
-      "additionalProperties": true
+    "estimated_minutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scheduled_for": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+      "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
     }
   }
 } as const;
 
 export type LightTickPlanDiffItem = {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 };
 
 export const LightTickProposalImpactSchema = {
