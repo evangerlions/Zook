@@ -14,6 +14,10 @@
 - 小提交是指单一目的、影响范围明确、能够在一轮内完成测试和复核的改动。小提交可以直接在最新 `main` 上开发；完成相关测试后提交并推送到 `origin/main`。
 - 大提交是指跨模块功能、较长周期开发、重构、数据库或协议迁移，或需要多个中间提交的改动。大提交必须从最新 `main` 创建 `feature/<topic>` 分支，所有开发提交先进入该 feature 分支；开发期间应持续同步最新 `main`，完成完整测试和复核后再合并回 `main`，并在合并后的 `main` 上重新运行相关测试后推送 `origin/main`。
 - feature 分支只能合并回 `main`，不得直接合并或推送到 `release-dev`、`release-online`。release 分支也不得反向合并回 `main`；需要保留的修复必须先在 `main` 实现。
+- 用户要求将分支合并到 `main` 时，先 fetch 最新的 `origin/main`，用 `git rev-list --count origin/main..<branch>` 统计分支会带入的提交数。遵守仓库要求的检查和分支保护，并保留共享分支的历史。
+  - **1 或 2 个提交**：PR 使用 **Rebase and merge**。本地将功能提交 rebase 到最新的 `origin/main`，再用 `git merge --ff-only` 快进 `main`。
+  - **3 个或更多提交**：PR 使用 **Squash and merge**。本地在更新后的 `main` 执行 `git merge --squash`，再创建一个提交。
+  - **0 个提交**：无需合并。
 - `release-dev` 只能通过仓库根目录的 `./release_dev.sh` 从 `origin/main` 更新；`release-online` 只能通过 `./release_online.sh` 从 `origin/main` 更新。禁止手工在 release 分支提交、手工执行 `git push` 更新 release 分支，或直接调用 `release_branch.sh` 改用其他 source branch。
 - 发布前必须确认 `main` 工作区干净、目标提交已经推送到 `origin/main`，并且要求的单元测试、类型检查、构建或专项验证已通过。发布脚本负责创建版本 tag，并把 release 分支和 tag 推送到 `origin` 与 `gitee`。
 - 标准发布顺序是：代码进入 `main` → 记录待发布的 `origin/main` SHA → 运行 `./release_dev.sh` → 在 dev 环境完成稳定性验证 → 确认 `origin/main` 仍是同一个已验证 SHA → 运行 `./release_online.sh`。如果 dev 验证期间 `origin/main` 已前进，禁止直接发布 online；必须以新的 `main` SHA 重新运行 dev 发布和验证。
