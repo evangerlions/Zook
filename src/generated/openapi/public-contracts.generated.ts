@@ -81345,6 +81345,1776 @@ export type BodyLogChallengeData = {
   "updatedAt": string;
 };
 
+export const LightTickBillingPlanStorageSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "total_bytes",
+    "max_file_bytes",
+    "max_files",
+    "max_versions",
+    "max_modules",
+    "github_storage",
+    "cloud_storage",
+    "url_import",
+    "marketplace"
+  ],
+  "properties": {
+    "total_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_file_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_files": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_versions": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_modules": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "github_storage": {
+      "type": "boolean"
+    },
+    "cloud_storage": {
+      "type": "boolean"
+    },
+    "url_import": {
+      "type": "boolean"
+    },
+    "marketplace": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickBillingPlanStorage = {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+
+export const LightTickBillingPlanSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "price_monthly",
+    "price_yearly",
+    "storage",
+    "features"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "premium",
+        "professional",
+        "enterprise"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "price_monthly": {
+      "type": "number",
+      "minimum": 0
+    },
+    "price_yearly": {
+      "type": "number",
+      "minimum": 0
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_bytes",
+        "max_file_bytes",
+        "max_files",
+        "max_versions",
+        "max_modules",
+        "github_storage",
+        "cloud_storage",
+        "url_import",
+        "marketplace"
+      ],
+      "properties": {
+        "total_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_versions": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_modules": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "github_storage": {
+          "type": "boolean"
+        },
+        "cloud_storage": {
+          "type": "boolean"
+        },
+        "url_import": {
+          "type": "boolean"
+        },
+        "marketplace": {
+          "type": "boolean"
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingPlan = {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+
+export const LightTickBillingBreakdownItemSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "count",
+    "size_bytes"
+  ],
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingBreakdownItem = {
+  "count": number;
+  "size_bytes": number;
+};
+
+export const LightTickBillingStorageBreakdownSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "modules",
+    "lessons",
+    "attachments",
+    "versions"
+  ],
+  "properties": {
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "lessons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "attachments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingStorageBreakdown = {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+
+export const LightTickBillingTopModuleSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module_id",
+    "title",
+    "size_bytes"
+  ],
+  "properties": {
+    "module_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingTopModule = {
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+};
+
+export const LightTickBillingStorageDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "used_bytes",
+    "limit_bytes",
+    "percentage",
+    "breakdown",
+    "top_modules"
+  ],
+  "properties": {
+    "used_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "percentage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "breakdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modules",
+        "lessons",
+        "attachments",
+        "versions"
+      ],
+      "properties": {
+        "modules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "lessons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "attachments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "top_modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module_id",
+          "title",
+          "size_bytes"
+        ],
+        "properties": {
+          "module_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingStorageData = {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+
+export const LightTickBillingUsageDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "api_calls_used",
+    "api_calls_limit",
+    "reset_at",
+    "sync_frequency",
+    "marketplace_downloads_used",
+    "marketplace_downloads_limit"
+  ],
+  "properties": {
+    "api_calls_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "api_calls_limit": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "reset_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sync_frequency": {
+      "type": "string"
+    },
+    "marketplace_downloads_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "marketplace_downloads_limit": {
+      "type": "integer",
+      "minimum": -1
+    }
+  }
+} as const;
+
+export type LightTickBillingUsageData = {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+
+export const LightTickBillingSubscriptionStateSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "current_period_start",
+    "current_period_end",
+    "next_billing_date",
+    "cancel_at_period_end"
+  ],
+  "properties": {
+    "status": {
+      "type": "string"
+    },
+    "current_period_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "current_period_end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "next_billing_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_at_period_end": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickBillingSubscriptionState = {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+};
+
+export const LightTickBillingSubscriptionDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan",
+    "storage",
+    "usage",
+    "billing"
+  ],
+  "properties": {
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "price_monthly",
+        "price_yearly",
+        "storage",
+        "features"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "premium",
+            "professional",
+            "enterprise"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "price_monthly": {
+          "type": "number",
+          "minimum": 0
+        },
+        "price_yearly": {
+          "type": "number",
+          "minimum": 0
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_bytes",
+            "max_file_bytes",
+            "max_files",
+            "max_versions",
+            "max_modules",
+            "github_storage",
+            "cloud_storage",
+            "url_import",
+            "marketplace"
+          ],
+          "properties": {
+            "total_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_file_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_files": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_versions": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_modules": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "github_storage": {
+              "type": "boolean"
+            },
+            "cloud_storage": {
+              "type": "boolean"
+            },
+            "url_import": {
+              "type": "boolean"
+            },
+            "marketplace": {
+              "type": "boolean"
+            }
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "used_bytes",
+        "limit_bytes",
+        "percentage",
+        "breakdown",
+        "top_modules"
+      ],
+      "properties": {
+        "used_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "percentage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "breakdown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "modules",
+            "lessons",
+            "attachments",
+            "versions"
+          ],
+          "properties": {
+            "modules": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "lessons": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "attachments": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "versions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "top_modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "module_id",
+              "title",
+              "size_bytes"
+            ],
+            "properties": {
+              "module_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_calls_used",
+        "api_calls_limit",
+        "reset_at",
+        "sync_frequency",
+        "marketplace_downloads_used",
+        "marketplace_downloads_limit"
+      ],
+      "properties": {
+        "api_calls_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "api_calls_limit": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sync_frequency": {
+          "type": "string"
+        },
+        "marketplace_downloads_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "marketplace_downloads_limit": {
+          "type": "integer",
+          "minimum": -1
+        }
+      }
+    },
+    "billing": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "current_period_start",
+            "current_period_end",
+            "next_billing_date",
+            "cancel_at_period_end"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "current_period_start": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "current_period_end": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "next_billing_date": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cancel_at_period_end": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+} as const;
+
+export type LightTickBillingSubscriptionData = {
+  "plan": {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+  "storage": {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+  "usage": {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+  "billing": {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+} | unknown;
+};
+
+export const LightTickBillingSubscriptionEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "plan",
+            "storage",
+            "usage",
+            "billing"
+          ],
+          "properties": {
+            "plan": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "price_monthly",
+                "price_yearly",
+                "storage",
+                "features"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "basic",
+                    "premium",
+                    "professional",
+                    "enterprise"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price_monthly": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "price_yearly": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "storage": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "total_bytes",
+                    "max_file_bytes",
+                    "max_files",
+                    "max_versions",
+                    "max_modules",
+                    "github_storage",
+                    "cloud_storage",
+                    "url_import",
+                    "marketplace"
+                  ],
+                  "properties": {
+                    "total_bytes": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_file_bytes": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_files": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_versions": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_modules": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "github_storage": {
+                      "type": "boolean"
+                    },
+                    "cloud_storage": {
+                      "type": "boolean"
+                    },
+                    "url_import": {
+                      "type": "boolean"
+                    },
+                    "marketplace": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "used_bytes",
+                "limit_bytes",
+                "percentage",
+                "breakdown",
+                "top_modules"
+              ],
+              "properties": {
+                "used_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "limit_bytes": {
+                  "type": "integer",
+                  "minimum": -1
+                },
+                "percentage": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "breakdown": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "modules",
+                    "lessons",
+                    "attachments",
+                    "versions"
+                  ],
+                  "properties": {
+                    "modules": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "lessons": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "attachments": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "versions": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                "top_modules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "module_id",
+                      "title",
+                      "size_bytes"
+                    ],
+                    "properties": {
+                      "module_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "size_bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "usage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_calls_used",
+                "api_calls_limit",
+                "reset_at",
+                "sync_frequency",
+                "marketplace_downloads_used",
+                "marketplace_downloads_limit"
+              ],
+              "properties": {
+                "api_calls_used": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "api_calls_limit": {
+                  "type": "integer",
+                  "minimum": -1
+                },
+                "reset_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "sync_frequency": {
+                  "type": "string"
+                },
+                "marketplace_downloads_used": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "marketplace_downloads_limit": {
+                  "type": "integer",
+                  "minimum": -1
+                }
+              }
+            },
+            "billing": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "current_period_start",
+                    "current_period_end",
+                    "next_billing_date",
+                    "cancel_at_period_end"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "current_period_start": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "current_period_end": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "next_billing_date": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "cancel_at_period_end": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingSubscriptionEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "plan": {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+  "storage": {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+  "usage": {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+  "billing": {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+} | unknown;
+};
+}
+);
+
+export const LightTickBillingStorageEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "used_bytes",
+            "limit_bytes",
+            "percentage",
+            "breakdown",
+            "top_modules"
+          ],
+          "properties": {
+            "used_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limit_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "percentage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "breakdown": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "modules",
+                "lessons",
+                "attachments",
+                "versions"
+              ],
+              "properties": {
+                "modules": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "lessons": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "attachments": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "versions": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            },
+            "top_modules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "module_id",
+                  "title",
+                  "size_bytes"
+                ],
+                "properties": {
+                  "module_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingStorageEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+}
+);
+
+export const LightTickBillingQuotaCheckRequestSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "operation",
+    "size_bytes"
+  ],
+  "properties": {
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingQuotaCheckRequest = {
+  "operation": string;
+  "size_bytes": number;
+};
+
+export const LightTickBillingQuotaDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "allowed",
+    "message",
+    "plan",
+    "current_usage_bytes",
+    "requested_bytes",
+    "remaining_bytes"
+  ],
+  "properties": {
+    "allowed": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "premium",
+        "professional",
+        "enterprise"
+      ]
+    },
+    "current_usage_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "requested_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remaining_bytes": {
+      "type": "integer",
+      "minimum": -1
+    }
+  }
+} as const;
+
+export type LightTickBillingQuotaData = {
+  "allowed": boolean;
+  "message": string;
+  "plan": "basic" | "premium" | "professional" | "enterprise";
+  "current_usage_bytes": number;
+  "requested_bytes": number;
+  "remaining_bytes": number;
+};
+
+export const LightTickBillingQuotaEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allowed",
+            "message",
+            "plan",
+            "current_usage_bytes",
+            "requested_bytes",
+            "remaining_bytes"
+          ],
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "plan": {
+              "type": "string",
+              "enum": [
+                "basic",
+                "premium",
+                "professional",
+                "enterprise"
+              ]
+            },
+            "current_usage_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requested_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "remaining_bytes": {
+              "type": "integer",
+              "minimum": -1
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingQuotaEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "allowed": boolean;
+  "message": string;
+  "plan": "basic" | "premium" | "professional" | "enterprise";
+  "current_usage_bytes": number;
+  "requested_bytes": number;
+  "remaining_bytes": number;
+};
+}
+);
+
 export const LightTickFormSectionWriteSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -205951,6 +207721,20 @@ export const GeneratedPublicContractNames = [
   "LightTickAvailabilityWindow",
   "LightTickBehaviorApplication",
   "LightTickBehaviorStats",
+  "LightTickBillingBreakdownItem",
+  "LightTickBillingPlan",
+  "LightTickBillingPlanStorage",
+  "LightTickBillingQuotaCheckRequest",
+  "LightTickBillingQuotaData",
+  "LightTickBillingQuotaEnvelope",
+  "LightTickBillingStorageBreakdown",
+  "LightTickBillingStorageData",
+  "LightTickBillingStorageEnvelope",
+  "LightTickBillingSubscriptionData",
+  "LightTickBillingSubscriptionEnvelope",
+  "LightTickBillingSubscriptionState",
+  "LightTickBillingTopModule",
+  "LightTickBillingUsageData",
   "LightTickCaseAdopt",
   "LightTickCaseAdoption",
   "LightTickCaseCourse",

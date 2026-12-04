@@ -39,6 +39,7 @@ import { handlePlanningCalendarRequest } from "./lighttick-planning-calendar-rou
 import { handleTaskPrerequisiteRequest } from "./lighttick-task-prerequisite-routes.ts";
 import { readWeeklyPlanningCapacity, saveWeeklyPlanningCapacity } from "../modules/lighttick/planning/weekly-capacity.ts";
 import { handlePlanningExecutionReadRequest } from "./lighttick-planning-execution-read-routes.ts";
+import { handleBillingRequest } from "./lighttick-billing-handler.ts";
 import { planSubjectData } from "../modules/lighttick/planning/subject-plan-projection.ts";
 import { subjectIdForPlan } from "../modules/lighttick/planning/goal-subjects.ts";
 const PREFIX = "/api/v1/lighttick/";
@@ -247,6 +248,11 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
 
   const taskPrerequisite = await handleTaskPrerequisiteRequest(context, runtime, owner, request, assertActive);
   if (taskPrerequisite) return taskPrerequisite;
+
+  // Billing routes (read-only)
+  if (request.path.startsWith(`${PREFIX}billing/`)) {
+    return await handleBillingRequest(context, runtime, owner, request);
+  }
 
   if (request.path === `${PREFIX}goals` && request.method === "GET") {
     const page = await runtime.goals.listPage(owner, request.query ?? {});

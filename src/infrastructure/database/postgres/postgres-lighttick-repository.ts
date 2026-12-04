@@ -64,6 +64,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   clearNativeLearningStaging=(owner:LightTickOwner)=>this.transaction(owner,async()=>{await this.learningRoutes.clearStaging(owner);await this.nativeLearning.clearNativeLearningStaging(owner);});
   listLearningReceipts=this.nativeLearning.listLearningReceipts.bind(this.nativeLearning);
   getUserSubscription=(owner:LightTickOwner)=>this.nativeLearning.getUserSubscription(owner);
+  getStorageUsage=(owner:LightTickOwner)=>this.nativeLearning.getStorageUsage(owner);
   getLearningAuthority=this.nativeLearning.getLearningAuthority.bind(this.nativeLearning);
   saveLearningAuthority=(...args:Parameters<PostgresNativeLearningStore["saveLearningAuthority"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveLearningAuthority(...args));
   listLearningCollections=this.nativeLearning.listLearningCollections.bind(this.nativeLearning);

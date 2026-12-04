@@ -37,6 +37,8 @@ tags:
   description: Native device and push-token registration.
 - name: lighttick-account
   description: LightTick guest sessions, account upgrade, session recovery, and app-scoped deletion.
+- name: lighttick-billing
+  description: Read-only plan and storage quota visibility; payment is not exposed.
 - name: lighttick-config
   description: Public, non-secret native client configuration.
 - name: lighttick-search
@@ -7178,6 +7180,67 @@ paths:
         '426':
           $ref: '#/components/responses/LightTickError'
         '503':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/billing/subscription:
+    get:
+      operationId: getLightTickBillingSubscription
+      tags:
+      - lighttick-billing
+      summary: Read the current plan, storage usage and read-only usage counters
+      description: Read-only view. Payment, upgrade and cancellation are not exposed by this contract.
+      responses:
+        '200':
+          description: Current plan, storage usage and usage counters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickBillingSubscriptionEnvelope'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/billing/storage-usage:
+    get:
+      operationId: getLightTickBillingStorageUsage
+      tags:
+      - lighttick-billing
+      summary: Read storage usage against the current plan limit
+      responses:
+        '200':
+          description: Storage usage and breakdown
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickBillingStorageEnvelope'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/billing/check-quota:
+    post:
+      operationId: checkLightTickBillingQuota
+      tags:
+      - lighttick-billing
+      summary: Check whether a requested write fits the current storage quota
+      description: Pure check; it does not reserve or write storage.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickBillingQuotaCheckRequest'
+      responses:
+        '200':
+          description: Quota decision for the requested size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickBillingQuotaEnvelope'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
           $ref: '#/components/responses/LightTickError'
 components:
   securitySchemes:
@@ -26581,3 +26644,135 @@ components:
               task_id: { $ref: '#/components/schemas/LightTickId' }
               version: { $ref: '#/components/schemas/LightTickVersion' }
               scheduled_date: { type: string, format: date }
+    LightTickBillingPlanStorage:
+      type: object
+      additionalProperties: false
+      required: [total_bytes, max_file_bytes, max_files, max_versions, max_modules, github_storage, cloud_storage, url_import, marketplace]
+      properties:
+        total_bytes: { type: integer, minimum: -1 }
+        max_file_bytes: { type: integer, minimum: -1 }
+        max_files: { type: integer, minimum: -1 }
+        max_versions: { type: integer, minimum: -1 }
+        max_modules: { type: integer, minimum: -1 }
+        github_storage: { type: boolean }
+        cloud_storage: { type: boolean }
+        url_import: { type: boolean }
+        marketplace: { type: boolean }
+    LightTickBillingPlan:
+      type: object
+      additionalProperties: false
+      required: [id, name, price_monthly, price_yearly, storage, features]
+      properties:
+        id: { type: string, enum: [basic, premium, professional, enterprise] }
+        name: { type: string }
+        price_monthly: { type: number, minimum: 0 }
+        price_yearly: { type: number, minimum: 0 }
+        storage: { $ref: '#/components/schemas/LightTickBillingPlanStorage' }
+        features:
+          type: array
+          items: { type: string }
+    LightTickBillingBreakdownItem:
+      type: object
+      additionalProperties: false
+      required: [count, size_bytes]
+      properties:
+        count: { type: integer, minimum: 0 }
+        size_bytes: { type: integer, minimum: 0 }
+    LightTickBillingStorageBreakdown:
+      type: object
+      additionalProperties: false
+      required: [modules, lessons, attachments, versions]
+      properties:
+        modules: { $ref: '#/components/schemas/LightTickBillingBreakdownItem' }
+        lessons: { $ref: '#/components/schemas/LightTickBillingBreakdownItem' }
+        attachments: { $ref: '#/components/schemas/LightTickBillingBreakdownItem' }
+        versions: { $ref: '#/components/schemas/LightTickBillingBreakdownItem' }
+    LightTickBillingTopModule:
+      type: object
+      additionalProperties: false
+      required: [module_id, title, size_bytes]
+      properties:
+        module_id: { type: string }
+        title: { type: string }
+        size_bytes: { type: integer, minimum: 0 }
+    LightTickBillingStorageData:
+      type: object
+      additionalProperties: false
+      required: [used_bytes, limit_bytes, percentage, breakdown, top_modules]
+      properties:
+        used_bytes: { type: integer, minimum: 0 }
+        limit_bytes: { type: integer, minimum: -1 }
+        percentage: { type: integer, minimum: 0, maximum: 100 }
+        breakdown: { $ref: '#/components/schemas/LightTickBillingStorageBreakdown' }
+        top_modules:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickBillingTopModule' }
+    LightTickBillingUsageData:
+      type: object
+      additionalProperties: false
+      required: [api_calls_used, api_calls_limit, reset_at, sync_frequency, marketplace_downloads_used, marketplace_downloads_limit]
+      properties:
+        api_calls_used: { type: integer, minimum: 0 }
+        api_calls_limit: { type: integer, minimum: -1 }
+        reset_at: { type: string, format: date-time }
+        sync_frequency: { type: string }
+        marketplace_downloads_used: { type: integer, minimum: 0 }
+        marketplace_downloads_limit: { type: integer, minimum: -1 }
+    LightTickBillingSubscriptionState:
+      type: object
+      additionalProperties: false
+      required: [status, current_period_start, current_period_end, next_billing_date, cancel_at_period_end]
+      properties:
+        status: { type: string }
+        current_period_start: { type: string, format: date-time }
+        current_period_end: { type: string, format: date-time }
+        next_billing_date: { type: string, format: date-time }
+        cancel_at_period_end: { type: boolean }
+    LightTickBillingSubscriptionData:
+      type: object
+      additionalProperties: false
+      required: [plan, storage, usage, billing]
+      properties:
+        plan: { $ref: '#/components/schemas/LightTickBillingPlan' }
+        storage: { $ref: '#/components/schemas/LightTickBillingStorageData' }
+        usage: { $ref: '#/components/schemas/LightTickBillingUsageData' }
+        billing:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickBillingSubscriptionState'
+          - type: 'null'
+    LightTickBillingSubscriptionEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/LightTickEnvelope'
+      - type: object
+        properties:
+          data: { $ref: '#/components/schemas/LightTickBillingSubscriptionData' }
+    LightTickBillingStorageEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/LightTickEnvelope'
+      - type: object
+        properties:
+          data: { $ref: '#/components/schemas/LightTickBillingStorageData' }
+    LightTickBillingQuotaCheckRequest:
+      type: object
+      additionalProperties: false
+      required: [operation, size_bytes]
+      properties:
+        operation: { type: string, minLength: 1 }
+        size_bytes: { type: integer, minimum: 0 }
+    LightTickBillingQuotaData:
+      type: object
+      additionalProperties: false
+      required: [allowed, message, plan, current_usage_bytes, requested_bytes, remaining_bytes]
+      properties:
+        allowed: { type: boolean }
+        message: { type: string }
+        plan: { type: string, enum: [basic, premium, professional, enterprise] }
+        current_usage_bytes: { type: integer, minimum: 0 }
+        requested_bytes: { type: integer, minimum: 0 }
+        remaining_bytes: { type: integer, minimum: -1 }
+    LightTickBillingQuotaEnvelope:
+      allOf:
+      - $ref: '#/components/schemas/LightTickEnvelope'
+      - type: object
+        properties:
+          data: { $ref: '#/components/schemas/LightTickBillingQuotaData' }

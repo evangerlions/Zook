@@ -176,6 +176,7 @@ SPECS: dict[str, list[str]] = {
         "BodyLogChallengeData",
     ],
     "lighttick/api.yaml": [
+        "LightTickBillingPlanStorage", "LightTickBillingPlan", "LightTickBillingBreakdownItem", "LightTickBillingStorageBreakdown", "LightTickBillingTopModule", "LightTickBillingStorageData", "LightTickBillingUsageData", "LightTickBillingSubscriptionState", "LightTickBillingSubscriptionData", "LightTickBillingSubscriptionEnvelope", "LightTickBillingStorageEnvelope", "LightTickBillingQuotaCheckRequest", "LightTickBillingQuotaData", "LightTickBillingQuotaEnvelope",
         "LightTickFormSectionWrite", "LightTickFormData", "LightTickFormSnapshot", "LightTickFormWrite", "LightTickFormClear", "LightTickFormExport", "LightTickFormEnvelope", "LightTickFormExportEnvelope",
         "LightTickInvestmentMaterialSource",
         "LightTickSearchHit",
