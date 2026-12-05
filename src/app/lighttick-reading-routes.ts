@@ -33,6 +33,10 @@ export function isLightTickReadingDiscoveryRequest(request: Pick<HttpRequest, "m
   return request.method === "POST" && request.path === DISCOVERY;
 }
 
+export function isLightTickReadingTranslationRequest(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.method === "POST" && ARTICLE_PATH.exec(request.path)?.[2] === "translation";
+}
+
 function isCalendarDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);

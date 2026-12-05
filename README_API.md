@@ -1191,6 +1191,8 @@ APNs / FCM 返回不可恢复的无效 token 错误时，服务端会仅将当�
 
 客户端应优先根据 `HTTP Status + code` 做分支处理。
 
+PostgreSQL 连接等待超过 5 秒，或处理请求的事务连接被关闭时，服务端可返回 `503 SYS_DATABASE_UNAVAILABLE`。客户端重试写操作时继续使用该接口原有的幂等标识。
+
 ## 10. 常用错误码
 
 | HTTP Status | code                                | 说明                                 |

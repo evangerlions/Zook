@@ -15,7 +15,8 @@ import { PostgresFocusSessionStore } from "./postgres-focus-session-store.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { PostgresAlipayOrders } from "./postgres-alipay-orders.ts";
 import type { AlipayOrder } from "../../../modules/billing/alipay-models.ts";
-import { Pool, type PoolClient } from "pg";
+import type { PoolClient } from "pg";
+import { PostgresApplicationPool } from "./postgres-application-pool.ts";
 import type {
   AnalyticsEventRecord,
   AiNovelBillingMembershipRecord,
@@ -139,7 +140,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   private readonly bodyLogStores: BodyLogStores;
   private readonly bodyLogAdmin: PostgresBodyLogCheckinStore;
   private initialized = false;
-  private constructor(private readonly pool: Pool, private readonly seed: DatabaseSeed) {
+  private constructor(private readonly pool: PostgresApplicationPool, private readonly seed: DatabaseSeed) {
     super();
     this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect());
     this.appUsers = new PostgresAppUserStore(async (sql, values = []) => await this.query(sql, values));
@@ -194,7 +195,7 @@ export class PostgresDatabase extends ApplicationDatabase {
       connectionString: options.migrationConnectionString?.trim() || connectionString,
       log: (message) => console.log(message),
     });
-    const pool = new Pool({ connectionString, max: options.poolMax });
+    const pool = new PostgresApplicationPool({ connectionString, max: options.poolMax });
     const database = new PostgresDatabase(pool, seed);
     await database.initialize();
     return database;
@@ -209,19 +210,18 @@ export class PostgresDatabase extends ApplicationDatabase {
   override async withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T> {
     const existingClient = this.sessionContext.getStore();
     if (existingClient) return await fn();
-    const client = await this.pool.connect();
-    try {
-      await client.query("BEGIN");
-      await client.query("SELECT pg_advisory_xact_lock($1)", [20260403]);
-      const result = await this.sessionContext.run(client, async () => await fn());
-      await client.query("COMMIT");
-      return result;
-    } catch (error) {
-      await client.query("ROLLBACK").catch(() => undefined);
-      throw error;
-    } finally {
-      client.release();
-    }
+    return await this.pool.withRequestClient(async client => {
+      try {
+        await client.query("BEGIN");
+        await client.query("SELECT pg_advisory_xact_lock($1)", [20260403]);
+        const result = await this.sessionContext.run(client, async () => await fn());
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      }
+    });
   }
   override async withNewUserTransaction<T>(_userId: string, fn: () => Promise<T> | T): Promise<T> {
     return await this.withExclusiveSession(async () => {
