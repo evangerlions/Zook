@@ -5,6 +5,8 @@ import { LightTickGoalService } from "../../src/modules/lighttick/lighttick-goal
 import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan.service.ts";
 import { LightTickPlanningService } from "../../src/modules/lighttick/planning/planning.service.ts";
 import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-runner.ts";
+import { horizonEnd, horizonFocusDates, readPlanningHorizon } from "../../src/modules/lighttick/planning/planning-horizon.ts";
+import { readGoalRoadmap } from "../../src/modules/lighttick/planning/goal-roadmap.ts";
 const owner={appId:"lighttick" as const,userId:"planning-test"};
 const clock=()=>new Date("2026-09-13T00:00:00Z");
 async function setup() {
@@ -88,6 +90,65 @@ test("a write failure rolls back confirmation, and the same operation can retry"
   assert.equal((await f.repository.getPlan(owner,input.draft_plan_id!))!.status,"proposed");assert.equal((await f.repository.listTasks(owner)).length,0);
   assert.equal((await f.service.get(owner,f.session.id)).status,"draft_ready");
   f.repository.saveTask=save;assert.equal((await f.service.command(owner,"confirm","confirm",f.session.id,input)).session.status,"confirmed");
+});
+
+test("rolling calendar months handle leap days, month ends, and year boundaries", () => {
+  assert.equal(horizonEnd("2024-01-31", 1), "2024-02-29");
+  assert.deepEqual(horizonFocusDates({
+    starts_on: "2024-01-31", ends_on: "2024-02-29", weekly_available_minutes: 90,
+  }), ["2024-01-31"]);
+  assert.equal(horizonEnd("2024-02-29", 12), "2025-02-28");
+  assert.equal(horizonEnd("2026-12-01", 12), "2027-11-30");
+  assert.throws(() => readPlanningHorizon({
+    starts_on: "2026-12-01", ends_on: "2027-12-01", weekly_available_minutes: 90,
+  }), { code: "REQ_FIELD_INVALID" });
+  assert.deepEqual(horizonFocusDates({
+    starts_on: "2026-12-01", ends_on: "2027-02-28", weekly_available_minutes: 90,
+  }), ["2026-12-01", "2027-01-01", "2027-02-01"]);
+});
+
+test("a long plan creates a dated roadmap and only its reviewed near-term tasks", async () => {
+  const f = await setup();
+  const patched = await f.service.command(owner, "horizon", "context", f.session.id, {
+    base_version: f.session.version,
+    horizon: { starts_on: "2026-12-01", ends_on: "2027-02-28", weekly_available_minutes: 75 },
+  });
+  assert.equal(patched.session.context.period_end?.value, "2026-12-07");
+  const started = await draft(f);
+  const output = {
+    tasks: [{ title: "跑通模型调用", scheduled_for: "2026-12-02", estimated_minutes: 30, steps: ["发起一次请求"], completion_criteria: "保存输出" }],
+    framework: {
+      rationale: "从原型到可用应用",
+      stages: [
+        { title: "完成原型", outcome_criteria: "展示一轮对话", starts_on: "2026-12-01", ends_on: "2026-12-31" },
+        { title: "完成评测", outcome_criteria: "重放十个样例", starts_on: "2027-01-01", ends_on: "2027-02-28" },
+      ],
+      monthly_focus: [
+        { starts_on: "2026-12-01", focus: "模型调用" },
+        { starts_on: "2027-01-01", focus: "工具调用" },
+        { starts_on: "2027-02-01", focus: "质量评测" },
+      ],
+    },
+  };
+  const futureTask = { ...output.tasks[0], scheduled_for: "2027-01-03" };
+  assert.equal((await runner(f.repository, { ...output, tasks: [futureTask] }).execute(owner, started.run!.id, "week_plan")).status, "failed");
+  const retry = await draft(f, "new-run");
+  assert.equal((await runner(f.repository, output).execute(owner, retry.run!.id, "week_plan")).status, "succeeded");
+  assert.equal((await f.repository.listTasks(owner)).length, 0);
+  assert.equal(readGoalRoadmap((await f.repository.getGoal(owner, f.goal.id))!).stages.length, 0);
+  const input = await confirmInput(f);
+  const save = f.repository.saveTask.bind(f.repository);
+  f.repository.saveTask = async () => { throw new Error("write failed"); };
+  await assert.rejects(f.service.command(owner, "accept", "confirm", f.session.id, input), /write failed/);
+  assert.equal(readGoalRoadmap((await f.repository.getGoal(owner, f.goal.id))!).stages.length, 0);
+  f.repository.saveTask = save;
+  const confirmed = await f.service.command(owner, "accept", "confirm", f.session.id, input);
+  const replayed = await f.service.command(owner, "accept", "confirm", f.session.id, input);
+  assert.deepEqual(replayed, confirmed);
+  const roadmap = readGoalRoadmap((await f.repository.getGoal(owner, f.goal.id))!);
+  assert.equal(roadmap.stages.length, 2);
+  assert.equal(confirmed.session.stageId, roadmap.stages[0]?.id);
+  assert.equal((await f.repository.listTasks(owner)).length, 1);
 });
 test("active-plan or goal changes invalidate confirmation",async()=>{
   const f=await setup();const started=await draft(f);await runner(f.repository).execute(owner,started.run!.id,"week_plan");const input=await confirmInput(f);

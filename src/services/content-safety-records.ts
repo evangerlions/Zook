@@ -4,10 +4,12 @@ import type {
   AdminContentSafetyBlockRecordItem,
   AdminContentSafetyBlockRecordsDocument,
   ContentSafetyCheckMethod,
+  ContentSafetyCheckRecord,
   ContentSafetyCheckSource,
   ContentSafetyConfig,
 } from "../shared/types.ts";
 import { randomId, toDateKey } from "../shared/utils.ts";
+import { AI_NOVEL_APP_ID } from "../modules/ai-novel/ai-novel-constants.ts";
 import type { ContentSafetyCounters } from "./content-safety-counters.ts";
 import { hashContentSafetyText } from "./content-safety-helpers.ts";
 import type {
@@ -33,7 +35,7 @@ export class ContentSafetyRecordStore {
     await this.counters?.completed(command, config, input);
     if (input.decision !== "block") return;
     try {
-      await this.database.insertContentSafetyCheckRecord({
+      await this.insertBlockRecord({
         id: randomId("csf"),
         appId: command.appId,
         userId: command.userId,
@@ -69,6 +71,20 @@ export class ContentSafetyRecordStore {
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  private async insertBlockRecord(record: ContentSafetyCheckRecord): Promise<void> {
+    const { appId, userId } = record;
+    if (appId !== AI_NOVEL_APP_ID || !userId) {
+      await this.database.insertContentSafetyCheckRecord(record);
+      return;
+    }
+    // Serialize with account deletion only for the membership check and the insert.
+    await this.database.withAppUserDataTransaction(appId, userId, async () => {
+      if ((await this.database.findAppUser(appId, userId))?.status !== "DELETED") {
+        await this.database.insertContentSafetyCheckRecord(record);
+      }
+    });
   }
 
   async listBlockRecords(filter: ContentSafetyStatsFilter): Promise<AdminContentSafetyBlockRecordsDocument> {

@@ -1,4 +1,5 @@
 import type { LearningContinuationService } from "./learning/learning-continuation.service.ts";
+import type { PlanningRoutineRunner } from "./planning/planning-routine-runner.ts";
 import { LightTickScopePolicy } from "./lighttick-runtime-scope.ts";
 import {NativeLearningService} from "./learning/native-learning.service.ts";
 import {LearningActionProjection} from "./learning/learning-action-projection.ts";
@@ -35,6 +36,8 @@ export interface LightTickRuntime {
  observations?:import("./investments/observations/observation.work-service.ts").ObservationWorkService;
  screening?:import("./investments/screening/screen.service.ts").ScreeningService;
  researchAI?:import("./investments/research-ai/research-ai.service.ts").ResearchAIService;
+ readingDiscovery?:import("./reading/reading-discovery.service.ts").ReadingDiscoveryService;
+ readingTranslation?:import("./reading/reading-translation.service.ts").ReadingTranslationService;
  github?:import("./github/github.service.ts").GitHubService;
  personalModel?:import("./personal-model/personal-model.service.ts").PersonalModelService;
  personalModelDispatcher?:import("./personal-model/personal-model.dispatcher.ts").PersonalModelDispatcher;
@@ -43,6 +46,7 @@ export interface LightTickRuntime {
   investmentLedger?:import("./investments/ledger.service.ts").InvestmentLedgerService;
   learningWork?:LearningWorkService;
   learningContinuation?: LearningContinuationService;
+  planningRoutines?: PlanningRoutineRunner;
   nativeLearning:NativeLearningService;
   recordHandoffEnabled:boolean;
   recordTransfers:RecordTransferService;

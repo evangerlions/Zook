@@ -19,6 +19,14 @@ import {
 import { tryHandleAiNovelDebugTraceRoutes } from "./ai-novel-debug-trace-routes.ts";
 import { tryHandleAiNovelBillingRoutes } from "./ainovel-billing-routes.ts";
 import { tryHandleAiNovelCreditsRoutes } from "./ai-novel-credits-routes.ts";
+
+const chatCompletionsPath = "/api/v1/ai_novel/ai/chat-completions";
+const embeddingsPath = "/api/v1/ai_novel/ai/embeddings";
+
+export function isAiNovelInferenceRequest(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.method === "POST" && (request.path === chatCompletionsPath || request.path === embeddingsPath);
+}
+
 export async function tryHandleAiNovelRoutes(
   this: BackendRouteContext,
   request: HttpRequest,
@@ -68,12 +76,12 @@ export async function tryHandleAiNovelRoutes(
     return await handleAiNovelSkillFetch.call(this, request);
   if (
     request.method === "POST" &&
-    request.path === "/api/v1/ai_novel/ai/chat-completions"
+    request.path === chatCompletionsPath
   )
     return await handleAiNovelChatCompletions.call(this, request);
   if (
     request.method === "POST" &&
-    request.path === "/api/v1/ai_novel/ai/embeddings"
+    request.path === embeddingsPath
   )
     return await handleAiNovelEmbeddings.call(this, request);
   return undefined;
@@ -129,6 +137,7 @@ export async function handleAiNovelChatCompletions(
   request: HttpRequest,
 ): Promise<HttpResponse<unknown>> {
   const auth = await this.authenticateProductRequest(request, "ai_novel");
+  const { keyId, plaintext } = await decryptAiRequestBody.call(this, request);
   const accountRegion = await this.resolveAccountRegion(
     request,
     "ai_novel",
@@ -138,7 +147,6 @@ export async function handleAiNovelChatCompletions(
     request.headers,
     auth.userId,
   );
-  const { keyId, plaintext } = await decryptAiRequestBody.call(this, request);
 
   try {
     const parsed = JSON.parse(plaintext.toString("utf8"));

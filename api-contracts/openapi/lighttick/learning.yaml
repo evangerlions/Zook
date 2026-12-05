@@ -1068,6 +1068,10 @@ paths:
         consent required; original keys and CAS preserved. AI output remains a draft until explicitly
         adopted. Queue dispatch may be pending and is recovered from the database. Cancel aborts supported
         providers and fences all late results.
+        For ordinary lesson_draft, draft the next unpublished chapter after the previous chapter is
+        published, regardless of learning completion. Supplemental sources may be omitted. The
+        service freezes the published course context and extracts key points from the preceding chapter.
+        Tutor-topic drafts retain their own prerequisites.
         Personal-model route_draft and lesson_draft work is exempt from platform daily generation
         count and estimated cost budgets and does not consume platform allowance. Other work retains
         platform daily limits. All work retains concurrency, timeout, authorization and size limits.
@@ -1238,6 +1242,34 @@ paths:
           application/json:
             schema:
               $ref: ./api.yaml#/components/schemas/LightTickNativeLearningWorkAdopt
+  /api/v1/lighttick/learning/tasks/active:
+    get:
+      operationId: nativeLearningTasksActive
+      tags:
+      - lighttick-learning
+      summary: ActiveTasks
+      description: Owner-scoped recent durable learning tasks for the cross-page task center. Private tutor/report/schedule work is excluded. The endpoint returns summaries with optional result and retry references; paths are client-route hints, not server redirects.
+      parameters:
+      - name: since
+        in: query
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: Recent active learning task summaries.
+          content:
+            application/json:
+              schema:
+                $ref: ./api.yaml#/components/schemas/LightTickNativeLearningActiveTaskListEnvelope
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '403':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
   /api/v1/lighttick/learning/lessons/{lessonId}:
     get:
       operationId: nativeLearningCurrentPublication

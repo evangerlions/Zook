@@ -87,6 +87,7 @@ const PUBLIC_ERROR_MESSAGE_KEYS: Partial<Record<ErrorCode, PublicApiMessageKey>>
   SMS_SERVICE_NOT_CONFIGURED: "error.sms.service_not_configured",
   ONE_CLICK_PROVIDER_REQUEST_FAILED: "error.one_click.provider_failed",
   ONE_CLICK_SERVICE_NOT_CONFIGURED: "error.one_click.service_not_configured",
+  SYS_DATABASE_UNAVAILABLE: "error.system.internal",
   SYS_INTERNAL_ERROR: "error.system.internal",
 } satisfies Partial<Record<ErrorCode, PublicApiMessageKey>>;
 

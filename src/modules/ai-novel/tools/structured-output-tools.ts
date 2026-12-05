@@ -153,7 +153,7 @@ export const SUBMIT_IMPORT_PLAN_UPDATE_TOOL = defineAiNovelTool({
 
 export const SUBMIT_ROLLING_SNAPSHOT_TOOL = defineAiNovelTool({
   name: "submit_rolling_snapshot",
-  description: "Submit the rolling snapshot for a cold imported chapter chunk. Use it to compress all source text read so far, not only the latest chapter.",
+  description: "Submit the writing-useful summary or rolling snapshot required by the current cold import step. Cover the assigned source through its last chapter.",
   visibility: {},
   inputSchema: {
     type: "object",

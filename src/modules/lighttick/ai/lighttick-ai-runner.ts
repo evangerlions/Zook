@@ -79,7 +79,7 @@ export class LightTickAiRunner {
       const result = await this.llm.complete({
         ...generation.request,
         providerOptions: { ...selectionOption(run.inputContext.model_selection), response_format: { type: "json_object" }, enable_thinking: false,
-          ...(isolatedScenes.some(name => name === sceneName) ? { zookLogBodyMode: "suppress" } : {}) },
+          ...(sceneName === "reading_guide" || isolatedScenes.some(name => name === sceneName) ? { zookLogBodyMode: "suppress" } : {}) },
         usageOwner: { appId: owner.appId, userId: owner.userId },
       });
       const output = generation.validate(result.text);

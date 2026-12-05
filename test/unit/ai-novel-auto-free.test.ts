@@ -113,7 +113,7 @@ test("free admission retains request validation, concurrency lease and in-flight
   await flow.complete(body, { ...opts, requestId: "after-cancel" }, async () => response);
 });
 
-test("three same-user AI requests run concurrently and a fourth is rejected until one finishes", async () => {
+test("six same-user AI requests run concurrently and a seventh is rejected until capacity returns", async () => {
   const credits = new AiNovelCreditsService(new InMemoryAiNovelCreditsStore(), async () => "free");
   const flow = new AiNovelCreditsRequestFlow(credits, undefined, async () => true);
   const body = { sceneKey: "write_turn", messages: [{ role: "user", content: "hello" }] };
@@ -123,17 +123,17 @@ test("three same-user AI requests run concurrently and a fourth is rejected unti
   const gate = new Promise<void>(resolve => { release = resolve; });
   const started = new Promise<void>(resolve => { allStarted = resolve; });
   let running = 0;
-  const requests = [1, 2, 3].map(id => flow.complete(body, { userId: "u", requestId: `r${id}` }, async () => {
-    if (++running === 3) allStarted();
+  const requests = [1, 2, 3, 4, 5, 6].map(id => flow.complete(body, { userId: "u", requestId: `r${id}` }, async () => {
+    if (++running === 6) allStarted();
     await gate;
     return response;
   }));
   try {
     await started;
-    await assert.rejects(flow.complete(body, { userId: "u", requestId: "r4" }, async () => response), /Too many AI requests/);
+    await assert.rejects(flow.complete(body, { userId: "u", requestId: "r7" }, async () => response), /Too many AI requests/);
   } finally { release(); }
   await Promise.all(requests);
-  await flow.complete(body, { userId: "u", requestId: "r5" }, async () => response);
+  await flow.complete(body, { userId: "u", requestId: "r7" }, async () => response);
 });
 
 test("real encrypted HTTP: admin policy changes catalog and both explicit/legacy Auto settlement", async () => {

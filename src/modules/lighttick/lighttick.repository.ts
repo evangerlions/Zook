@@ -22,6 +22,8 @@ import type {
   LightTickReviewRow, LightTickTaskRow, LightTickTaskStepRow, LightTickWeeklyPlanningBudget,
 } from "./lighttick.types.ts";
 
+export type LightTickGoalCursor = { createdAt: string; id: string };
+
 export interface LightTickAtomicWrite {
   event: LightTickExecutionEventRow;
   additionalEvents?: LightTickExecutionEventRow[];
@@ -32,6 +34,7 @@ export interface LightTickAtomicWrite {
 export interface LightTickRepository extends NativeLearningRepository, ActionRepository, RecordTransferRepository, LocalAdoptionRepository {
   readonly localGenerations: import("./personal-model/local-generation.types.ts").LocalGenerationRepository;
   getUserSubscription?(owner: LightTickOwner): Promise<import("./learning/native-learning.types.ts").UserSubscription | undefined>;
+  getStorageUsage?(owner: LightTickOwner): Promise<import("./learning/native-learning.types.ts").StorageUsage>;
   readonly researchAI: import("./investments/research-ai/research-ai.types.ts").ResearchAIRepository;
   readonly formRecords: import("./form-records/form-records.types.ts").FormRecordsRepository;
   readonly github: import("./github/github.types.ts").GitHubRepository;
@@ -40,6 +43,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   readonly knowledge: import("./knowledge/knowledge.types.ts").KnowledgeRepository;
   readonly learningRoutes: LearningRouteRepository;
   readonly learningContinuations: LearningContinuationRepository;
+  readonly cases?: import("./cases/case-catalog.types.ts").CaseCatalogStore;
   lockRecordOwner(owner: LightTickOwner): Promise<void>;
   getRecord(owner: LightTickOwner, id: string): Promise<LightTickRecordRow | undefined>;
   listRecords(owner: LightTickOwner, query?: RecordQuery): Promise<LightTickRecordRow[]>;
@@ -48,6 +52,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   saveRecord(row: LightTickRecordRow, baseVersion: number): Promise<void>;
   lockPlanningOwner(owner: LightTickOwner): Promise<void>;
   getPlanningSession(owner: LightTickOwner, id: string): Promise<PlanningSession | undefined>;
+  listDueRoutineSessions(now: Date, limit: number): Promise<(LightTickOwner & { id: string })[]>;
   listPlanningSessions(owner: LightTickOwner, limit: number, goalId?: string, stageId?: string, subjectId?: string): Promise<PlanningSessionSummary[]>;
   savePlanningSession(row: PlanningSession, expectedVersion?: number): Promise<PlanningSession>;
   transaction<T>(owner: LightTickOwner, operation: () => Promise<T>): Promise<T>;
@@ -63,6 +68,8 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getWeeklyPlanningBudget(owner: LightTickOwner): Promise<LightTickWeeklyPlanningBudget | undefined>;
   saveWeeklyPlanningBudget(owner: LightTickOwner, budget: LightTickWeeklyPlanningBudget): Promise<LightTickWeeklyPlanningBudget>;
   listGoals(owner: LightTickOwner): Promise<LightTickGoalRow[]>;
+  listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor):
+    Promise<Array<{ goal: LightTickGoalRow; cursorCreatedAt: string }>>;
   getGoal(owner: LightTickOwner, id: string): Promise<LightTickGoalRow | undefined>;
   saveGoal(row: LightTickGoalRow, write: LightTickAtomicWrite, expectedVersion?: number): Promise<LightTickGoalRow>;
   getGoalContext(owner: LightTickOwner, goalId: string): Promise<LightTickGoalContextRow | undefined>;
@@ -100,6 +107,8 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getReadingFeedback(owner: LightTickOwner, articleId: string): Promise<LightTickReadingFeedbackRow | undefined>;
   saveReadingFeedback(row: LightTickReadingFeedbackRow, expectedRevision?: number): Promise<LightTickReadingFeedbackRow>;
   listReadingDaily(owner: LightTickOwner, businessDate: string): Promise<LightTickReadingDailyRow[]>;
+  replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number,
+    articleId: string, reason: string): Promise<void>;
   listReadingDailySince(owner: LightTickOwner, sinceDate: string): Promise<LightTickReadingDailyRow[]>;
   listReadingStates(owner: LightTickOwner): Promise<LightTickReadingStateRow[]>;
   listReadingFeedback(owner: LightTickOwner): Promise<LightTickReadingFeedbackRow[]>;

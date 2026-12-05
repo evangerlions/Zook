@@ -255,7 +255,7 @@
     "YaoheziMeDataSchema"
   ],
   "sha256": "f33214b4d7b0c9202c252a78c60b656b2fe2d636f0e75cb2cfeee65a29d744f1",
-  "admin_api_spec_sha256": "b5e3fb781c5ea60825a1ff8f6a21ed19eaa08c065d7342c437992befe1c16992",
+  "admin_api_spec_sha256": "f8a375422879058eeace9aacd3a456c561d7ef2687567537986cea041df81f46",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -263,12 +263,13 @@
   "reviewed_lighttick_runtime_scope_prefix": {
     "bytes": 661,
     "sha256": "ef8e23bf34c8d10d6650b6da837218d74bbd94551fd4e84369f8fb053bb342cc",
-    "remaining_document_sha256": "ff614c21f273d5419a8c49d8c3ed028223be2ce9bc787dace40f3ae9e210a6b8"
+    "remaining_document_sha256": "f4b62b73b04b3d43ae58e2e46f9874b68aef072b99c98f97271b424bfa3ec8d3"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",
   "search_credits_review": "Approved 2026-11-19: add three AINovel search billing outcome codes and update only the search Admin API documentation; preserve every schema name and the reviewed LightTick prefix.",
   "mainline_baseline_integration": "Reconciled the exact non-LightTick schema delta from identity-auth merge 1d0afca6 and the shared Admin API documentation at 5610a7ac; retained the reviewed LightTick prefix and exact snapshot checks.",
   "ark_agent_plan_review": "Approved 2026-11-25: commit 553681dd documents Ark Agent Plan quota windows and revises the Bailian paragraph in the shared Admin API document; non-LightTick schema payloads and the reviewed LightTick prefix bytes are unchanged.",
-  "huawei_identity_reconcile": "HarmonyOS Huawei account sign-in (4630f541, d2ca0f38) added huawei to the shared identity kind unions and documented it in the Admin API spec; the 250 non-LightTick schema names are unchanged and the reviewed LightTick prefix bytes still match, so only payload, admin-document and remaining-document hashes were refreshed. schema_count corrected from 236 to 250 to match schema_names."
+  "huawei_identity_reconcile": "HarmonyOS Huawei account sign-in (4630f541, d2ca0f38) added huawei to the shared identity kind unions and documented it in the Admin API spec; the 250 non-LightTick schema names are unchanged and the reviewed LightTick prefix bytes still match, so only payload, admin-document and remaining-document hashes were refreshed. schema_count corrected from 236 to 250 to match schema_names.",
+  "database_and_search_settlement_review": "Accept the documented Admin database 503 behavior (e12e422c) and AINovel search settlement behavior (02d76fa6). Preserve the exact LightTick prefix and non-LightTick schema checks."
 }

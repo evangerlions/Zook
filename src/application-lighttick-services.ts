@@ -1,4 +1,5 @@
 import { LearningContinuationService } from "./modules/lighttick/learning/learning-continuation.service.ts";
+import { PlanningRoutineRunner } from "./modules/lighttick/planning/planning-routine-runner.ts";
 import { annualDraftFlagsEnabled, annualDraftScene } from "./modules/lighttick/planning/annual-draft-context.ts";
 import { buildLightTickPublicConfiguration } from "./modules/lighttick/lighttick-public-config.ts";
 import { LightTickScopePolicy, scopeQueue } from "./modules/lighttick/lighttick-runtime-scope.ts";
@@ -33,6 +34,8 @@ import { LearningRouteService } from "./modules/lighttick/learning/learning-rout
 import { LearningWorkService } from "./modules/lighttick/learning/learning-work.service.ts";
 import { LearningWorkRunner } from "./modules/lighttick/learning/learning-work.runner.ts";
 import { fetchLearningSource } from "./modules/lighttick/learning/learning-sources.ts";
+import { ReadingDiscoveryService, READING_DISCOVERY_CONFIG_KEY, defaultReadingDiscoveryConfig, parseReadingDiscoveryConfig } from "./modules/lighttick/reading/reading-discovery.service.ts";
+import { ReadingTranslationService } from "./modules/lighttick/reading/reading-translation.service.ts";
 import type { StorageService } from "./infrastructure/files/storage.service.ts";
 import type { PersistentFileStore } from "./infrastructure/files/persistent-file-store.ts";
 import { ApplicationError } from "./shared/errors.ts";
@@ -84,6 +87,7 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   queue: JobQueue; llmManager: LLMManager; notificationService: NotificationService; database: ApplicationDatabase;
   storageService: StorageService; fileStore: PersistentFileStore;
  appConfigService:VersionedAppConfigService;kvManager:KVManager;
+  secretReferenceResolver: import("./services/secret-reference-resolver.ts").SecretReferenceResolver;
   appAiRoutingConfigService: AppAiRoutingConfigService }) {
   input.runtime.scopePolicy = new LightTickScopePolicy(() => input.appConfigService.getRecord("lighttick", "admin.delivery_config"));
   const queue = scopeQueue(input.queue,()=>input.runtime.scopePolicy.assertFull());
@@ -103,6 +107,20 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   const personal=new PersonalModelService(input.repository,new AesGcmPayloadCryptoService(personalKeys),()=>personalKeys.ensure(),queue);
   const personalLlm=new PersonalModelDispatcher(personal,input.llmManager,undefined,undefined,undefined,input.database.llmObservabilityStore);
   input.runtime.personalModel=personal;input.runtime.personalModelDispatcher=personalLlm;
+  // AI 找文章：搜索上游凭证走既有密钥管理（secretRef），启停与限额走版本化运营配置，不进 env。
+  input.runtime.readingDiscovery = new ReadingDiscoveryService(personalLlm,
+    () => input.appAiRoutingConfigService.resolveLightTickScene("reading_discovery"),
+    async () => {
+      const raw = await input.appConfigService.getValue("lighttick", READING_DISCOVERY_CONFIG_KEY);
+      const config = raw ? parseReadingDiscoveryConfig(JSON.parse(raw)) : defaultReadingDiscoveryConfig;
+      if (!config.enabled) return undefined;
+      try {
+        const key = await input.secretReferenceResolver.resolveString(config.secretRef);
+        return key.trim() ? { config, key } : undefined;
+      } catch { return undefined; }
+    });
+  input.runtime.readingTranslation = new ReadingTranslationService(input.repository, personalLlm,
+    () => input.appAiRoutingConfigService.resolveLightTickScene("reading_guide"), authorizeOwner);
   const portfolio=new PortfolioService(input.repository,queue);input.runtime.portfolio=portfolio;
   const strategies=new StrategyService(input.repository,queue);input.runtime.strategies=strategies;
   const observations=new ObservationWorkService(input.repository,queue);input.runtime.observations=observations;
@@ -143,6 +161,9 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
     notificationsEnabled: async () => (await configuration()).features.notifications,
   });
   input.runtime.learningContinuation = continuation;
+  input.runtime.planningRoutines = new PlanningRoutineRunner(input.repository, async () =>
+    buildLightTickPublicConfiguration(input.lighttickEnabled, await input.runtime.scopePolicy.record(),
+      undefined, input.runtime.planningEnabled).features.conversational_planning, isActiveOwner);
   input.runtime.notifications = new LightTickNotificationService(input.repository, input.queue,
     { dispatch: async request => await input.notificationService.dispatchPush(request) },
     async (payload, error) => await input.database.insertFailedEvent({ id: randomId("failed_event"), appId: "lighttick",

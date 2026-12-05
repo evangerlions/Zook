@@ -105,6 +105,10 @@ test("stream request plan preserves every existing adapter and provider option b
   });
   assert.equal(importAgent.adapter, "prompted");
   assert.equal(importAgent.profile, "import_book_agent");
+  const importSystem = importAgent.messages.find(({ role }) => role === "system");
+  assert.match(String(importSystem?.content), /aim for about 4,000 estimated tokens per snapshot/);
+  assert.match(String(importSystem?.content), /Use more space when the manuscript needs it/);
+  assert.match(String(importSystem?.content), /Put the latest state.*at the end/);
   assert.deepEqual(importAgent.providerOptions?.stream_options, {
     first_event_timeout_ms: 120_000,
     idle_timeout_ms: 90_000,

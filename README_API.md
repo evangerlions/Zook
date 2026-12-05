@@ -602,7 +602,8 @@ Apple App Store, Google Play and Alipay are pairwise exclusive while membership 
 
 Alipay recovery: the API process runs a startup pass and a one-minute bounded pass (20 orders maximum per allowed payment environment, sequential queries within each environment, no overlapping passes) through `syncAlipayMembership` and the same canonical settlement as notifications. Authenticated GET order reads are pure; clients explicitly call POST membership sync to verify pending payments or reconcile local grants. Each provider HTTP query has a 20-second timeout. Trusted local refunded/revoked facts revoke the corresponding grant during sync without requerying settled payments. Merchant/environment and deleted-account restrictions remain enforced. See [internal recovery operation](docs/ainovel-alipay-recovery.md).
 19l. 创作点统一使用账号独立 7 天窗口，不按自然周/月刷新。Plus / Pro 的起点为服务端验证的连续会员期购买时间；连续续费只延长有效期，升级不移动窗口和已消耗量，中断后的重购开启新窗口。Free 以首次创建额度账户为起点。`GET /api/v1/ai_novel/credits` 返回精确整数微点、权威 tier 和 `refreshAt`；时区只影响客户端时间展示。旧会员缺少可信支付锚点时返回 `AINOVEL_CREDITS_MEMBERSHIP_ANCHOR_UNAVAILABLE`，应同步会员后重试，不伪造余额；过期的并发权益快照返回 `AINOVEL_CREDITS_ENTITLEMENT_STALE`，重试查询。旧测试余额迁移不额外补满。当前配置为 Free 200 / Plus 1,000 / Pro 4,000，周额度成本需重新核定；额度校验和扣费始终执行，Auto 的免扣由模型选择配置中的 `autoFree` 控制；月付/季付/年付商品不受窗口规则影响。
-20. `ai_novel` 的两个 AI 接口都是 scene-first 协议：客户端必须传 `scene_key` 或 `sceneKey`；不得直传 `model`、`providerModel`、`modelKey` 这类底层选模字段。`scene_key` 只选择 Prompt、工具与响应工作流；所有文本场景共用服务端版本化的 `ai_novel.model_selection.chat.default` 加权数组，并复用通用 LLM 的 `X-Did + auth UID` routing affinity。Provider 与上游模型路由仍统一归 `common.llm_service`。
+19m. AINovel 普通 AI 请求的并发上限为每个 API 实例、每个计费环境下同一账号 6 个。导入早期章节批量摘要（`summarize_cold_batch`）单独计数。超出相应上限时会返回 `409 AINOVEL_CREDITS_JOB_CONFLICT`，流式请求通过错误事件返回。
+20. `ai_novel` 的两个 AI 接口都是 scene-first 协议：客户端必须传 `scene_key` 或 `sceneKey`；不得直传 `model`、`providerModel`、`modelKey` 这类底层选模字段。`scene_key` 只选择 Prompt、工具与响应工作流；通用 Auto 选模使用服务端版本化的 `ai_novel.model_selection.chat.default` 加权数组，并复用通用 LLM 的 `X-Did + auth UID` routing affinity。Provider 与上游模型路由仍统一归 `common.llm_service`。 `import_book_agent` 的早期章节批量摘要步骤（`context.stepName=summarize_cold_batch`）由 Zook 固定使用逻辑模型 `deepseek-v4-flash`、关闭思考，并要求调用唯一开放的提交工具 `submit_rolling_snapshot`。客户端的 Auto 或手选模型不能覆盖此步骤的模型，也不会切换到其他逻辑模型重试。供应商仍由该模型的现有路由配置决定。`admin.delivery_config.importBook.maxParallelBatches` 同时控制客户端调度和 Zook 的每账号批量摘要并发，默认 4。建议在进行中的导入结束后再下调。 早期摘要（`summarize_cold_batch`）、早期快照（`generate_cold_snapshot`）、近期精读（`read_recent_checkpoint_groups`）及新版最后三章精读（`context.stepName=read_final_hot_batch`，提供 `submit_hot_handoff` 且无 `read_imported_chapter_batch`）保留客户端传入的完整消息历史，包括工具调用、工具结果和补交提醒。早期摘要、早期快照和近期精读仅含补交提醒的后续轮次会按剩余上下文下调输出上限。`import_book_agent` 在客户端未传 `maxTokens` 时默认 49,152 输出 tokens。AINovel 最后三章精读及其补交轮使用同一额度，Zook 保留该额度。超限时返回 `AI_CONTEXT_TOO_LONG`。
 21. `POST /api/v1/ai_novel/ai/chat-completions` 至少需要 `scene_key + messages`；`chat_compaction` 是无工具、可流式取消的 Pi context compaction 摘要 scene，不作为用户可见 AI 回复使用；`POST /api/v1/ai_novel/ai/embeddings` 至少需要 `scene_key + input`。
 22. `ai_novel` 的两个 AI 接口使用应用层 AES-256-GCM JSON 加密 envelope；只有鉴权失败、`appId` 不匹配、外层 envelope 非法、未知 `keyId`、算法不支持、或请求解密失败时才返回明文错误。
 23. 一旦 AI 请求解密成功，业务成功结果与业务错误都会加密返回；客户端需要先解密，再读取其中的标准 `code + message + data + requestId` 响应包。
@@ -1189,6 +1190,8 @@ APNs / FCM 返回不可恢复的无效 token 错误时，服务端会仅将当�
 ```
 
 客户端应优先根据 `HTTP Status + code` 做分支处理。
+
+PostgreSQL 连接等待超过 5 秒，或处理请求的事务连接被关闭时，服务端可返回 `503 SYS_DATABASE_UNAVAILABLE`。客户端重试写操作时继续使用该接口原有的幂等标识。
 
 ## 10. 常用错误码
 
@@ -1833,7 +1836,8 @@ Apple App Store, Google Play and Alipay are pairwise exclusive while membership 
 
 Alipay recovery: the API process runs a startup pass and a one-minute bounded pass (20 orders maximum per allowed payment environment, sequential queries within each environment, no overlapping passes) through `syncAlipayMembership` and the same canonical settlement as notifications. Authenticated GET order reads are pure; clients explicitly call POST membership sync to verify pending payments or reconcile local grants. Each provider HTTP query has a 20-second timeout. Trusted local refunded/revoked facts revoke the corresponding grant during sync without requerying settled payments. Merchant/environment and deleted-account restrictions remain enforced. See [internal recovery operation](docs/ainovel-alipay-recovery.md).
 19l. 创作点统一使用账号独立 7 天窗口，不按自然周/月刷新。Plus / Pro 的起点为服务端验证的连续会员期购买时间；连续续费只延长有效期，升级不移动窗口和已消耗量，中断后的重购开启新窗口。Free 以首次创建额度账户为起点。`GET /api/v1/ai_novel/credits` 返回精确整数微点、权威 tier 和 `refreshAt`；时区只影响客户端时间展示。旧会员缺少可信支付锚点时返回 `AINOVEL_CREDITS_MEMBERSHIP_ANCHOR_UNAVAILABLE`，应同步会员后重试，不伪造余额；过期的并发权益快照返回 `AINOVEL_CREDITS_ENTITLEMENT_STALE`，重试查询。旧测试余额迁移不额外补满。当前配置为 Free 200 / Plus 1,000 / Pro 4,000，周额度成本需重新核定；额度校验和扣费始终执行，Auto 的免扣由模型选择配置中的 `autoFree` 控制；月付/季付/年付商品不受窗口规则影响。
-20. `ai_novel` 的两个 AI 接口都是 scene-first 协议：客户端必须传 `scene_key` 或 `sceneKey`；不得直传 `model`、`providerModel`、`modelKey` 这类底层选模字段。`scene_key` 只选择 Prompt、工具与响应工作流；所有文本场景共用服务端版本化的 `ai_novel.model_selection.chat.default` 加权数组，并复用通用 LLM 的 `X-Did + auth UID` routing affinity。Provider 与上游模型路由仍统一归 `common.llm_service`。
+19m. AINovel 普通 AI 请求的并发上限为每个 API 实例、每个计费环境下同一账号 6 个。导入早期章节批量摘要（`summarize_cold_batch`）单独计数。超出相应上限时会返回 `409 AINOVEL_CREDITS_JOB_CONFLICT`，流式请求通过错误事件返回。
+20. `ai_novel` 的两个 AI 接口都是 scene-first 协议：客户端必须传 `scene_key` 或 `sceneKey`；不得直传 `model`、`providerModel`、`modelKey` 这类底层选模字段。`scene_key` 只选择 Prompt、工具与响应工作流；通用 Auto 选模使用服务端版本化的 `ai_novel.model_selection.chat.default` 加权数组，并复用通用 LLM 的 `X-Did + auth UID` routing affinity。Provider 与上游模型路由仍统一归 `common.llm_service`。 `import_book_agent` 的早期章节批量摘要步骤（`context.stepName=summarize_cold_batch`）由 Zook 固定使用逻辑模型 `deepseek-v4-flash`、关闭思考，并要求调用唯一开放的提交工具 `submit_rolling_snapshot`。客户端的 Auto 或手选模型不能覆盖此步骤的模型，也不会切换到其他逻辑模型重试。供应商仍由该模型的现有路由配置决定。`admin.delivery_config.importBook.maxParallelBatches` 同时控制客户端调度和 Zook 的每账号批量摘要并发，默认 4。建议在进行中的导入结束后再下调。 早期摘要（`summarize_cold_batch`）、早期快照（`generate_cold_snapshot`）、近期精读（`read_recent_checkpoint_groups`）及新版最后三章精读（`context.stepName=read_final_hot_batch`，提供 `submit_hot_handoff` 且无 `read_imported_chapter_batch`）保留客户端传入的完整消息历史，包括工具调用、工具结果和补交提醒。早期摘要、早期快照和近期精读仅含补交提醒的后续轮次会按剩余上下文下调输出上限。`import_book_agent` 在客户端未传 `maxTokens` 时默认 49,152 输出 tokens。AINovel 最后三章精读及其补交轮使用同一额度，Zook 保留该额度。超限时返回 `AI_CONTEXT_TOO_LONG`。
 21. `POST /api/v1/ai_novel/ai/chat-completions` 至少需要 `scene_key + messages`；`chat_compaction` 是无工具、可流式取消的 Pi context compaction 摘要 scene，不作为用户可见 AI 回复使用；`POST /api/v1/ai_novel/ai/embeddings` 至少需要 `scene_key + input`。
 22. `ai_novel` 的两个 AI 接口使用应用层 AES-256-GCM JSON 加密 envelope；只有鉴权失败、`appId` 不匹配、外层 envelope 非法、未知 `keyId`、算法不支持、或请求解密失败时才返回明文错误。
 23. 一旦 AI 请求解密成功，业务成功结果与业务错误都会加密返回；客户端需要先解密，再读取其中的标准 `code + message + data + requestId` 响应包。
@@ -2512,7 +2516,7 @@ LightTick 周承诺保存仍要求两次有效行动（或用户明确 deep_plan
 | GET /planning-sessions | 可选 `goal_id` 和 `limit`（默认 25，范围 1–100）。可配合 `goal_id` 传 `stage_id`、`subject_id` 查找该阶段或该科目的会话。返回本账号的会话摘要 `{items:[{id,goal_id,goal_title,status,updated_at,draft_plan_id,draft_expires_at,previous_plan_id?,stage_id?,subject_id?,period_start?,period_end?}]}`，近期优先。两项日期都有已选值时才显示。读取正文、对话和草案仍用各自接口 |
 | GET /planning-sessions/{id} | 返回当前 session，供重启、跨设备恢复 |
 | POST /planning-sessions/{id}/messages | `{base_version,message}`，返回 202 `{session,run}` |
-| PATCH /planning-sessions/{id}/context | `{base_version,fields:{字段:{value,source}}}`，返回更新后的 session |
+| PATCH /planning-sessions/{id}/context | `{base_version,fields?:{字段:{value,source}},horizon?}`，提交字段或规划范围，返回更新后的 session |
 | POST /planning-sessions/{id}/drafts | `{base_version,context_revision,instruction?,deep_planning?,include_framework?,include_action_brief?}`，返回 202；instruction 用于调整当前草案。`include_framework:true` 同时返回阶段框架 |
 | PATCH /planning-sessions/{id}/draft | `{base_version,context_revision,draft_plan_id,plan_version,tasks}`，在同一草案ID逐项修改标题、投入、日期、标准、步骤/指导和优先级；校验摘要总投入与当前每日容量，不创建执行任务 |
 | POST /planning-sessions/{id}/confirm | `{base_version,context_revision,draft_plan_id,plan_version}`，原子生成执行任务并返回 confirmed session。选择阶段的会话在确认时复核仍可继续安排，已确认计划保有该阶段关联 |
@@ -2520,6 +2524,10 @@ LightTick 周承诺保存仍要求两次有效行动（或用户明确 deep_plan
 传 `include_action_brief:true` 后，草案记录 `proposal.action_brief_required:true`。每项近期行动需有账号日期、分钟、至少一步、可观察产出、完成标准和准备说明。使用已提供材料时，`guidance.materials` 从本次会话已确认的材料中逐条选择完整文本行，`guidance.preparation.kind` 为 `provided`；无需材料的行动使用 `self_contained`、空材料数组和可直接执行的说明。资料以原文供审阅，链接只能来自该行动已选材料。重新编辑及确认时都会复验材料与步骤来源，缺说明或引用未选材料返回 `LIGHTTICK_PLAN_CONSTRAINT_FAILED`。任务详情返回 `estimated_duration_minutes`、`completion_criteria`、`guidance` 与 `version`，拆分产生的未完任务继承准备说明和未完成步骤。
 
 传 `include_framework:true` 时同一响应额外给出 `framework`（`rationale`、可选 `budget_note`、`missing_materials`、1–6 个 `stages`，每段含 `title`、`outcome_criteria` 与可为空的起止日期），并带本次可用时间；阶段只描述可观察结果，不生成未来任务，未知日期保持空值。
+
+目标级会话可通过 context PATCH 提交 `horizon:{starts_on,ends_on,weekly_available_minutes}`，范围含首尾，以账号业务日为准，最长 12 个日历月。`horizon:null` 清除该模式。执行日期派生为起日起最多七天，时间预算派生为已确认的周分钟。范围超过七天时，草案自动包含有日期的阶段和 `monthly_focus`。确认按版本原子保存阶段、关联首段并实例化近期任务；重叠的既有阶段、超出固定截止日或已过的开始日须重新审阅。
+
+在 context PATCH 同时提供 `routine:{weekdays,session_minutes}` 可启用周期打卡，星期一为 1。周分钟须覆盖所有所选日，首周须至少有一次安排。草案包含 `proposal.routine_templates`，每项有星期、标题、步骤和完成标准。草案 PATCH 使用 `routine_templates` 提交全部模板。确认后只排首周，账号当地周五起预排下周，遇到冲突时在会话的 `routine_schedule.blocked_weeks` 返回原因。通过 `PATCH /planning-sessions/{id}/routine` 和 `base_version` 暂停、恢复或修订尚未排的周，或提交 `review_week` 与可选的 `replacement_dates` 处理该周尚可安排的打卡。
 
 所有写请求必须带 `Idempotency-Key`（非空，最多 128 字符）。同 key 同请求重放同一结果；不同请求返回 409 `LIGHTTICK_IDEMPOTENCY_MISMATCH`。读取最新版本后执行新操作应使用新 key。异步请求中的 run 包含 id/status/scene/prompt_version，可继续使用已有 GET /api/v1/lighttick/runs/{id} 查询；完成后重新读取 session，草案通过已有计划读取接口获取。消息保存到 session.thread_id 对应的已有聊天记录。
 
@@ -2838,6 +2846,38 @@ The AASA document includes `/i/*`, `/invite/*`, `/b/*`, `/g/*` and `/invite-code
 
 Buddy pair responses now include optional-compatible `canAcceptInvitation:boolean`, computed for the authenticated viewer: false for the inviter, active/dissolved/expired pairs and legacy pairs without an addressed inviter; true only for the pending recipient. It is a UI affordance, not permission to bypass the accept endpoint. Existing acceptance authorization remains authoritative.
 
+## LightTick 阅读发现（AI 找文章）
+
+`POST /api/v1/lighttick/reading/discovery` 在全网为读者找文章，与文章库本地搜索（`GET /api/v1/lighttick/reading/articles?q=`）是两条独立链路。请求体 `{query, topic?}`：`query` 1–128 个 Unicode 字符（如「最近科技热门」或自由主题），`topic` 可选、≤40 字符，会并入搜索词并作为默认分类。
+
+链路：配置的网络搜索上游取候选 → AI 场景 `lighttick.reading_discovery.v1` 只做筛选、中文摘要与归类。两条诚实边界：URL 与标题永远来自搜索结果，模型只能按 1 起序号引用，不允许自造链接；模型失败或超预算时降级为 `basis=search_only`，原样返回搜索摘要（`reason` 为空），不假装筛选过。响应 `{query_used, basis, searched_at, candidates[]}`，`basis ∈ ai_curated | search_only`；候选含 `title/url/source(主机名)/summary/topic/reason/excerpt/published_at(可空)`。`excerpt` 是搜索上游在 `need_content=true` 时带回的正文节选（≤2000 字，可能被截断，上游没给时为空串）；收录时按 `body_kind=excerpt` 存入文章正文，不得标成全文，导读依据仍按服务端判定为 `summary`。AI 判定没有值得读的文章时返回 `ai_curated` 空清单。
+
+同步接口，搜索上游默认 10s、模型默认 25s，客户端应按最长约 35s 等待。错误：422 `REQ_FIELD_INVALID`（query/topic 非法）；502 `READING_DISCOVERY_UPSTREAM_FAILED`（搜索上游失败，不产出假候选）；503 `READING_DISCOVERY_UNAVAILABLE`（未配置或未启用）；401/403 沿用 LightTick 鉴权与访客限制。
+
+搜索上游启停、baseUrl、限额走版本化运营配置 `lighttick.reading_discovery`（`enabled/baseUrl/secretRef/maxResults/upstreamTimeoutMs`），凭证经既有密钥管理按 `secretRef` 解析，不进 env。本接口不写入文章库；收录候选仍走 `POST /api/v1/lighttick/reading/articles`，URL 判重规则不变。判重时若旧文章只有链接、本次候选带回了节选或正文，会顺带把正文补上（`body_kind` 按实际内容升级），已收录的旧链接因此也能站内读。
+
+## LightTick 文章库整理：归档、在读筛选与「换一篇」（2026-11-30）
+
+文章库新增归档：`PATCH /api/v1/lighttick/reading/articles/{id}` 的请求体多一个可选 `archived:boolean`，与 `base_version` 一起走版本校验。`archived:true` 首次归档时写入 `archived_at`（`timestamptz`，已归档重复归档保持原值），`false` 清空。归档是整理动作，不改标题/正文/版本语义之外的任何内容，也不删除文章；`DELETE` 仍是真删除。
+
+归档文章默认不出现在库里：`GET /api/v1/lighttick/reading/articles` 的 `filter ∈ all|with_feedback|unread|reading|read|archived`，`all`（默认）与 `unread` 会排除归档，只有显式 `filter=archived` 才返回归档集合；`reading` 表示「有进度但没读完」（`position_ratio>0` 且 `completed_at` 为空）。列表项与详情都新增 `archived_at`（未归档为 `null`）。归档文章不参与「今日三篇」候选，也不计入未读数。
+
+新增 `POST /api/v1/lighttick/reading/daily/replace {ordinal, date?}`：把当天第 `ordinal`（1–3）条换成下一篇可推文章。排除项与首次选文一致——今天另外两条、近 7 天推过或已读完的文章、已归档文章；排序用 `{businessDate}:replace:{ordinal}` 作盐，避免换出来还是同一篇。成功返回与 `GET /reading/daily` 相同的 `{business_date, timezone, items, shortfall}`，调用方可原地重渲染。池子为空时返回 `409 READING_DAILY_NO_CANDIDATE` 且不做任何修改；当天该序号不存在返回 404 `LIGHTTICK_RESOURCE_NOT_FOUND`；`ordinal` 非 1–3 整数或 `date` 非法返回 422/400 `REQ_FIELD_INVALID`。
+
+## LightTick 站内阅读：抓取正文（2026-11-30）
+
+`POST /api/v1/lighttick/reading/articles/{id}/content` 把已收录文章的公开网页抓回来，抽出正文并以 `body_kind=full` 存入库，客户端不用再跳出站外。请求体可选 `{force:boolean}`：已有全文时默认不重抓（人工粘贴的正文更可信），要刷新才传 `true`。成功返回 `{article, fetched:{chars, at}}`，其中 `article.body_fetched_at` 记录抓取时间（人工粘贴保持 `null`）。
+
+HTML 正文抓取成功时，文章详情和抓取回执可同时包含可选的 `article.body_markdown`，用于站内展示标题、段落、列表、引用、强调和代码。既有 `article.body` 保持纯文本，供导读和旧客户端消费。旧文章、手工正文、纯文本来源或超过格式上限的网页仍可直接读纯文本。修改正文、正文类型或来源 URL 后，先前的格式快照随之失效。
+
+`article.body_language` 返回从正文识别的语言，信息不足时沿用文章语言。既有 `POST /reading/articles/{id}/guide` 对中英文文章生成简体中文总结和分析，标明全文或摘要依据。新增 `POST /api/v1/lighttick/reading/articles/{id}/translation`，传入当前文章 `{revision,start,end}`。零基 UTF-16 范围按 `body_markdown` 或 `body` 计，最多 4000 个字符单元。服务端仅发送当前账号的所选英文片段，模型使用阅读导读的路由配置并沿用个人模型设置。返回 `{translation,notes}`，文章变更返回 409，翻译结果不写入文章。
+
+`POST /api/v1/lighttick/reading/discovery` 可传 `source_domain` 指定一个来源域名，结果仅包含该域名及其子域名。返回的 `search_status=no_matches` 表示搜索范围内没有候选，`ai_failed` 表示 AI 筛选失败并返回了原始候选。搜索服务失败仍走明确的 502。
+
+`GET /api/v1/lighttick/reading/discovery/sources` 返回默认国内外来源的 `domain/name/language`。`POST /api/v1/lighttick/reading/discovery/stream` 复用搜索请求，并补充实时发布源和主题精选。`{mode:"recommendations"}` 在不输入关键词时读取近期文章及精选，排序依据是来源与发布时间。响应为 NDJSON，每行一个事件。检索阶段发送 `{type:"progress",stage:"searching"}`，实际获得候选后发送 `{type:"progress",stage:"screening",candidate_count}`，以 `{type:"result",result}` 或 `{type:"error",code}` 结束。`coverage` 区分全网服务是否成功，`search_status=source_matches` 表示 AI 未选出条目时展示仍匹配关键词的默认来源文章。
+
+抓取边界写在接口里而不是文档里：只允许公网 http/https，`localhost`/内网段/`.local`/带账号密码的 URL 一律 422 `READING_FETCH_BLOCKED`；原站非 2xx 或 12 秒超时返回 502 `READING_FETCH_FAILED`；只抓到导航/脚本、抽不出 200 字以上正文时返回 422 `READING_FETCH_EMPTY`，原有摘要或节选保持不变，不写半截内容。响应体最大读取 2 MB，正文最多存 20 万字符；不执行 JS，需要登录或强前端渲染的页面通常抓不到，属于已知限制。
+
 ## 药盒子（Yaohezi）账号接入
 
 公共账号校验仅接受服务端签发的完整 opaque credential；追加分段、非 URL-safe 签名、缺失或类型错误的内部声明均返回 `401 AUTH_INVALID_TOKEN`，不应触发客户端无限刷新。客户端不读取这些内部声明，沿用响应中的有效期和 user 信息。
@@ -3098,8 +3138,10 @@ brief 保留 weekly（weeks×sessions）与 self_paced（lesson_count）节奏�
 
 `POST /api/v1/lighttick/learning/work` 以原 Idempotency-Key 创建持久任务：route_draft（brief/路线草案）、lesson_draft（正式路线下一课）、collect_sources（审阅资料采集）、file_ingest（明确上传的 UTF-8 文本）。公共字段 kind、route_id、base_revision 固定课程上下文；route_draft 可为新 ID+0，其他涉及正式课程的操作校验当前路线。GET 同路径分页，GET /{workId} 读取状态；POST /{workId}/cancel 使用任务 base_revision，POST /{workId}/adopt 另含 base_route_revision、expected_digest。
 
+普通 `lesson_draft` 在正式大纲发布且路线在学时可创建。按发布顺序提交下一未发布课次的 `number`，上一课的学习完成状态与生成无关。可省略补充资料，也可提交 `sources` 或 `source_job_id`。服务端以当前正式大纲为依据并从上一课正式正文提取限长要点。含明确案例事实的服务端草稿会核对事实冲突，可定向修复或返回既有 `LEARNING_OUTPUT_INVALID`。采用仍需要明确确认；提交和发布课节不会写入学完状态。
+
 已有结构化思维家教第一课明确学完、当前课程在学且大纲包含尚未发布的第二课时，课程进度可返回 `next_tutor_lesson` 及已核对的材料标题。明确选择第二课家教练习时，提交 `kind: "lesson_draft"`、`number: 2` 和 `tutor_topic: "structured-thinking-followup-v1"`。服务使用第二课专属原始材料，并在生成及发布前核对第一课正文版本、完成状态和权限。课次任务回读包含 `lesson_number`，第二课家教任务还包含 `tutor_topic`，便于刷新后定位草案。用户核对并采用草案后才发布第二课。
-route_draft 使用服务端计算的确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及当次模型 schema；模型输出仍需通过原有完整校验，不因生成失败而缩短课程或补写占位课次。
+route_draft 使用确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及模型 schema。创建普通新课程时（base_revision 为 0），self_paced 的 brief 可以省略 lesson_count，由模型按学习目的、当前基础和每课时间建议 2–24 课。服务端校验完整大纲，把实际课数写回 output.brief.lesson_count，供学习者审阅采纳。显式填写的课数、每周安排、既有课程与家教起步课程仍使用精确课数；课程保存时仍须提交确定的课数。服务端和浏览器生成均使用相同校验，生成失败不会缩短课程或补写占位课次。
 
 `/learning/authority` 返回 `route_refinement_ai_enabled=true` 时，可为已发布且在学的课程提交 `kind: "route_refine"`，附上本次 `feedback`（评分、关注重点、问题、保留内容或补充说明）或显式选择 `observation_source: {lesson_id, content_version, observation_revision, goal_id}`。可同时提供两种依据，`goal_id` 在课程未关联进行中目标时为 `null`。服务端继续核对课程、正文、观察修订及范围。模型接收课程蓝图、本次反馈和所选有效观察的最小摘要。生成结果保持原已发布蓝图及其阶段，修改范围为未来未发布课。当生成工作成功后，`adopt` 按精确回执保存可编辑草案，`POST /learning/routes/{routeId}/publish` 再显式发布。观察撤回后待采用建议显示失效，已采用的未发布草案也需要重新审阅。当前课文、学习记录、已确认日期和旧版本仍可回读。
 
@@ -3107,7 +3149,7 @@ route_draft 使用服务端计算的确认课数（weekly 为 weeks×sessions）
 
 任务状态 queued/running/succeeded/failed/cancelled；共享队列只携带 owner/work ID。状态、输入、输出、预算及租约在 PostgreSQL，既有 worker 每轮扫描恢复待派发或过期租约任务。原请求重放保持原资源；进程恢复以 attempt/fence 阻止旧结果覆盖。取消、撤权、课程变更和账号删除阻止迟到发布；网络及模型调用在 owner 事务外。派发失败保留 queued/QUEUE_UNAVAILABLE，读状态可见并由恢复扫描重发。
 
-AI 使用任务创建时冻结的模型选择。个人模型的 route_draft/lesson_draft 不受平台每日生成次数与预估预算限制，预留平台费用为 0，且不占用切回平台后的额度；旧个人模型任务按冻结的 model_selection 排除，不改写历史任务。平台模型及资料任务继续按 LEARNING_WORK_LIMITS 执行每日任务数及预估预算限制。个人模型费用和额度由用户选定的服务商决定，失败不会静默切换到平台模型。所有模式保留 30 秒生成上限、输入字节/输出 token 限制、最多 2 个运行租约及既有尝试次数、权限与上下文校验。私人笔记不自动进入模型。route_draft 的 adopt 只存路线草稿，须再 publish；lesson_draft 的 adopt 是明确核对后原子发布对应课次，同一任务不能再次采用。
+AI 使用任务创建时冻结的模型选择。账号当前选用个人模型时，所有服务端生成任务（route_draft、route_refine、lesson_draft、brief_intake、schedule_draft、资料任务、家教轮次与汇报批改）均不受平台每日生成次数与预估预算限制，预留平台费用为 0，且不占用切回平台后的额度；旧个人模型任务按冻结的 model_selection 排除，不改写历史任务。平台模型继续按 LEARNING_WORK_LIMITS 执行每日任务数及预估预算限制。个人模型费用和额度由用户选定的服务商决定，失败不会静默切换到平台模型。所有模式保留 30 秒生成上限、输入字节/输出 token 限制、最多 2 个运行租约及既有尝试次数、权限与上下文校验。私人笔记不自动进入模型。route_draft 的 adopt 只存路线草稿，须再 publish；lesson_draft 的 adopt 是明确核对后原子发布对应课次，同一任务不能再次采用。
 
 资料最多 10 项、合计 80000 UTF-8 字节、每项 15000 字符。text 是明确提交的材料；file 使用本 owner 的 CONFIRMED 平台 storage_key，当前支持 text/plain、text/markdown；file_ingest 接收 file_name/content 后在 worker 内用平台持久存储落盘，原任务幂等，不接受本机路径。PDF/二进制不伪作文本。url 只接受无凭据的 HTTPS 443，公共 DNS 地址固定到连接、保留 TLS 证书验证，拒绝内网/保留地址、跳转、非文本/HTML、超时和超限响应。来源记录摘要及原 file/url 归属，异常返回任务 error_code，无备用供应商隐式替换。
 
@@ -3429,7 +3471,7 @@ When a scene requests `enable_thinking:false`, personal-model requests to `dashs
 
 `POST /api/v1/ai_novel/ai/web-search` uses existing Bearer + `X-App-Id: ai_novel`, `X-App-Version` and AES-GCM JSON envelopes. Decrypted input: `{sceneKey, agentProtocol:"pi-v1", toolCallId, query, limit?, originalQuestion?}`. When available and at most 128 Unicode characters, `originalQuestion` contains the actual user question; after content moderation it is sent to DeepSeek as `ori_question`. Omit it when unavailable or longer than 128 characters. Version >=1.8.0, creative-scene eligibility, region config and server quotas are enforced independently of model tool visibility. `query` is 1–128 Unicode characters; `limit` is 1–5 (default5).
 
-Decrypted data is `{status:"completed",results:[{sourceId,title,url,snippet,publishedAt}]}`, `{status:"blocked",code:"CONTENT_BLOCKED"}`, or `{status:"unavailable",code:"UPSTREAM_UNAVAILABLE"|"RATE_LIMITED"|"BUDGET_EXCEEDED"|"MODERATION_UNAVAILABLE"|"CREDITS_INSUFFICIENT"|"BILLING_UNAVAILABLE"|"CALL_CONFLICT"}`. Empty completed results mean a real zero result. Returned material is private internal model context. Clients render status only, without queries, result counts, links, source lists or snippets; existing local plaintext diagnostics and full tool traces remain available for development. Stop cancels the HTTP request and upstream search; already incurred search costs are not refunded. Successful nonempty, moderated results incur a fixed search charge from the existing periodic/gift credit account (default 2 points, versioned Admin `pointsPerSearch`). Failure, timeout, empty results, moderation blocks and cancellation before settlement incur no search charge. Auto chat promotions do not waive independent search charging. Credits are checked before the supplier request and atomically checked/debited again before releasing results; insufficient funds return `CREDITS_INSUFFICIENT`, billing failures return `BILLING_UNAVAILABLE`, and no unpaid results are returned. `toolCallId` must identify one search invocation across retries: clients generate a fresh random run namespace and an invocation sequence, rather than forwarding reusable provider tool IDs. It is scoped to the authenticated user and billing environment: repeated successful calls reuse retained original results with no new supplier request/debit; changed input or missing replay retention returns `CALL_CONFLICT` (use a new tool call). Price is captured at request start; already committed charges survive delivery disconnects, and retries never debit twice. Operator Admin tests do not debit users. Subsequent model tokens retain their existing billing rules.
+Decrypted data is `{status:"completed",results:[{sourceId,title,url,snippet,publishedAt}]}`, `{status:"blocked",code:"CONTENT_BLOCKED"}`, or `{status:"unavailable",code:"UPSTREAM_UNAVAILABLE"|"RATE_LIMITED"|"BUDGET_EXCEEDED"|"MODERATION_UNAVAILABLE"|"CREDITS_INSUFFICIENT"|"BILLING_UNAVAILABLE"|"CALL_CONFLICT"}`. Empty completed results mean a real zero result. Returned material is private internal model context. Clients render status only, without queries, result counts, links, source lists or snippets; existing local plaintext diagnostics and full tool traces remain available for development. Stop cancels the HTTP request and upstream search; already incurred search costs are not refunded. Successful nonempty, moderated results incur a fixed search charge from the existing periodic/gift credit account (default 2 points, versioned Admin `pointsPerSearch`). Failure, timeout, empty results, moderation blocks and cancellation before settlement incur no search charge. Auto chat promotions do not waive independent search charging. Credits are checked before the supplier request and atomically checked again when debiting. Confirmed insufficient funds return `CREDITS_INSUFFICIENT`. If the initial check fails, search returns `BILLING_UNAVAILABLE`. If valid results are ready and settlement errors or exceeds the search deadline, the results are returned and the charge is recorded as unconfirmed. A charge already in progress may still commit once. `toolCallId` must identify one search invocation across retries: clients generate a fresh random run namespace and an invocation sequence, rather than forwarding reusable provider tool IDs. It is scoped to the authenticated user and billing environment: repeated successful calls reuse retained original results with no new supplier request/debit; changed input or missing replay retention returns `CALL_CONFLICT` (use a new tool call). Price is captured at request start; already committed charges survive delivery disconnects, and retries never debit twice. Operator Admin tests do not debit users. Subsequent model tokens retain their existing billing rules.
 
 ### LightTick 个人投资工作台
 
@@ -3529,6 +3571,12 @@ With a budget enabled, general AI plan activation requires explicit dates becaus
 
 Use `GET /api/v1/lighttick/planning-capacity/preview?plan_id=…&plan_version=…` to review an owned saved manual draft or the current AI draft from a planning session. The read uses the account's calendar and the current budget. Each affected week reports known current, retained, proposed and projected minutes, shortfall against a configured limit, and counts of unknown time. Subject rows reflect the applicable subject limits. Undated actions are counted separately. A capacity block is reported in `block_reason`. Review stale draft, goal, and source-task conflicts before requesting a new preview. The preview uses `Cache-Control: no-store`. Confirmation still validates the proposed work against the current account state.
 
+### LightTick goal list pagination
+
+Start with `GET /api/v1/lighttick/goals?limit=20`. Paginated results are ordered by creation time, newest first, with ties broken by descending goal ID. Goal edits do not change that order. Pass the returned `next_cursor` unchanged to read the next page. The last page returns `null`.
+
+Page sizes range from 1 to 100. A request with only a cursor defaults to 20 goals. The cursor is scoped to the authenticated LightTick member. Malformed cursors and cursors from another account return 400. Requests that omit both parameters retain the existing complete list for older clients.
+
 ### LightTick review of goal conditions and task dates
 
 Use `POST /api/v1/lighttick/goals/{goalId}/conditions/preview` with `{period_start, period_end, condition, moves}` to review an account-local window of up to 31 days. A move supplies `{task_id, base_version, target_date}` for an upcoming ordinary action in its confirmed plan. Send `condition: null` to reconcile an already saved condition. The preview returns daily limits and reserved effort before and after, task dates and affected shared capacity, without writing; completed records stay visible and read-only, and condition-only reviews may include past dates or a paused goal.
@@ -3608,3 +3656,11 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `GET /api/v1/lighttick/learning/continuation` browses published lessons on active courses after reading consent. It considers private completion only when the member has granted private-learning consent. Pass `collection_id` to limit it to one course.
 
 `GET /api/v1/lighttick/study-notes` supports `q`, `kind`, `page` and `page_size`. `GET /api/v1/lighttick/study-notes/{kind}/{courseId}` returns a note or `data:null`. Save on the same path with `PUT`, `notes`, optional `answers`, `base_revision`, and `Idempotency-Key` or the legacy body `key`. Writes require full scope. A stale revision returns 409 and the original key with the original payload replays the receipt.
+
+## LightTick 已确认计划局部重排
+
+注册用户可通过 `GET /api/v1/lighttick/plans/{planId}/reschedule` 查看本人活动计划可以改期的行动和日期范围。请求使用任务合同版本 `X-LightTick-Task-Schema: 2`。
+
+`POST /api/v1/lighttick/plans/{planId}/reschedule/preview` 接收 `base_plan_version` 和 `moves`。每项指定 `task_id`、`base_version`、`target_date`。预览校验计划范围、休息日、可安排日、阶段截止和容量，返回所选行动的原日期、新日期与 `preview_revision`。预览无任务写入。
+
+`POST /api/v1/lighttick/plans/{planId}/reschedule/confirm` 带同一组选项、`preview_revision` 和 `Idempotency-Key`。服务端再次检查后在同一事务更新指定任务，保留任务 ID，写入既有任务及同步事件。同键同请求返回原回执。版本或约束变化时重新预览。接口响应使用 `Cache-Control: no-store`。

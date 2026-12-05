@@ -1,3 +1,4 @@
+import { handleConfirmedPlanReschedule } from "./lighttick-confirmed-plan-reschedule-routes.ts";
 import {
   bodyOf, idempotencyKeyOf, idempotent, numberOf, recordFact, response, stringOf,
 } from "./lighttick-v1-http.ts";
@@ -38,6 +39,7 @@ import { handlePlanningCalendarRequest } from "./lighttick-planning-calendar-rou
 import { handleTaskPrerequisiteRequest } from "./lighttick-task-prerequisite-routes.ts";
 import { readWeeklyPlanningCapacity, saveWeeklyPlanningCapacity } from "../modules/lighttick/planning/weekly-capacity.ts";
 import { handlePlanningExecutionReadRequest } from "./lighttick-planning-execution-read-routes.ts";
+import { handleBillingRequest } from "./lighttick-billing-handler.ts";
 import { planSubjectData } from "../modules/lighttick/planning/subject-plan-projection.ts";
 import { subjectIdForPlan } from "../modules/lighttick/planning/goal-subjects.ts";
 const PREFIX = "/api/v1/lighttick/";
@@ -143,6 +145,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if(taskSchema!=="2"&&/^\/api\/v1\/lighttick\/(today|plans|tasks|sync)(\/|$)/.test(request.path)&&
     (await runtime.repository.listPlans(owner)).some(p=>["manual_native","local_adoption"].includes(p.source)))
     throw new ApplicationError(426,"CONTRACT_UPGRADE_REQUIRED","Update the client to read manual task dates and unknown effort.");
+  const reschedule = await handleConfirmedPlanReschedule(context, runtime, owner, request, assertActive);
+  if (reschedule) return reschedule;
   const recordResult = await handleRecordRequest(runtime.repository, owner, request, async current => {
     const membership=await context.database.findAppUser(current.appId,current.userId),user=await context.database.findUserById(current.userId);
     if(membership?.status!=="ACTIVE"||user?.status!=="ACTIVE")throw new ApplicationError(403,"AUTH_ACCESS_DENIED","Account access is unavailable.");
@@ -245,8 +249,15 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   const taskPrerequisite = await handleTaskPrerequisiteRequest(context, runtime, owner, request, assertActive);
   if (taskPrerequisite) return taskPrerequisite;
 
-  if (request.path === `${PREFIX}goals` && request.method === "GET")
-    return response(context, request, { items: (await runtime.goals.list(owner)).map(goalData), next_cursor: null });
+  // Billing routes (read-only)
+  if (request.path.startsWith(`${PREFIX}billing/`)) {
+    return await handleBillingRequest(context, runtime, owner, request);
+  }
+
+  if (request.path === `${PREFIX}goals` && request.method === "GET") {
+    const page = await runtime.goals.listPage(owner, request.query ?? {});
+    return response(context, request, { items: page.goals.map(goalData), next_cursor: page.next_cursor });
+  }
   if (request.path === `${PREFIX}goals` && request.method === "POST") {
     const body = bodyOf(request);
     const data = await idempotent(runtime, owner, request, "goal", "new", "create", async () => goalData(await runtime.goals.create(owner, {

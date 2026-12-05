@@ -3,6 +3,7 @@ import test from "node:test";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
 import { prepareLearningGeneration } from "../../src/modules/lighttick/learning/learning-work-generation.ts";
 import { LIGHTTICK_SCENE_PROMPTS } from "../../src/modules/lighttick/ai/lighttick-ai-prompts.ts";
+import { compactLegacyPredecessor, includeReviewCaseFacts } from "../../src/modules/lighttick/learning/lesson-continuity.ts";
 import type { LearningWork } from "../../src/modules/lighttick/learning/learning-work.types.ts";
 
 const now = "2026-11-26T00:00:00.000Z";
@@ -81,4 +82,36 @@ test("蓝图提示词要求整合型与复习型练习自带素材和标准", ()
   assert.match(prompt, /A review exercise must carry the earlier standards/);
   // 跨课引用学员自己的旧产出同样不可解：那件成品不在这节课里。
   assert.match(prompt, /Never point an exercise at an artifact the learner produced in an earlier lesson/);
+});
+
+test("recap exercise shows the confirmed case and every referenced fact label in its visible material", () => {
+  const work = lessonWork("review", true);
+  const statement = "北辰客户门户计划11月22日试用，10项功能完成8项。";
+  work.input.course_continuity = { review_case: { statement, labeled_facts: [
+    { label: "A", fact: "计划11月22日试用" }, { label: "B", fact: "10项功能完成8项" },
+  ] } };
+  const prompt = userText(work);
+  assert.match(prompt, /Never assume the learner already wrote a conclusion/);
+  assert.match(prompt, /fill-in template or a partial example/);
+  assert.match(prompt, /time an actual read-aloud/);
+  const content = includeReviewCaseFacts("## 练习\n依据事实 A、B 写结论。\n\n---\n\n## 参考分析", work.input.course_continuity.review_case, prior);
+  const [visible] = content.split("---");
+  assert.ok(visible?.includes(statement));
+  assert.ok(visible?.includes("结论先行：改写开头为结论句"));
+  assert.ok(visible?.includes("事实 A：计划11月22日试用") && visible.includes("事实 B：10项功能完成8项"));
+});
+
+
+test("legacy automatic text sources compact long predecessor content without rewriting the stored source", () => {
+  const header = "已确认课程大纲 v1：工作汇报\n学习目的：完整汇报";
+  const legacy = "\n\n已发布的上一课：第 1 课 · 结论\n正文版本：" + "a".repeat(64) + "\n衔接要求：沿用事实。\n以下为已发布正文：\n";
+  const previous = "教学段落普通内容。\n".repeat(900) + "北辰客户门户计划11月22日试用，10项功能完成8项。";
+  const stored = { title: "已确认的课程大纲", content: header + legacy + previous, digest: "d", source: { kind: "text" as const } };
+  const modelSource = compactLegacyPredecessor(stored);
+  assert.ok(modelSource.content.startsWith(header + legacy));
+  assert.match(modelSource.content, /11月22日试用/);
+  assert.ok(modelSource.content.length < 1000);
+  assert.equal(stored.content, header + legacy + previous);
+  const custom = { ...stored, title: "我的补充资料" };
+  assert.equal(compactLegacyPredecessor(custom), custom);
 });

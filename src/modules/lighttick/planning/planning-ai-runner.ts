@@ -4,7 +4,7 @@ import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickAiRunRow, LightTickOwner } from "../lighttick.types.ts";
 import { LIGHTTICK_AI_SCENES, type LightTickAiSceneName } from "../ai/lighttick-ai-scenes.ts";
 import { LIGHTTICK_PROMPT_VERSION } from "../ai/lighttick-ai-prompts.ts";
-import { preparePlanningGeneration, validatePlanningGeneration } from "./planning-ai-generation.ts";
+import { planningPromptVersion, preparePlanningGeneration, validatePlanningGeneration } from "./planning-ai-generation.ts";
 import { finalizePlanningGeneration } from "./planning-ai-finalize.ts";
 import { LightTickPlanningService } from "./planning.service.ts";
 import { planningError, readyState } from "./planning-context.ts";
@@ -29,7 +29,10 @@ export class LightTickPlanningAiRunner {
       }
       // Retried delivery gets a new attempt token; only the latest attempt can persist output.
       return { run: await this.repository.saveAiRun({ ...run!,status:"running",attemptCount:run!.attemptCount+1,
-        promptVersion:LIGHTTICK_PROMPT_VERSION,startedAt:this.clock().toISOString(),updatedAt:this.clock().toISOString() }), execute:true };
+        promptVersion: planningPromptVersion(LIGHTTICK_PROMPT_VERSION,
+          !!run!.inputContext.planning_horizon && run!.inputContext.planning_action === "drafts",
+          !!run!.inputContext.routine_rule && run!.inputContext.planning_action === "drafts"),
+        startedAt:this.clock().toISOString(),updatedAt:this.clock().toISOString() }), execute:true };
     });
     if (!claim.execute) return claim.run;
     const run = claim.run; const clarify = run.inputContext.planning_action === "messages";

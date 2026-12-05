@@ -3,7 +3,7 @@ import type { StructuredLogger } from "../../../infrastructure/logging/pino-logg
 import { pointMicrosToPoints } from "../../../services/llm-point-pricing.ts";
 import {
   CREDIT_MICROS, LOCAL_CREDIT_QUOTAS,
-  type AiNovelCreditsStore, type CreditsOutcome, type CreditsReceipt, type CreditsTier, type CreditsMembership,
+  type AiNovelCreditsStore, type CreditsOutcome, type CreditsReceipt, type CreditsTier, type CreditsMembership, type CreditsTransactionOptions,
 } from "./ai-novel-credits-model.ts";
 import { prepareGrantAccount, synchronizeReportedAccount, usageEvent } from "./credits-reporting.ts";
 import { AiNovelRequestConcurrency } from "./ai-novel-request-concurrency.ts";
@@ -23,12 +23,12 @@ export class AiNovelCreditsService {
     private readonly concurrency: AiNovelRequestConcurrency = new AiNovelRequestConcurrency(),
   ) { this.fixedCharges = new FixedCreditCharges(store, membership, now); }
 
-  async checkFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, signal?: AbortSignal) {
-    return this.fixedCharges.apply(userId, requestId, charge, false, signal);
+  async checkFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, options?: CreditsTransactionOptions) {
+    return this.fixedCharges.apply(userId, requestId, charge, false, options);
   }
 
-  async settleFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, signal?: AbortSignal) {
-    const result = await this.fixedCharges.apply(userId, requestId, charge, true, signal);
+  async settleFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, options?: CreditsTransactionOptions) {
+    const result = await this.fixedCharges.apply(userId, requestId, charge, true, options);
     this.logger?.info("AINovel fixed credit charge settled", { userId, requestId, source: charge.source,
       chargeId: charge.id, result, chargedMicros: result === "charged" ? charge.pointMicros : "0" });
     return result;
@@ -62,10 +62,10 @@ export class AiNovelCreditsService {
     });
   }
 
-  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean } = {}): Promise<"allowed" | "quota_insufficient"> {
+  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean; coldBatchLimit?: number; sceneKey?: string } = {}): Promise<"allowed" | "quota_insufficient"> {
     requireId(jobId); requireId(requestId);
     if (jobId.startsWith("gift:")) throw conflict("Reserved job ID namespace.");
-    if (!this.concurrency.tryAcquire(userId, jobId, requestId)) throw conflict("Too many AI requests are active.");
+    if (!this.concurrency.tryAcquire(userId, jobId, requestId, options.coldBatchLimit)) throw conflict("Too many AI requests are active.");
     try {
       const membership = await this.membership(userId);
       const result = await this.store.transact(userId, jobId, (state) => {
@@ -83,7 +83,9 @@ export class AiNovelCreditsService {
         if (Date.parse(state.job.expiresAt) <= now.getTime()) throw conflict("Request lease expired; use a new server request.");
         state.job.requestId = requestId;
         state.job.expiresAt = new Date(now.getTime() + JOB_LEASE_MS).toISOString();
-        this.logger?.info("AINovel credits request admitted", { userId, jobId, requestId, autoFree: options.allowZeroBalance === true });
+        this.logger?.info("AINovel credits request admitted", {
+          userId, jobId, requestId, sceneKey: options.sceneKey, autoFree: options.allowZeroBalance === true,
+        });
         return "allowed";
       });
       if (result !== "allowed") this.concurrency.release(userId, jobId, requestId);

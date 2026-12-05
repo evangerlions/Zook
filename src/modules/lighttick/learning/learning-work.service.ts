@@ -1,3 +1,4 @@
+import { caseReference, currentCaseExample } from "../cases/case-reference.ts";
 import {captureModel} from "../personal-model/personal-model.service.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 import type { JobQueue } from "../../../infrastructure/queue/job-queue.ts";
@@ -5,7 +6,7 @@ import type { LightTickOwner } from "../lighttick.types.ts";
 import { isPrivateLearningWork, isRouteDraft, type LearningWork, type LearningWorkKind, type TaskSummary } from "./learning-work.types.ts";
 import { LearningRouteService } from "./learning-route.service.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
-import { routeProgress } from "./learning-route.progress.ts";
+import { chapterContinuity } from "./lesson-continuity.ts";
 import { courseBrief, courseLessonCount, routeFeedback, routeRefinementObservation } from "./learning-route.validation.ts";
 import { identity, integer, text, keys, digest, fail } from "./native-learning.validation.ts";
 import { sourceInputs } from "./learning-sources.ts";
@@ -15,7 +16,14 @@ import { prepareScheduleSuggestion } from "./learning-schedule-suggestion.ts";
 import type { LearningAuthority } from "./native-learning.types.ts";
 import { TutorObservations } from "./tutor-observations.ts";
 export const LEARNING_WORK_JOB = "lighttick.learning.work";
-export const LEARNING_WORK_LIMITS = { dailyJobs: 20, dailyEstimatedMicros: 20000000, concurrentPerOwner: 2, attempts: 3, leaseMs: 45000 } as const;
+/**
+ * 每日工作量预算：生产口径固定 20 次。
+ * 本地重复跑浏览器验收时，同一个账号一天要生成十几件工作（课程、课时、家教多轮），
+ * 20 次会在第二轮就耗尽并返回 429；只在本机验收用 LIGHTTICK_LEARNING_DAILY_JOBS 临时放宽，
+ * 未设置时与生产完全一致。
+ */
+const learningDailyJobs = Number(process.env.LIGHTTICK_LEARNING_DAILY_JOBS ?? "") || 20;
+export const LEARNING_WORK_LIMITS = { dailyJobs: learningDailyJobs, dailyEstimatedMicros: 20000000, concurrentPerOwner: 2, attempts: 3, leaseMs: 45000 } as const;
 export class LearningWorkService {
   constructor(readonly routes: LearningRouteService, readonly queue: JobQueue, readonly tutorEnabled = () => true,
     readonly scheduleSuggestionsEnabled = () => false) {}
@@ -27,17 +35,19 @@ export class LearningWorkService {
     ...(w.kind === "lesson_draft" && w.input.tutor_topic === STRUCTURED_THINKING_FOLLOWUP && { tutor_topic: STRUCTURED_THINKING_FOLLOWUP }),
     attempt:w.attempt,error_code:w.errorCode,output:w.output,output_digest:w.output?digest(w.output):null,adopted:w.adopted??null,progress:w.progress??null,created_at:w.createdAt,updated_at:w.updatedAt};}
   async create(owner:LightTickOwner,b:Record<string,unknown>,key:string,authorize?:()=>Promise<void>, browser?: {id: string; expiresAt: string}){
-    keys(b,["kind","route_id","base_revision","brief","sources","source_job_id","number","file_name","content","tutor_topic","schedule","feedback","observation_source","text"]);
+    keys(b,["kind","route_id","base_revision","brief","sources","source_job_id","number","file_name","content","tutor_topic","schedule","feedback","observation_source","text","source_case"]);
     const kind=b.kind as LearningWorkKind;
     // brief intake 不属于任何课程：合同要求 route_id 形如 plan-，这里落一个只占位的虚拟 id，不指向真实课程。
     const briefIntake=kind==='brief_intake',routeId=briefIntake?'plan-intake-'+digest([owner.userId,key]).slice(0,16):this.routes.routeId(b.route_id),base=briefIntake?0:integer(b.base_revision,0,2147483646);
     const fields:Record<string,string[]> = {
-      route_draft: ["brief", "tutor_topic"], route_refine: ["brief", "feedback", "observation_source"],
+      route_draft: ["brief", "tutor_topic", "source_case"], route_refine: ["brief", "feedback", "observation_source"],
       lesson_draft: ["sources", "source_job_id", "number", "tutor_topic"], collect_sources: ["sources"],
       file_ingest: ["file_name", "content"], schedule_draft: ["schedule"], brief_intake: ["text"],
     };
     if (!Object.hasOwn(fields, kind)) fail(422, "Unsupported learning work kind.");
     keys(b, ["kind", "route_id", "base_revision", ...fields[kind]]);
+    const sourceCase = b.source_case === undefined ? undefined : caseReference(b.source_case);
+    if (sourceCase && (browser || b.tutor_topic !== undefined)) fail(422, "Shared examples use standard server generation.");
     if ((kind === "schedule_draft" || kind === "route_refine") && browser) fail(422, "This suggestion uses server generation.");
     const id='work-'+digest([owner.appId,owner.userId,key]).slice(0,40);
     const result=await this.native.command(owner,key,'work:create',id,b,async a=>{
@@ -46,20 +56,25 @@ export class LearningWorkService {
       const now=this.native.clock().toISOString(),today=now.slice(0,10)+'T00:00:00.000Z';
       const recentAll=await this.store.recent(owner,today);
       // 浏览器围栏生成（browser）由客户端直接调用个人模型，只受并发上限约束；
-      // 服务端生成沿用统一预算，但个人模型生成不计入平台估算成本。
+      // 服务端生成只要账号当前选用个人模型，就不预留平台费用、不受每日预算限制，
+      // 且所有个人模型历史任务都不占用切回平台后的额度（与汇报批改同一口径）。
       let reserve=0;
       let selection:any=undefined;
       if(browser){
         if(recentAll.filter(row=>row.status==='running'&&row.leaseUntil!>now).length>=LEARNING_WORK_LIMITS.concurrentPerOwner)fail(429,"Too many learning work items are running.");
       }else{
         selection=await captureModel(this.native.repository,owner);
-        const personalGeneration=['route_draft','route_refine','lesson_draft','brief_intake'].includes(kind)&&selection.mode==='personal';
-        const recent=recentAll.filter(r=>
-          !(['route_draft','route_refine','lesson_draft','report_review','brief_intake'].includes(r.kind)&&r.input.model_selection?.mode==='personal'));
+        const personalGeneration=selection.mode==='personal';
+        const recent=recentAll.filter(r=>r.input.model_selection?.mode!=='personal');
         reserve=personalGeneration?0:['route_draft','route_refine'].includes(kind)?750000:kind==='lesson_draft'?450000:kind==='brief_intake'?30000:kind==='schedule_draft'?250000:0;
         if(!personalGeneration&&(recent.length>=LEARNING_WORK_LIMITS.dailyJobs||recent.reduce((n,r)=>n+r.reservedMicros,0)+reserve>LEARNING_WORK_LIMITS.dailyEstimatedMicros))fail(429,"Daily learning work budget is exhausted.");
       }
       const input:Record<string,any>=browser ? {} : {model_selection:selection};
+      if (sourceCase) {
+        if (!await currentCaseExample(this.native.repository, sourceCase, "course", true))
+          fail(409, "The selected case is no longer available for reuse.");
+        input.source_case = sourceCase;
+      }
       const tutor = b.tutor_topic === undefined ? undefined : tutorMaterial(b.tutor_topic);
       const followup = tutor?.topic === STRUCTURED_THINKING_FOLLOWUP;
       if (tutor) {
@@ -80,7 +95,8 @@ export class LearningWorkService {
         input.text=text(b.text,4000,true);
       }else if(isRouteDraft(kind)){
         const previous = route?.publishedVersion && await this.native.repository.learningRoutes.getLearningRouteVersion(owner, routeId, route.publishedVersion);
-        input.brief = courseBrief(b.brief ?? (kind === "route_refine" && previous ? previous.brief : route?.brief));
+        const allowSuggestedLessonCount = kind === "route_draft" && base === 0 && !tutor;
+        input.brief = courseBrief(b.brief ?? (kind === "route_refine" && previous ? previous.brief : route?.brief), allowSuggestedLessonCount);
         input.frozen = previous ? (await this.native.repository.learningRoutes.listRouteLessonLinks(owner,routeId))
           .map(link => previous.document.lessons[link.number - 1]) : [];
         if (kind === "route_refine") {
@@ -113,12 +129,13 @@ export class LearningWorkService {
           const source=await this.store.get(owner,identity(b.source_job_id,'work-'));
           if(!source||source.kind!=='collect_sources'||source.status!=='succeeded'||source.routeId!==routeId||source.baseRouteRevision!==base||source.epoch!==a.epoch)fail(409,"Source collection is unavailable or belongs to another course context.");
           input.collected_sources=source.output?.sources;
-        }else input.sources=sourceInputs(b.sources);
+        }else input.sources=kind==='lesson_draft'&&b.sources===undefined?[]:sourceInputs(b.sources);
       }
       if(kind==='lesson_draft'){
         if(!route?.publishedVersion||route.status!=='active')fail(409,"Publish and activate the formal course before preparing lessons.");
-        const progress=await routeProgress(this.native,owner,routeId),number=integer(b.number,1,364);
-        if(number!==progress.published_lessons+1||progress.completed_lessons!==progress.published_lessons)fail(409,"Explicitly finish published lessons before generating the next one.");
+        const repo=this.native.repository;
+        const links=await repo.learningRoutes.listRouteLessonLinks(owner,routeId),number=integer(b.number,1,364);
+        if(number!==links.length+1)fail(409,"Draft the next unpublished lesson in course order.");
         const v=(await this.native.repository.learningRoutes.getLearningRouteVersion(owner,routeId,route.publishedVersion))!;
         if(!v.document.lessons[number-1])fail(409,"The formal course has no further planned lesson; review and extend its route first.");
         if (followup) {
@@ -127,11 +144,23 @@ export class LearningWorkService {
           input.tutor_prerequisite = prerequisite;
         }
         input.brief=v.brief;input.lesson=v.document.lessons[number-1];input.number=number;
+        if (!tutor) {
+          const link=links.find(item=>item.number===number-1);
+          let previous;
+          if (link) {
+            const published=await repo.getNativeLesson(owner,link.lessonId);
+            if (!published?.publishedVersion || published.archived || published.collectionId!==routeId || published.number!==number-1)
+              fail(409,"The preceding lesson publication is unavailable.");
+            previous=await repo.getLessonPublication(owner,link.lessonId,published.publishedVersion);
+            if (!previous) fail(409,"The preceding lesson publication is unavailable.");
+          }
+          input.course_continuity=chapterContinuity(v,number,previous);
+        }
         // 复习课的练习必然要「综合应用前几课」，但单节课正文装不下前序全文，
         // 盲解会因此判「要求引用正文未给出的知识点」而不可解（A 课复习课连挂三次）。
         // 把前序课节的要点带进输入，让复习课能把这些标准真正写进正文，而不是让学习者凭空引用课号。
-        if(input.lesson.kind==='review'&&number>1)input.prior_lessons=v.document.lessons.slice(0,number-1)
-          .map((lesson,i)=>({number:i+1,topic:lesson.topic,goal:lesson.goal,assessment:lesson.assessment}));
+        if(input.lesson.kind==='review'&&number>1)input.prior_lessons=v.document.lessons.slice(Math.max(0,number-7),number-1)
+          .map(lesson=>({number:lesson.number,topic:lesson.topic.slice(0,100),goal:lesson.goal.slice(0,160),assessment:lesson.assessment.slice(0,160)}));
       }
       const work:LearningWork={...owner,id,routeId,revision:1,kind,status:browser?'running':'queued',epoch:a.epoch,baseRouteRevision:base,input,output:null,
         attempt:browser?1:0,fence:browser?.id??null,leaseUntil:browser?.expiresAt??null,reservedMicros:reserve,
@@ -154,6 +183,9 @@ export class LearningWorkService {
       fail(403, "This learning permission has changed.");
   }
   private async dataForReview(row: LearningWork) {
+    if (row.input.source_case && row.status === "succeeded" && !row.adopted &&
+      !await currentCaseExample(this.native.repository, row.input.source_case, "course"))
+      return this.data({ ...row, status: "failed", output: null, errorCode: "LEARNING_CONTEXT_STALE" });
     if (row.kind === "route_refine" && row.input.observation_source && row.status === "succeeded" && !row.adopted &&
       !await new TutorObservations(this).refinementSummary(row, row.routeId, row.input.observation_source)) {
       return this.data({ ...row, status: "failed", output: null, errorCode: "LEARNING_CONTEXT_STALE" });
@@ -203,6 +235,8 @@ export class LearningWorkService {
     return this.native.command(owner,key,'work:adopt',identity(id,'work-'),b,async authority=>{
       const row=await this.store.get(owner,id);
       if(!row||row.status!=='succeeded'||row.revision!==b.base_revision||row.epoch!==authority.epoch||row.adopted||!row.output||digest(row.output)!==b.expected_digest)fail(409,"Review the exact successful draft before adopting it.");
+      if (row.input.source_case && !await currentCaseExample(this.native.repository, row.input.source_case, "course", true))
+        fail(409, "The selected case is no longer available for reuse.");
       // 浏览器本地模型只跑了一跳生成，没有盲解结论。发布是不可逆动作，故要求调用方显式确认这次跳过，
       // 而不是让「未做可解性检查」的课节和已核过的一样静默发布。
       if(row.kind==='lesson_draft'&&!row.output.solvability&&b.acknowledge_unverified!==true)

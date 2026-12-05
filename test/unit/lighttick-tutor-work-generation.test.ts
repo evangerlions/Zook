@@ -5,7 +5,7 @@ import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-r
 import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
 import { routeProgress } from "../../src/modules/lighttick/learning/learning-route.progress.ts";
 import { LearningWorkRunner } from "../../src/modules/lighttick/learning/learning-work.runner.ts";
-import { LearningWorkService } from "../../src/modules/lighttick/learning/learning-work.service.ts";
+import { LearningWorkService, LEARNING_WORK_LIMITS } from "../../src/modules/lighttick/learning/learning-work.service.ts";
 import { NativeLearningService } from "../../src/modules/lighttick/learning/native-learning.service.ts";
 import { STRUCTURED_THINKING, STRUCTURED_THINKING_FOLLOWUP, tutorMaterial } from "../../src/modules/lighttick/learning/tutor-material.ts";
 import { TutorWork } from "../../src/modules/lighttick/learning/tutor-work.ts";
@@ -389,4 +389,115 @@ test("raw AI runs cannot bypass the tutor work service", async () => {
   const runner = new LightTickAiRunner(f.repository, f.llm);
   await assert.rejects(runner.execute(owner, "an-unowned-run", "learning_tutor"), { statusCode: 400 });
   assert.equal(f.calls.length, 0);
+});
+
+test("personal tutor turns bypass the exhausted platform daily budget and reserve nothing", async () => {
+  const f = setup();
+  const { lessonId, version } = await publishFirstLesson(f);
+  // 用尚未创建的课程填满平台每日任务数，使平台家教轮次必然触发预算拒绝。
+  let filled = 0;
+  for (let i = 0; i < LEARNING_WORK_LIMITS.dailyJobs + 5; i++) {
+    try {
+      await f.work.create(owner, { kind: "route_draft", route_id: "plan-tutor-budget-fill", base_revision: 0, brief: routeFixture().brief }, "tutor-budget-fill-" + i);
+      filled++;
+    } catch (error: any) {
+      assert.equal(error.statusCode, 429);
+      break;
+    }
+  }
+  assert.ok(filled > 0);
+  await assert.rejects(f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-platform-over-budget", authorize), { statusCode: 429 });
+  await f.repository.personalModels.save(owner, { mode: "personal", revision: 1, base_url: "https://model.example/v1", model_name: "my-model", secret: null, updated_at: null }, 0);
+  const turn = await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-personal-over-budget", authorize);
+  const stored = await f.work.store.get(owner, turn.id);
+  assert.equal(stored!.reservedMicros, 0);
+  assert.deepEqual(stored!.input.model_selection, { mode: "personal", revision: 1 });
+  assert.ok(stored!.input.material, "personal turns still freeze the teaching material");
+});
+
+test("personal tutor turns do not use up the platform task count after switching back", async () => {
+  const f = setup();
+  const { lessonId, version } = await publishFirstLesson(f);
+  await f.repository.personalModels.save(owner, { mode: "personal", revision: 1, base_url: "https://model.example/v1", model_name: "my-model", secret: null, updated_at: null }, 0);
+  for (let i = 0; i < LEARNING_WORK_LIMITS.dailyJobs + 1; i++) {
+    await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-personal-count-" + i, authorize);
+  }
+  await f.repository.personalModels.save(owner, { mode: "platform", revision: 2, base_url: null, model_name: null, secret: null, updated_at: null }, 1);
+  const turn = await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-platform-after-personal", authorize);
+  assert.equal((await f.work.store.get(owner, turn.id))!.reservedMicros, 30000);
+});
+
+test("6.2 scripted teaching journey: first lesson, ask, feedback, stale-interrupt fence, recovery and cross-day continuation", { timeout: 15_000 }, async () => {
+  // 确定性夹具驱动功能链路（非模型质量证据）：首次 feedback 在途时改答案触发 fence，恢复后重放幂等。
+  const started = gate();
+  const release = gate();
+  let feedbackCalls = 0;
+  const f = setup(async body => {
+    if (body.action === "feedback") {
+      feedbackCalls += 1;
+      if (feedbackCalls === 1) {
+        started.resolve();
+        await release.signal;
+      }
+      return feedbackResponse;
+    }
+    return helpResponse;
+  });
+
+  // ① 首课：发布第一课，参考分析不调模型。
+  const { lessonId, version } = await publishFirstLesson(f);
+  const afterPublish = f.calls.length;
+  const reference = await f.tutor.submit(owner, lessonId, command(version, "reference", { consent: false }), "journey-reference", authorize);
+  await f.runner.execute(owner, reference.id);
+  assert.equal(f.calls.length, afterPublish);
+
+  // ② 答疑：explain → ask 带 parent 链，verdict=help，不转移私人笔记。
+  const explain = await f.tutor.submit(owner, lessonId, command(version, "explain"), "journey-explain", authorize);
+  await f.runner.execute(owner, explain.id);
+  const ask = await f.tutor.submit(owner, lessonId, command(version, "ask", { message: "依据怎样核对？", parent_id: explain.id }), "journey-ask", authorize);
+  await f.runner.execute(owner, ask.id);
+  assert.equal((await f.work.read(owner, ask.id)).output?.verdict, "help");
+  assert.equal(f.calls.at(-1)!.body.previous.reply, helpResponse.message);
+
+  // ③ 练习反馈在途 + ④ 中断：保存答案后提交 feedback，运行中改答案 → 上下文陈旧 fence，不产出可用反馈。
+  const state = await saveAnswer(f, lessonId, version, answer, 0);
+  const staleRequest = command(version, "feedback", { answer_revision: state.notes_revision });
+  const staleTurn = await f.tutor.submit(owner, lessonId, staleRequest, "journey-stale-feedback", authorize);
+  const running = f.runner.execute(owner, staleTurn.id);
+  await started.signal;
+  const changed = await saveAnswer(f, lessonId, version, "这是一份新答案。", state.notes_revision);
+  release.resolve();
+  await running;
+  const stored = await f.work.store.get(owner, staleTurn.id);
+  assert.equal(stored?.errorCode, "LEARNING_CONTEXT_STALE");
+  assert.equal(stored?.output, null);
+
+  // ⑤ 恢复：存回原答案，按最新 answer_revision 重新提交 feedback → 成功且 quote 为精确子串；同 key 重放不重复调模型。
+  const restored = await saveAnswer(f, lessonId, version, answer, changed.notes_revision);
+  const request = command(version, "feedback", { answer_revision: restored.notes_revision });
+  const queued = await f.tutor.submit(owner, lessonId, request, "journey-feedback", authorize);
+  await f.runner.execute(owner, queued.id);
+  assert.deepEqual(await f.tutor.submit(owner, lessonId, request, "journey-feedback", authorize), queued);
+  await f.runner.execute(owner, queued.id);
+  const final = await f.work.read(owner, queued.id);
+  assert.equal(final.output?.answer_quote, feedbackResponse.answer_quote);
+  assert.equal(f.calls.at(-1)!.body.submitted_answer, answer);
+  assert.ok(!JSON.stringify(f.calls.at(-1)!.body).includes("Private notes"));
+  assert.equal((await f.native.privateState(owner, lessonId, version)).completed, false, "反馈不自动宣称掌握");
+
+  // ⑥ 跨日接续：显式完成第一课 → 24h 后下一课需新授权发布，课节号递增。
+  await f.native.privateCommand(owner, lessonId, { action: "complete", base_revision: 0, content_version: version }, "journey-complete-first");
+  const route = (await f.repository.learningRoutes.getLearningRoute(owner, routeId))!;
+  const progress = await routeProgress(f.native, owner, routeId, true);
+  assert.deepEqual(progress.next_tutor_lesson, { number: 2, tutor_topic: STRUCTURED_THINKING_FOLLOWUP,
+    title: tutorMaterial(STRUCTURED_THINKING_FOLLOWUP).title, source_title: tutorMaterial(STRUCTURED_THINKING_FOLLOWUP).source.title });
+  f.elapse(24 * 60 * 60 * 1000);
+  const followup = await f.work.create(owner, { route_id: routeId, base_revision: route.revision, kind: "lesson_draft", number: 2, tutor_topic: STRUCTURED_THINKING_FOLLOWUP }, "journey-followup");
+  await f.runner.execute(owner, followup.id);
+  const draft = await f.work.read(owner, followup.id);
+  assert.equal(draft.status, "succeeded");
+  assert.equal(draft.lesson_number, 2);
+
+  // 全程不写任务、不冒充完成。
+  assert.equal((await f.repository.listTasks(owner)).length, 0);
 });

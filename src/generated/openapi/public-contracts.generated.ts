@@ -81345,6 +81345,1776 @@ export type BodyLogChallengeData = {
   "updatedAt": string;
 };
 
+export const LightTickBillingPlanStorageSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "total_bytes",
+    "max_file_bytes",
+    "max_files",
+    "max_versions",
+    "max_modules",
+    "github_storage",
+    "cloud_storage",
+    "url_import",
+    "marketplace"
+  ],
+  "properties": {
+    "total_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_file_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_files": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_versions": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "max_modules": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "github_storage": {
+      "type": "boolean"
+    },
+    "cloud_storage": {
+      "type": "boolean"
+    },
+    "url_import": {
+      "type": "boolean"
+    },
+    "marketplace": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickBillingPlanStorage = {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+
+export const LightTickBillingPlanSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "price_monthly",
+    "price_yearly",
+    "storage",
+    "features"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "premium",
+        "professional",
+        "enterprise"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "price_monthly": {
+      "type": "number",
+      "minimum": 0
+    },
+    "price_yearly": {
+      "type": "number",
+      "minimum": 0
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total_bytes",
+        "max_file_bytes",
+        "max_files",
+        "max_versions",
+        "max_modules",
+        "github_storage",
+        "cloud_storage",
+        "url_import",
+        "marketplace"
+      ],
+      "properties": {
+        "total_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_files": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_versions": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "max_modules": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "github_storage": {
+          "type": "boolean"
+        },
+        "cloud_storage": {
+          "type": "boolean"
+        },
+        "url_import": {
+          "type": "boolean"
+        },
+        "marketplace": {
+          "type": "boolean"
+        }
+      }
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingPlan = {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+
+export const LightTickBillingBreakdownItemSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "count",
+    "size_bytes"
+  ],
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingBreakdownItem = {
+  "count": number;
+  "size_bytes": number;
+};
+
+export const LightTickBillingStorageBreakdownSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "modules",
+    "lessons",
+    "attachments",
+    "versions"
+  ],
+  "properties": {
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "lessons": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "attachments": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "size_bytes"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingStorageBreakdown = {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+
+export const LightTickBillingTopModuleSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "module_id",
+    "title",
+    "size_bytes"
+  ],
+  "properties": {
+    "module_id": {
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingTopModule = {
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+};
+
+export const LightTickBillingStorageDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "used_bytes",
+    "limit_bytes",
+    "percentage",
+    "breakdown",
+    "top_modules"
+  ],
+  "properties": {
+    "used_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit_bytes": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "percentage": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "breakdown": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modules",
+        "lessons",
+        "attachments",
+        "versions"
+      ],
+      "properties": {
+        "modules": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "lessons": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "attachments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "versions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "size_bytes"
+          ],
+          "properties": {
+            "count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "top_modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "module_id",
+          "title",
+          "size_bytes"
+        ],
+        "properties": {
+          "module_id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickBillingStorageData = {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+
+export const LightTickBillingUsageDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "api_calls_used",
+    "api_calls_limit",
+    "reset_at",
+    "sync_frequency",
+    "marketplace_downloads_used",
+    "marketplace_downloads_limit"
+  ],
+  "properties": {
+    "api_calls_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "api_calls_limit": {
+      "type": "integer",
+      "minimum": -1
+    },
+    "reset_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "sync_frequency": {
+      "type": "string"
+    },
+    "marketplace_downloads_used": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "marketplace_downloads_limit": {
+      "type": "integer",
+      "minimum": -1
+    }
+  }
+} as const;
+
+export type LightTickBillingUsageData = {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+
+export const LightTickBillingSubscriptionStateSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "status",
+    "current_period_start",
+    "current_period_end",
+    "next_billing_date",
+    "cancel_at_period_end"
+  ],
+  "properties": {
+    "status": {
+      "type": "string"
+    },
+    "current_period_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "current_period_end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "next_billing_date": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cancel_at_period_end": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickBillingSubscriptionState = {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+};
+
+export const LightTickBillingSubscriptionDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "plan",
+    "storage",
+    "usage",
+    "billing"
+  ],
+  "properties": {
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "price_monthly",
+        "price_yearly",
+        "storage",
+        "features"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "basic",
+            "premium",
+            "professional",
+            "enterprise"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "price_monthly": {
+          "type": "number",
+          "minimum": 0
+        },
+        "price_yearly": {
+          "type": "number",
+          "minimum": 0
+        },
+        "storage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total_bytes",
+            "max_file_bytes",
+            "max_files",
+            "max_versions",
+            "max_modules",
+            "github_storage",
+            "cloud_storage",
+            "url_import",
+            "marketplace"
+          ],
+          "properties": {
+            "total_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_file_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_files": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_versions": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "max_modules": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "github_storage": {
+              "type": "boolean"
+            },
+            "cloud_storage": {
+              "type": "boolean"
+            },
+            "url_import": {
+              "type": "boolean"
+            },
+            "marketplace": {
+              "type": "boolean"
+            }
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "used_bytes",
+        "limit_bytes",
+        "percentage",
+        "breakdown",
+        "top_modules"
+      ],
+      "properties": {
+        "used_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit_bytes": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "percentage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "breakdown": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "modules",
+            "lessons",
+            "attachments",
+            "versions"
+          ],
+          "properties": {
+            "modules": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "lessons": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "attachments": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "versions": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "count",
+                "size_bytes"
+              ],
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        },
+        "top_modules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "module_id",
+              "title",
+              "size_bytes"
+            ],
+            "properties": {
+              "module_id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "usage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "api_calls_used",
+        "api_calls_limit",
+        "reset_at",
+        "sync_frequency",
+        "marketplace_downloads_used",
+        "marketplace_downloads_limit"
+      ],
+      "properties": {
+        "api_calls_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "api_calls_limit": {
+          "type": "integer",
+          "minimum": -1
+        },
+        "reset_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sync_frequency": {
+          "type": "string"
+        },
+        "marketplace_downloads_used": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "marketplace_downloads_limit": {
+          "type": "integer",
+          "minimum": -1
+        }
+      }
+    },
+    "billing": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "status",
+            "current_period_start",
+            "current_period_end",
+            "next_billing_date",
+            "cancel_at_period_end"
+          ],
+          "properties": {
+            "status": {
+              "type": "string"
+            },
+            "current_period_start": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "current_period_end": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "next_billing_date": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "cancel_at_period_end": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+} as const;
+
+export type LightTickBillingSubscriptionData = {
+  "plan": {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+  "storage": {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+  "usage": {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+  "billing": {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+} | unknown;
+};
+
+export const LightTickBillingSubscriptionEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "plan",
+            "storage",
+            "usage",
+            "billing"
+          ],
+          "properties": {
+            "plan": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "price_monthly",
+                "price_yearly",
+                "storage",
+                "features"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "basic",
+                    "premium",
+                    "professional",
+                    "enterprise"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                },
+                "price_monthly": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "price_yearly": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "storage": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "total_bytes",
+                    "max_file_bytes",
+                    "max_files",
+                    "max_versions",
+                    "max_modules",
+                    "github_storage",
+                    "cloud_storage",
+                    "url_import",
+                    "marketplace"
+                  ],
+                  "properties": {
+                    "total_bytes": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_file_bytes": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_files": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_versions": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "max_modules": {
+                      "type": "integer",
+                      "minimum": -1
+                    },
+                    "github_storage": {
+                      "type": "boolean"
+                    },
+                    "cloud_storage": {
+                      "type": "boolean"
+                    },
+                    "url_import": {
+                      "type": "boolean"
+                    },
+                    "marketplace": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "storage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "used_bytes",
+                "limit_bytes",
+                "percentage",
+                "breakdown",
+                "top_modules"
+              ],
+              "properties": {
+                "used_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "limit_bytes": {
+                  "type": "integer",
+                  "minimum": -1
+                },
+                "percentage": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "breakdown": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "modules",
+                    "lessons",
+                    "attachments",
+                    "versions"
+                  ],
+                  "properties": {
+                    "modules": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "lessons": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "attachments": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    "versions": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "count",
+                        "size_bytes"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "size_bytes": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                },
+                "top_modules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "module_id",
+                      "title",
+                      "size_bytes"
+                    ],
+                    "properties": {
+                      "module_id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "size_bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "usage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "api_calls_used",
+                "api_calls_limit",
+                "reset_at",
+                "sync_frequency",
+                "marketplace_downloads_used",
+                "marketplace_downloads_limit"
+              ],
+              "properties": {
+                "api_calls_used": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "api_calls_limit": {
+                  "type": "integer",
+                  "minimum": -1
+                },
+                "reset_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "sync_frequency": {
+                  "type": "string"
+                },
+                "marketplace_downloads_used": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "marketplace_downloads_limit": {
+                  "type": "integer",
+                  "minimum": -1
+                }
+              }
+            },
+            "billing": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "current_period_start",
+                    "current_period_end",
+                    "next_billing_date",
+                    "cancel_at_period_end"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "current_period_start": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "current_period_end": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "next_billing_date": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "cancel_at_period_end": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingSubscriptionEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "plan": {
+  "id": "basic" | "premium" | "professional" | "enterprise";
+  "name": string;
+  "price_monthly": number;
+  "price_yearly": number;
+  "storage": {
+  "total_bytes": number;
+  "max_file_bytes": number;
+  "max_files": number;
+  "max_versions": number;
+  "max_modules": number;
+  "github_storage": boolean;
+  "cloud_storage": boolean;
+  "url_import": boolean;
+  "marketplace": boolean;
+};
+  "features": string[];
+};
+  "storage": {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+  "usage": {
+  "api_calls_used": number;
+  "api_calls_limit": number;
+  "reset_at": string;
+  "sync_frequency": string;
+  "marketplace_downloads_used": number;
+  "marketplace_downloads_limit": number;
+};
+  "billing": {
+  "status": string;
+  "current_period_start": string;
+  "current_period_end": string;
+  "next_billing_date": string;
+  "cancel_at_period_end": boolean;
+} | unknown;
+};
+}
+);
+
+export const LightTickBillingStorageEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "used_bytes",
+            "limit_bytes",
+            "percentage",
+            "breakdown",
+            "top_modules"
+          ],
+          "properties": {
+            "used_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "limit_bytes": {
+              "type": "integer",
+              "minimum": -1
+            },
+            "percentage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "breakdown": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "modules",
+                "lessons",
+                "attachments",
+                "versions"
+              ],
+              "properties": {
+                "modules": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "lessons": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "attachments": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "versions": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "count",
+                    "size_bytes"
+                  ],
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "size_bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            },
+            "top_modules": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "module_id",
+                  "title",
+                  "size_bytes"
+                ],
+                "properties": {
+                  "module_id": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingStorageEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "used_bytes": number;
+  "limit_bytes": number;
+  "percentage": number;
+  "breakdown": {
+  "modules": {
+  "count": number;
+  "size_bytes": number;
+};
+  "lessons": {
+  "count": number;
+  "size_bytes": number;
+};
+  "attachments": {
+  "count": number;
+  "size_bytes": number;
+};
+  "versions": {
+  "count": number;
+  "size_bytes": number;
+};
+};
+  "top_modules": (
+{
+  "module_id": string;
+  "title": string;
+  "size_bytes": number;
+}
+)[];
+};
+}
+);
+
+export const LightTickBillingQuotaCheckRequestSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "operation",
+    "size_bytes"
+  ],
+  "properties": {
+    "operation": {
+      "type": "string",
+      "minLength": 1
+    },
+    "size_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickBillingQuotaCheckRequest = {
+  "operation": string;
+  "size_bytes": number;
+};
+
+export const LightTickBillingQuotaDataSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "allowed",
+    "message",
+    "plan",
+    "current_usage_bytes",
+    "requested_bytes",
+    "remaining_bytes"
+  ],
+  "properties": {
+    "allowed": {
+      "type": "boolean"
+    },
+    "message": {
+      "type": "string"
+    },
+    "plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "premium",
+        "professional",
+        "enterprise"
+      ]
+    },
+    "current_usage_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "requested_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "remaining_bytes": {
+      "type": "integer",
+      "minimum": -1
+    }
+  }
+} as const;
+
+export type LightTickBillingQuotaData = {
+  "allowed": boolean;
+  "message": string;
+  "plan": "basic" | "premium" | "professional" | "enterprise";
+  "current_usage_bytes": number;
+  "requested_bytes": number;
+  "remaining_bytes": number;
+};
+
+export const LightTickBillingQuotaEnvelopeSchema = {
+  "allOf": [
+    {
+      "type": "object",
+      "required": [
+        "code",
+        "message",
+        "data",
+        "requestId"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "example": "OK"
+        },
+        "message": {
+          "type": "string",
+          "example": "success"
+        },
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "requestId": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "allowed",
+            "message",
+            "plan",
+            "current_usage_bytes",
+            "requested_bytes",
+            "remaining_bytes"
+          ],
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "message": {
+              "type": "string"
+            },
+            "plan": {
+              "type": "string",
+              "enum": [
+                "basic",
+                "premium",
+                "professional",
+                "enterprise"
+              ]
+            },
+            "current_usage_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requested_bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "remaining_bytes": {
+              "type": "integer",
+              "minimum": -1
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickBillingQuotaEnvelope = (
+{
+  "code": string;
+  "message": string;
+  "data": {
+  [key: string]: unknown;
+};
+  "requestId": string;
+}
+) & (
+{
+  "data"?: {
+  "allowed": boolean;
+  "message": string;
+  "plan": "basic" | "premium" | "professional" | "enterprise";
+  "current_usage_bytes": number;
+  "requested_bytes": number;
+  "remaining_bytes": number;
+};
+}
+);
+
 export const LightTickFormSectionWriteSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -117907,8 +119677,7 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1,
-                                    "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                                    "so it can exceed tolerance.": null
+                                    "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                                   }
                                 }
                               }
@@ -121517,6 +123286,25 @@ export const LightTickNativeLearningWorkCreateSchema = {
             }
           }
         },
+        "source_case": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^case_[a-zA-Z0-9_-]+$",
+              "maxLength": 105
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
         "tutor_topic": {
           "type": "string",
           "enum": [
@@ -122232,6 +124020,10 @@ export type LightTickNativeLearningWorkCreate = {
   "sessions"?: number;
   "lesson_count"?: number;
 };
+  "source_case"?: {
+  "id": string;
+  "version": number;
+};
   "tutor_topic"?: "structured-thinking-v1";
 } | (
 {
@@ -122800,8 +124592,7 @@ export const LightTickNativeLearningLessonDraftOutputSchema = {
               "type": "number",
               "minimum": 0,
               "maximum": 1,
-              "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-              "so it can exceed tolerance.": null
+              "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
             }
           }
         }
@@ -123089,8 +124880,7 @@ export const LightTickLessonDesignSchema = {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-          "so it can exceed tolerance.": null
+          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
         }
       }
     }
@@ -123183,8 +124973,7 @@ export const LightTickLessonDesignCheckSchema = {
       "type": "number",
       "minimum": 0,
       "maximum": 1,
-      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-      "so it can exceed tolerance.": null
+      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
     }
   }
 } as const;
@@ -123734,8 +125523,7 @@ export const LightTickNativeLearningWorkSchema = {
                       "type": "number",
                       "minimum": 0,
                       "maximum": 1,
-                      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                      "so it can exceed tolerance.": null
+                      "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                     }
                   }
                 }
@@ -125656,8 +127444,7 @@ export const LightTickNativeLearningWorkPageSchema = {
                             "type": "number",
                             "minimum": 0,
                             "maximum": 1,
-                            "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                            "so it can exceed tolerance.": null
+                            "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                           }
                         }
                       }
@@ -128108,8 +129895,7 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                           "type": "number",
                           "minimum": 0,
                           "maximum": 1,
-                          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                          "so it can exceed tolerance.": null
+                          "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                         }
                       }
                     }
@@ -130015,8 +131801,7 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                 "type": "number",
                                 "minimum": 0,
                                 "maximum": 1,
-                                "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance",
-                                "so it can exceed tolerance.": null
+                                "description": "Upper workload tolerance. Short lessons get a fixed five minute allowance, so it can exceed tolerance."
                               }
                             }
                           }
@@ -158171,6 +159956,31 @@ export const LightTickPlanningFrameworkSchema = {
         "maxLength": 180
       }
     },
+    "monthly_focus": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "description": "One focus per rolling month of a long-range planning horizon.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "starts_on",
+          "focus"
+        ],
+        "properties": {
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "focus": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    },
     "stages": {
       "type": "array",
       "minItems": 1,
@@ -158220,6 +160030,12 @@ export type LightTickPlanningFramework = {
   "available_minutes": number;
   "budget_note"?: string;
   "missing_materials": string[];
+  "monthly_focus"?: (
+{
+  "starts_on": string;
+  "focus": string;
+}
+)[];
   "stages": (
 {
   "title": string;
@@ -159175,6 +160991,147 @@ export const LightTickPlanningSessionSchema = {
         }
       }
     },
+    "horizon": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "starts_on",
+        "ends_on",
+        "weekly_available_minutes"
+      ],
+      "properties": {
+        "starts_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "ends_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "weekly_available_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10080
+        }
+      }
+    },
+    "routine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weekdays",
+        "session_minutes"
+      ],
+      "properties": {
+        "weekdays": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "description": "ISO weekdays with Monday equal to 1."
+        },
+        "session_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1440
+        }
+      }
+    },
+    "routine_schedule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paused",
+        "next_week",
+        "templates",
+        "blocked_weeks"
+      ],
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        },
+        "next_week": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "weekday",
+              "title",
+              "steps",
+              "completion_criteria"
+            ],
+            "properties": {
+              "weekday": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "completion_criteria": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
+        "blocked_weeks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "starts_on",
+              "code"
+            ],
+            "properties": {
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "code": {
+                "type": "string"
+              },
+              "dates": {
+                "type": "array",
+                "maxItems": 7,
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "questions": {
       "type": "array",
       "maxItems": 3,
@@ -159439,6 +161396,34 @@ export type LightTickPlanningSession = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+  "dates"?: string[];
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -159822,13 +161807,95 @@ export const LightTickPlanningContextRequestSchema = {
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "base_version",
-    "fields"
+    "base_version"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "fields"
+      ]
+    },
+    {
+      "required": [
+        "horizon"
+      ]
+    },
+    {
+      "required": [
+        "routine"
+      ]
+    }
   ],
   "properties": {
     "base_version": {
       "type": "integer",
       "minimum": 1
+    },
+    "horizon": {
+      "description": "Set an inclusive account-local planning range of up to twelve calendar months, or clear it with null.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "routine": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "fields": {
       "type": "object",
@@ -160157,8 +162224,18 @@ export const LightTickPlanningContextRequestSchema = {
   }
 } as const;
 
-export type LightTickPlanningContextRequest = {
+export type LightTickPlanningContextRequest = (
+{
   "base_version": number;
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+} | unknown;
   "fields": {
   "objective"?: {
   "value": string | null;
@@ -160209,7 +162286,134 @@ export type LightTickPlanningContextRequest = {
   "source": "user" | "confirmed";
 };
 };
+}
+) | (
+{
+  "base_version": number;
+  "horizon": {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+} | unknown;
+  "fields"?: {
+  "objective"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
 };
+  "outcome"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "experience"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "available_minutes"?: {
+  "value": number | null;
+  "source": "user" | "confirmed";
+};
+  "period_start"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "period_end"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "constraints"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "secondary_mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "materials"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "identity"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "existing_plan"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+};
+}
+) | (
+{
+  "base_version": number;
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+} | unknown;
+  "routine": {
+  "weekdays": number[];
+  "session_minutes": number;
+} | unknown;
+  "fields"?: {
+  "objective"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "outcome"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "experience"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "available_minutes"?: {
+  "value": number | null;
+  "source": "user" | "confirmed";
+};
+  "period_start"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "period_end"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "constraints"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "secondary_mode"?: {
+  "value": "deadline" | "skill" | "project" | "routine" | "exploration" | unknown;
+  "source": "user" | "confirmed";
+};
+  "materials"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "identity"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+  "existing_plan"?: {
+  "value": string | null;
+  "source": "user" | "confirmed";
+};
+};
+}
+);
 
 export const LightTickPlanningDraftRequestSchema = {
   "type": "object",
@@ -160242,6 +162446,25 @@ export const LightTickPlanningDraftRequestSchema = {
     "include_action_brief": {
       "type": "boolean",
       "description": "Require a dated, executable brief on each action. References must match reviewed material lines. A self-contained option requires no external material."
+    },
+    "source_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^case_[a-zA-Z0-9_-]+$",
+          "maxLength": 105
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 } as const;
@@ -160253,6 +162476,10 @@ export type LightTickPlanningDraftRequest = {
   "deep_planning"?: boolean;
   "include_framework"?: boolean;
   "include_action_brief"?: boolean;
+  "source_case"?: {
+  "id": string;
+  "version": number;
+};
 };
 
 export const LightTickPlanningConfirmRequestSchema = {
@@ -160383,8 +162610,19 @@ export const LightTickPlanningDraftEditRequestSchema = {
     "base_version",
     "context_revision",
     "draft_plan_id",
-    "plan_version",
-    "tasks"
+    "plan_version"
+  ],
+  "oneOf": [
+    {
+      "required": [
+        "tasks"
+      ]
+    },
+    {
+      "required": [
+        "routine_templates"
+      ]
+    }
   ],
   "properties": {
     "base_version": {
@@ -160477,31 +162715,53 @@ export const LightTickPlanningDraftEditRequestSchema = {
           }
         }
       }
+    },
+    "routine_templates": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekday",
+          "title",
+          "steps",
+          "completion_criteria"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          },
+          "completion_criteria": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        }
+      }
     }
   }
 } as const;
 
-export type LightTickPlanningDraftEditRequest = {
-  "base_version": number;
-  "context_revision": number;
-  "draft_plan_id": string;
-  "plan_version": number;
-  "tasks": (
-{
-  "title": string;
-  "estimated_minutes": number;
-  "scheduled_for"?: string;
-  "completion_criteria"?: string;
-  "steps"?: string[];
-  "guidance"?: {
-  "purpose"?: string;
-  "materials"?: string[];
-  "expected_output"?: string;
-};
-  "priority"?: number;
-}
-)[];
-};
+export type LightTickPlanningDraftEditRequest = unknown | unknown;
 
 export const LightTickPlanningMutationDataSchema = {
   "type": "object",
@@ -160981,6 +163241,147 @@ export const LightTickPlanningMutationDataSchema = {
             }
           }
         },
+        "horizon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
+        "routine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          }
+        },
+        "routine_schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paused",
+            "next_week",
+            "templates",
+            "blocked_weeks"
+          ],
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "next_week": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "weekday",
+                  "title",
+                  "steps",
+                  "completion_criteria"
+                ],
+                "properties": {
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            },
+            "blocked_weeks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "code"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -161285,6 +163686,34 @@ export type LightTickPlanningMutationData = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+  "dates"?: string[];
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -161818,6 +164247,147 @@ export const LightTickPlanningEnvelopeSchema = {
             }
           }
         },
+        "horizon": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "starts_on",
+            "ends_on",
+            "weekly_available_minutes"
+          ],
+          "properties": {
+            "starts_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "ends_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "weekly_available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080
+            }
+          }
+        },
+        "routine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "weekdays",
+            "session_minutes"
+          ],
+          "properties": {
+            "weekdays": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 7,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "description": "ISO weekdays with Monday equal to 1."
+            },
+            "session_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1440
+            }
+          }
+        },
+        "routine_schedule": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "paused",
+            "next_week",
+            "templates",
+            "blocked_weeks"
+          ],
+          "properties": {
+            "paused": {
+              "type": "boolean"
+            },
+            "next_week": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "templates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "weekday",
+                  "title",
+                  "steps",
+                  "completion_criteria"
+                ],
+                "properties": {
+                  "weekday": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            },
+            "blocked_weeks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "code"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "dates": {
+                    "type": "array",
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "questions": {
           "type": "array",
           "maxItems": 3,
@@ -162090,6 +164660,34 @@ export type LightTickPlanningEnvelope = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+  "dates"?: string[];
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -162626,6 +165224,147 @@ export const LightTickPlanningMutationEnvelopeSchema = {
                 }
               }
             },
+            "horizon": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "starts_on",
+                "ends_on",
+                "weekly_available_minutes"
+              ],
+              "properties": {
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "weekly_available_minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10080
+                }
+              }
+            },
+            "routine": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "weekdays",
+                "session_minutes"
+              ],
+              "properties": {
+                "weekdays": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 7,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "description": "ISO weekdays with Monday equal to 1."
+                },
+                "session_minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1440
+                }
+              }
+            },
+            "routine_schedule": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "paused",
+                "next_week",
+                "templates",
+                "blocked_weeks"
+              ],
+              "properties": {
+                "paused": {
+                  "type": "boolean"
+                },
+                "next_week": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date"
+                },
+                "templates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "weekday",
+                      "title",
+                      "steps",
+                      "completion_criteria"
+                    ],
+                    "properties": {
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "steps": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "completion_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    }
+                  }
+                },
+                "blocked_weeks": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "starts_on",
+                      "code"
+                    ],
+                    "properties": {
+                      "starts_on": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "code": {
+                        "type": "string"
+                      },
+                      "dates": {
+                        "type": "array",
+                        "maxItems": 7,
+                        "items": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             "questions": {
               "type": "array",
               "maxItems": 3,
@@ -162938,6 +165677,34 @@ export type LightTickPlanningMutationEnvelope = {
   "value": string;
   "source": "imported";
 };
+};
+  "horizon"?: {
+  "starts_on": string;
+  "ends_on": string;
+  "weekly_available_minutes": number;
+};
+  "routine"?: {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "routine_schedule"?: {
+  "paused": boolean;
+  "next_week": string | null;
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+  "blocked_weeks": (
+{
+  "starts_on": string;
+  "code": string;
+  "dates"?: string[];
+}
+)[];
 };
   "questions": string[];
   "mode_recommendation"?: {
@@ -165544,39 +168311,34 @@ export const LightTickFactsProposalsDataSchema = {
             "items": {
               "type": "object",
               "required": [
-                "operation",
-                "entity_type",
-                "entity_id"
+                "action",
+                "task_id"
               ],
               "properties": {
-                "operation": {
+                "action": {
                   "enum": [
-                    "add",
-                    "update",
-                    "defer",
-                    "cancel"
+                    "update_task",
+                    "cancel_task",
+                    "defer_task"
                   ]
                 },
-                "entity_type": {
-                  "enum": [
-                    "goal",
-                    "plan",
-                    "task"
-                  ]
-                },
-                "entity_id": {
+                "task_id": {
                   "type": "string",
                   "minLength": 8,
                   "maxLength": 128,
                   "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
                 },
-                "before": {
-                  "type": "object",
-                  "additionalProperties": true
+                "title": {
+                  "type": "string"
                 },
-                "after": {
-                  "type": "object",
-                  "additionalProperties": true
+                "estimated_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "scheduled_for": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+                  "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
                 }
               }
             }
@@ -165609,15 +168371,11 @@ export type LightTickFactsProposalsData = {
   "reason": string;
   "diff": (
 {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 }
 )[];
   "impact": {
@@ -166966,6 +169724,4372 @@ export type LightTickEnvelope = {
   "requestId": string;
 };
 
+export const LightTickPlanRescheduleTaskSchema = {
+  "type": "object",
+  "required": [
+    "task_id",
+    "title",
+    "version",
+    "from_date",
+    "estimated_minutes"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "title": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "from_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "estimated_minutes": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleTask = {
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+};
+
+export const LightTickPlanRescheduleDataSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "plan_version",
+    "minimum_date",
+    "maximum_date",
+    "tasks"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "minimum_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "maximum_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "title",
+          "version",
+          "from_date",
+          "estimated_minutes"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "from_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "estimated_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleData = {
+  "plan_id": string;
+  "plan_version": number;
+  "minimum_date": string;
+  "maximum_date": string;
+  "tasks": (
+{
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+}
+)[];
+};
+
+export const LightTickPlanRescheduleMoveSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "base_version",
+    "target_date"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "target_date": {
+      "type": "string",
+      "format": "date"
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleMove = {
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+};
+
+export const LightTickPlanRescheduleInputSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_plan_version",
+    "moves"
+  ],
+  "properties": {
+    "base_plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "moves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "description": "One move per selected action. Other actions keep their dates.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "base_version",
+          "target_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "target_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleInput = {
+  "base_plan_version": number;
+  "moves": (
+{
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+}
+)[];
+};
+
+export const LightTickPlanRescheduleConfirmSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_plan_version",
+    "moves",
+    "preview_revision"
+  ],
+  "properties": {
+    "base_plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "moves": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "base_version",
+          "target_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "base_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "target_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "preview_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleConfirm = {
+  "base_plan_version": number;
+  "moves": (
+{
+  "task_id": string;
+  "base_version": number;
+  "target_date": string;
+}
+)[];
+  "preview_revision": string;
+};
+
+export const LightTickPlanReschedulePreviewSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "plan_version",
+    "moves",
+    "preview_revision"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "plan_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "preview_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "moves": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "type": "object",
+            "required": [
+              "task_id",
+              "title",
+              "version",
+              "from_date",
+              "estimated_minutes"
+            ],
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "from_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "estimated_minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "to_date"
+            ],
+            "properties": {
+              "to_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanReschedulePreview = {
+  "plan_id": string;
+  "plan_version": number;
+  "preview_revision": string;
+  "moves": (
+(
+{
+  "task_id": string;
+  "title": string;
+  "version": number;
+  "from_date": string;
+  "estimated_minutes": number | null;
+}
+) & (
+{
+  "to_date": string;
+}
+)
+)[];
+};
+
+export const LightTickPlanRescheduleReceiptSchema = {
+  "type": "object",
+  "required": [
+    "plan_id",
+    "moved_tasks"
+  ],
+  "properties": {
+    "plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "moved_tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "version",
+          "scheduled_date"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scheduled_date": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickPlanRescheduleReceipt = {
+  "plan_id": string;
+  "moved_tasks": (
+{
+  "task_id": string;
+  "version": number;
+  "scheduled_date": string;
+}
+)[];
+};
+
+export const LightTickCaseReferenceSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^case_[a-zA-Z0-9_-]+$",
+      "maxLength": 105
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+} as const;
+
+export type LightTickCaseReference = {
+  "id": string;
+  "version": number;
+};
+
+export const LightTickCaseDetailsSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "title",
+    "description",
+    "level",
+    "attribution",
+    "method",
+    "share_method",
+    "recommend",
+    "visibility",
+    "include_lessons"
+  ],
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000
+    },
+    "level": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "attribution": {
+      "type": "string",
+      "maxLength": 120
+    },
+    "method": {
+      "type": "string",
+      "maxLength": 2500
+    },
+    "share_method": {
+      "type": "boolean"
+    },
+    "recommend": {
+      "type": "boolean"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "link",
+        "discoverable"
+      ]
+    },
+    "include_lessons": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickCaseDetails = {
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "method": string;
+  "share_method": boolean;
+  "recommend": boolean;
+  "visibility": "link" | "discoverable";
+  "include_lessons": boolean;
+};
+
+export const LightTickCaseSnapshotSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "title",
+    "description",
+    "level",
+    "attribution",
+    "visibility",
+    "recommend",
+    "content"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "level": {
+      "type": "string"
+    },
+    "attribution": {
+      "type": "string"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": [
+        "link",
+        "discoverable"
+      ]
+    },
+    "method": {
+      "type": "string"
+    },
+    "recommend": {
+      "type": "boolean"
+    },
+    "content": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "days",
+            "horizon_days",
+            "excluded_actions",
+            "actions"
+          ],
+          "properties": {
+            "kind": {
+              "const": "plan"
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            },
+            "horizon_days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "excluded_actions": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "framework": {
+              "type": "object",
+              "required": [
+                "rationale",
+                "stages",
+                "monthly_focus"
+              ],
+              "properties": {
+                "rationale": {
+                  "type": "string"
+                },
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "outcome_criteria",
+                      "start_offset",
+                      "end_offset"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "outcome_criteria": {
+                        "type": "string"
+                      },
+                      "start_offset": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "end_offset": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "monthly_focus": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "day_offset",
+                      "focus"
+                    ],
+                    "properties": {
+                      "day_offset": {
+                        "type": "integer"
+                      },
+                      "focus": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "routine": {
+              "type": "object",
+              "required": [
+                "rule",
+                "templates"
+              ],
+              "properties": {
+                "rule": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "weekdays",
+                    "session_minutes"
+                  ],
+                  "properties": {
+                    "weekdays": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 7,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      },
+                      "description": "ISO weekdays with Monday equal to 1."
+                    },
+                    "session_minutes": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1440
+                    }
+                  }
+                },
+                "templates": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "weekday",
+                      "title",
+                      "steps",
+                      "completion_criteria"
+                    ],
+                    "properties": {
+                      "weekday": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 7
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "steps": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000
+                        }
+                      },
+                      "completion_criteria": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1000
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "actions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "day_offset",
+                  "minutes",
+                  "steps",
+                  "criterion"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "day_offset": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "criterion": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "lesson_minutes",
+            "available_lessons",
+            "stages",
+            "lessons"
+          ],
+          "properties": {
+            "kind": {
+              "const": "course"
+            },
+            "lesson_minutes": {
+              "type": "integer"
+            },
+            "available_lessons": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "goal"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "lessons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "number",
+                  "title",
+                  "minutes"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+} as const;
+
+export type LightTickCaseSnapshot = {
+  "id": string;
+  "version": number;
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "visibility": "link" | "discoverable";
+  "method"?: string;
+  "recommend": boolean;
+  "content": {
+  "kind": unknown;
+  "days": number;
+  "horizon_days": number;
+  "excluded_actions": number;
+  "framework"?: {
+  "rationale": string;
+  "stages": (
+{
+  "title": string;
+  "outcome_criteria": string;
+  "start_offset": number | null;
+  "end_offset": number | null;
+}
+)[];
+  "monthly_focus": (
+{
+  "day_offset": number;
+  "focus": string;
+}
+)[];
+};
+  "routine"?: {
+  "rule": {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+};
+  "actions": (
+{
+  "title": string;
+  "day_offset": number;
+  "minutes": number;
+  "steps": string[];
+  "criterion": string;
+}
+)[];
+} | {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+};
+};
+
+export const LightTickCaseCourseSchema = {
+  "type": "object",
+  "required": [
+    "kind",
+    "lesson_minutes",
+    "available_lessons",
+    "stages",
+    "lessons"
+  ],
+  "properties": {
+    "kind": {
+      "const": "course"
+    },
+    "lesson_minutes": {
+      "type": "integer"
+    },
+    "available_lessons": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "title",
+          "goal"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "minutes"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "minutes": {
+            "type": "integer"
+          },
+          "body": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickCaseCourse = {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+};
+
+export const LightTickCaseOwnerSchema = {
+  "type": "object",
+  "required": [
+    "id",
+    "revision",
+    "kind",
+    "sourceId",
+    "sourceVersion",
+    "details"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "course"
+      ]
+    },
+    "sourceId": {
+      "type": "string"
+    },
+    "sourceVersion": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pending": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "published": {
+      "description": "Currently available frozen version.",
+      "type": "object",
+      "required": [
+        "version",
+        "visibility"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "link",
+            "discoverable"
+          ]
+        }
+      }
+    },
+    "reviewReason": {
+      "type": "string"
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description",
+        "level",
+        "attribution",
+        "method",
+        "share_method",
+        "recommend",
+        "visibility",
+        "include_lessons"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "attribution": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "share_method": {
+          "type": "boolean"
+        },
+        "recommend": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "link",
+            "discoverable"
+          ]
+        },
+        "include_lessons": {
+          "type": "boolean"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_version"
+      ],
+      "properties": {
+        "source_version": {
+          "type": "integer"
+        },
+        "scene": {
+          "type": "string"
+        },
+        "prompt_version": {
+          "type": "string"
+        },
+        "instruction": {
+          "type": "string"
+        },
+        "course_brief": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "goal",
+            "level",
+            "minutes",
+            "pacing"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "goal": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "level": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120
+            },
+            "pacing": {
+              "type": "string",
+              "enum": [
+                "weekly",
+                "self_paced"
+              ]
+            },
+            "weeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 52
+            },
+            "sessions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "lesson_count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 364
+            }
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickCaseOwner = {
+  "id": string;
+  "revision": number;
+  "kind": "plan" | "course";
+  "sourceId": string;
+  "sourceVersion": number;
+  "pending"?: number;
+  "published"?: {
+  "version": number;
+  "visibility": "link" | "discoverable";
+};
+  "reviewReason"?: string;
+  "details": {
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "method": string;
+  "share_method": boolean;
+  "recommend": boolean;
+  "visibility": "link" | "discoverable";
+  "include_lessons": boolean;
+};
+  "provenance"?: {
+  "source_version": number;
+  "scene"?: string;
+  "prompt_version"?: string;
+  "instruction"?: string;
+  "course_brief"?: {
+  "title": string;
+  "goal": string;
+  "level": string;
+  "minutes": number;
+  "pacing": "weekly" | "self_paced";
+  "weeks"?: number;
+  "sessions"?: number;
+  "lesson_count"?: number;
+};
+};
+};
+
+export const LightTickCaseSnapshotPageSchema = {
+  "type": "object",
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "title",
+          "description",
+          "level",
+          "attribution",
+          "visibility",
+          "recommend",
+          "content"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "link",
+              "discoverable"
+            ]
+          },
+          "method": {
+            "type": "string"
+          },
+          "recommend": {
+            "type": "boolean"
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "days",
+                  "horizon_days",
+                  "excluded_actions",
+                  "actions"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "plan"
+                  },
+                  "days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "horizon_days": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "excluded_actions": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "framework": {
+                    "type": "object",
+                    "required": [
+                      "rationale",
+                      "stages",
+                      "monthly_focus"
+                    ],
+                    "properties": {
+                      "rationale": {
+                        "type": "string"
+                      },
+                      "stages": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "title",
+                            "outcome_criteria",
+                            "start_offset",
+                            "end_offset"
+                          ],
+                          "properties": {
+                            "title": {
+                              "type": "string"
+                            },
+                            "outcome_criteria": {
+                              "type": "string"
+                            },
+                            "start_offset": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "end_offset": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "monthly_focus": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": [
+                            "day_offset",
+                            "focus"
+                          ],
+                          "properties": {
+                            "day_offset": {
+                              "type": "integer"
+                            },
+                            "focus": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "routine": {
+                    "type": "object",
+                    "required": [
+                      "rule",
+                      "templates"
+                    ],
+                    "properties": {
+                      "rule": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "weekdays",
+                          "session_minutes"
+                        ],
+                        "properties": {
+                          "weekdays": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 7,
+                            "uniqueItems": true,
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 7
+                            },
+                            "description": "ISO weekdays with Monday equal to 1."
+                          },
+                          "session_minutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1440
+                          }
+                        }
+                      },
+                      "templates": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "weekday",
+                            "title",
+                            "steps",
+                            "completion_criteria"
+                          ],
+                          "properties": {
+                            "weekday": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 7
+                            },
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "steps": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 12,
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 1000
+                              }
+                            },
+                            "completion_criteria": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "actions": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "day_offset",
+                        "minutes",
+                        "steps",
+                        "criterion"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "day_offset": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minutes": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "steps": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "criterion": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "lesson_minutes",
+                  "available_lessons",
+                  "stages",
+                  "lessons"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "course"
+                  },
+                  "lesson_minutes": {
+                    "type": "integer"
+                  },
+                  "available_lessons": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "stages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "goal"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "goal": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "lessons": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "number",
+                        "title",
+                        "minutes"
+                      ],
+                      "properties": {
+                        "number": {
+                          "type": "integer"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "body": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+} as const;
+
+export type LightTickCaseSnapshotPage = {
+  "items": (
+{
+  "id": string;
+  "version": number;
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "visibility": "link" | "discoverable";
+  "method"?: string;
+  "recommend": boolean;
+  "content": {
+  "kind": unknown;
+  "days": number;
+  "horizon_days": number;
+  "excluded_actions": number;
+  "framework"?: {
+  "rationale": string;
+  "stages": (
+{
+  "title": string;
+  "outcome_criteria": string;
+  "start_offset": number | null;
+  "end_offset": number | null;
+}
+)[];
+  "monthly_focus": (
+{
+  "day_offset": number;
+  "focus": string;
+}
+)[];
+};
+  "routine"?: {
+  "rule": {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+};
+  "actions": (
+{
+  "title": string;
+  "day_offset": number;
+  "minutes": number;
+  "steps": string[];
+  "criterion": string;
+}
+)[];
+} | {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+};
+}
+)[];
+  "next_cursor": string | null;
+};
+
+export const LightTickCaseOwnerPageSchema = {
+  "type": "object",
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "revision",
+          "kind",
+          "sourceId",
+          "sourceVersion",
+          "details"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "course"
+            ]
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "sourceVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pending": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "published": {
+            "description": "Currently available frozen version.",
+            "type": "object",
+            "required": [
+              "version",
+              "visibility"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "discoverable"
+                ]
+              }
+            }
+          },
+          "reviewReason": {
+            "type": "string"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "description",
+              "level",
+              "attribution",
+              "method",
+              "share_method",
+              "recommend",
+              "visibility",
+              "include_lessons"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "level": {
+                "type": "string",
+                "maxLength": 240
+              },
+              "attribution": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "method": {
+                "type": "string",
+                "maxLength": 2500
+              },
+              "share_method": {
+                "type": "boolean"
+              },
+              "recommend": {
+                "type": "boolean"
+              },
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "link",
+                  "discoverable"
+                ]
+              },
+              "include_lessons": {
+                "type": "boolean"
+              }
+            }
+          },
+          "provenance": {
+            "type": "object",
+            "required": [
+              "source_version"
+            ],
+            "properties": {
+              "source_version": {
+                "type": "integer"
+              },
+              "scene": {
+                "type": "string"
+              },
+              "prompt_version": {
+                "type": "string"
+              },
+              "instruction": {
+                "type": "string"
+              },
+              "course_brief": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "goal",
+                  "level",
+                  "minutes",
+                  "pacing"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  },
+                  "goal": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  },
+                  "level": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "minLength": 1
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 120
+                  },
+                  "pacing": {
+                    "type": "string",
+                    "enum": [
+                      "weekly",
+                      "self_paced"
+                    ]
+                  },
+                  "weeks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 52
+                  },
+                  "sessions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 7
+                  },
+                  "lesson_count": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 364
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+} as const;
+
+export type LightTickCaseOwnerPage = {
+  "items": (
+{
+  "id": string;
+  "revision": number;
+  "kind": "plan" | "course";
+  "sourceId": string;
+  "sourceVersion": number;
+  "pending"?: number;
+  "published"?: {
+  "version": number;
+  "visibility": "link" | "discoverable";
+};
+  "reviewReason"?: string;
+  "details": {
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "method": string;
+  "share_method": boolean;
+  "recommend": boolean;
+  "visibility": "link" | "discoverable";
+  "include_lessons": boolean;
+};
+  "provenance"?: {
+  "source_version": number;
+  "scene"?: string;
+  "prompt_version"?: string;
+  "instruction"?: string;
+  "course_brief"?: {
+  "title": string;
+  "goal": string;
+  "level": string;
+  "minutes": number;
+  "pacing": "weekly" | "self_paced";
+  "weeks"?: number;
+  "sessions"?: number;
+  "lesson_count"?: number;
+};
+};
+}
+)[];
+  "next_cursor": string | null;
+};
+
+export const LightTickCaseEnrollmentPageSchema = {
+  "type": "object",
+  "required": [
+    "items",
+    "next_cursor"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "case_id",
+          "case_version",
+          "title",
+          "revision",
+          "lessons"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "case_id": {
+            "type": "string"
+          },
+          "case_version": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "content": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "lesson_minutes",
+                  "available_lessons",
+                  "stages",
+                  "lessons"
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "course"
+                  },
+                  "lesson_minutes": {
+                    "type": "integer"
+                  },
+                  "available_lessons": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "stages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "title",
+                        "goal"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string"
+                        },
+                        "goal": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "lessons": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "number",
+                        "title",
+                        "minutes"
+                      ],
+                      "properties": {
+                        "number": {
+                          "type": "integer"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "minutes": {
+                          "type": "integer"
+                        },
+                        "body": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lessons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": [
+                "notes",
+                "answers",
+                "completed"
+              ],
+              "properties": {
+                "notes": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "answers": {
+                  "type": "string",
+                  "maxLength": 10000
+                },
+                "completed": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "next_cursor": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+} as const;
+
+export type LightTickCaseEnrollmentPage = {
+  "items": (
+{
+  "id": string;
+  "case_id": string;
+  "case_version": number;
+  "title": string;
+  "revision": number;
+  "content"?: {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+} | unknown;
+  "lessons": {
+  [key: string]: {
+  "notes": string;
+  "answers": string;
+  "completed": boolean;
+};
+};
+}
+)[];
+  "next_cursor": string | null;
+};
+
+export const LightTickCaseLessonRecordSchema = {
+  "type": "object",
+  "required": [
+    "notes",
+    "answers",
+    "completed"
+  ],
+  "properties": {
+    "notes": {
+      "type": "string",
+      "maxLength": 10000
+    },
+    "answers": {
+      "type": "string",
+      "maxLength": 10000
+    },
+    "completed": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickCaseLessonRecord = {
+  "notes": string;
+  "answers": string;
+  "completed": boolean;
+};
+
+export const LightTickCaseEnrollmentSchema = {
+  "type": "object",
+  "required": [
+    "id",
+    "case_id",
+    "case_version",
+    "title",
+    "revision",
+    "lessons"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "case_id": {
+      "type": "string"
+    },
+    "case_version": {
+      "type": "integer"
+    },
+    "title": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "content": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "lesson_minutes",
+            "available_lessons",
+            "stages",
+            "lessons"
+          ],
+          "properties": {
+            "kind": {
+              "const": "course"
+            },
+            "lesson_minutes": {
+              "type": "integer"
+            },
+            "available_lessons": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "goal"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "goal": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "lessons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "number",
+                  "title",
+                  "minutes"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "integer"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "minutes": {
+                    "type": "integer"
+                  },
+                  "body": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "lessons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "notes",
+          "answers",
+          "completed"
+        ],
+        "properties": {
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "answers": {
+            "type": "string",
+            "maxLength": 10000
+          },
+          "completed": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickCaseEnrollment = {
+  "id": string;
+  "case_id": string;
+  "case_version": number;
+  "title": string;
+  "revision": number;
+  "content"?: {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+} | unknown;
+  "lessons": {
+  [key: string]: {
+  "notes": string;
+  "answers": string;
+  "completed": boolean;
+};
+};
+};
+
+export const LightTickCasePreviewSchema = {
+  "type": "object",
+  "required": [
+    "snapshot",
+    "preview_hash"
+  ],
+  "properties": {
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "title",
+        "description",
+        "level",
+        "attribution",
+        "visibility",
+        "recommend",
+        "content"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "level": {
+          "type": "string"
+        },
+        "attribution": {
+          "type": "string"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "link",
+            "discoverable"
+          ]
+        },
+        "method": {
+          "type": "string"
+        },
+        "recommend": {
+          "type": "boolean"
+        },
+        "content": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "days",
+                "horizon_days",
+                "excluded_actions",
+                "actions"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "plan"
+                },
+                "days": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31
+                },
+                "horizon_days": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "excluded_actions": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "framework": {
+                  "type": "object",
+                  "required": [
+                    "rationale",
+                    "stages",
+                    "monthly_focus"
+                  ],
+                  "properties": {
+                    "rationale": {
+                      "type": "string"
+                    },
+                    "stages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "title",
+                          "outcome_criteria",
+                          "start_offset",
+                          "end_offset"
+                        ],
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "outcome_criteria": {
+                            "type": "string"
+                          },
+                          "start_offset": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "end_offset": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "monthly_focus": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "day_offset",
+                          "focus"
+                        ],
+                        "properties": {
+                          "day_offset": {
+                            "type": "integer"
+                          },
+                          "focus": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "routine": {
+                  "type": "object",
+                  "required": [
+                    "rule",
+                    "templates"
+                  ],
+                  "properties": {
+                    "rule": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "weekdays",
+                        "session_minutes"
+                      ],
+                      "properties": {
+                        "weekdays": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 7,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "description": "ISO weekdays with Monday equal to 1."
+                        },
+                        "session_minutes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1440
+                        }
+                      }
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "weekday",
+                          "title",
+                          "steps",
+                          "completion_criteria"
+                        ],
+                        "properties": {
+                          "weekday": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 7
+                          },
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "steps": {
+                            "type": "array",
+                            "minItems": 1,
+                            "maxItems": 12,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 1000
+                            }
+                          },
+                          "completion_criteria": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "actions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "day_offset",
+                      "minutes",
+                      "steps",
+                      "criterion"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "day_offset": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "minutes": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "steps": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "criterion": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "kind",
+                "lesson_minutes",
+                "available_lessons",
+                "stages",
+                "lessons"
+              ],
+              "properties": {
+                "kind": {
+                  "const": "course"
+                },
+                "lesson_minutes": {
+                  "type": "integer"
+                },
+                "available_lessons": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "stages": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "title",
+                      "goal"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string"
+                      },
+                      "goal": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "lessons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "number",
+                      "title",
+                      "minutes"
+                    ],
+                    "properties": {
+                      "number": {
+                        "type": "integer"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "minutes": {
+                        "type": "integer"
+                      },
+                      "body": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "preview_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+} as const;
+
+export type LightTickCasePreview = {
+  "snapshot": {
+  "id": string;
+  "version": number;
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "visibility": "link" | "discoverable";
+  "method"?: string;
+  "recommend": boolean;
+  "content": {
+  "kind": unknown;
+  "days": number;
+  "horizon_days": number;
+  "excluded_actions": number;
+  "framework"?: {
+  "rationale": string;
+  "stages": (
+{
+  "title": string;
+  "outcome_criteria": string;
+  "start_offset": number | null;
+  "end_offset": number | null;
+}
+)[];
+  "monthly_focus": (
+{
+  "day_offset": number;
+  "focus": string;
+}
+)[];
+};
+  "routine"?: {
+  "rule": {
+  "weekdays": number[];
+  "session_minutes": number;
+};
+  "templates": (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
+};
+  "actions": (
+{
+  "title": string;
+  "day_offset": number;
+  "minutes": number;
+  "steps": string[];
+  "criterion": string;
+}
+)[];
+} | {
+  "kind": unknown;
+  "lesson_minutes": number;
+  "available_lessons": number;
+  "stages": (
+{
+  "title": string;
+  "goal": string;
+}
+)[];
+  "lessons": (
+{
+  "number": number;
+  "title": string;
+  "minutes": number;
+  "body"?: string;
+}
+)[];
+};
+};
+  "preview_hash": string;
+};
+
+export const LightTickCaseReceiptSchema = {
+  "type": "object",
+  "required": [
+    "id",
+    "revision"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "revision": {
+      "type": "integer"
+    },
+    "pending": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "published": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "link",
+            "discoverable"
+          ]
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickCaseReceipt = {
+  "id": string;
+  "revision": number;
+  "pending"?: number | null;
+  "published"?: {
+} | null;
+};
+
+export const LightTickCaseCreateSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "source_id"
+  ],
+  "properties": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "plan",
+        "course"
+      ]
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    }
+  }
+} as const;
+
+export type LightTickCaseCreate = {
+  "kind": "plan" | "course";
+  "source_id": string;
+};
+
+export const LightTickCaseEditSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_revision",
+    "details"
+  ],
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "description",
+        "level",
+        "attribution",
+        "method",
+        "share_method",
+        "recommend",
+        "visibility",
+        "include_lessons"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "level": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "attribution": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "share_method": {
+          "type": "boolean"
+        },
+        "recommend": {
+          "type": "boolean"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "link",
+            "discoverable"
+          ]
+        },
+        "include_lessons": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickCaseEdit = {
+  "base_revision": number;
+  "details": {
+  "title": string;
+  "description": string;
+  "level": string;
+  "attribution": string;
+  "method": string;
+  "share_method": boolean;
+  "recommend": boolean;
+  "visibility": "link" | "discoverable";
+  "include_lessons": boolean;
+};
+};
+
+export const LightTickCaseSubmitSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_revision",
+    "reviewed",
+    "preview_hash"
+  ],
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "reviewed": {
+      "const": true
+    },
+    "preview_hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+} as const;
+
+export type LightTickCaseSubmit = {
+  "base_revision": number;
+  "reviewed": unknown;
+  "preview_hash": string;
+};
+
+export const LightTickCaseWithdrawSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_revision"
+  ],
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+} as const;
+
+export type LightTickCaseWithdraw = {
+  "base_revision": number;
+};
+
+export const LightTickCaseAdoptSchema = {
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "starts_on",
+        "weekdays"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "starts_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "weekdays": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          }
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickCaseAdopt = {
+  "version": number;
+} | {
+  "version": number;
+  "starts_on": string;
+  "weekdays": number[];
+  "goal_id"?: string;
+};
+
+export const LightTickCaseAdoptionSchema = {
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "enrollment_id"
+      ],
+      "properties": {
+        "enrollment_id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "draft",
+        "moved_dates"
+      ],
+      "properties": {
+        "draft": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "goal_id",
+            "goal_version",
+            "version",
+            "status",
+            "draft",
+            "preserved_tasks",
+            "tasks"
+          ],
+          "properties": {
+            "conditions_review_required": {
+              "type": "boolean",
+              "description": "The original draft remains saved and should be reviewed and saved again under the current goal conditions."
+            },
+            "id": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "goal_id": {
+              "type": "string",
+              "maxLength": 128
+            },
+            "goal_version": {
+              "type": "integer"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "proposed",
+                "active"
+              ]
+            },
+            "draft": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "title",
+                "completion_criteria",
+                "period_start",
+                "period_end",
+                "tasks"
+              ],
+              "properties": {
+                "subject_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                  "description": "Optional subject of the selected goal. Confirmation revalidates the subject and all applicable weekly budgets."
+                },
+                "stage_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^[A-Za-z0-9_-]{1,128}$",
+                  "description": "Optional stage belonging to goal_id. The reviewed dates must fit its scheduled window when present."
+                },
+                "goal_id": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "title": {
+                  "type": "string",
+                  "maxLength": 200,
+                  "minLength": 1
+                },
+                "completion_criteria": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "period_start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "period_end": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "tasks": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "title",
+                      "scheduled_for",
+                      "estimated_minutes",
+                      "completion_criteria",
+                      "guidance"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 200,
+                        "minLength": 1
+                      },
+                      "scheduled_for": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date"
+                      },
+                      "estimated_minutes": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      "completion_criteria": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "guidance": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "source_task_id": {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      "learning_target": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "description": "Fixed course source for a dated learning task. kind/plan_id/lesson_no mirror the action-domain normalized_target anchor; route_version, lesson_id and content_version pin the reviewed published source. purpose separates learning, review and application completions.",
+                        "required": [
+                          "kind",
+                          "plan_id",
+                          "lesson_no",
+                          "route_version",
+                          "lesson_id",
+                          "content_version",
+                          "purpose"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "plan"
+                            ]
+                          },
+                          "plan_id": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 1
+                          },
+                          "lesson_no": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 10000
+                          },
+                          "route_version": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          },
+                          "lesson_id": {
+                            "type": "string",
+                            "maxLength": 128,
+                            "minLength": 1
+                          },
+                          "content_version": {
+                            "type": "string",
+                            "pattern": "^[a-f0-9]{64}$"
+                          },
+                          "purpose": {
+                            "type": "string",
+                            "enum": [
+                              "learn",
+                              "review",
+                              "apply"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "source_reflection_id": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "source_reflection_version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "replace_tasks": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      }
+                    }
+                  }
+                },
+                "resume_goal": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "preserved_tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "goal_id",
+                  "plan_id",
+                  "title",
+                  "status",
+                  "scheduled_date",
+                  "estimated_duration_minutes",
+                  "completion_criteria",
+                  "notes",
+                  "completed_at",
+                  "version"
+                ],
+                "properties": {
+                  "execution_progress": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "outcome": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "Most recently recorded partial outcome. Earlier records remain in execution history."
+                      },
+                      "remaining_work": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "remaining_estimated_minutes": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "description": "Null means the remaining effort is unknown. Omission uses the original estimate."
+                      },
+                      "waiting": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reason"
+                        ],
+                        "properties": {
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "check_date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Optional account calendar date to check in. The task remains waiting until resumed."
+                          }
+                        }
+                      },
+                      "transferred_to_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "split_from_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      }
+                    }
+                  },
+                  "actual_duration_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "lesson_source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "route_id",
+                      "route_version",
+                      "lesson_number",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "route_id": {
+                        "type": "string",
+                        "pattern": "^plan-[a-zA-Z0-9-]+$",
+                        "maxLength": 75
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      },
+                      "lesson_number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 364
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "pattern": "^lesson-[a-z0-9-]+$",
+                        "maxLength": 128
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "goal_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "scheduled_date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "estimated_duration_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "lineage_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "actual_minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "learning_target": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Fixed course source for a dated learning task. kind/plan_id/lesson_no mirror the action-domain normalized_target anchor; route_version, lesson_id and content_version pin the reviewed published source. purpose separates learning, review and application completions.",
+                    "required": [
+                      "kind",
+                      "plan_id",
+                      "lesson_no",
+                      "route_version",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "plan"
+                        ]
+                      },
+                      "plan_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "lesson_no": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "goal_id",
+                  "plan_id",
+                  "title",
+                  "status",
+                  "scheduled_date",
+                  "estimated_duration_minutes",
+                  "completion_criteria",
+                  "notes",
+                  "completed_at",
+                  "version"
+                ],
+                "properties": {
+                  "execution_progress": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "outcome": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "Most recently recorded partial outcome. Earlier records remain in execution history."
+                      },
+                      "remaining_work": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "remaining_estimated_minutes": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "description": "Null means the remaining effort is unknown. Omission uses the original estimate."
+                      },
+                      "waiting": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reason"
+                        ],
+                        "properties": {
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "check_date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Optional account calendar date to check in. The task remains waiting until resumed."
+                          }
+                        }
+                      },
+                      "transferred_to_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "split_from_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      }
+                    }
+                  },
+                  "actual_duration_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "lesson_source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "route_id",
+                      "route_version",
+                      "lesson_number",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "route_id": {
+                        "type": "string",
+                        "pattern": "^plan-[a-zA-Z0-9-]+$",
+                        "maxLength": 75
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      },
+                      "lesson_number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 364
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "pattern": "^lesson-[a-z0-9-]+$",
+                        "maxLength": 128
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "goal_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "scheduled_date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "estimated_duration_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "lineage_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "actual_minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "learning_target": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Fixed course source for a dated learning task. kind/plan_id/lesson_no mirror the action-domain normalized_target anchor; route_version, lesson_id and content_version pin the reviewed published source. purpose separates learning, review and application completions.",
+                    "required": [
+                      "kind",
+                      "plan_id",
+                      "lesson_no",
+                      "route_version",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "plan"
+                        ]
+                      },
+                      "plan_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "lesson_no": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "source_reflection": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "version",
+                "goal_id",
+                "content",
+                "next_action",
+                "period_start",
+                "period_end"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "goal_id": {
+                  "type": "string",
+                  "maxLength": 128
+                },
+                "content": {
+                  "type": "string",
+                  "maxLength": 4000
+                },
+                "next_action": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "period_start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "period_end": {
+                  "type": "string",
+                  "format": "date"
+                }
+              }
+            },
+            "next_week_advice_run_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "daily_limits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "date",
+                  "minutes",
+                  "condition_id",
+                  "condition_version",
+                  "known_minutes",
+                  "unknown_count",
+                  "over_limit"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "condition_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 128
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "condition_version": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "known_minutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "unknown_count": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  },
+                  "over_limit": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "replaced_tasks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "goal_id",
+                  "plan_id",
+                  "title",
+                  "status",
+                  "scheduled_date",
+                  "estimated_duration_minutes",
+                  "completion_criteria",
+                  "notes",
+                  "completed_at",
+                  "version"
+                ],
+                "properties": {
+                  "execution_progress": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "outcome": {
+                        "type": "string",
+                        "maxLength": 1000,
+                        "description": "Most recently recorded partial outcome. Earlier records remain in execution history."
+                      },
+                      "remaining_work": {
+                        "type": "string",
+                        "maxLength": 1000
+                      },
+                      "remaining_estimated_minutes": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 1440,
+                        "description": "Null means the remaining effort is unknown. Omission uses the original estimate."
+                      },
+                      "waiting": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "reason"
+                        ],
+                        "properties": {
+                          "reason": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 500
+                          },
+                          "check_date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Optional account calendar date to check in. The task remains waiting until resumed."
+                          }
+                        }
+                      },
+                      "transferred_to_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "split_from_task_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      }
+                    }
+                  },
+                  "actual_duration_minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "lesson_source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "route_id",
+                      "route_version",
+                      "lesson_number",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "route_id": {
+                        "type": "string",
+                        "pattern": "^plan-[a-zA-Z0-9-]+$",
+                        "maxLength": 75
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483646
+                      },
+                      "lesson_number": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 364
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "pattern": "^lesson-[a-z0-9-]+$",
+                        "maxLength": 128
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  },
+                  "id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "goal_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "status": {
+                    "type": "string",
+                    "maxLength": 30
+                  },
+                  "scheduled_date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "estimated_duration_minutes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "completion_criteria": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "completed_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "lineage_id": {
+                    "type": "string",
+                    "maxLength": 128
+                  },
+                  "actual_minutes": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 1440
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "learning_target": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Fixed course source for a dated learning task. kind/plan_id/lesson_no mirror the action-domain normalized_target anchor; route_version, lesson_id and content_version pin the reviewed published source. purpose separates learning, review and application completions.",
+                    "required": [
+                      "kind",
+                      "plan_id",
+                      "lesson_no",
+                      "route_version",
+                      "lesson_id",
+                      "content_version",
+                      "purpose"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "plan"
+                        ]
+                      },
+                      "plan_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "lesson_no": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "route_version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "lesson_id": {
+                        "type": "string",
+                        "maxLength": 128,
+                        "minLength": 1
+                      },
+                      "content_version": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "purpose": {
+                        "type": "string",
+                        "enum": [
+                          "learn",
+                          "review",
+                          "apply"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "moved_dates": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickCaseAdoption = {
+  "enrollment_id": string;
+} | {
+  "draft": {
+  "conditions_review_required"?: boolean;
+  "id": string;
+  "goal_id": string;
+  "goal_version": number;
+  "version": number;
+  "status": "proposed" | "active";
+  "draft": {
+  "subject_id"?: string | null;
+  "stage_id"?: string | null;
+  "goal_id"?: string;
+  "title": string;
+  "completion_criteria": string;
+  "period_start": string;
+  "period_end": string;
+  "tasks": (
+{
+  "id": string;
+  "title": string;
+  "scheduled_for": string | null;
+  "estimated_minutes": number | null;
+  "completion_criteria": string;
+  "guidance": string;
+  "source_task_id"?: string;
+  "learning_target"?: {
+  "kind": "plan";
+  "plan_id": string;
+  "lesson_no": number;
+  "route_version": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+}
+)[];
+  "source_reflection_id"?: string;
+  "source_reflection_version"?: number;
+  "replace_tasks"?: (
+{
+  "id": string;
+  "version": number;
+}
+)[];
+  "resume_goal"?: boolean;
+};
+  "preserved_tasks": (
+{
+  "execution_progress"?: {
+  "outcome"?: string;
+  "remaining_work"?: string;
+  "remaining_estimated_minutes"?: number | null;
+  "waiting"?: {
+  "reason": string;
+  "check_date"?: string;
+};
+  "transferred_to_task_id"?: string;
+  "split_from_task_id"?: string;
+};
+  "actual_duration_minutes"?: number;
+  "lesson_source"?: {
+  "route_id": string;
+  "route_version": number;
+  "lesson_number": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+  "id": string;
+  "goal_id": string;
+  "plan_id": string;
+  "title": string;
+  "status": string;
+  "scheduled_date": string | null;
+  "estimated_duration_minutes": number | null;
+  "completion_criteria": string;
+  "notes": string;
+  "completed_at": string | null;
+  "version": number;
+  "lineage_id"?: string;
+  "actual_minutes"?: number | unknown;
+  "learning_target"?: {
+  "kind": "plan";
+  "plan_id": string;
+  "lesson_no": number;
+  "route_version": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+}
+)[];
+  "tasks": (
+{
+  "execution_progress"?: {
+  "outcome"?: string;
+  "remaining_work"?: string;
+  "remaining_estimated_minutes"?: number | null;
+  "waiting"?: {
+  "reason": string;
+  "check_date"?: string;
+};
+  "transferred_to_task_id"?: string;
+  "split_from_task_id"?: string;
+};
+  "actual_duration_minutes"?: number;
+  "lesson_source"?: {
+  "route_id": string;
+  "route_version": number;
+  "lesson_number": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+  "id": string;
+  "goal_id": string;
+  "plan_id": string;
+  "title": string;
+  "status": string;
+  "scheduled_date": string | null;
+  "estimated_duration_minutes": number | null;
+  "completion_criteria": string;
+  "notes": string;
+  "completed_at": string | null;
+  "version": number;
+  "lineage_id"?: string;
+  "actual_minutes"?: number | unknown;
+  "learning_target"?: {
+  "kind": "plan";
+  "plan_id": string;
+  "lesson_no": number;
+  "route_version": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+}
+)[];
+  "source_reflection"?: {
+  "id": string;
+  "version": number;
+  "goal_id": string;
+  "content": string;
+  "next_action": string;
+  "period_start": string;
+  "period_end": string;
+};
+  "next_week_advice_run_id"?: string;
+  "daily_limits"?: (
+{
+  "date": string;
+  "minutes": number | unknown;
+  "condition_id": string | unknown;
+  "condition_version": number | unknown;
+  "known_minutes": number;
+  "unknown_count": number;
+  "over_limit": boolean;
+}
+)[];
+  "replaced_tasks"?: (
+{
+  "execution_progress"?: {
+  "outcome"?: string;
+  "remaining_work"?: string;
+  "remaining_estimated_minutes"?: number | null;
+  "waiting"?: {
+  "reason": string;
+  "check_date"?: string;
+};
+  "transferred_to_task_id"?: string;
+  "split_from_task_id"?: string;
+};
+  "actual_duration_minutes"?: number;
+  "lesson_source"?: {
+  "route_id": string;
+  "route_version": number;
+  "lesson_number": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+  "id": string;
+  "goal_id": string;
+  "plan_id": string;
+  "title": string;
+  "status": string;
+  "scheduled_date": string | null;
+  "estimated_duration_minutes": number | null;
+  "completion_criteria": string;
+  "notes": string;
+  "completed_at": string | null;
+  "version": number;
+  "lineage_id"?: string;
+  "actual_minutes"?: number | unknown;
+  "learning_target"?: {
+  "kind": "plan";
+  "plan_id": string;
+  "lesson_no": number;
+  "route_version": number;
+  "lesson_id": string;
+  "content_version": string;
+  "purpose": "learn" | "review" | "apply";
+};
+}
+)[];
+};
+  "moved_dates": number;
+};
+
+export const LightTickCaseProgressSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_revision",
+    "lesson",
+    "notes",
+    "answers",
+    "completed"
+  ],
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "lesson": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "notes": {
+      "type": "string",
+      "maxLength": 10000
+    },
+    "answers": {
+      "type": "string",
+      "maxLength": 10000
+    },
+    "completed": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickCaseProgress = {
+  "base_revision": number;
+  "lesson": number;
+  "notes": string;
+  "answers": string;
+  "completed": boolean;
+};
+
 export const LightTickRunEnvelopeSchema = {
   "type": "object",
   "required": [
@@ -167119,6 +174243,8 @@ export const LightTickRunEnvelopeSchema = {
             "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
             "LIGHTTICK_SYNC_OPERATION_REJECTED",
             "LIGHTTICK_TIMEZONE_INVALID",
+            "READING_DISCOVERY_UNAVAILABLE",
+            "READING_DISCOVERY_UPSTREAM_FAILED",
             "RATE_LIMITED",
             "INTERNAL_ERROR",
             "VALIDATION_ERROR",
@@ -167174,7 +174300,7 @@ export type LightTickRunEnvelope = {
   "result_resource_type"?: "goal" | "plan" | "review" | "change_proposal" | "coach_message";
   "result_resource_id"?: string;
   "source"?: string;
-  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
   "result"?: {
   [key: string]: unknown;
 };
@@ -167258,6 +174384,8 @@ export const LightTickErrorEnvelopeSchema = {
         "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
         "LIGHTTICK_SYNC_OPERATION_REJECTED",
         "LIGHTTICK_TIMEZONE_INVALID",
+        "READING_DISCOVERY_UNAVAILABLE",
+        "READING_DISCOVERY_UPSTREAM_FAILED",
         "RATE_LIMITED",
         "INTERNAL_ERROR",
         "VALIDATION_ERROR",
@@ -167376,7 +174504,7 @@ export const LightTickErrorEnvelopeSchema = {
 } as const;
 
 export type LightTickErrorEnvelope = {
-  "code": "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+  "code": "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
   "message": string;
   "data": (
 {
@@ -167470,6 +174598,8 @@ export const LightTickErrorCodeSchema = {
     "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
     "LIGHTTICK_SYNC_OPERATION_REJECTED",
     "LIGHTTICK_TIMEZONE_INVALID",
+    "READING_DISCOVERY_UNAVAILABLE",
+    "READING_DISCOVERY_UPSTREAM_FAILED",
     "RATE_LIMITED",
     "INTERNAL_ERROR",
     "VALIDATION_ERROR",
@@ -167492,7 +174622,7 @@ export const LightTickErrorCodeSchema = {
   ]
 } as const;
 
-export type LightTickErrorCode = "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+export type LightTickErrorCode = "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
 
 export const LightTickErrorDataSchema = {
   "type": "object",
@@ -177141,6 +184271,149 @@ export const LightTickPlanDataSchema = {
             "type": "string"
           }
         },
+        "framework": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "rationale",
+            "stages",
+            "available_minutes",
+            "missing_materials"
+          ],
+          "properties": {
+            "rationale": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 600
+            },
+            "available_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10080,
+              "description": "Confirmed time budget for the reviewed window."
+            },
+            "budget_note": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "missing_materials": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 180
+              }
+            },
+            "monthly_focus": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 12,
+              "description": "One focus per rolling month of a long-range planning horizon.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "starts_on",
+                  "focus"
+                ],
+                "properties": {
+                  "starts_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "focus": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                }
+              }
+            },
+            "stages": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 6,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "outcome_criteria",
+                  "starts_on",
+                  "ends_on"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "outcome_criteria": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "starts_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "ends_on": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "routine_templates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "weekday",
+              "title",
+              "steps",
+              "completion_criteria"
+            ],
+            "properties": {
+              "weekday": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 7
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                }
+              },
+              "completion_criteria": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              }
+            }
+          }
+        },
         "tasks": {
           "type": "array",
           "items": {
@@ -177808,6 +185081,34 @@ export type LightTickPlanData = {
   "proposal"?: {
   "summary"?: string;
   "assumptions"?: string[];
+  "framework"?: {
+  "rationale": string;
+  "available_minutes": number;
+  "budget_note"?: string;
+  "missing_materials": string[];
+  "monthly_focus"?: (
+{
+  "starts_on": string;
+  "focus": string;
+}
+)[];
+  "stages": (
+{
+  "title": string;
+  "outcome_criteria": string;
+  "starts_on": string | null;
+  "ends_on": string | null;
+}
+)[];
+};
+  "routine_templates"?: (
+{
+  "weekday": number;
+  "title": string;
+  "steps": string[];
+  "completion_criteria": string;
+}
+)[];
   "tasks"?: (
 {
   "title": string;
@@ -187814,6 +195115,7 @@ export const LightTickReadingArticleSummarySchema = {
     "revision",
     "created_at",
     "updated_at",
+    "last_read_at",
     "position_ratio",
     "completed_at",
     "has_guide",
@@ -187821,7 +195123,8 @@ export const LightTickReadingArticleSummarySchema = {
     "has_feedback",
     "tags",
     "value_rating",
-    "difficulty"
+    "difficulty",
+    "archived_at"
   ],
   "properties": {
     "id": {
@@ -187874,6 +195177,14 @@ export const LightTickReadingArticleSummarySchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "last_read_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Last time the owner saved a reading position; null when never opened."
     },
     "position_ratio": {
       "type": "integer",
@@ -187927,6 +195238,14 @@ export const LightTickReadingArticleSummarySchema = {
       ],
       "minimum": 1,
       "maximum": 5
+    },
+    "archived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "Non-null when the article is archived; archived articles are excluded from the default list and daily picks."
     }
   }
 } as const;
@@ -187943,6 +195262,7 @@ export type LightTickReadingArticleSummary = {
   "revision": number;
   "created_at": string;
   "updated_at": string;
+  "last_read_at": string | null;
   "position_ratio": number;
   "completed_at": string | null;
   "has_guide": boolean;
@@ -187951,6 +195271,7 @@ export type LightTickReadingArticleSummary = {
   "tags": string[];
   "value_rating": number | null;
   "difficulty": number | null;
+  "archived_at": string | null;
 };
 
 export const LightTickReadingArticleListSchema = {
@@ -187958,7 +195279,8 @@ export const LightTickReadingArticleListSchema = {
   "additionalProperties": false,
   "required": [
     "items",
-    "total"
+    "total",
+    "has_more"
   ],
   "properties": {
     "items": {
@@ -187978,6 +195300,7 @@ export const LightTickReadingArticleListSchema = {
           "revision",
           "created_at",
           "updated_at",
+          "last_read_at",
           "position_ratio",
           "completed_at",
           "has_guide",
@@ -187985,7 +195308,8 @@ export const LightTickReadingArticleListSchema = {
           "has_feedback",
           "tags",
           "value_rating",
-          "difficulty"
+          "difficulty",
+          "archived_at"
         ],
         "properties": {
           "id": {
@@ -188039,6 +195363,14 @@ export const LightTickReadingArticleListSchema = {
             "type": "string",
             "format": "date-time"
           },
+          "last_read_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Last time the owner saved a reading position; null when never opened."
+          },
           "position_ratio": {
             "type": "integer",
             "minimum": 0,
@@ -188091,6 +195423,14 @@ export const LightTickReadingArticleListSchema = {
             ],
             "minimum": 1,
             "maximum": 5
+          },
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Non-null when the article is archived; archived articles are excluded from the default list and daily picks."
           }
         }
       }
@@ -188098,6 +195438,10 @@ export const LightTickReadingArticleListSchema = {
     "total": {
       "type": "integer",
       "minimum": 0
+    },
+    "has_more": {
+      "type": "boolean",
+      "description": "True when more matches exist beyond the returned page."
     }
   }
 } as const;
@@ -188116,6 +195460,7 @@ export type LightTickReadingArticleList = {
   "revision": number;
   "created_at": string;
   "updated_at": string;
+  "last_read_at": string | null;
   "position_ratio": number;
   "completed_at": string | null;
   "has_guide": boolean;
@@ -188124,9 +195469,11 @@ export type LightTickReadingArticleList = {
   "tags": string[];
   "value_rating": number | null;
   "difficulty": number | null;
+  "archived_at": string | null;
 }
 )[];
   "total": number;
+  "has_more": boolean;
 };
 
 export const LightTickReadingArticleDetailSchema = {
@@ -188143,6 +195490,8 @@ export const LightTickReadingArticleDetailSchema = {
     "body",
     "body_kind",
     "revision",
+    "archived_at",
+    "body_fetched_at",
     "created_at",
     "updated_at"
   ],
@@ -188190,6 +195539,34 @@ export const LightTickReadingArticleDetailSchema = {
         "none"
       ]
     },
+    "archived_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "body_fetched_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time",
+      "description": "When the body was fetched from the original page; null for manually pasted text."
+    },
+    "body_markdown": {
+      "type": "string",
+      "maxLength": 200000,
+      "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+    },
+    "body_language": {
+      "type": "string",
+      "enum": [
+        "zh",
+        "en"
+      ],
+      "description": "Detected language of the readable body, with stored language as the fallback."
+    },
     "revision": {
       "type": "integer",
       "minimum": 1
@@ -188215,6 +195592,10 @@ export type LightTickReadingArticleDetail = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188427,6 +195808,8 @@ export const LightTickReadingArticleViewSchema = {
         "body",
         "body_kind",
         "revision",
+        "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -188473,6 +195856,34 @@ export const LightTickReadingArticleViewSchema = {
             "excerpt",
             "none"
           ]
+        },
+        "archived_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
+        },
+        "body_markdown": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+        },
+        "body_language": {
+          "type": "string",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "description": "Detected language of the readable body, with stored language as the fallback."
         },
         "revision": {
           "type": "integer",
@@ -188667,6 +196078,10 @@ export type LightTickReadingArticleView = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188788,6 +196203,8 @@ export const LightTickReadingArticleCreateResultSchema = {
         "body",
         "body_kind",
         "revision",
+        "archived_at",
+        "body_fetched_at",
         "created_at",
         "updated_at"
       ],
@@ -188835,6 +196252,34 @@ export const LightTickReadingArticleCreateResultSchema = {
             "none"
           ]
         },
+        "archived_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "body_fetched_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "When the body was fetched from the original page; null for manually pasted text."
+        },
+        "body_markdown": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional reader formatting from the same fetch as the plain-text body. Use body when omitted."
+        },
+        "body_language": {
+          "type": "string",
+          "enum": [
+            "zh",
+            "en"
+          ],
+          "description": "Detected language of the readable body, with stored language as the fallback."
+        },
         "revision": {
           "type": "integer",
           "minimum": 1
@@ -188866,6 +196311,10 @@ export type LightTickReadingArticleCreateResult = {
   "summary": string;
   "body": string;
   "body_kind": "full" | "excerpt" | "none";
+  "archived_at": string | null;
+  "body_fetched_at": string | null;
+  "body_markdown"?: string;
+  "body_language"?: "zh" | "en";
   "revision": number;
   "created_at": string;
   "updated_at": string;
@@ -188922,6 +196371,10 @@ export const LightTickReadingArticleUpdateSchema = {
         "excerpt",
         "none"
       ]
+    },
+    "archived": {
+      "type": "boolean",
+      "description": "true archives the article (hidden from the default library list and daily picks); false restores it."
     }
   }
 } as const;
@@ -188936,6 +196389,7 @@ export type LightTickReadingArticleUpdate = {
   "summary"?: string;
   "body"?: string;
   "body_kind"?: "full" | "excerpt" | "none";
+  "archived"?: boolean;
 };
 
 export const LightTickReadingStateCommandSchema = {
@@ -189644,39 +197098,34 @@ export const LightTickChangeProposalDataSchema = {
       "items": {
         "type": "object",
         "required": [
-          "operation",
-          "entity_type",
-          "entity_id"
+          "action",
+          "task_id"
         ],
         "properties": {
-          "operation": {
+          "action": {
             "enum": [
-              "add",
-              "update",
-              "defer",
-              "cancel"
+              "update_task",
+              "cancel_task",
+              "defer_task"
             ]
           },
-          "entity_type": {
-            "enum": [
-              "goal",
-              "plan",
-              "task"
-            ]
-          },
-          "entity_id": {
+          "task_id": {
             "type": "string",
             "minLength": 8,
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
           },
-          "before": {
-            "type": "object",
-            "additionalProperties": true
+          "title": {
+            "type": "string"
           },
-          "after": {
-            "type": "object",
-            "additionalProperties": true
+          "estimated_minutes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "scheduled_for": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+            "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
           }
         }
       }
@@ -189730,15 +197179,11 @@ export type LightTickChangeProposalData = {
   "reason": string;
   "diff": (
 {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 }
 )[];
   "impact": {
@@ -189756,53 +197201,44 @@ export type LightTickChangeProposalData = {
 export const LightTickPlanDiffItemSchema = {
   "type": "object",
   "required": [
-    "operation",
-    "entity_type",
-    "entity_id"
+    "action",
+    "task_id"
   ],
   "properties": {
-    "operation": {
+    "action": {
       "enum": [
-        "add",
-        "update",
-        "defer",
-        "cancel"
+        "update_task",
+        "cancel_task",
+        "defer_task"
       ]
     },
-    "entity_type": {
-      "enum": [
-        "goal",
-        "plan",
-        "task"
-      ]
-    },
-    "entity_id": {
+    "task_id": {
       "type": "string",
       "minLength": 8,
       "maxLength": 128,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
     },
-    "before": {
-      "type": "object",
-      "additionalProperties": true
+    "title": {
+      "type": "string"
     },
-    "after": {
-      "type": "object",
-      "additionalProperties": true
+    "estimated_minutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "scheduled_for": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$",
+      "description": "ISO timestamp or YYYY-MM-DD business date, present for defer_task."
     }
   }
 } as const;
 
 export type LightTickPlanDiffItem = {
-  "operation": "add" | "update" | "defer" | "cancel";
-  "entity_type": "goal" | "plan" | "task";
-  "entity_id": string;
-  "before"?: {
-  [key: string]: unknown;
-};
-  "after"?: {
-  [key: string]: unknown;
-};
+  "action": "update_task" | "cancel_task" | "defer_task";
+  "task_id": string;
+  "title"?: string;
+  "estimated_minutes"?: number;
+  "scheduled_for"?: string;
 };
 
 export const LightTickProposalImpactSchema = {
@@ -190020,6 +197456,8 @@ export const LightTickRunDataSchema = {
         "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
         "LIGHTTICK_SYNC_OPERATION_REJECTED",
         "LIGHTTICK_TIMEZONE_INVALID",
+        "READING_DISCOVERY_UNAVAILABLE",
+        "READING_DISCOVERY_UPSTREAM_FAILED",
         "RATE_LIMITED",
         "INTERNAL_ERROR",
         "VALIDATION_ERROR",
@@ -190067,7 +197505,7 @@ export type LightTickRunData = {
   "result_resource_type"?: "goal" | "plan" | "review" | "change_proposal" | "coach_message";
   "result_resource_id"?: string;
   "source"?: string;
-  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
   "result"?: {
   [key: string]: unknown;
 };
@@ -190445,6 +197883,8 @@ export const LightTickSyncOperationResultSchema = {
         "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
         "LIGHTTICK_SYNC_OPERATION_REJECTED",
         "LIGHTTICK_TIMEZONE_INVALID",
+        "READING_DISCOVERY_UNAVAILABLE",
+        "READING_DISCOVERY_UPSTREAM_FAILED",
         "RATE_LIMITED",
         "INTERNAL_ERROR",
         "VALIDATION_ERROR",
@@ -190480,7 +197920,7 @@ export type LightTickSyncOperationResult = {
 };
   "conflict_fields"?: string[];
   "resolution_actions"?: string[];
-  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
 };
 
 export const LightTickSyncPushDataSchema = {
@@ -190619,6 +198059,8 @@ export const LightTickSyncPushDataSchema = {
               "LIGHTTICK_SYNC_BATCH_TOO_LARGE",
               "LIGHTTICK_SYNC_OPERATION_REJECTED",
               "LIGHTTICK_TIMEZONE_INVALID",
+              "READING_DISCOVERY_UNAVAILABLE",
+              "READING_DISCOVERY_UPSTREAM_FAILED",
               "RATE_LIMITED",
               "INTERNAL_ERROR",
               "VALIDATION_ERROR",
@@ -190663,7 +198105,7 @@ export type LightTickSyncPushData = {
 };
   "conflict_fields"?: string[];
   "resolution_actions"?: string[];
-  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
+  "error_code"?: "REQ_INVALID_BODY" | "REQ_FIELD_REQUIRED" | "REQ_FIELD_INVALID" | "AUTH_REQUIRED" | "AUTH_TOKEN_INVALID" | "AUTH_SESSION_REVOKED" | "APP_SCOPE_FORBIDDEN" | "APP_MEMBER_INACTIVE" | "LIGHTTICK_PLANNING_BUSY" | "LIGHTTICK_PLANNING_NOT_READY" | "LIGHTTICK_PLANNING_STALE" | "LIGHTTICK_PLANNING_CONTEXT_TOO_LARGE" | "LIGHTTICK_APP_DISABLED" | "LIGHTTICK_GUEST_SESSION_EXPIRED" | "LIGHTTICK_GUEST_UPGRADE_INVALID" | "LIGHTTICK_GUEST_CREDENTIAL_INVALID" | "LIGHTTICK_GUEST_EXPIRED" | "LIGHTTICK_GUEST_REVOKED" | "LIGHTTICK_GUEST_UPGRADE_CONFLICT" | "LIGHTTICK_ACCOUNT_ALREADY_UPGRADED" | "LIGHTTICK_ACCOUNT_DELETION_REAUTH_REQUIRED" | "LIGHTTICK_REAUTH_REQUIRED" | "LIGHTTICK_APP_ACCESS_DENIED" | "LIGHTTICK_GENERATION_BUSY" | "LIGHTTICK_GENERATION_CANCELLED" | "LIGHTTICK_GENERATION_CONTEXT_CHANGED" | "LIGHTTICK_GENERATION_EXPIRED" | "LIGHTTICK_GENERATION_FINISHED" | "LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_GENERATION_RULES_UNAVAILABLE" | "LIGHTTICK_GENERATION_SOURCE_REVIEW_REQUIRED" | "LIGHTTICK_GENERATION_TIER_UNAVAILABLE" | "LIGHTTICK_GENERATION_VERSION_MISMATCH" | "LIGHTTICK_SCENE_INPUT_INVALID" | "LIGHTTICK_SCENE_OUTPUT_INVALID" | "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" | "LIGHTTICK_RESOURCE_NOT_FOUND" | "LIGHTTICK_STATE_TRANSITION_INVALID" | "LIGHTTICK_VERSION_CONFLICT" | "LIGHTTICK_REVIEW_ACTION_ALREADY_DECIDED" | "LIGHTTICK_REVIEW_NO_ACTIONABLE_RECOMMENDATIONS" | "LIGHTTICK_INSIGHT_NOT_ACTIONABLE" | "LIGHTTICK_IDEMPOTENCY_MISMATCH" | "LIGHTTICK_PLAN_CONSTRAINT_FAILED" | "LIGHTTICK_STARTER_EXISTS" | "LIGHTTICK_OUTCOME_SOURCE_INVALID" | "LIGHTTICK_NEXT_WEEK_NOT_READY" | "LIGHTTICK_NEXT_WEEK_ALREADY_DECIDED" | "LIGHTTICK_NEXT_WEEK_STALE" | "LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED" | "LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_AI_RUN_FAILED" | "LIGHTTICK_AI_UNAVAILABLE" | "LIGHTTICK_AI_QUOTA_EXCEEDED" | "LIGHTTICK_RUN_NOT_READY" | "LIGHTTICK_PROPOSAL_STALE" | "LIGHTTICK_PROPOSAL_NOT_PENDING" | "LIGHTTICK_REVIEW_CURSOR_EXPIRED" | "LIGHTTICK_SYNC_CURSOR_INVALID" | "LIGHTTICK_SYNC_BATCH_TOO_LARGE" | "LIGHTTICK_SYNC_OPERATION_REJECTED" | "LIGHTTICK_TIMEZONE_INVALID" | "READING_DISCOVERY_UNAVAILABLE" | "READING_DISCOVERY_UPSTREAM_FAILED" | "RATE_LIMITED" | "INTERNAL_ERROR" | "VALIDATION_ERROR" | "REVISION_CONFLICT" | "STATE_CONFLICT" | "RUNNING_CONFLICT" | "DUPLICATE_SCHEDULE" | "FUTURE_ACTION" | "UNSCHEDULED_ACTION" | "COMPLETION_EVIDENCE_MISSING" | "CONTRACT_UPGRADE_REQUIRED" | "SOURCE_EVENT_CONFLICT" | "SOURCE_PROOF_INVALID" | "SOURCE_DELIVERY_UNAVAILABLE" | "LIGHTTICK_PLANNING_SUBJECT_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_UNAVAILABLE" | "LIGHTTICK_ROADMAP_STAGE_WINDOW" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_ESTIMATE_REQUIRED" | "LIGHTTICK_SUBJECT_WEEKLY_CAPACITY_EXCEEDED";
 }
 )[];
   "server_time": string;
@@ -191044,6 +198486,10 @@ export const LightTickPublicFeatureFlagsSchema = {
     "ai_coach": {
       "type": "boolean"
     },
+    "case_catalog": {
+      "type": "boolean",
+      "description": "Available when the signed-in case pilot is enabled."
+    },
     "conversational_planning": {
       "type": "boolean",
       "description": "Optional native PlanningSession entry; false unless runtime and delivery switches are both enabled. Missing on older servers means unavailable."
@@ -191058,6 +198504,7 @@ export type LightTickPublicFeatureFlags = {
   "sync": boolean;
   "notifications": boolean;
   "ai_coach": boolean;
+  "case_catalog"?: boolean;
   "conversational_planning"?: boolean;
 };
 
@@ -191181,6 +198628,10 @@ export const LightTickPublicConfigDataSchema = {
         "ai_coach": {
           "type": "boolean"
         },
+        "case_catalog": {
+          "type": "boolean",
+          "description": "Available when the signed-in case pilot is enabled."
+        },
         "conversational_planning": {
           "type": "boolean",
           "description": "Optional native PlanningSession entry; false unless runtime and delivery switches are both enabled. Missing on older servers means unavailable."
@@ -191234,6 +198685,7 @@ export type LightTickPublicConfigData = {
   "sync": boolean;
   "notifications": boolean;
   "ai_coach": boolean;
+  "case_catalog"?: boolean;
   "conversational_planning"?: boolean;
 };
   "privacy_policy_url": string;
@@ -191354,6 +198806,10 @@ export const LightTickPublicConfigEnvelopeSchema = {
             "ai_coach": {
               "type": "boolean"
             },
+            "case_catalog": {
+              "type": "boolean",
+              "description": "Available when the signed-in case pilot is enabled."
+            },
             "conversational_planning": {
               "type": "boolean",
               "description": "Optional native PlanningSession entry; false unless runtime and delivery switches are both enabled. Missing on older servers means unavailable."
@@ -191415,6 +198871,7 @@ export type LightTickPublicConfigEnvelope = {
   "sync": boolean;
   "notifications": boolean;
   "ai_coach": boolean;
+  "case_catalog"?: boolean;
   "conversational_planning"?: boolean;
 };
   "privacy_policy_url": string;
@@ -200264,6 +207721,39 @@ export const GeneratedPublicContractNames = [
   "LightTickAvailabilityWindow",
   "LightTickBehaviorApplication",
   "LightTickBehaviorStats",
+  "LightTickBillingBreakdownItem",
+  "LightTickBillingPlan",
+  "LightTickBillingPlanStorage",
+  "LightTickBillingQuotaCheckRequest",
+  "LightTickBillingQuotaData",
+  "LightTickBillingQuotaEnvelope",
+  "LightTickBillingStorageBreakdown",
+  "LightTickBillingStorageData",
+  "LightTickBillingStorageEnvelope",
+  "LightTickBillingSubscriptionData",
+  "LightTickBillingSubscriptionEnvelope",
+  "LightTickBillingSubscriptionState",
+  "LightTickBillingTopModule",
+  "LightTickBillingUsageData",
+  "LightTickCaseAdopt",
+  "LightTickCaseAdoption",
+  "LightTickCaseCourse",
+  "LightTickCaseCreate",
+  "LightTickCaseDetails",
+  "LightTickCaseEdit",
+  "LightTickCaseEnrollment",
+  "LightTickCaseEnrollmentPage",
+  "LightTickCaseLessonRecord",
+  "LightTickCaseOwner",
+  "LightTickCaseOwnerPage",
+  "LightTickCasePreview",
+  "LightTickCaseProgress",
+  "LightTickCaseReceipt",
+  "LightTickCaseReference",
+  "LightTickCaseSnapshot",
+  "LightTickCaseSnapshotPage",
+  "LightTickCaseSubmit",
+  "LightTickCaseWithdraw",
   "LightTickChangeProposalData",
   "LightTickChangeProposalRunRequest",
   "LightTickChatIntentsData",
@@ -200768,6 +208258,13 @@ export const GeneratedPublicContractNames = [
   "LightTickPlanData",
   "LightTickPlanDiffItem",
   "LightTickPlanGranularity",
+  "LightTickPlanRescheduleConfirm",
+  "LightTickPlanRescheduleData",
+  "LightTickPlanRescheduleInput",
+  "LightTickPlanRescheduleMove",
+  "LightTickPlanReschedulePreview",
+  "LightTickPlanRescheduleReceipt",
+  "LightTickPlanRescheduleTask",
   "LightTickPlanRunRequest",
   "LightTickPlanStatus",
   "LightTickPlanningAgendaData",

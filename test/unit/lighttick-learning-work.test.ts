@@ -128,3 +128,48 @@ test('personal tasks do not use up platform task count after switching models',a
   const job=await f.work.create(owner,request(),'platform-after-personal');
   assert.equal((await f.work.store.get(owner,job.id))!.reservedMicros,750000);
 });
+
+test('personal mode exempts every server work kind from the exhausted platform budget',async()=>{
+  const f=setup();
+  for(let i=0;i<platformCapacity;i++)await f.work.create(owner,request(),'platform-fill-'+i);
+  await assert.rejects(f.work.create(owner,request(),'platform-over-budget'),{statusCode:429});
+  await f.repo.personalModels.save(owner,{mode:'personal',revision:1,base_url:'https://model.example/v1',model_name:'my-model',secret:null,updated_at:null},0);
+  const file=await f.work.create(owner,{kind:'file_ingest',route_id:routeId,base_revision:0,file_name:'notes.txt',content:'Personal mode text'},'personal-file-ingest');
+  const stored=await f.work.store.get(owner,file.id);
+  assert.equal(stored!.reservedMicros,0);
+  assert.deepEqual(stored!.input.model_selection,{mode:'personal',revision:1});
+  const collect=await f.work.create(owner,{kind:'collect_sources',route_id:routeId,base_revision:0,sources:[{kind:'text',title:'Note',text:'Personal source'}]},'personal-collect-sources');
+  assert.equal((await f.work.store.get(owner,collect.id))!.reservedMicros,0);
+});
+
+test("ordinary chapter drafting freezes useful points from a long published predecessor without completing it", async () => {
+  const f = setup();
+  const fixture = routeFixture();
+  fixture.brief.goal = "统一案例：北辰客户门户计划11月22日试用，10项功能完成8项。";
+  fixture.document.lessons[0]!.exercise = "请把事实按类别分类：A. 计划11月22日试用；B. 10项功能完成8项。例：进展：B...；风险：A...。";
+  const saved = await f.routes.save(owner, routeId, { base_revision: 0, ...fixture }, "continuity-route-save");
+  const route = await f.routes.publish(owner, routeId, { base_revision: saved.revision }, "continuity-route-publish");
+  const chapterTwo = { kind: "lesson_draft", route_id: routeId, base_revision: route.revision, number: 2 };
+  await assert.rejects(f.work.create(owner, chapterTwo, "continuity-out-of-order"), { statusCode: 409 });
+  const fact = "北辰客户门户计划11月22日试用，10项功能中完成8项，剩2项联调。";
+  const padding = "一段没有关键资料的普通教学文字。\n".repeat(900);
+  const previous = await f.routes.publishLesson(owner, routeId, 1, {
+    base_revision: route.revision, base_lesson_revision: 0, lesson_id: "lesson-continuity-one",
+    content: "## 概念\n" + padding + "\n## 示范\n" + fact + "\n## 迁移任务\n假设全部20项功能已经完成。",
+  }, "continuity-first-publish");
+  const command = { ...chapterTwo, base_revision: previous.route_revision };
+  const next = await f.work.create(owner, command, "continuity-second-draft");
+  const row = await f.work.store.get(owner, next.id);
+  assert.equal(row?.input.course_continuity.outline_version, 1);
+  assert.deepEqual(row?.input.course_continuity.review_case.labeled_facts, [
+    { label: "A", fact: "计划11月22日试用" },
+    { label: "B", fact: "10项功能完成8项" },
+  ]);
+  const frozen = row?.input.course_continuity.previous;
+  assert.equal(frozen.version, previous.content_version);
+  assert.ok(frozen.key_points.includes(fact));
+  assert.ok(!frozen.key_points.some((point: string) => point.includes("20项")));
+  assert.ok(Buffer.byteLength(JSON.stringify(frozen.key_points)) < 2000);
+  assert.equal((await f.native.privateState(owner, previous.id, previous.content_version)).completed, false);
+  assert.deepEqual(await f.work.create(owner, command, "continuity-second-draft"), next);
+});

@@ -341,6 +341,7 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     aiNovelCreditsService,
     aiNovelConversationRecordService,
     async () => (await aiNovelModelSelectionConfigService.getAutoFree()).active,
+    () => aiNovelModelSelectionConfigService.getImportParallelBatches(),
   );
   const adminConsoleService = new AdminConsoleService(
     database,
@@ -428,7 +429,7 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     commonEmailConfigService,
     registrationEmailSender,
   });
-  attachApplicationLightTickWorkers({ lighttickEnabled, appConfigService,kvManager,runtime: lighttickRuntime, repository: lighttickRepository, queue, llmManager, notificationService, database, appAiRoutingConfigService, storageService, fileStore:persistentFileStore });
+  attachApplicationLightTickWorkers({ lighttickEnabled, appConfigService,kvManager,runtime: lighttickRuntime, repository: lighttickRepository, queue, llmManager, notificationService, database, appAiRoutingConfigService, storageService, fileStore:persistentFileStore, secretReferenceResolver });
   const { bodyLogProfileService, bodyLogSocialService, bodyLogLeaderboardService, bodyLogInvitationService, bodyLogChallengeService, bodyLogBuddyService, bodyLogGroupService, bodyLogWorkerService, bodyLogGrowthService, bodyLogNotificationService, bodyLogFeatureFlagService, bodyLogAdminService } = createBodyLogServices({ database, contentSafetyService, notificationService, logger });
   const apps = await database.listApps();
   const appContextResolver = new AppContextResolver(new Map(apps.filter((item) => item.apiDomain).map((item) => [item.apiDomain as string, item.id])));

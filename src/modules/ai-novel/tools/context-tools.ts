@@ -2,8 +2,21 @@ import { defineAiNovelTool, type AiNovelToolDefinition } from "./ai-novel-tool-d
 
 export const contextReadTools: AiNovelToolDefinition[] = [
   defineAiNovelTool({
+    name: "read_book_context",
+    description: "Read the book title, chapter count, and chapter details. currentChapter is where the author sent the message. isLatestChapter refers to that chapter. If chapterIndex or an exact title is supplied, targetChapter is the requested chapter and nearbyChapters surrounds it. The current, latest, target, and up to three nearby chapters include IDs, titles, saved revision IDs, character and line counts, and whether their drafts are blank.",
+    visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        chapterIndex: { type: "integer", minimum: 1, description: "One-based chapter number. Supply chapterIndex or title, or omit both for the current chapter." },
+        title: { type: "string", minLength: 1, description: "Exact chapter title. If several match, the result lists the candidates." },
+      },
+    },
+  }),
+  defineAiNovelTool({
     name: "read_writing_context",
-    description: "Read the complete current Writing context in one call.",
+    description: "Read the bound chapter's draft, goal, book plan and recent story context. For indentation, use firstLineIndentEnabled when present.",
     visibility: {},
     inputSchema: {
       type: "object",

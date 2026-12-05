@@ -51,7 +51,13 @@ import {
   logAiNovelRejectedChapterInput,
   mapAndLogAiNovelUpstreamError,
 } from "./ai-novel-upstream-errors.ts";
-import { compactAiNovelRequestPlan } from "./ai-novel-context-compaction.ts";
+import { compactAiNovelRequestPlan, resolveWritingReminderIndex } from "./ai-novel-context-compaction.ts";
+import {
+  assertAiNovelImportStepFits,
+  isAiNovelFinalHotStep,
+  preservesAiNovelImportHistory,
+  resolveAiNovelColdBatchModelKey,
+} from "./ai-novel-import-model-routing.ts";
 import {
   completeRequiredToolViaStream,
   resolvePromptAssemblyCompletionText,
@@ -166,7 +172,7 @@ export class AiNovelLlmService {
     const messages = normalizeMessages(body.messages);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(body, messages, scene.sceneKey);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     let serverCompacted = false, usage: LLMUsage | undefined;
     let conversationDebug: AiNovelConversationDebugMetadata | undefined;
     const conversationContext = {
@@ -183,12 +189,12 @@ export class AiNovelLlmService {
       const chapterSettings = scene.sceneKey === "import_chapter_segmentation"
         ? await this.modelSelectionConfigService.resolveImportChapterSettings(modelSelection)
         : undefined;
-      const modelKey = chapterSettings
-        ? chapterSettings.modelKey
-        : await this.modelSelectionConfigService.resolveChatModelKey(
-            options.routingIdentity,
-            { selection: modelSelection },
-          );
+      const modelKey = chapterSettings?.modelKey
+        ?? resolveAiNovelColdBatchModelKey(scene.sceneKey, body.context)
+        ?? await this.modelSelectionConfigService.resolveChatModelKey(
+          options.routingIdentity,
+          { selection: modelSelection },
+        );
       const requestPlan = buildAiNovelCompletionRequestPlan({
         appVersion: options.appVersion,
         accountRegion: options.accountRegion,
@@ -205,17 +211,23 @@ export class AiNovelLlmService {
       const temperature =
         optionalNumber(body.temperature, "temperature") ??
         scene.defaultTemperature;
-      const maxTokens =
+      const requestedMaxTokens =
         optionalPositiveInteger(body.maxTokens, "maxTokens") ??
         scene.defaultMaxTokens;
       const maxContextTokens = await this.resolveImportContextBudget(scene.sceneKey);
       const compactedPlan = compactAiNovelRequestPlan(
         requestPlan,
-        maxTokens,
+        requestedMaxTokens,
         this.logger,
-        { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
+        {
+          requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
+          preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
+          preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+          writingReminderIndex: resolveWritingReminderIndex(scene.sceneKey, agentProtocol, body.context),
+        },
       );
-      const providerRequestPlan = compactedPlan.plan;
+      assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
+      const { plan: providerRequestPlan, maxTokens } = compactedPlan;
       serverCompacted = compactedPlan.compaction.didCompact;
       const shouldUseStreamedCompletion = Boolean(scene.completeViaStream);
       const llmRequestContext: AiNovelLlmRequestContext = {
@@ -351,11 +363,11 @@ export class AiNovelLlmService {
     const messages = normalizeMessages(body.messages);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(body, messages, scene.sceneKey);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     const temperature =
       optionalNumber(body.temperature, "temperature") ??
       scene.defaultTemperature;
-    const maxTokens =
+    const requestedMaxTokens =
       optionalPositiveInteger(body.maxTokens, "maxTokens") ??
       scene.defaultMaxTokens;
     let serverCompacted = false, usage: LLMUsage | undefined;
@@ -384,6 +396,8 @@ export class AiNovelLlmService {
       const chapterSettings = scene.sceneKey === "import_chapter_segmentation"
         ? await this.modelSelectionConfigService.resolveImportChapterSettings(modelSelection)
         : undefined;
+      const fixedModelKey = chapterSettings?.modelKey
+        ?? resolveAiNovelColdBatchModelKey(scene.sceneKey, body.context);
       const requestPlan = buildAiNovelStreamRequestPlan({
         webSearchEnabled: await this.webSearch?.available(options.accountRegion) ?? false,
         appVersion: options.appVersion,
@@ -398,11 +412,17 @@ export class AiNovelLlmService {
       const maxContextTokens = await this.resolveImportContextBudget(scene.sceneKey);
       const compactedPlan = compactAiNovelRequestPlan(
         requestPlan,
-        maxTokens,
+        requestedMaxTokens,
         this.logger,
-        { requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens },
+        {
+          requestId: options.requestId, sceneKey: scene.sceneKey, maxContextTokens,
+          preserveImportHistory: preservesAiNovelImportHistory(scene.sceneKey, body.context),
+          preserveOutputBudget: isAiNovelFinalHotStep(scene.sceneKey, body.context),
+          writingReminderIndex: resolveWritingReminderIndex(scene.sceneKey, agentProtocol, body.context),
+        },
       );
-      const providerRequestPlan = compactedPlan.plan;
+      assertAiNovelImportStepFits(scene.sceneKey, body.context, compactedPlan.compaction.withinBudget);
+      const { plan: providerRequestPlan, maxTokens } = compactedPlan;
       serverCompacted = compactedPlan.compaction.didCompact;
       conversationDebug = options.captureConversationDebug
         ? buildAiNovelConversationDebugMetadata(requestPlan)
@@ -423,8 +443,8 @@ export class AiNovelLlmService {
       const stream = streamWithAiNovelModelRetry({
         initiallyYielded,
         resolveModelKey: (excludedModelKeys) =>
-          chapterSettings
-            ? Promise.resolve(chapterSettings.modelKey)
+          fixedModelKey
+            ? Promise.resolve(fixedModelKey)
             : this.modelSelectionConfigService.resolveChatModelKey(
                 options.routingIdentity,
                 { excludedModelKeys, selection: modelSelection },
@@ -439,7 +459,7 @@ export class AiNovelLlmService {
             maxTokens,
             llmRequestContext,
           }),
-        shouldRetry: (error) => scene.sceneKey !== "import_chapter_segmentation" && modelSelection.mode === "auto" && isRetryableAiNovelStreamError(error),
+        shouldRetry: (error) => fixedModelKey === undefined && modelSelection.mode === "auto" && isRetryableAiNovelStreamError(error),
         onRetry: (modelKey, error) => {
           this.logger?.warn("AINovel stream failed before first chunk; retrying with another model", {
             modelKey,
@@ -629,7 +649,7 @@ export class AiNovelLlmService {
   }
 
   private async assertLatestUserInputAllowed(
-    body: Record<string, unknown>,
+    options: Pick<AiNovelRequestOptions, "userId" | "requestId">,
     messages: LLMMessage[],
     sceneKey: string,
   ): Promise<void> {
@@ -641,20 +661,10 @@ export class AiNovelLlmService {
       return;
     }
 
-    const context =
-      body.context &&
-      typeof body.context === "object" &&
-      !Array.isArray(body.context)
-        ? (body.context as Record<string, unknown>)
-        : {};
-    const userId =
-      typeof context.userId === "string" ? context.userId : undefined;
-    const requestId =
-      typeof context.requestId === "string" ? context.requestId : undefined;
     await this.contentSafetyService.assertUserInputAllowed({
       appId: AI_NOVEL_APP_ID,
-      userId,
-      requestId,
+      userId: options.userId,
+      requestId: options.requestId,
       sceneKey,
       text: content,
     });

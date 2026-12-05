@@ -46,6 +46,7 @@ export async function createApplicationInfrastructure(options: CreateApplication
             })(),
           seed,
           {
+            poolMax: options.serviceName === "api" ? 15 : undefined,
             migrationConnectionString:
               options.migrationDatabaseUrl?.trim() ||
               resolveRuntimeMigrationDatabaseUrl(),

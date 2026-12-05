@@ -9,6 +9,7 @@ import { assertScheduledCapacity } from "./goal-context/confirmed-conditions.ts"
 import { resolveGoalConditions } from "./goal-context/resolve-conditions.ts";
 import { assertWeeklyPlanningCapacity } from "./planning/weekly-capacity.ts";
 import { assertSubjectPlacement, subjectIdForPlan } from "./planning/goal-subjects.ts";
+import { assertRoadmapPlacement } from "./planning/roadmap-placement.ts";
 import { validateTaskDetails, type TaskDetails } from "./lighttick-task-details.ts";
 
 export interface ProposedTaskInput extends TaskDetails { title: string; estimatedMinutes: number; priority?: number; scheduledFor?: string; }
@@ -37,7 +38,7 @@ export class LightTickPlanService {
     return await this.repository.savePlan(plan, this.write(plan, "plan_proposed", 1, timestamp));
   }
 
-  async confirm(owner: LightTickOwner, planId: string, baseVersion: number, planningSessionId?: string): Promise<{ plan: LightTickPlanRow; tasks: LightTickTaskRow[] }> {
+  async confirm(owner: LightTickOwner, planId: string, baseVersion: number, planningSessionId?: string, stageId?: string): Promise<{ plan: LightTickPlanRow; tasks: LightTickTaskRow[] }> {
     const current = await this.repository.getPlan(owner, planId);
     if (!current) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Plan was not found.");
     if (["manual_native", "local_adoption", "learning_schedule"].includes(current.source))
@@ -70,6 +71,7 @@ export class LightTickPlanService {
       const goal = await this.requireGoal(owner, current.goalId);
       if (!["draft","active"].includes(goal.status)) throw new ApplicationError(409,"LIGHTTICK_STATE_TRANSITION_INVALID","Review the stopped goal before creating executable work.");
       if (subjectId) assertSubjectPlacement(goal, subjectId);
+      if (stageId) assertRoadmapPlacement(goal, stageId, current.periodStart, current.periodEnd);
       assertScheduledCapacity(await resolveGoalConditions(this.repository, owner, goal),taskInputs,allTasks,new Set(),timezone);
       // Today considers undated actions from this service executable throughout the plan period.
       await assertWeeklyPlanningCapacity(this.repository, owner, taskInputs.map(task => ({
@@ -84,7 +86,8 @@ export class LightTickPlanService {
             operation: "upsert", snapshot: { status: "active" }, changedAt: timestamp },
         }, goal.version);
       }
-      const active = await this.repository.savePlan({ ...current, status: "active", updatedAt: timestamp },
+      const proposal = stageId ? { ...current.proposal, stage_id: stageId } : current.proposal;
+      const active = await this.repository.savePlan({ ...current, proposal, status: "active", updatedAt: timestamp },
         this.write(current, "plan_confirmed", baseVersion + 1, timestamp), baseVersion);
       const tasks: LightTickTaskRow[] = [];
       for (const input of taskInputs) {

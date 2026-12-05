@@ -34,6 +34,7 @@
     "preflight:lighttick-providers": "node scripts/lighttick-provider-preflight.mjs",
     "observe:frogsleep-buddy-rollout": "node --experimental-transform-types scripts/frogsleep-buddy-rollout-observation.ts",
     "worker": "node --experimental-transform-types src/worker.ts",
+    "cleanup:acceptance": "node scripts/lighttick-acceptance-cleanup.mjs",
     "test": "node --experimental-transform-types --test test/unit/*.test.ts",
     "test:postgres:account-data": "node --experimental-transform-types --test test/integration/frogsleep-account-data-postgres.test.ts",
     "test:postgres:buddy": "node --experimental-transform-types --test test/integration/frogsleep-buddy-postgres-concurrency.test.ts",
@@ -51,13 +52,15 @@
     "grow:import": "node --experimental-transform-types scripts/import-grow-artifact.ts",
     "grow:export-contract": "node --experimental-transform-types scripts/export-grow-contract.ts",
     "check:lighttick-portfolio-types": "node node_modules/typescript/bin/tsc --project tsconfig.lighttick-portfolio.json",
-    "acceptance:lighttick-reading": "node scripts/lighttick-reading-acceptance.mjs"
+    "acceptance:lighttick-reading": "node scripts/lighttick-reading-acceptance.mjs",
+    "acceptance:lighttick-reading-discovery": "node scripts/lighttick-reading-discovery-acceptance.mjs"
   },
   "devDependencies": {
     "@hpke/core": "1.9.0",
     "@types/node": "^25.3.5",
     "@types/nodemailer": "^6.4.24",
     "@types/pg": "8.15.6",
+    "@types/turndown": "5.0.6",
     "typescript": "5.9.3"
   },
   "dependencies": {
@@ -68,11 +71,13 @@
     "alipay-sdk": "4.14.0",
     "bailian-cli": "2.10.5",
     "decimal.js": "10.6.0",
+    "fast-xml-parser": "5.12.1",
     "libphonenumber-js": "1.13.17",
     "nodemailer": "10.1.4",
     "pg": "^8.20.0",
     "playwright": "1.65.1",
-    "redis": "^5.11.0"
+    "redis": "^5.11.0",
+    "turndown": "7.2.5"
   },
   "overrides": {
     "alipay-sdk": {
