@@ -29,6 +29,10 @@ const DISCOVERY_SOURCES = `${DISCOVERY}/sources`;
 const ARTICLE_PATH = /^\/api\/v1\/lighttick\/reading\/articles\/([a-zA-Z0-9_-]{1,128})(?:\/(state|feedback|guide|content|translation))?$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+export function isLightTickReadingDiscoveryRequest(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.method === "POST" && request.path === DISCOVERY;
+}
+
 function isCalendarDate(value: string): boolean {
   if (!DATE_PATTERN.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
@@ -164,7 +168,7 @@ export async function tryHandleLightTickReadingRoutes(
   }
 
   if (request.path === DISCOVERY) {
-    if (request.method !== "POST")
+    if (!isLightTickReadingDiscoveryRequest(request))
       throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "Use POST for reading discovery.");
     // AI 找文章：全网搜索 + AI 筛选，同步返回候选；与本地文章库搜索（GET articles?q=）是两条链路。
     if (!runtime.readingDiscovery)

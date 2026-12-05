@@ -385,53 +385,29 @@ export class BackendRouteContext {
   ) {
     const regionHeader = getHeader(request.headers, "x-app-region");
     const clientRegion = parseClientAccountRegion(regionHeader);
-    if (!clientRegion) {
-      return (
-        await this.appRegistryService.ensureExistingMembership(appId, userId)
-      ).accountRegion;
-    }
-
-    const result = await this.appRegistryService.finalizeAccountRegion(
-      appId,
-      userId,
-      clientRegion,
-    );
-    if (result.didFinalize) {
-      await this.routeAuditInterceptor.record({
-        appId,
-        actorUserId: userId,
-        action: "app_user.account_region.finalize",
-        resourceType: "app_user",
-        resourceId: result.membership.id,
-        resourceOwnerUserId: userId,
-        payload: {
-          from: "UNKNOWN",
-          to: result.membership.accountRegion,
-          source: "x-app-region",
-          platform: getHeader(request.headers, "x-platform"),
-          appVersion: getHeader(request.headers, "x-app-version"),
-          requestId: request.requestId,
-        },
-      });
-    }
+    const current = await this.appRegistryService.ensureExistingMembership(appId, userId);
+    if (!clientRegion) return current.accountRegion;
+    const membership = current.accountRegion === "UNKNOWN"
+      ? await this.finalizeAccountRegionWithAudit(request, appId, userId, clientRegion)
+      : current;
     const accessPolicy = resolveAccountRegionAccessPolicy(
       getHeader(request.headers, "x-platform"),
       regionHeader,
     );
     if (
       accessPolicy &&
-      result.membership.accountRegion !== "UNKNOWN" &&
-      result.membership.accountRegion !== accessPolicy.productRegion
+      membership.accountRegion !== "UNKNOWN" &&
+      membership.accountRegion !== accessPolicy.productRegion
     ) {
       await this.routeAuditInterceptor.record({
         appId,
         actorUserId: userId,
         action: "auth.account_region_access.denied",
         resourceType: "app_user",
-        resourceId: result.membership.id,
+        resourceId: membership.id,
         resourceOwnerUserId: userId,
         payload: {
-          accountRegion: result.membership.accountRegion,
+          accountRegion: membership.accountRegion,
           productRegion: accessPolicy.productRegion,
           platform: accessPolicy.platform,
           appVersion: getHeader(request.headers, "x-app-version"),
@@ -448,7 +424,32 @@ export class BackendRouteContext {
           : undefined,
       );
     }
-    return result.membership.accountRegion;
+    return membership.accountRegion;
+  }
+
+  private async finalizeAccountRegionWithAudit(request: HttpRequest, appId: string, userId: string, region: "CN" | "GLOBAL") {
+    return await this.database.withAppUserDataTransaction(appId, userId, async () => {
+      const { membership, didFinalize } = await this.appRegistryService.finalizeAccountRegion(appId, userId, region);
+      if (didFinalize) {
+        await this.routeAuditInterceptor.record({
+          appId,
+          actorUserId: userId,
+          action: "app_user.account_region.finalize",
+          resourceType: "app_user",
+          resourceId: membership.id,
+          resourceOwnerUserId: userId,
+          payload: {
+            from: "UNKNOWN",
+            to: membership.accountRegion,
+            source: "x-app-region",
+            platform: getHeader(request.headers, "x-platform"),
+            appVersion: getHeader(request.headers, "x-app-version"),
+            requestId: request.requestId,
+          },
+        });
+      }
+      return membership;
+    });
   }
 
   public buildAuthHeaders(

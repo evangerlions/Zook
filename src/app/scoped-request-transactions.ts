@@ -1,0 +1,19 @@
+import type { HttpRequest } from "../shared/types.ts";
+import { isAdminAiNovelCreditRequest } from "./admin-ai-novel-credit-routes.ts";
+import { isAdminAiNovelSearchTestRequest } from "./admin-ai-novel-search-routes.ts";
+import { isAdminAiNovelUsageRequest } from "./admin-ai-novel-usage-routes.ts";
+import { isAiNovelCreditBalanceRequest } from "./ai-novel-credits-routes.ts";
+import { isAiNovelInferenceRequest } from "./ai-novel-routes.ts";
+import { isAiNovelWebSearchRequest } from "./ai-novel-web-search-routes.ts";
+import { isLightTickReadingDiscoveryRequest } from "./lighttick-reading-routes.ts";
+
+/** These handlers rely on their existing database operations to own transaction boundaries. */
+export function usesScopedRequestTransactions(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return isAiNovelInferenceRequest(request)
+    || isAiNovelWebSearchRequest(request)
+    || isAiNovelCreditBalanceRequest(request)
+    || isAdminAiNovelCreditRequest(request)
+    || isAdminAiNovelUsageRequest(request)
+    || isAdminAiNovelSearchTestRequest(request)
+    || isLightTickReadingDiscoveryRequest(request);
+}

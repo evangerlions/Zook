@@ -97,7 +97,7 @@ export class LLMManager {
       );
       const completedAt = this.getNow();
       await observation?.finalize({ usage, completedAt });
-      await this.recordOwnedUsage(resolution.request.usageOwner, usage, completedAt);
+      await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
         ...result,
         usage,
@@ -218,7 +218,7 @@ export class LLMManager {
         usageEstimate.toUsageFallback(),
       );
       await observation?.finalize({ usage, completedAt });
-      await this.recordOwnedUsage(resolution.request.usageOwner, usage, completedAt);
+      await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
         provider: resolution.request.model.provider,
         modelKey: resolution.request.model.modelKey,
@@ -308,7 +308,7 @@ export class LLMManager {
               }
             }
             await observation?.finalize({ usage, completedAt });
-            await this.recordOwnedUsage(resolution.request.usageOwner, usage, completedAt);
+            await this.recordOwnedUsage(resolution.request, usage, completedAt);
             sawDone = true;
             yield event;
             break;
@@ -446,11 +446,12 @@ export class LLMManager {
   }
 
   private async recordOwnedUsage(
-    owner: LLMCompletionRequest["usageOwner"],
+    request: Pick<LLMCompletionRequest, "callPurpose" | "usageOwner">,
     usage: LLMUsage | undefined,
     occurredAt: Date,
   ): Promise<void> {
-    if (!owner?.userId || !usage) {
+    const owner = request.usageOwner;
+    if (request.callPurpose === "content_safety" || !owner?.userId || !usage) {
       return;
     }
     try {

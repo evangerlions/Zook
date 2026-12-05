@@ -172,7 +172,7 @@ export class AiNovelLlmService {
     const messages = normalizeMessages(body.messages);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(body, messages, scene.sceneKey);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     let serverCompacted = false, usage: LLMUsage | undefined;
     let conversationDebug: AiNovelConversationDebugMetadata | undefined;
     const conversationContext = {
@@ -363,7 +363,7 @@ export class AiNovelLlmService {
     const messages = normalizeMessages(body.messages);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(body, messages, scene.sceneKey);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     const temperature =
       optionalNumber(body.temperature, "temperature") ??
       scene.defaultTemperature;
@@ -649,7 +649,7 @@ export class AiNovelLlmService {
   }
 
   private async assertLatestUserInputAllowed(
-    body: Record<string, unknown>,
+    options: Pick<AiNovelRequestOptions, "userId" | "requestId">,
     messages: LLMMessage[],
     sceneKey: string,
   ): Promise<void> {
@@ -661,20 +661,10 @@ export class AiNovelLlmService {
       return;
     }
 
-    const context =
-      body.context &&
-      typeof body.context === "object" &&
-      !Array.isArray(body.context)
-        ? (body.context as Record<string, unknown>)
-        : {};
-    const userId =
-      typeof context.userId === "string" ? context.userId : undefined;
-    const requestId =
-      typeof context.requestId === "string" ? context.requestId : undefined;
     await this.contentSafetyService.assertUserInputAllowed({
       appId: AI_NOVEL_APP_ID,
-      userId,
-      requestId,
+      userId: options.userId,
+      requestId: options.requestId,
       sceneKey,
       text: content,
     });

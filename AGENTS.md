@@ -62,6 +62,13 @@
 - 如果为了兼容旧客户端必须保留非标准路径，它只能作为临时 alias；必须在 `README_API.md` 中明确标注为兼容路径、非 canonical 路径，并同时提供 canonical `/api/v1/{productKey}/...` 路径。
 - URL 中的 `{productKey}` 是产品 API namespace；运行时鉴权仍以 token/app membership 中的 `appId` 为准。不要把“appId 是鉴权真值”误读成“产品业务路径可以省略 productKey”。
 
+## 数据库锁的最小化原则
+
+- 加锁前说清楚要保护的业务约束、哪些操作会冲突、哪些读写必须原子完成。优先复用数据库约束、原子更新或版本校验。确需加锁时，使用能保护该约束的最小范围，例如同一个账号或同一条记录。
+- 在临界区之外完成模型调用、搜索、第三方 HTTP 请求等外部等待。尽可能晚地加锁，在同一个短事务里重新检查条件并写入，提交或回滚后立即释放锁。先查余额不能代替扣费时再次检查余额。
+- 一笔事务只使用其已有的数据库连接。持锁时不得为同一操作再向连接池借连接，也不得用整条 HTTP 请求的共享锁替代业务自己的事务。跨多条记录确实需要加锁时，使用一致的加锁顺序。
+- 回归测试要能证明慢上游或等待数据库时，无关请求仍能继续，同时保留原有的原子写入、权限和幂等保证。
+
 ## Backend service lifetime
 
 - 后端 provider / manager / service 可以在 application factory 中创建一次并复用，前提是实例字段只保存稳定依赖或配置，例如 logger、database handle、fetch implementation、base URL、API key、静态 parser / mapper。
