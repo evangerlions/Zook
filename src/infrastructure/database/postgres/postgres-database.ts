@@ -188,13 +188,13 @@ export class PostgresDatabase extends ApplicationDatabase {
   static async create(
     connectionString: string,
     seed: DatabaseSeed = {},
-    options: { migrationConnectionString?: string } = {},
+    options: { migrationConnectionString?: string; poolMax?: number } = {},
   ): Promise<PostgresDatabase> {
     await runPostgresMigrations({
       connectionString: options.migrationConnectionString?.trim() || connectionString,
       log: (message) => console.log(message),
     });
-    const pool = new Pool({ connectionString });
+    const pool = new Pool({ connectionString, max: options.poolMax });
     const database = new PostgresDatabase(pool, seed);
     await database.initialize();
     return database;
