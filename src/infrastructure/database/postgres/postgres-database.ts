@@ -17,6 +17,7 @@ import { PostgresAlipayOrders } from "./postgres-alipay-orders.ts";
 import type { AlipayOrder } from "../../../modules/billing/alipay-models.ts";
 import type { PoolClient } from "pg";
 import { PostgresApplicationPool } from "./postgres-application-pool.ts";
+import { PostgresOpsHealth, zookAppPoolName, zookRequestLockKey } from "./postgres-ops-health.ts";
 import type {
   AnalyticsEventRecord,
   AiNovelBillingMembershipRecord,
@@ -140,8 +141,12 @@ export class PostgresDatabase extends ApplicationDatabase {
   private readonly bodyLogStores: BodyLogStores;
   private readonly bodyLogAdmin: PostgresBodyLogCheckinStore;
   private initialized = false;
-  private constructor(private readonly pool: PostgresApplicationPool, private readonly seed: DatabaseSeed) {
+  private readonly opsHealth: PostgresOpsHealth;
+  private constructor(private readonly pool: PostgresApplicationPool, private readonly seed: DatabaseSeed,
+    private readonly opsDiagnostics: PostgresApplicationPool,
+  ) {
     super();
+    this.opsHealth = new PostgresOpsHealth(pool, opsDiagnostics);
     this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect());
     this.appUsers = new PostgresAppUserStore(async (sql, values = []) => await this.query(sql, values));
     this.emailDeliveryEvents = new PostgresEmailDeliveryEventStore(async (sql, values = []) => await this.query(sql, values));
@@ -195,8 +200,8 @@ export class PostgresDatabase extends ApplicationDatabase {
       connectionString: options.migrationConnectionString?.trim() || connectionString,
       log: (message) => console.log(message),
     });
-    const pool = new PostgresApplicationPool({ connectionString, max: options.poolMax });
-    const database = new PostgresDatabase(pool, seed);
+    const pool = new PostgresApplicationPool({ connectionString, max: options.poolMax, application_name: zookAppPoolName });
+    const database = new PostgresDatabase(pool, seed, new PostgresApplicationPool({ connectionString, max: 1 }));
     await database.initialize();
     return database;
   }
@@ -213,7 +218,7 @@ export class PostgresDatabase extends ApplicationDatabase {
     return await this.pool.withRequestClient(async client => {
       try {
         await client.query("BEGIN");
-        await client.query("SELECT pg_advisory_xact_lock($1)", [20260403]);
+        await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
         const result = await this.sessionContext.run(client, async () => await fn());
         await client.query("COMMIT");
         return result;
@@ -239,8 +244,9 @@ export class PostgresDatabase extends ApplicationDatabase {
   override async withFrogSleepBuddyCommandTransaction<T>(slotKeys: FrogSleepBuddyCommandSlotKey[], fn: () => Promise<T> | T): Promise<T> { return await this.buddyCommandTransaction.run(slotKeys, fn); }
   override async withFrogSleepBuddyInvitationDecisionSafetyTransaction<T>(key: FrogSleepBuddyInvitationDecisionSafetyKey, fn: () => Promise<T> | T): Promise<T> { return await this.buddyDecisionSafetyTransaction.run(key, fn); }
   override async close(): Promise<void> {
-    await this.pool.end();
+    await Promise.all([this.pool.end(), this.opsDiagnostics.end()]);
   }
+  override getOpsHealthStore() { return this.opsHealth; }
   override async exportManagedState(): Promise<ManagedStateSnapshot> {
     return {
       apps: await this.listApps(),

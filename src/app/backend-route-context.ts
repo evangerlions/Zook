@@ -21,6 +21,8 @@ import { AppRegistryService } from "../modules/app-registry/app-registry.service
 import { AuthService } from "../modules/auth/auth.service.ts";
 import { UserService } from "../modules/user/user.service.ts";
 import { AdminSessionStore } from "../services/admin-session-store.ts";
+import { OpsSessions } from "../modules/ops/ops-sessions.ts";
+import { enforceOpsScope, opsBearer } from "./ops-routes.ts";
 import { AdminSensitiveOperationService } from "../services/admin-sensitive-operation.service.ts";
 import { CommonTestAccountService } from "../services/common-test-account.service.ts";
 import { NotificationService } from "../services/notification.service.ts";
@@ -56,6 +58,7 @@ export class BackendRouteContext {
   public readonly billingAdminService: BillingAdminService;
   public readonly aiNovelCreditAdminService: AiNovelCreditAdminService;
   public readonly aiNovelUsageAdminService: AiNovelUsageAdminService;
+  public readonly opsSessions: OpsSessions;
 
   constructor(
     protected readonly database: ApplicationDatabase,
@@ -81,6 +84,7 @@ export class BackendRouteContext {
     protected readonly adminSensitiveOperationService: AdminSensitiveOperationService,
     protected readonly aiNovelBillingService: AiNovelBillingService,
   ) {
+    this.opsSessions = new OpsSessions(kvManager);
     this.aiNovelCreditAdminService = new AiNovelCreditAdminService(database, aiNovelBillingService);
     this.billingAdminService = new BillingAdminService(database);
     this.aiNovelUsageAdminService = new AiNovelUsageAdminService(database.aiNovelCreditsStore);
@@ -242,6 +246,12 @@ export class BackendRouteContext {
   public async resolveAdminSession(
     request: HttpRequest,
   ): Promise<AdminSessionRecord | null> {
+    const bearer = opsBearer(request);
+    if (bearer) {
+      const session = await this.opsSessions.access(bearer);
+      enforceOpsScope(session.opsRole, request);
+      return session;
+    }
     const sessionId = request.cookies?.[ADMIN_SESSION_COOKIE_NAME];
     if (!sessionId) {
       return null;
@@ -253,6 +263,8 @@ export class BackendRouteContext {
   public getClientType(body: Record<string, unknown>): ClientType {
     return body.clientType === "app" ? "app" : "web";
   }
+
+  public getOpsHealthStore() { return this.database.getOpsHealthStore(); }
 
   public requireValidPublicContract<T>(
     result:

@@ -81,6 +81,7 @@ export interface ManagedStateSnapshot {
  * Test doubles may keep in-memory state, but business code should only use this API.
  */
 export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
+  getOpsHealthStore(): import("../../modules/ops/ops-health.ts").OpsHealthStore | undefined { return undefined; }
   abstract readonly authIdentityStore: import("../../modules/auth/identity/auth-identity-store.ts").AuthIdentityStore;
   /** Optional internal product port; unsupported adapters fail closed. */
   getYaoheziHealthStore(): import("../../modules/yaohezi/security/health-store.ts").YaoheziHealthStore | undefined { return undefined; }
