@@ -23,7 +23,7 @@ import { AI_NOVEL_APP_ID } from "./ai-novel-constants.ts";
 import { aiNovelAutoFreeSnapshot } from "../../shared/ai-novel-auto-free.ts";
 import type { AiNovelModelPointPricingConfigService } from "./ai-novel-model-point-pricing-config.service.ts";
 import { buildAiNovelPublicModels, type AiNovelClientModelSelection, type AiNovelPublicModel } from "./ai-novel-client-model-selection.ts";
-import { readAiNovelImportContextBudget } from "./ai-novel-import-context-config.ts";
+import { readAiNovelImportContextBudget, readAiNovelImportParallelBatches } from "./ai-novel-import-context-config.ts";
 
 export {
   AI_NOVEL_DEFAULT_CHAT_MODEL_KEY,
@@ -162,6 +162,10 @@ export class AiNovelModelSelectionConfigService {
 
   getImportContextBudget(): Promise<number> {
     return readAiNovelImportContextBudget(this.appConfigService);
+  }
+
+  getImportParallelBatches(): Promise<number> {
+    return readAiNovelImportParallelBatches(this.appConfigService);
   }
 
   async getAutoFree() {

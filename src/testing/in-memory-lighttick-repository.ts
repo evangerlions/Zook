@@ -20,7 +20,7 @@ import type { PlanningAvailability, PlanningAvailabilityStore } from "../modules
 import type { StageOutcomeEvidenceHistory, StageOutcomeEvidenceRow, StageOutcomeEvidenceStore } from "../modules/lighttick/planning/stage-outcome-evidence-store.ts";
 import type { PlannedRestDate, PlannedRestStore } from "../modules/lighttick/planning/planned-rest-store.ts";
 import type { PlanningSession } from "../modules/lighttick/planning/planning.types.ts";
-import type { LightTickAtomicWrite, LightTickRepository } from "../modules/lighttick/lighttick.repository.ts";
+import type { LightTickAtomicWrite, LightTickRepository, LightTickGoalCursor } from "../modules/lighttick/lighttick.repository.ts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type {
   LightTickAiRunRow, LightTickChangeProposalRow, LightTickChangeRow, LightTickChatMessageRow, LightTickDnaInsightRow, LightTickDeviceRow,
@@ -309,6 +309,16 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   async getPlanningSession(owner: LightTickOwner, id: string) {
     this.assertOwner(owner); return clone(this.planningSessions.get(rowKey({ ...owner, id })));
   }
+  async listDueRoutineSessions(now: Date, limit: number) {
+    return [...this.planningSessions.values()].flatMap(session => {
+      const schedule = session.routineSchedule;
+      const timezone = this.profiles.get(ownerKey(session))?.timezone ?? "UTC";
+      const today = new Intl.DateTimeFormat("sv-SE", {timeZone: timezone, year:"numeric", month:"2-digit", day:"2-digit"}).format(now);
+      const cutoff = new Date(Date.parse(today) + 3 * 86_400_000).toISOString().slice(0, 10);
+      return schedule?.next_week && !schedule.paused && schedule.next_week <= cutoff
+        ? [{ appId: session.appId, userId: session.userId, id: session.id, week: schedule.next_week }] : [];
+    }).sort((a, b) => a.week.localeCompare(b.week) || a.id.localeCompare(b.id)).slice(0, limit);
+  }
   async listPlanningSessions(owner: LightTickOwner, limit: number, goalId?: string, stageId?: string, subjectId?: string) {
     this.assertOwner(owner);
     return [...this.planningSessions.values()]
@@ -479,6 +489,15 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     return clone(budget);
   }
   async listGoals(owner: LightTickOwner) { return clone([...this.goals.values()].filter(row => ownerKey(row) === ownerKey(owner))); }
+  async listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor) {
+    const key = (createdAt: string, id: string) => createdAt + "|" + id;
+    const rows = (await this.listGoals(owner)).map(goal => ({
+      goal, cursorCreatedAt: goal.createdAt.replace(/\.(\d{3})Z$/, (_, milliseconds) => `.${milliseconds}000Z`),
+    }));
+    return rows.filter(row => !after || key(row.cursorCreatedAt, row.goal.id) < key(after.createdAt, after.id))
+      .sort((a, b) => key(a.cursorCreatedAt, a.goal.id) < key(b.cursorCreatedAt, b.goal.id) ? 1 : -1)
+      .slice(0, limit);
+  }
   async getGoal(owner: LightTickOwner, id: string) { return clone(this.goals.get(`${ownerKey(owner)}:${id}`)); }
   async saveGoal(row: LightTickGoalRow, write: LightTickAtomicWrite, expectedVersion?: number) {
     return await this.saveAggregate(this.goals, row, write, expectedVersion);

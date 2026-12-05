@@ -1,3 +1,4 @@
+import { resolveImportReasoningOptions } from "./llm-import-reasoning.ts";
 import { parseBailianCompletionToolCalls } from "./bailian-openai-compatible-tool-calls.ts";
 import { ApplicationError } from "../shared/errors.ts";
 import { executeCancellableEmbedding } from "./embedding-cancellation.ts";
@@ -414,7 +415,7 @@ export class BailianOpenAICompatibleProvider
     request: ResolvedLLMCompletionRequest,
   ): Record<string, unknown> {
     return {
-      ...this.getForwardedProviderOptions(request.providerOptions),
+      ...this.getForwardedProviderOptions(resolveImportReasoningOptions(request)),
       model: request.model.providerModel,
       messages: request.messages.map((message) => {
         const hasReasoningContent =

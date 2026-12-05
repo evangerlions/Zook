@@ -1,7 +1,9 @@
 import {selectionOption} from "../personal-model/personal-model.dispatcher.ts";
+import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConflicts } from "./lesson-continuity.ts";
 import { randomUUID } from "node:crypto";
 import type { LLMManager, LLMCompletionRequest, LLMCompletionResult, LLMStreamingCompletionCapability } from "../../../services/llm-manager.ts";
-import { courseGenerationContext } from "./learning-generation-context.ts";
+import { courseDraftResult, courseGenerationContext } from "./learning-generation-context.ts";
+import { CASE_GENERATION_GUIDANCE, currentCaseExample } from "../cases/case-reference.ts";
 import { LIGHTTICK_AI_SCENES, type LightTickAiSceneName } from "../ai/lighttick-ai-scenes.ts";
 import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
@@ -9,7 +11,6 @@ import type { LearningSource, LearningWork, LearningWorkProgress } from "./learn
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LEARNING_WORK_LIMITS, LearningWorkService } from "./learning-work.service.ts";
 import { collectLearningSources, type LearningSourceAdapters } from "./learning-sources.ts";
-import { courseBrief, courseDocument } from "./learning-route.validation.ts";
 import { REPORT_PROMPT, REPORT_RUBRIC, normalizeReportRubric, reportQuoteOptions, reportQuoteSchema, resolveReportQuotes, validateReportFeedback } from "./work-report-practice.ts";
 import { createProgressCoalescer, type ProgressCoalescer } from "./learning-stream-progress.ts";
 import { canonical, integer, keys, object, text, digest, fail } from "./native-learning.validation.ts";
@@ -17,7 +18,7 @@ import { tutorMaterial } from "./tutor-material.ts";
 import { learningGenerationScene, prepareLearningGeneration, validateLearningGeneration } from "./learning-work-generation.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
-import { parseSolvability, solvabilityInput, SOLVABILITY_OUTPUT_SCHEMA, type SolvabilityVerdict } from "./lesson-solvability.ts";
+import { constructiveExercisePass, parseSolvability, solvabilityInput, SOLVABILITY_OUTPUT_SCHEMA, type SolvabilityVerdict } from "./lesson-solvability.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 
 /**
@@ -25,7 +26,25 @@ import { ApplicationError } from "../../../shared/errors.ts";
  * 表现为大课时大纲反复失败而小课时正常；看门狗同理，必须宽于内层 min(场景配置, 代码默认)。
  * 纯文件类任务没有场景，保持 30 秒，卡住能更快暴露。
  */
+function singleInvocation(kind: LearningWork['kind']): boolean {
+  return kind === 'tutor_turn' || kind === 'route_refine';
+}
+
 const SCENE_BY_KIND:Record<string,LightTickAiSceneName>={route_draft:'learning_route',route_refine:'learning_route',lesson_draft:'learning_lesson',report_review:'learning_practice_review',brief_intake:'brief_intake',tutor_turn:'learning_tutor',schedule_draft:'learning_schedule'};
+/**
+ * 练习要求的要素若在素材与正文里都找不到，只记录不判失败。
+ * 沿用 4.6 的口径「宁可不查，不可误杀」：A-L6 的练习要求含责任人与截止时间，蓝图素材里没有，
+ * 判定器只会给出「unsolvable」，真正缺什么只能靠人回头翻蓝图。
+ */
+const LESSON_REQUIRED_ELEMENTS:Array<[string,RegExp]>=[
+  ['责任人',/责任(人|方)|负责人|由[^。，]{0,8}负责|who is responsible/i],
+  ['截止时间',/截止|期限|deadline|时间点|前完成|之前完成/i],
+  ['预算或金额',/预算|金额|成本上限|budget/i],
+  ['数值指标',/指标|数值|百分比|比例|metric/i],
+];
+export function elementGaps(exercise:string,material:string):string[]{
+  return LESSON_REQUIRED_ELEMENTS.filter(([,pattern])=>pattern.test(exercise)&&!pattern.test(material)).map(([name])=>name);
+}
 /**
  * brief intake 的宽松结构：八字段都可为 null，只保证类型与范围。
  * 严格的八字段完整性留给用户提交后的 courseBrief()——从一句愿望替人填满周期就是编造。
@@ -56,14 +75,14 @@ function briefIntakeOutput(raw:unknown){
   const lessonCount=pacing==='self_paced'?num('lesson_count',2,364):null;
   return {brief_partial:{title,goal,level,minutes,pacing,weeks,sessions,lesson_count:lessonCount},missing_fields:[...new Set(missing)]};
 }
+const LESSON_REPAIR_LIMIT = 2;
+
 function workBudgetMs(kind:string){
   const scene=LIGHTTICK_AI_SCENES[SCENE_BY_KIND[kind] as LightTickAiSceneName] as {timeoutMs?:number}|undefined;
   const base=Math.max(scene?.timeoutMs??0,30000);
-  // 课节质量门把一次生成变成「生成 → 盲解 →（一次定向修复 → 再盲解）」，
-  // 租约与看门狗必须覆盖整条链，否则修复途中租约失效会被误判 LEARNING_CONTEXT_STALE。
   if(kind!=='lesson_draft')return base;
-  const solve=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
-  return base+2*solve+LIGHTTICK_AI_SCENES.learning_lesson.timeoutMs;
+  const review=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
+  return (1 + LESSON_REPAIR_LIMIT) * (base + review);
 }
 
 /**
@@ -96,8 +115,8 @@ export class LearningWorkRunner {
       const row=await this.service.store.get(owner,id),now=this.native.clock().toISOString();
       if(!row||row.browserGenerationId||['succeeded','failed','cancelled'].includes(row.status)||row.status==='running'&&row.leaseUntil!>now)return;
       // Tutor turns and course refinements are billed once: a retried prompt would bill twice.
-      const oneInvocation=row.kind==='tutor_turn'||row.kind==='route_refine';
-      if(row.attempt>=(oneInvocation?1:LEARNING_WORK_LIMITS.attempts)){await this.service.store.save({...row,revision:row.revision+1,status:'failed',fence:null,leaseUntil:null,errorCode:oneInvocation?'LEARNING_INVOCATION_UNKNOWN':'ATTEMPTS_EXHAUSTED',updatedAt:now},row.revision);return;}
+      const oneInvocation=singleInvocation(row.kind);
+      if(row.attempt>=(oneInvocation?1:LEARNING_WORK_LIMITS.attempts)){await this.service.store.save({...row,revision:row.revision+1,status:'failed',fence:null,leaseUntil:null,errorCode:oneInvocation?'LEARNING_INVOCATION_UNKNOWN':'ATTEMPTS_EXHAUSTED',errorMessage:row.errorMessage??null,updatedAt:now},row.revision);return;}
       const active=(await this.service.store.recent(owner,'1970-01-01T00:00:00.000Z')).filter(r=>r.status==='running'&&r.leaseUntil!>now);
       if(active.length>=LEARNING_WORK_LIMITS.concurrentPerOwner)return;
       const claimed:LearningWork={...row,revision:row.revision+1,status:'running',attempt:row.attempt+1,fence:randomUUID(),leaseUntil:new Date(this.native.clock().getTime()+Math.max(LEARNING_WORK_LIMITS.leaseMs,workBudgetMs(row.kind)+15000)).toISOString(),errorCode:null,updatedAt:now,
@@ -122,7 +141,8 @@ export class LearningWorkRunner {
       await this.service.store.progress(work,work.id,work.fence!,{...progress}).catch(()=>{});
     };
     const controller=new AbortController();
-    let polling=false,output:Record<string,any>|null=null,failure:string|null=null;
+    let polling=false,output:Record<string,any>|null=null,failure:string|null=null,detail:string|null=null,
+      diagnostics:Record<string,any>|null=null;
     // Coalesced token progress. Fire-and-forget on purpose: awaiting a database
     // write inside the stream callback would stall the model.
     const live=createProgressCoalescer({write:patch=>report(patch)});
@@ -141,6 +161,10 @@ export class LearningWorkRunner {
           work_id: id, kind: work.kind, status_code: error?.statusCode, code: error?.code, message: error?.message,
         }));
       }
+      // 把校验器原话留档：没有它，"LEARNING_OUTPUT_INVALID" 只能靠临时埋点才能解释。
+      detail=controller.signal.aborted?String(controller.signal.reason?.message??'LEARNING_CANCELLED'):String(error?.message??'').slice(0,300)||null;
+      // 盲解失败的诊断（缺失条件、题目缺陷、蓝图要素缺口）同样只落 work 文档，供事后复核。
+      diagnostics=error?.details?.lesson_diagnostics??null;
       failure=controller.signal.aborted?String(controller.signal.reason?.message??'LEARNING_CANCELLED'):
       error?.details?.provider_status===401?'PERSONAL_MODEL_AUTH_REQUIRED':['LEARNING_CONTEXT_STALE','LEARNING_TIMEOUT'].includes(error?.message)?error.message:error?.code==='FILE_ACCESS_DENIED'?'FILE_ACCESS_DENIED':error?.code==='LIGHTTICK_APP_DISABLED'?'LIGHTTICK_APP_DISABLED':error?.statusCode===409&&work.input.model_selection?.mode==='personal'?'PERSONAL_MODEL_SETTINGS_CHANGED':error?.statusCode===403?'LEARNING_CONTEXT_STALE':error?.statusCode===422?'LEARNING_OUTPUT_INVALID':'LEARNING_PROVIDER_UNAVAILABLE';}
     // Flush before the terminal transaction so no progress write can land after it.
@@ -153,8 +177,11 @@ export class LearningWorkRunner {
       // A newer owner transaction may withdraw consent after the network call finished.
       const a=await this.repo.getLearningAuthority(owner),route=await this.repo.learningRoutes.getLearningRoute(owner,work.routeId);
       if(!a?.readingEnabled||(work.kind==='report_review'&&!a.privateEnabled)||a.phase!=='zook'||a.epoch!==work.epoch||(route?.revision??0)!==work.baseRouteRevision||route?.status==='archived')failure='LEARNING_CONTEXT_STALE';
-      const retry=work.input.model_selection?.mode!=='personal'&&failure&&['LEARNING_PROVIDER_UNAVAILABLE','LEARNING_TIMEOUT'].includes(failure)&&current.attempt<LEARNING_WORK_LIMITS.attempts;
-      const next:LearningWork={...current,revision:current.revision+1,status:failure?retry?'queued':'failed':'succeeded',fence:null,leaseUntil:null,output:failure?null:output,errorCode:failure,updatedAt:this.native.clock().toISOString(),
+      if (work.input.source_case && !await currentCaseExample(this.repo, work.input.source_case, "course", true))
+        failure = "LEARNING_CONTEXT_STALE";
+      const retry=!singleInvocation(work.kind)&&work.input.model_selection?.mode!=='personal'&&failure&&['LEARNING_PROVIDER_UNAVAILABLE','LEARNING_TIMEOUT'].includes(failure)&&current.attempt<LEARNING_WORK_LIMITS.attempts;
+      const next:LearningWork={...current,revision:current.revision+1,status:failure?retry?'queued':'failed':'succeeded',fence:null,leaseUntil:null,output:failure?null:output,errorCode:failure,
+        errorMessage:failure?detail??null:null,diagnostics:failure?diagnostics??null:null,repairNotes:work.repairNotes??null,updatedAt:this.native.clock().toISOString(),
         progress:{...progress,phase:failure?'failed':'done',updated_at:this.native.clock().toISOString()}};
       await this.service.store.save(next,current.revision);return next;
     });
@@ -181,6 +208,10 @@ export class LearningWorkRunner {
     // 3.1/3.2：判定口径取自随工作冻结的 rubric 快照；历史回落仍是通用工作汇报 rubric。
     const rubric=review?normalizeReportRubric(work.input.rubric):REPORT_RUBRIC;
     const input:Record<string,any>=briefIntake?{text:work.input.text}:review?{submission_segments:quotes,rubric}:{...work.input,sources};
+    const example = work.input.source_case && await currentCaseExample(this.service.native.repository, work.input.source_case, "course");
+    if (work.input.source_case && !example) fail(409, "The selected case is no longer available for reuse.");
+    delete input.source_case;
+    if (example) input.shared_example = example;
     if(!review&&!briefIntake)delete input.collected_sources;
     // 家教带教的课程草稿把首课的边界（概念、来源、练习）显式交给模型，避免它自行扩写范围。
     let starterRule="";
@@ -189,10 +220,10 @@ export class LearningWorkRunner {
       input.starter_scope={concept:material.concept,source:material.source.text,practice:material.question.prompt};
       starterRule="\nUse starter_scope as the lesson's boundary. Focus the first lesson on its selected concept. The dedicated exercise is rendered separately. Use the source example for teaching and do not solve starter_scope.practice in the visible lesson sections.";
     }
-    const context=briefIntake?null:routeWork?courseGenerationContext(courseBrief(work.input.brief)):null;
+    const context=routeWork?courseGenerationContext(work.input.brief):null;
     const schema=briefIntake?BRIEF_INTAKE_SCHEMA:review?reportQuoteSchema(quotes,rubric):context?context.schema:{type:'object',additionalProperties:false,required:['content','references'],properties:{content:{type:'string',maxLength:100000},references:{type:'string',maxLength:100000}}};
     const instruction=review?REPORT_PROMPT:LIGHTTICK_SCENE_PROMPTS[sceneName];
-    const user=`${instruction}${starterRule}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    const user=`${instruction}${starterRule}${example ? CASE_GENERATION_GUIDANCE : ""}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
     if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))fail(422,'Reviewed source context exceeds learning scene capacity.');
     await report({phase:'calling_model'});
     const request:LLMCompletionRequest={modelKey:scene.modelAlias,messages:[{role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
@@ -213,7 +244,8 @@ export class LearningWorkRunner {
     if(briefIntake){
       draft=briefIntakeOutput(raw);
     }else if(routeWork){
-      const brief=courseBrief(work.input.brief),document=courseDocument(raw,brief);
+      if(result.finishReason==='length')fail(422,'The learning output was truncated.');
+      const {brief,document}=courseDraftResult(work.input.brief,raw);
       for(const old of work.input.frozen??[])if(canonical(old)!==canonical(document.lessons[old.number-1]))fail(422,'AI draft changed an already published lesson blueprint.');
       await report({lesson_count_so_far:document.lessons.length});
       draft={brief,document};
@@ -228,48 +260,70 @@ export class LearningWorkRunner {
   }
   private async performUnified(work:LearningWork,sources:LearningSource[],signal:AbortSignal,report:(patch:Partial<LearningWorkProgress>)=>Promise<void>,live:ProgressCoalescer):Promise<Record<string,any>>{
     const scene=await this.resolveScene(learningGenerationScene(work.kind));
-    const prepared=prepareLearningGeneration(work,sources,scene);
-    await report({phase:'calling_model'});
-    const result=await this.callScene(work,prepared.request,prepared.timeoutMs,signal,live,true);
+    let prepared=prepareLearningGeneration(work,sources,scene);
+    for (let repairs=0;;repairs++) {
+      await report({phase:'calling_model'});
+      const attempt=await this.callScene(work,prepared.request,prepared.timeoutMs,signal,live,true);
+      signal.throwIfAborted();
+      await report({phase:'validating',received_chars:attempt.text.length});
+      let targets: string[];
+      try {
+        const draft=validateLearningGeneration(prepared,attempt) as Record<string,any>;
+        if(work.kind!=='lesson_draft')return draft;
+        const [verdict, conflicts]=await Promise.all([
+          this.blindSolve(work,sources,draft,signal),
+          this.caseConflicts(work,draft.content,signal),
+        ]);
+        if(verdict.answerable&&!conflicts.length)return {...draft,solvability:{...verdict,repairs}};
+        if(repairs>=LESSON_REPAIR_LIMIT) {
+          if(conflicts.length) fail(422, "Lesson contradicts the confirmed course case: "+conflicts[0]);
+          throw this.unsolvable(work,sources,draft,verdict,repairs,`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
+        }
+        targets=[...conflicts.map(conflict=>"Course case conflict: "+conflict),...verdict.missing_conditions];
+      } catch(error) {
+        const codeTargets=gateRepairTargets(error);
+        if(!codeTargets||repairs>=LESSON_REPAIR_LIMIT)throw error;
+        targets=codeTargets;
+      }
+      const notes=(work as LearningWork & { repairNotes?: string[] }).repairNotes;
+      const entry=targets.map(target=>target.slice(0,120));
+      (work as LearningWork & { repairNotes?: string[] }).repairNotes=notes?[...notes,...entry]:entry;
+      let previousContent:string|undefined;
+      try {
+        const parsed=parseLightTickJson(attempt.text);
+        if(typeof parsed.content==='string') previousContent=parsed.content;
+      } catch { /* A repair can start from the confirmed context when the prior output is malformed. */ }
+      prepared=prepareLearningGeneration(work,sources,scene,targets,previousContent);
+    }
+  }
+  private async caseConflicts(work:LearningWork, content:string, signal:AbortSignal):Promise<string[]> {
+    const goal=work.input.brief?.goal,exercise=work.input.lesson?.exercise;
+    if(!work.input.course_continuity||!caseNeedsReview(goal??"",exercise??""))return [];
+    const scene=await this.resolveScene('lesson_solvability'),hard=LIGHTTICK_AI_SCENES.lesson_solvability;
+    const input={confirmed_course_goal:goal,confirmed_chapter_exercise:exercise,
+      ...(work.input.course_continuity.previous && { previous_chapter_points:work.input.course_continuity.previous.key_points }),
+      candidate_lesson:content};
+    const user=`${CASE_REVIEW_PROMPT}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(CASE_REVIEW_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))
+      fail(422,'Lesson context exceeds the case review capacity.');
+    const result=await this.callScene(work,{modelKey:scene.modelAlias,messages:[
+      {role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
+      maxTokens:Math.min(scene.maxOutputTokens,hard.maxOutputTokens),temperature:0.2},
+    Math.min(scene.timeoutMs,hard.timeoutMs),signal,undefined,false);
     signal.throwIfAborted();
-    await report({phase:'validating',received_chars:result.text.length});
-    let draft:Record<string,any>;
-    let repairUsed=false;
-    try{
-      draft=validateLearningGeneration(prepared,result) as Record<string,any>;
-    }catch(error){
-      // 4.7–4.9：B4/B5/B6 违反只给一次定向重出；B3/C2 是 fatal，不消耗修复机会。
-      const targets=gateRepairTargets(error);
-      if(!targets)throw error;
-      repairUsed=true;
-      await report({phase:'calling_model'});
-      const repair=prepareLearningGeneration(work,sources,scene,targets);
-      const fixed=await this.callScene(work,repair.request,repair.timeoutMs,signal,live,true);
-      signal.throwIfAborted();
-      await report({phase:'validating',received_chars:fixed.text.length});
-      draft=validateLearningGeneration(repair,fixed) as Record<string,any>;
-    }
-    // A 路线：design 已在生成校验里变成必填，故课节草稿一律走盲解，不再有省略 design 的短路。
-    if(work.kind!=='lesson_draft')return draft;
-
-    let verdict=await this.blindSolve(work,sources,draft,signal);
-    let repairs=repairUsed?1:0;
-    if(repairUsed&&!verdict.answerable)fail(422,'Lesson exercise is unsolvable and the single targeted repair is already spent; the lesson is not published.');
-    if(!verdict.answerable){
-      // 3.4 只允许一次定向修复：把缺失条件作为 repair_targets 重写，二次仍不可解则失败且不发布。
-      repairs=1;
-      await report({phase:'calling_model'});
-      const repair=prepareLearningGeneration(work,sources,scene,verdict.missing_conditions);
-      const repaired=await this.callScene(work,repair.request,repair.timeoutMs,signal,live,true);
-      signal.throwIfAborted();
-      await report({phase:'validating',received_chars:repaired.text.length});
-      draft=validateLearningGeneration(repair,repaired) as Record<string,any>;
-      if(!draft.design)fail(422,'The repaired lesson must keep its design block.');
-      verdict=await this.blindSolve(work,sources,draft,signal);
-      if(!verdict.answerable)fail(422,'Lesson exercise is still unsolvable after one targeted repair; the lesson is not published.');
-    }
-    // 3.3 结论只留档在 work 输出，不进入阅读器正文。
-    return {...draft,solvability:{...verdict,repairs}};
+    return parseCaseConflicts(parseLightTickJson(result.text));
+  }
+  /** 盲解失败时抛出的错误：把第一手诊断挂到 details，由终态保存写进 work 文档（不进对外响应）。 */
+  private unsolvable(work:LearningWork,sources:LearningSource[],draft:Record<string,any>,verdict:SolvabilityVerdict,repairs:number,message:string):ApplicationError{
+    const content=typeof draft.content==='string'?draft.content:'';
+    const exercise=typeof work.input?.lesson?.exercise==='string'?work.input.lesson.exercise:'';
+    const material=content+'\n'+sources.map(source=>source.content??'').join('\n');
+    return new ApplicationError(422,'LEARNING_OUTPUT_INVALID',message,{lesson_diagnostics:{
+      stage:'after_repair', answerable:verdict.answerable, confidence:verdict.confidence??null,
+      missing_conditions:verdict.missing_conditions??[], item_flaws:verdict.item_flaws??[],
+      solved_answer:verdict.solved_answer??null, repairs,
+      exercise, element_gaps:elementGaps(exercise,material), content_chars:content.length,
+    }});
   }
   /** 3.5 复用当前 work 的 usageOwner 与模型选择，不新建计费主体；超时/取消路径与 lesson_draft 一致。 */
   private async callScene(work:LearningWork,request:LLMCompletionRequest,timeoutMs:number,signal:AbortSignal,live:ProgressCoalescer|undefined,streamToLive:boolean):Promise<LLMCompletionResult>{
@@ -291,12 +345,18 @@ export class LearningWorkRunner {
     const input=solvabilityInput(draft.design,draft.content,sources);
     // 8.3 回退窗口使用上一版盲解提示词，版本随输出留档；其余时候用当前提示词。
     const rollout=lessonRollout(work);
-    const user=`${rollout.solvabilityPrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(SOLVABILITY_OUTPUT_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
+    const caseRule=work.input.course_continuity?.review_case
+      ? "\nFor this open writing exercise, judge whether the supplied case facts and standards support a defensible response. A learner may infer a qualified status from the facts and may use different wording. Do not require a prewritten conclusion, a fixed adjective, or values the exercise leaves to judgment. A read-aloud timer can check a duration without any assumed speaking rate. Do not demand extra case details if the full facts needed are listed in the exercise material."
+      : "";
+    const user=`${rollout.solvabilityPrompt}${caseRule}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(SOLVABILITY_OUTPUT_SCHEMA)}\nINPUT_JSON=${JSON.stringify(input)}`;
     const timeoutMs=Math.min(scene.timeoutMs,hard.timeoutMs);
     if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))fail(422,'Lesson context exceeds the blind solve scene capacity.');
     const result=await this.callScene(work,{modelKey:scene.modelAlias,messages:[{role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
       maxTokens:Math.min(scene.maxOutputTokens,hard.maxOutputTokens),temperature:0.2},timeoutMs,signal,undefined,false);
     signal.throwIfAborted();
-    return parseSolvability(parseLightTickJson(result.text));
+    const verdict=parseSolvability(parseLightTickJson(result.text));
+    // 构造型练习（改写/拟写/起草/设计）缺「学员本该自拟的数值与日期」不算不可解。
+    const objective=typeof draft.design?.objective==='string'?draft.design.objective:typeof work.input?.lesson?.goal==='string'?work.input.lesson.goal:'';
+    return constructiveExercisePass(verdict,objective);
   }
 }

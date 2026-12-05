@@ -10,6 +10,8 @@ import { NativeLearningService } from "../../src/modules/lighttick/learning/nati
 import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
 import { LearningWorkService } from "../../src/modules/lighttick/learning/learning-work.service.ts";
 import { LearningWorkRunner } from "../../src/modules/lighttick/learning/learning-work.runner.ts";
+import { prepareLearningGeneration, validateLearningGeneration } from "../../src/modules/lighttick/learning/learning-work-generation.ts";
+import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
 
 const owner = { appId: "lighttick" as const, userId: "course-context-synthetic" };
 test("confirmed schedule tightens model schema without mutating the public contract", () => {
@@ -72,4 +74,48 @@ test("a complete eight-lesson response is accepted as a draft without publicatio
   assert.equal(result.status, "succeeded");
   assert.equal(result.output!.document.lessons.length, 8);
   assert.equal(await repo.learningRoutes.getLearningRoute(owner, "plan-context-eight"), undefined);
+});
+
+test("a new self-paced course uses the model's bounded count and adopts the resolved brief", async () => {
+  const repo = new InMemoryLightTickRepository(), queue = new InMemoryJobQueue();
+  const native = new NativeLearningService(repo, true), service = new LearningWorkService(new LearningRouteService(native), queue);
+  const fixture = routeFixture();
+  const { lesson_count: explicitCount, ...brief } = fixture.brief;
+  const document = { ...fixture.document, lessons: [
+    fixture.document.lessons[0],
+    { ...fixture.document.lessons[0], number: 2, requires: [1] },
+    { ...fixture.document.lessons[1], number: 3, requires: [1, 2] },
+  ] };
+  const output = { text: JSON.stringify(document), provider: "synthetic", providerModel: "fixture" };
+  const runner = new LearningWorkRunner(service, { complete: async (request: any) => {
+    const prompt = request.messages[1].content;
+    assert.match(prompt, /"min_lesson_count":2,"max_lesson_count":24/);
+    assert.match(prompt, /"goal":"Apply a concept","level":"Beginner"/);
+    return output;
+  } } as any, { readFile: async () => "", fetchUrl: async () => "" });
+  const request = { kind: "route_draft", route_id: "plan-context-suggested", base_revision: 0, brief };
+  const work = await service.create(owner, request, "context-suggested-create");
+  const stored = (await service.store.get(owner, work.id))!;
+  const prepared = prepareLearningGeneration(stored, [], LIGHTTICK_AI_SCENES.learning_route);
+  assert.equal(prepared.schema.properties.lessons.minItems, 2);
+  assert.equal(prepared.schema.properties.lessons.maxItems, 24);
+  assert.match(prepared.request.messages[1].content, /"max_lesson_count":24/);
+  assert.deepEqual(validateLearningGeneration(prepared, output).brief, { ...brief, lesson_count: 3 });
+  for (const lessons of [document.lessons.slice(0, 1), Array(25).fill(document.lessons[0])]) {
+    assert.throws(() => validateLearningGeneration(prepared, { ...output, text: JSON.stringify({ ...document, lessons }) }), /suggested lesson count/);
+  }
+  const exact = { ...prepared, work: { ...stored, input: { ...stored.input, brief: { ...brief, lesson_count: explicitCount } } } };
+  assert.throws(() => validateLearningGeneration(exact, output), /Lesson count must match/);
+  await runner.execute(owner, work.id);
+  const ready = await service.read(owner, work.id);
+  assert.equal(ready.status, "succeeded");
+  assert.equal(ready.output!.brief.lesson_count, 3);
+  assert.equal(await repo.learningRoutes.getLearningRoute(owner, request.route_id), undefined);
+  const adopted = await service.adopt(owner, work.id, {
+    base_revision: ready.revision, base_route_revision: 0, expected_digest: ready.output_digest,
+  }, "context-suggested-adopt");
+  assert.equal(adopted.result.brief.lesson_count, 3);
+  assert.equal(adopted.result.published_version, 0);
+  await assert.rejects(service.create(owner, { ...request, base_revision: 1 }, "context-existing-omit"));
+  assert.throws(() => courseBrief(brief));
 });

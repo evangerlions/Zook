@@ -4,8 +4,9 @@ import { TutorObservations } from "./tutor-observations.ts";
 import { scheduleSuggestionCurrent } from "./learning-schedule-suggestion.ts";
 import { STRUCTURED_THINKING_FOLLOWUP } from "./tutor-material.ts";
 import { tutorFollowupPrerequisiteCurrent } from "./tutor-followup.ts";
+import { currentCaseExample } from "../cases/case-reference.ts";
 
-export async function learningWorkContextCurrent(service: LearningWorkService, work: LearningWork) {
+export async function learningWorkContextCurrent(service: LearningWorkService, work: LearningWork, lockCase = false) {
   const { repository } = service.native;
   const authority = await repository.getLearningAuthority(work);
   if (!service.native.enabled || !authority?.readingEnabled || authority.phase !== "zook" ||
@@ -13,6 +14,7 @@ export async function learningWorkContextCurrent(service: LearningWorkService, w
     return false;
   }
   if (work.kind === "report_review") return true;
+  if (work.input.source_case && !await currentCaseExample(repository, work.input.source_case, "course", lockCase)) return false;
 
   const route = await repository.learningRoutes.getLearningRoute(work, work.routeId);
   if ((route?.revision ?? 0) !== work.baseRouteRevision || route?.status === "archived") return false;

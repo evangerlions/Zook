@@ -1,15 +1,15 @@
 import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import type { BackendRouteContext } from "./backend-route-context.ts";
 
+export function isAdminAiNovelUsageRequest(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.method === "GET" && request.path === "/api/v1/admin/apps/ai_novel/usage";
+}
+
 export async function tryHandleAdminAiNovelUsageRoutes(
   this: BackendRouteContext,
   request: HttpRequest,
 ): Promise<HttpResponse<unknown> | undefined> {
-  if (
-    request.method !== "GET" ||
-    request.path !== "/api/v1/admin/apps/ai_novel/usage"
-  )
-    return undefined;
+  if (!isAdminAiNovelUsageRequest(request)) return undefined;
   const session = this.requireAdminSession(request);
   const result = await this.aiNovelUsageAdminService.report(
     request.query ?? {},

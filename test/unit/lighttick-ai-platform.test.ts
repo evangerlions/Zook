@@ -57,12 +57,13 @@ test("onboarding plan prompt prohibits invented dates when no period was request
 });
 
 test("scene registry defines bounded routes, budgets, versions, and fallback policies", () => {
-  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 21);
+  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 22);
   // 课节盲解检查与 learning_lesson 同模型，输出与超时都更小，且不做模板兜底。
   const solve = LIGHTTICK_AI_SCENES.lesson_solvability;
   assert.equal(solve.modelAlias, LIGHTTICK_AI_SCENES.learning_lesson.modelAlias);
   assert.equal(solve.maxOutputTokens, 500);
-  assert.equal(solve.timeoutMs, 20_000);
+  // 盲解是单次非流式 JSON 裁决，实测真实模型常见 18–25s；20s 上限会把可解课节误判成 provider 超时。
+  assert.equal(solve.timeoutMs, 30_000);
   assert.equal(solve.fallback, "none");
   assert.ok(solve.maxContextTokens <= LIGHTTICK_AI_SCENES.learning_lesson.maxContextTokens);
   assert.equal(LIGHTTICK_AI_SCENES.learning_schedule.fallback, "none");
@@ -77,12 +78,14 @@ test("scene registry defines bounded routes, budgets, versions, and fallback pol
   assert.equal(annualDraft.fallback, "none");
   assert.ok(annualDraft.maxEstimatedCostUsd <= 0.12);
   for (const [name,scene] of Object.entries(LIGHTTICK_AI_SCENES)) {
-    assert.match(scene.key, /^lighttick\./); assert.ok(scene.timeoutMs <= (name === "learning_route" ? 90_000 : 30_000));
+    assert.match(scene.key, /^lighttick\./); assert.ok(scene.timeoutMs <= (name === "learning_route" ? 90_000 : name === "learning_lesson" ? 90_000 : 30_000), `${name} 超时上限超出该场景预算`);
     // lesson_solvability 是学习域场景（kind=course），只是名字没有 learning_ 前缀。
     const learning = name.startsWith("learning_") || name === "lesson_solvability";
     const annual = name === "annual_plan_draft";
-    const contextCap = name === "learning_practice_review" ? 32_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
-    const outputCap = learning ? 8_000 : annual ? 5_000 : 4_000;
+    // reading_discovery 要装下最多 10 条搜索候选（中文按字节计），reading_guide 要装下整篇文章正文，上下文预算各自单独放宽。
+    const contextCap = name === "learning_practice_review" ? 32_000 : name === "reading_discovery" ? 20_000 : name === "reading_guide" ? 24_000 : learning ? 24_000 : annual ? 26_000 : 10_000;
+    // learning_lesson 的输出天花板留给运行时覆盖（12k），其余学习场景保持 8k。
+    const outputCap = name === "learning_lesson" ? 12_000 : learning ? 8_000 : annual ? 5_000 : 4_000;
     assert.ok(scene.maxContextTokens <= contextCap); assert.ok(scene.maxOutputTokens <= outputCap);
     assert.match(scene.promptVersion, /^\d+\.\d+\.\d+$/); assert.match(scene.schemaVersion, /^\d+\.\d+\.\d+$/);
   }

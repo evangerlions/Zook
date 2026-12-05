@@ -1,4 +1,6 @@
 import type { LightTickOwner } from "../lighttick.types.ts";
+import type { PlanningHorizon } from "./planning-horizon.ts";
+import type { RoutineRule, RoutineSchedule } from "./planning-routine.ts";
 export const PLANNING_FIELDS = [
   "objective", "outcome", "experience", "available_minutes", "period_start", "period_end", "constraints",
   "mode", "secondary_mode", "materials", "identity", "existing_plan",
@@ -27,6 +29,9 @@ export interface PlanningSession extends LightTickOwner {
   stageId?: string;
   subjectId?: string;
   existingPlanReview?: ExistingPlanReview;
+  horizon?: PlanningHorizon;
+  routine?: RoutineRule;
+  routineSchedule?: RoutineSchedule;
 }
 
 export interface PlanningSessionSummary {

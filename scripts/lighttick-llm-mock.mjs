@@ -16,7 +16,8 @@ import { createServer } from "node:http";
  * 至少一个 review）。
  *
  * 覆盖场景：review（日/周/月复盘）、plan（AI 计划，含 steps）、coach、change_proposal、
- * learning_route（AI 课程大纲）、learning_lesson（AI 课时正文）、reading_guide（阅读中文导读）。
+ * learning_route（AI 课程大纲）、learning_lesson（AI 课时正文）、reading_guide（阅读中文导读）、
+ * reading_discovery（AI 找文章筛选）。另提供 /v1/tools/search 搜索上游 mock。
  *
  * 环境变量：
  *   LIGHTTICK_LLM_MOCK_PORT            监听端口，默认 8091
@@ -28,8 +29,31 @@ import { createServer } from "node:http";
 
 const port = Number(process.env.LIGHTTICK_LLM_MOCK_PORT ?? 8091);
 const mode = process.env.LIGHTTICK_LLM_MOCK_MODE ?? "ok";
+const publicReadingFixtures = process.argv.includes("--public-reading-fixtures");
 const recommendationShape = process.env.LIGHTTICK_LLM_MOCK_RECOMMENDATIONS ?? "mixed";
 let requestCount = 0;
+
+const PUBLIC_READING_FIXTURES = [
+  {
+    title: "Go 并发模式：流水线与取消（联调样例）",
+    url: "https://go.dev/blog/pipelines",
+    snippet: "Go 官方博客用代码示例介绍并发流水线、扇入和扇出，以及如何取消流水线。",
+    date: "2014-03-13",
+  },
+  {
+    title: "Swift 6.2 发布（联调样例）",
+    url: "https://www.swift.org/blog/swift-6.2-released/",
+    snippet: "Swift 官方博客介绍 6.2 版本的并发改进、性能优化与开发工具。",
+    date: "2025-09-15",
+  },
+];
+
+const SOCIAL_READING_FIXTURES = [
+  { title: "Loneliness and Social Connections（联调样例）", url: "https://ourworldindata.org/social-connections-and-loneliness",
+    snippet: "以跨国数据和研究讨论社会联系、孤独感和幸福感之间的关系。", date: null },
+  { title: "Happiness and Life Satisfaction（联调样例）", url: "https://ourworldindata.org/happiness-and-life-satisfaction",
+    snippet: "用跨国调查分析影响生活满意度的因素，以及测量幸福感的局限。", date: null },
+];
 
 const STRING_RECOMMENDATIONS = [
   "下一周期只排 1 个必须完成的关键任务，降低同日多任务的切换成本。",
@@ -73,6 +97,30 @@ const COACH_OUTPUT = {
 
 const LESSON_MINUTES_FALLBACK = 30;
 
+/** 与正文实质门同口径：可见区至少 max(300, 分钟 × 40) 个汉字；不足时补真实教学段，而不是拉长练习。 */
+const TEACHING_PARAGRAPHS = [
+  "把动作拆成三步：先确认今天要产出的结果，再挑一个十分钟内能完成的起点，最后在结束后补上时间与感受。",
+  "如果中途被打断，不必从头再来，回到被打断的那一步继续，并把中断原因记在当天的记录里。",
+  "状态好的时候也先完成最小动作，再决定是否加量；状态差的时候只做第一步也算完成。",
+  "每次练习都留下可复查的痕迹，例如开始时间、结束时间、实际动作和一句可以复用的经验。",
+  "回看记录时先找事实，再看判断；事实能追到来源，判断才站得住。",
+  "把同一时段固定下来，让开始动作变成默认反应，减少每次重新决定的消耗。",
+];
+const cjkCount = (value) => (value.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) ?? []).length;
+function teachingPaddingCjk(targetCjk) {
+  if (targetCjk <= 0) return "";
+  const out = [];
+  let total = 0;
+  while (total < targetCjk) {
+    for (const paragraph of TEACHING_PARAGRAPHS) {
+      out.push(paragraph);
+      total += cjkCount(paragraph);
+      if (total >= targetCjk) break;
+    }
+  }
+  return out.join("\n\n");
+}
+
 /** 与后端 readingMinutes 同口径，保证 design 的练习分钟能与正文阅读分钟相加后正好落在蓝图预算上。 */
 function readingMinutesFor(content) {
   const cjk = (content.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) ?? []).length;
@@ -106,7 +154,7 @@ function lessonFor(prompt) {
   const concept = primaryConceptFor(topic);
   const isReview = blueprint.kind === "review";
 
-  const visible = `## 回忆检查
+  const visibleBase = `## 回忆检查
 先用一分钟回想上一节的核心动作：先做出最小动作，再决定是否加量。想不起来就回到上一节的示范段。
 
 ## 引导问题
@@ -125,6 +173,10 @@ ${concept}：把动作拆到十分钟内可以完成，先拿到一次真实反�
 
 ## 练习
 用十分钟完成一次最小练习，并记录起止时间与当时的感受。`;
+  // 正文实质门只看可见区汉字；按蓝图分钟补足，避免合成课在 422 上先死掉。
+  const floor = Math.max(300, Math.round(minutes * 40));
+  const extra = teachingPaddingCjk(floor - cjkCount(visibleBase));
+  const visible = extra ? visibleBase.replace("## 练习", `## 展开\n${extra}\n\n## 练习`) : visibleBase;
   const reference = `## 参考分析
 一段合格的记录应当同时出现实际动作与起止时间。
 若只有安排没有动作，本次练习按未完成处理。
@@ -170,12 +222,29 @@ const SOLVABILITY_OUTPUT = {
   confidence: 0.9,
 };
 
+function inputJsonFrom(prompt) {
+  const marker = "INPUT_JSON=";
+  const at = prompt.lastIndexOf(marker);
+  if (at < 0) return {};
+  try {
+    return JSON.parse(prompt.slice(at + marker.length));
+  } catch {
+    return {};
+  }
+}
+
 function classify(prompt) {
+  if (prompt.includes("Curate web search results")) return "reading_discovery";
   if (prompt.includes('"answerable"') && prompt.includes('"expected_points"')) return "lesson_solvability";
+  // 课内家教：TUTOR_SCHEMA 的四个必填字段，必须排在通用 coach 分支之前。
+  if (prompt.includes('"answer_quote"') && prompt.includes('"next_step"')) return "learning_tutor";
   if (prompt.includes("Draft one complete lesson")) return "learning_lesson";
   if (prompt.includes("Draft a formal curriculum document")) return "learning_route";
+  // 一句话填表：输出八字段 brief（可为 null），与 course_brief 的 schema 同名字段。
+  if (prompt.includes('"lesson_count"') && prompt.includes('"sessions"')) return "brief_intake";
   if (prompt.includes('"checks"') && prompt.includes('"criterion_id"')) return "learning_practice_review";
   if (prompt.includes('"core_points"') && prompt.includes('"application_questions"')) return "reading_guide";
+  if (prompt.includes("Translate one English article passage")) return "reading_translation";
   if (prompt.includes('"insights"')) return "review";
   // 变更提案的上下文里也带 tasks/estimated_minutes；必须先按 diff+impact 判定，
   // 否则会被计划分支截走，返回 tasks 形状，提案校验必然失败。
@@ -217,7 +286,8 @@ function courseDocumentFor(prompt) {
   const sessions = Number((prompt.match(/"sessions"\s*:\s*(\d+)/) ?? [])[1] ?? 2);
   const perLesson = Number((prompt.match(/"minutes"\s*:\s*(\d+)/) ?? [])[1] ?? 30);
   const lessonCount = Number((prompt.match(/"lesson_count"\s*:\s*(\d+)/) ?? [])[1] ?? 0);
-  const count = Math.max(2, Math.min(lessonCount || weeks * sessions, 364));
+  const isSuggestedCount = /"min_lesson_count"\s*:/.test(prompt);
+  const count = Math.max(2, Math.min(lessonCount || (isSuggestedCount ? 4 : weeks * sessions), 364));
   const minutes = Math.max(5, Math.min(perLesson, 30));
   const lessons = Array.from({ length: count }, (_, index) => {
     const number = index + 1;
@@ -242,35 +312,121 @@ function courseDocumentFor(prompt) {
 }
 
 /**
- * 汇报练习反馈必须覆盖冻结评分标准的四项，且 quote 必须是提交稿件的字面子串；
- * met 必须带 quote。这里直接从 INPUT_JSON 取 submission，用它的前缀做 quote，
- * 保证无论提交内容是什么都能通过服务端校验。
+ * 汇报练习反馈必须覆盖冻结评分标准的四项，且只能用服务端给的分段 id（quote_id）取证；
+ * met 必须有非空 quote_id。这里按四项标准各自的语义在分段里找证据：
+ * 找到就判 met 并回该段 id，找不到就判 needs_revision（quote_id 为空）。
+ * 「只有结论没有事实」的弱稿会停在 needs_revision，四项齐全的稿子才到 meets_standard。
  */
 function practiceReviewFor(prompt) {
-  const marker = "INPUT_JSON=";
-  const at = prompt.lastIndexOf(marker);
-  let submission = "";
-  if (at >= 0) {
-    try {
-      const input = JSON.parse(prompt.slice(at + marker.length));
-      submission = typeof input.submission === "string" ? input.submission : "";
-    } catch {}
-  }
-  const quote = submission.slice(0, 400);
+  const input = inputJsonFrom(prompt);
+  const segments = Array.isArray(input.submission_segments)
+    ? input.submission_segments.filter(segment => segment && typeof segment.quote === "string")
+    : [];
+  const pick = pattern => segments.find(segment => pattern.test(segment.quote))?.id ?? "";
+  const evidenceOf = {
+    conclusion: segments[0] && /项目|结论|目前|当前/.test(segments[0].quote)
+      ? segments[0].id
+      : pick(/项目|结论/),
+    evidence: pick(/\d/),
+    risk: pick(/风险|应对|备用|影响/),
+    request: pick(/请|批准|确认|负责|交付/),
+  };
+  const wording = {
+    conclusion: ["开头给出了项目当前结论。", "先用一句话说明项目现在处在什么状态。"],
+    evidence: ["用稿件中的事实支撑了结论。", "补一组可核对的数据、时间或例子。"],
+    risk: ["说明了风险与应对方式。", "补一句风险出现的条件和你的应对方式。"],
+    request: ["给出了下一步或需要的支持。", "写清下一步动作、负责人和时间。"],
+  };
   return {
-    checks: [
-      { criterion_id: "conclusion", status: "met", quote, explanation: "开头给出了项目当前结论。", suggestion: "保持结论先行。" },
-      { criterion_id: "evidence", status: "met", quote, explanation: "用稿件中的事实支撑了结论。", suggestion: "继续补充可核对的数据或时间。" },
-      { criterion_id: "risk", status: "needs_revision", quote, explanation: "风险与应对还可以更具体。", suggestion: "补一句风险出现的条件和应对方式。" },
-      { criterion_id: "request", status: "met", quote, explanation: "给出了下一步或需要的支持。", suggestion: "明确负责人和时间。" },
-    ],
+    checks: Object.entries(evidenceOf).map(([criterion_id, quote_id]) => {
+      const [met, missing] = wording[criterion_id];
+      return quote_id
+        ? { criterion_id, status: "met", quote_id, explanation: met, suggestion: "保持这一项的写法。" }
+        : { criterion_id, status: "needs_revision", quote_id: "", explanation: missing, suggestion: missing };
+    }),
+  };
+}
+
+/**
+ * 课内家教：help 类动作只给思路（verdict=help，answer_quote 必须为空）；
+ * 反馈类动作要按答案是否把结论与证据对齐给 supported / needs_revision，
+ * 并且 supported 必须引用稿件里的原句，否则服务端按「证据不匹配」拒收。
+ */
+function tutorFor(prompt) {
+  const input = inputJsonFrom(prompt);
+  const action = String(input.action ?? "explain");
+  // 生成侧把稿件包成 submitted_answer 传给模型；兼容旧字段 submission。
+  const submission = typeof input.submitted_answer === "string" ? input.submitted_answer
+    : typeof input.submission === "string" ? input.submission : "";
+  if (action !== "feedback") {
+    return {
+      message: "先看这一步：结论只写听者此刻最需要知道的事，再补一条能独立核对的依据。",
+      next_step: "用自己的话写一句结论，并在后面补一条能核对的依据。",
+      verdict: "help",
+      answer_quote: "",
+    };
+  }
+  // answer_quote 验收要覆盖「反馈引用了作答里不存在的句子」这条拒收路径（tutor 5.2）。
+  // 用作答正文或反馈留言里的固定短语触发，返回一段确定不在作答正文里的引用，服务端必须按
+  // 「证据不匹配」拒收（LEARNING_OUTPUT_INVALID），不得落成可用的 tutor turn。
+  if (String(input.message ?? "").includes("模拟引用不存在的句子") || submission.includes("模拟引用不存在的句子")) {
+    return {
+      message: "这份答案把结论和证据对上了：先说清还缺什么，再用两条事实支撑。",
+      next_step: "把这套写法迁移到本周一次真实汇报。",
+      verdict: "supported",
+      answer_quote: "这句引用并不存在于学生的作答正文中",
+    };
+  }
+  const grounded = /尚未|还没|未全部|缺数据|缺少数/.test(submission);
+  if (grounded) {
+    const quote = (submission.match(/仍有[^。；]*缺数据/) ?? [""])[0] || submission.slice(0, 20);
+    return {
+      message: "这份答案把结论和证据对上了：先说清还缺什么，再用两条事实支撑。",
+      next_step: "把这套写法迁移到本周一次真实汇报。",
+      verdict: "supported",
+      answer_quote: quote,
+    };
+  }
+  return {
+    message: "这份答案把结论说得比证据更满：稿件里还没有全部核实的依据。",
+    next_step: "先补上仍未核实的那部分，再给结论。",
+    verdict: "needs_revision",
+    answer_quote: submission.slice(0, 20),
+  };
+}
+
+/**
+ * 一句话填表：只填能从愿望里稳定读到的字段。
+ * 总课次只从明确表述中提取，留空时由大纲生成阶段建议。
+ */
+function briefIntakeFor(prompt) {
+  const wish =
+    (prompt.match(/"text"\s*:\s*"([^"]{1,200})"/) ?? [])[1] ??
+    "用两周时间学会用 Python 处理 Excel 数据";
+  const total = Number(wish.match(/(?:总共|总计|一共|共)\s*(\d+)\s*(?:课次|节课|课)/)?.[1]);
+  return {
+    title: wish.slice(0, 60),
+    goal: wish.slice(0, 500),
+    level: null,
+    minutes: 25,
+    pacing: "self_paced",
+    weeks: null,
+    sessions: null,
+    lesson_count: total >= 2 && total <= 364 ? total : null,
   };
 }
 
 function bodyFor(kind, prompt = "") {
+  if (kind === "brief_intake") return briefIntakeFor(prompt);
+  if (kind === "reading_discovery") return discoveryFor(prompt);
   if (kind === "reading_guide") return READING_GUIDE_OUTPUT;
+  if (kind === "reading_translation") return {
+    translation: "这是一条用于验证英文段落翻译界面的联调示例。",
+    notes: ["真实模型会按当前英文段落讲解词汇或句式。"],
+  };
   if (kind === "learning_route") return courseDocumentFor(prompt);
   if (kind === "learning_practice_review") return practiceReviewFor(prompt);
+  if (kind === "learning_tutor") return tutorFor(prompt);
   // 课时正文校验要求 8 个教学小节齐全、练习与参考分析之间有一条独立分隔线，
   // 且引用的链接必须全部来自已审阅来源；这里不带任何 URL，因此不需要 sources。
   if (kind === "learning_lesson") return lessonFor(prompt);
@@ -346,12 +502,90 @@ function writeStream(response, body, model) {
   response.end();
 }
 
+/**
+ * AI 找文章：只按序号引用 INPUT_JSON 里的搜索结果，摘要用中文重写 snippet。
+ * 故意丢掉最后一条（模拟「列表页不值得读」被筛掉），验收能看出筛选真的发生了。
+ */
+function discoveryFor(prompt) {
+  const input = inputJsonFrom(prompt);
+  const rows = Array.isArray(input.results) ? input.results : [];
+  const topic = typeof input.topic === "string" && input.topic ? input.topic : "科技";
+  const picked = (publicReadingFixtures ? rows : rows.slice(0, -1)).slice(0, 5);
+  return {
+    candidates: picked.map(row => ({
+      index: row.index,
+      summary: publicReadingFixtures
+        ? ([...String(row.snippet ?? "")].slice(0, 200).join("").trim() || "可打开原文查看文章详情。")
+        : `这篇文章围绕「${String(row.title).slice(0, 30)}」展开：${String(row.snippet).slice(0, 80)}`,
+      topic,
+      reason: publicReadingFixtures ? "" : "与查询主题直接相关，且是可以完整阅读的文章页。",
+    })),
+  };
+}
+
 const server = createServer((request, response) => {
   const url = request.url ?? "/";
 
   if (request.method === "GET" && url.startsWith("/v1/models")) {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ object: "list", data: [{ id: "kimi/kimi-k2.5", object: "model" }] }));
+    return;
+  }
+
+  // DeepSeek 兼容的 tools/search 上游：阅读发现（AI 找文章）本地联调用。
+  if (request.method === "POST" && url.startsWith("/v1/tools/search")) {
+    response.setHeader("X-LightTick-Search-Fixture", "1");
+    let raw = "";
+    request.on("data", (chunk) => { raw += chunk; });
+    request.on("end", () => {
+      requestCount += 1;
+      let payload = {};
+      try { payload = JSON.parse(raw); } catch { payload = {}; }
+      const query = String(payload.query ?? "");
+      if (mode === "fail" || query.includes("模拟搜索失败")) {
+        response.writeHead(500, { "content-type": "application/json" });
+        response.end(JSON.stringify({ error: { message: "mock search upstream failure" } }));
+        console.log(`[mock] #${requestCount} search forced failure`);
+        return;
+      }
+      const count = Math.max(1, Math.min(Number(payload.count) || 5, 10));
+      if (publicReadingFixtures) {
+        // 固定公开链接只用于验收，避免把样例冒充任意主题的实时搜索结果。
+        const site = / site:([a-z\d.-]+)$/i.exec(query)?.[1];
+        const text = query.replace(/ site:[a-z\d.-]+$/i, "");
+        const topicMatches = /科技|技术|编程|swift|\bgo\b|并发/i.test(text) ? PUBLIC_READING_FIXTURES
+          : /社会|心理|孤独|幸福|成长|social|happiness|loneliness/i.test(text) ? SOCIAL_READING_FIXTURES : [];
+        const results = topicMatches.filter(row => {
+          const host = new URL(row.url).hostname;
+          return !site || host === site || host.endsWith(`.${site}`);
+        }).slice(0, count);
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ results }));
+        return;
+      }
+      // need_content=true 时返回正文节选：本地联调要看「收录后能读到节选、导读有料可写」。
+      const withContent = payload.need_content === true;
+      const results = Array.from({ length: count }, (_, index) => ({
+        title: `${query.slice(0, 20)} · 深度文章 ${index + 1}`,
+        url: `https://articles.example.com/${encodeURIComponent(query.slice(0, 20))}/${index + 1}`,
+        snippet: `第 ${index + 1} 篇候选的搜索摘要：围绕「${query.slice(0, 20)}」的背景、证据与争议展开。`,
+        ...(withContent ? { content: `这是第 ${index + 1} 篇的正文节选开头：文章先交代「${query.slice(0, 20)}」的背景，再列出证据与反例，最后给出作者自己的判断。节选到此为止，正文后半段没有返回。` } : {}),
+        date: "2026-11-25",
+      }));
+      // 最后一条给列表页，验收「AI 筛掉不值得读的」时能看到它被丢掉。
+      if (results.length > 1) {
+        results[results.length - 1] = {
+          title: `${query.slice(0, 20)} · 标签列表页`,
+          url: `https://articles.example.com/tags/${encodeURIComponent(query.slice(0, 20))}`,
+          snippet: "这是一个标签聚合列表页，不是单篇文章。",
+          ...(withContent ? { content: "列表页内容：多篇文章的标题与链接汇总。" } : {}),
+          date: null,
+        };
+      }
+      console.log(`[mock] #${requestCount} search query=${query} results=${results.length}`);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({ results }));
+    });
     return;
   }
 
@@ -384,26 +618,48 @@ const server = createServer((request, response) => {
       .map((message) => (typeof message?.content === "string" ? message.content : ""))
       .join("\n");
     const kind = classify(prompt);
+    // 故障注入：课内家教验收要覆盖「上游不可用」和「等不到结果」两种失败，
+    // 用学员问题里的固定短语触发，避免前端为这两种情况造假数据。
+    // 「模拟引用不存在的句子」是第三种注入（answer_quote 拒收路径），在 tutorFor 内处理。
+    if (prompt.includes("模拟模型不可用")) {
+      console.log(`[mock] #${requestCount} injected outage`);
+      response.writeHead(500, { "content-type": "application/json" });
+      response.end(JSON.stringify({ error: { message: "mock upstream injected outage" } }));
+      return;
+    }
+    if (prompt.includes("模拟超时")) {
+      console.log(`[mock] #${requestCount} injected timeout (no response)`);
+      return;
+    }
     const body = bodyFor(kind, prompt);
     console.log(
       `[mock] #${requestCount} model=${payload.model ?? "unknown"} scene=${kind} chars=${raw.length} stream=${payload.stream === true}`,
     );
-    if (payload.stream === true) {
-      writeStream(response, body, payload.model ?? "mock-model");
+    // 课内家教验收要观察「生成中」这一真实状态（取消、撤回授权都在飞行中发生），
+    // 本地 mock 立刻返回会让工作直接 succeeded、跳过 running；这里补一段固定延迟模拟真实上游。
+    const reply = () => {
+      if (payload.stream === true) {
+        writeStream(response, body, payload.model ?? "mock-model");
+        return;
+      }
+      const content = JSON.stringify(body);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          id: `mock-${requestCount}`,
+          object: "chat.completion",
+          created: Math.floor(Date.now() / 1000),
+          model: payload.model ?? "mock-model",
+          choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 1200, completion_tokens: 180, total_tokens: 1380 },
+        }),
+      );
+    };
+    if (kind === "learning_tutor") {
+      setTimeout(reply, 1200);
       return;
     }
-    const content = JSON.stringify(body);
-    response.writeHead(200, { "content-type": "application/json" });
-    response.end(
-      JSON.stringify({
-        id: `mock-${requestCount}`,
-        object: "chat.completion",
-        created: Math.floor(Date.now() / 1000),
-        model: payload.model ?? "mock-model",
-        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-        usage: { prompt_tokens: 1200, completion_tokens: 180, total_tokens: 1380 },
-      }),
-    );
+    reply();
   });
 });
 

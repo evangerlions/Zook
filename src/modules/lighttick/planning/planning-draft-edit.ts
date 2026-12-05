@@ -8,6 +8,8 @@ import { assertScheduledCapacity } from "../goal-context/confirmed-conditions.ts
 import { resolveGoalConditions } from "../goal-context/resolve-conditions.ts";
 import { assertSubjectPlacement, subjectIdForPlan } from "./goal-subjects.ts";
 import { randomId } from "../../../shared/utils.ts";
+import { startOfWeek } from "../growth/lighttick-growth.service.ts";
+import { readRoutineTemplates, routineTaskOutput } from "./planning-routine.ts";
 
 /** Called under the existing planning owner transaction/lock; editing never materializes work. */
 export async function editPlanningDraft(
@@ -54,9 +56,16 @@ export async function editPlanningDraft(
       "Stopped goals cannot admit a draft.",
     );
   if (session.subjectId) assertSubjectPlacement(goal!, session.subjectId);
+  const routineTemplates = session.routine && session.horizon
+    ? readRoutineTemplates(input.routine_templates, session.routine) : undefined;
+  if (routineTemplates ? input.tasks !== undefined : input.routine_templates !== undefined)
+    planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Edit either the individual actions or all recurring templates.");
+  const taskInput = routineTemplates
+    ? routineTaskOutput(session.routine!, routineTemplates, session.horizon!, startOfWeek(session.horizon!.starts_on))
+    : input.tasks;
   if (
-    !Array.isArray(input.tasks) ||
-    input.tasks.some(
+    !Array.isArray(taskInput) ||
+    taskInput.some(
       (t: any) =>
         !t ||
         (t.priority !== undefined &&
@@ -84,16 +93,17 @@ export async function editPlanningDraft(
     );
   const timezone = (await repository.getProfile(session))?.timezone ?? "UTC";
   validatePlanOutput(
-    { tasks: input.tasks },
+    { tasks: taskInput },
     {
       availableMinutes: Number(session.context.available_minutes!.value),
       periodStart: plan!.periodStart.slice(0, 10),
       periodEnd: plan!.periodEnd.slice(0, 10),
       timezone,
+      ...(session.horizon ? { requireActionDetails: true } : {}),
       ...savedActionBriefConstraints(plan!, session.context),
     },
   );
-  const tasks = input.tasks.map((t: any) => ({
+  const tasks = taskInput.map((t: any) => ({
     title: t.title.trim(),
     estimatedMinutes: t.estimated_minutes,
     scheduledFor: t.scheduled_for,
@@ -108,7 +118,7 @@ export async function editPlanningDraft(
     timezone,
   );
   await repository.savePlan(
-    { ...plan!, proposal: { ...plan!.proposal, tasks }, updatedAt: now },
+    { ...plan!, proposal: { ...plan!.proposal, tasks, ...(routineTemplates ? { routine_templates: routineTemplates } : {}) }, updatedAt: now },
     {
       event: {
         appId: session.appId,

@@ -6,6 +6,7 @@ import { LightTickPlanService } from "../lighttick-plan.service.ts";
 import { canonical, readyState, validField, validatePeriod } from "./planning-context.ts";
 import { LightTickPlanningService } from "./planning.service.ts";
 import type { PlanningField } from "./planning.types.ts";
+import { currentCaseExample } from "../cases/case-reference.ts";
 
 export async function finalizePlanningGeneration(
   service: LightTickPlanningService,
@@ -28,6 +29,8 @@ export async function finalizePlanningGeneration(
     const stale = !session || session.activeRunId !== runId || session.contextRevision !== run.inputContext.context_revision ||
       await service.snapshot(owner,session.goalId) !== run.inputContext.snapshot;
     if (stale) failure="LIGHTTICK_PLANNING_STALE";
+    if (run.inputContext.source_case && !await currentCaseExample(repository, run.inputContext.source_case, "plan", true))
+      failure="LIGHTTICK_PLANNING_STALE";
     try { await authorizeOwner(owner); } catch { failure="LIGHTTICK_CAPABILITY_UNAVAILABLE"; }
     let resourceId: string | undefined;
     if (session && !failure && output) {
@@ -51,8 +54,10 @@ export async function finalizePlanningGeneration(
           periodStart:String(session.context.period_start!.value),periodEnd:String(session.context.period_end!.value),source:"ai",
           tasks:output.tasks.map((task:any)=>({title:task.title,estimatedMinutes:task.estimated_minutes,priority:task.priority,scheduledFor:task.scheduled_for,...taskDetailsFromOutput(task)})),
           metadata:{summary:typeof output.summary === "string" ? output.summary : undefined, assumptions:Array.isArray(output.assumptions)?output.assumptions:[], planning_session_id:session.id,
+            ...(session.routine ? { routine_templates: output.routine_templates } : {}),
             ...(run.inputContext.include_framework === true && output.framework ? { framework: output.framework } : {}),
             ...(run.inputContext.include_action_brief === true ? { action_brief_required: true } : {}),
+            ...(run.inputContext.source_case ? { source_case: run.inputContext.source_case } : {}),
             ...(session.previousPlanId ? { previous_plan_id: session.previousPlanId } : {}),
             ...(session.stageId ? { stage_id: session.stageId } : {}),
             ...(session.subjectId ? { subject_id: session.subjectId } : {}),

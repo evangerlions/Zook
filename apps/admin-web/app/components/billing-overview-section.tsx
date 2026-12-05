@@ -3,6 +3,7 @@ import type { Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { billingAdminApi, type BillingRevenue, type BillingRevenueDimension } from '../lib/billing-admin-api';
 import { formatBillingMoney } from '../lib/billing-format';
+import { BILLING_REVENUE_DATE_PRESETS, billingRevenueDateRange } from '../lib/billing-revenue-date-presets';
 import { groupRevenue, totalRevenue } from '../lib/billing-revenue-model';
 import { BILLING_TERMS, billingTermValue } from '../lib/billing-terms';
 import { useBillingQuery } from '../lib/use-billing-query';
@@ -41,6 +42,13 @@ export function BillingOverviewSection({ appId, environment }: { appId: string; 
     <Space wrap><span>日期（UTC）</span><DatePicker.RangePicker value={dates} onChange={setDates} />
       <span>币种</span><Select aria-label="币种" style={{ minWidth: 110 }} value={currency || undefined} options={currencies.map(value => ({ value, label: value }))} onChange={setSelectedCurrency} placeholder="暂无数据" />
       <Button onClick={result.refresh}>刷新</Button></Space>
+    <Space wrap size="small">
+      {BILLING_REVENUE_DATE_PRESETS.map(preset => (
+        <Button key={preset.label} size="small" onClick={() => setDates(billingRevenueDateRange(preset))}>
+          {preset.label}
+        </Button>
+      ))}
+    </Space>
     <Alert showIcon type="info" message="默认本月，最多 366 天。按 UTC 日期和币种统计已确认金额；不含未知金额、未知环境，不等于商店税费扣除后的实际结算收入。退款计入退款当天，购买计入购买当天。" />
     {result.error ? <Alert type="error" message={result.error} /> : null}
     {result.data ? <Space><Tag>{billingTermValue('environment', environment)}</Tag><span>{result.data.from} — {result.data.to}（结束时间不含）</span></Space> : null}

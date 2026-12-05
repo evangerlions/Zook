@@ -1,9 +1,9 @@
-import type { LightTickRepository } from "./lighttick.repository.ts";
+import type { LightTickGoalCursor, LightTickRepository } from "./lighttick.repository.ts";
 import type { LightTickGoalRow, LightTickOwner, LightTickReviewCadencePreference } from "./lighttick.types.ts";
 import type { LightTickGoalStatus } from "./lighttick-state-machines.ts";
 import { transitionGoal } from "./lighttick-state-machines.ts";
 import { ApplicationError } from "../../shared/errors.ts";
-import { randomId } from "../../shared/utils.ts";
+import { randomId, sha256 } from "../../shared/utils.ts";
 import { assertWeeklyPlanningCapacity } from "./planning/weekly-capacity.ts";
 import { GOAL_ROADMAP_KEY } from "./planning/goal-roadmap.ts";
 import { GOAL_SUBJECTS_KEY } from "./planning/goal-subjects.ts";
@@ -21,10 +21,54 @@ export interface LightTickGoalLifecycleOptions {
   resumeMode?: "original_pace" | "recovery_mode" | "adjust_goal";
 }
 
+function invalidGoalCursor(): never {
+  throw new ApplicationError(400, "REQ_FIELD_INVALID", "Invalid goal cursor.");
+}
+
+function goalCursorPosition(cursor: string, scope: string): LightTickGoalCursor {
+  if (typeof cursor !== "string" || cursor.length > 512 || !/^[A-Za-z0-9_-]+$/.test(cursor)) invalidGoalCursor();
+  let parsed: Partial<LightTickGoalCursor & { scope: string }> | null;
+  try {
+    parsed = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+  } catch {
+    invalidGoalCursor();
+  }
+  if (!parsed || parsed.scope !== scope || typeof parsed.id !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$/.test(parsed.id) ||
+      typeof parsed.createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(parsed.createdAt)) {
+    invalidGoalCursor();
+  }
+  const date = new Date(parsed.createdAt);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, -1) !== parsed.createdAt.slice(0, -4)) invalidGoalCursor();
+  return { createdAt: parsed.createdAt, id: parsed.id };
+}
+
 export class LightTickGoalService {
   constructor(private readonly repository: LightTickRepository, private readonly clock = () => new Date()) {}
 
   async list(owner: LightTickOwner) { return await this.repository.listGoals(owner); }
+
+  async listPage(owner: LightTickOwner, query: { cursor?: string; limit?: string }) {
+    if (query.cursor === undefined && query.limit === undefined) {
+      return { goals: await this.list(owner), next_cursor: null };
+    }
+    const limit = query.limit === undefined ? 20 : Number(query.limit);
+    if (query.limit !== undefined && (typeof query.limit !== "string" || !/^\d+$/.test(query.limit) ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100)) {
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "Goal limit must be an integer from 1 to 100.");
+    }
+    const scope = sha256(JSON.stringify(["goals", owner.appId, owner.userId]));
+    const after = query.cursor === undefined ? undefined : goalCursorPosition(query.cursor, scope);
+    const rows = await this.repository.listGoalPage(owner, limit + 1, after);
+    const next = rows.length > limit ? rows[limit - 1] : undefined;
+    return {
+      goals: rows.slice(0, limit).map(row => row.goal),
+      next_cursor: next ? Buffer.from(JSON.stringify({
+        scope, id: next.goal.id, createdAt: next.cursorCreatedAt,
+      })).toString("base64url") : null,
+    };
+  }
+
   async get(owner: LightTickOwner, id: string): Promise<LightTickGoalRow> {
     const goal = await this.repository.getGoal(owner, id);
     if (!goal) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Goal was not found.");

@@ -938,7 +938,7 @@ test("admin remote log pull settings API exposes defaults, updates revisions, an
     minPullIntervalSeconds: 1800,
     claimTtlSeconds: 300,
     taskDefaults: {
-      lookbackMinutes: 60,
+      lookbackMinutes: 1440,
       maxLines: 2000,
       maxBytes: 1048576,
     },

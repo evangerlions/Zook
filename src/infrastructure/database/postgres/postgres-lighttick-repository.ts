@@ -34,7 +34,7 @@ import { PostgresReadingStore } from "./postgres-lighttick-reading-store.ts";
 import type { LightTickReadingArticleRow, LightTickReadingDailyRow, LightTickReadingFeedbackRow, LightTickReadingGuideRow, LightTickReadingStateRow } from "../../../modules/lighttick/reading/reading.types.ts";
 import type { LightTickReflectionRow } from "../../../modules/lighttick/lighttick-reflection.service.ts";
 import {LightTickOwnerTransactionGate,type Connector,type QueryResult} from "./postgres-lighttick-owner-transaction.ts";
-import type { LightTickRepository, LightTickAtomicWrite } from "../../../modules/lighttick/lighttick.repository.ts";
+import type { LightTickRepository, LightTickAtomicWrite, LightTickGoalCursor } from "../../../modules/lighttick/lighttick.repository.ts";
 import type {
   LightTickAiRunRow, LightTickChangeProposalRow, LightTickChangeRow, LightTickChatMessageRow, LightTickDnaInsightRow, LightTickDeviceRow,
   LightTickAccountUpgradeCommand, LightTickAccountUpgradeResult, LightTickInsightAuditRow, LightTickGoalContextRow, LightTickGoalRow, LightTickGuestIdentityRow,
@@ -44,7 +44,10 @@ import type {
 import { ApplicationError } from "../../../shared/errors.ts";
 import { taskExecutionProgressData } from "../../../modules/lighttick/lighttick-task-progress.ts";
 
+import { PostgresLightTickCaseStore } from "./postgres-lighttick-case-store.ts";
+
 export class PostgresLightTickRepository implements LightTickRepository {
+  readonly cases = new PostgresLightTickCaseStore((sql, args) => this.query(sql, args));
   readonly planningAvailability = new PostgresLightTickPlanningAvailabilityStore((sql, args) => this.query(sql, args));
   readonly stageOutcomeEvidence = new PostgresLightTickStageOutcomeStore((sql, args) => this.query(sql, args));
   readonly plannedRest = new PostgresLightTickPlannedRestStore((sql, args) => this.query(sql, args));
@@ -61,6 +64,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   clearNativeLearningStaging=(owner:LightTickOwner)=>this.transaction(owner,async()=>{await this.learningRoutes.clearStaging(owner);await this.nativeLearning.clearNativeLearningStaging(owner);});
   listLearningReceipts=this.nativeLearning.listLearningReceipts.bind(this.nativeLearning);
   getUserSubscription=(owner:LightTickOwner)=>this.nativeLearning.getUserSubscription(owner);
+  getStorageUsage=(owner:LightTickOwner)=>this.nativeLearning.getStorageUsage(owner);
   getLearningAuthority=this.nativeLearning.getLearningAuthority.bind(this.nativeLearning);
   saveLearningAuthority=(...args:Parameters<PostgresNativeLearningStore["saveLearningAuthority"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveLearningAuthority(...args));
   listLearningCollections=this.nativeLearning.listLearningCollections.bind(this.nativeLearning);
@@ -144,6 +148,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   }
   private readonly planningStore=new PostgresPlanningStore((sql,values)=>this.query(sql,values));
   getPlanningSession=this.planningStore.getPlanningSession.bind(this.planningStore);
+  listDueRoutineSessions=this.planningStore.listDueRoutineSessions.bind(this.planningStore);
   listPlanningSessions=this.planningStore.listPlanningSessions.bind(this.planningStore);
   savePlanningSession=(...args:Parameters<PostgresPlanningStore["savePlanningSession"]>)=>this.transaction(args[0],()=>this.planningStore.savePlanningSession(...args));
   getGuestIdentity(owner: LightTickOwner) { return this.accountUpgrades.getGuestIdentity(owner); }
@@ -184,6 +189,19 @@ export class PostgresLightTickRepository implements LightTickRepository {
   async listGoals(owner: LightTickOwner): Promise<LightTickGoalRow[]> {
     const result = await this.query("SELECT * FROM zook_lighttick_goals WHERE app_id=$1 AND user_id=$2 ORDER BY updated_at DESC", [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickGoalRow>);
+  }
+  async listGoalPage(owner: LightTickOwner, limit: number, after?: LightTickGoalCursor) {
+    const result = await this.query(`
+      SELECT *, to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_created_at
+      FROM zook_lighttick_goals
+      WHERE app_id=$1 AND user_id=$2
+        AND ($3::timestamptz IS NULL OR (created_at, id COLLATE "C") < ($3::timestamptz, $4::text))
+      ORDER BY created_at DESC, id COLLATE "C" DESC
+      LIMIT $5
+    `, [owner.appId, owner.userId, after?.createdAt ?? null, after?.id ?? null, limit]);
+    return result.rows.map(({ cursor_created_at, ...row }) => ({
+      goal: mapRow<LightTickGoalRow>(row), cursorCreatedAt: String(cursor_created_at),
+    }));
   }
   async getGoal(owner: LightTickOwner, id: string): Promise<LightTickGoalRow | undefined> {
     const result = await this.query("SELECT * FROM zook_lighttick_goals WHERE app_id=$1 AND user_id=$2 AND id=$3", [owner.appId, owner.userId, id]);
@@ -441,6 +459,9 @@ export class PostgresLightTickRepository implements LightTickRepository {
   listReadingFeedback(owner: LightTickOwner) { return this.reading().listReadingFeedback(owner); }
   listReadingGuides(owner: LightTickOwner) { return this.reading().listReadingGuides(owner); }
   saveReadingDaily(rows: LightTickReadingDailyRow[]) { return this.reading().saveReadingDaily(rows); }
+  replaceReadingDaily(owner: LightTickOwner, businessDate: string, ordinal: number, articleId: string, reason: string) {
+    return this.reading().replaceReadingDaily(owner, businessDate, ordinal, articleId, reason);
+  }
   async listReviews(owner: LightTickOwner): Promise<LightTickReviewRow[]> {
     const result = await this.query("SELECT * FROM zook_lighttick_reviews WHERE app_id=$1 AND user_id=$2 ORDER BY period_start DESC", [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickReviewRow>);
@@ -550,6 +571,8 @@ export class PostgresLightTickRepository implements LightTickRepository {
   searchRecords=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchRecords(owner,q,limit);
   searchGoals=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchGoals(owner,q,limit);
   searchTasks=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchTasks(owner,q,limit);
+  searchArticles=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchArticles(owner,q,limit);
+  searchCourses=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchCourses(owner,q,limit);
   listTimeline=(owner:LightTickOwner,limit:number,cursor?:Parameters<PostgresSearchStore["listTimeline"]>[2])=>this.searchStore().listTimeline(owner,limit,cursor);
   async saveBehaviorApplication(owner:LightTickOwner,app:import("../../../modules/lighttick/lighttick-behavior.service.ts").BehaviorApplication):Promise<void> {
     await this.query(`INSERT INTO zook_lighttick_behavior_applications(app_id,user_id,id,date,module_id,concept,scenario,effectiveness,created_at)

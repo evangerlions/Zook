@@ -21,7 +21,7 @@ const DEFAULT_REMOTE_LOG_PULL_SETTINGS: RemoteLogPullSettings = {
   minPullIntervalSeconds: 1800,
   claimTtlSeconds: 300,
   taskDefaults: {
-    lookbackMinutes: 60,
+    lookbackMinutes: 24 * 60,
     maxLines: 2000,
     maxBytes: 1024 * 1024,
   },

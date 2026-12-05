@@ -10,6 +10,18 @@ export class PostgresPlanningStore {
     const result = await this.query("SELECT payload,version FROM zook_lighttick_planning_sessions WHERE app_id=$1 AND user_id=$2 AND id=$3", [owner.appId,owner.userId,id]);
     return result.rows[0] ? { ...(result.rows[0].payload as PlanningSession), version: Number(result.rows[0].version) } : undefined;
   }
+  async listDueRoutineSessions(now: Date, limit: number) {
+    const result = await this.query(`SELECT session.app_id, session.user_id, session.id
+      FROM zook_lighttick_planning_sessions session
+      LEFT JOIN zook_lighttick_profiles profile USING (app_id,user_id)
+      WHERE session.payload#>>'{routineSchedule,paused}' = 'false'
+        AND session.payload#>>'{routineSchedule,next_week}' <=
+          to_char((($1::timestamptz + interval '14 hours') AT TIME ZONE 'UTC')::date + 3, 'YYYY-MM-DD')
+        AND session.payload#>>'{routineSchedule,next_week}' <=
+          to_char(($1::timestamptz AT TIME ZONE COALESCE(profile.timezone, 'UTC'))::date + 3, 'YYYY-MM-DD')
+      ORDER BY session.payload#>>'{routineSchedule,next_week}', session.id LIMIT $2`, [now, limit]);
+    return result.rows.map(row => mapRow<LightTickOwner & { id: string }>(row));
+  }
   async listPlanningSessions(owner: LightTickOwner, limit: number, goalId?: string, stageId?: string, subjectId?: string): Promise<PlanningSessionSummary[]> {
     const result = await this.query(`SELECT session.id, session.goal_id, goal.title AS goal_title, session.updated_at,
         session.payload->>'status' AS status, session.payload->>'draftPlanId' AS draft_plan_id,

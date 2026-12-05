@@ -1,4 +1,5 @@
 import { ownsIdentityAuthTransaction } from "./identity-auth-routes.ts";
+import { usesScopedRequestTransactions } from "./scoped-request-transactions.ts";
 import { tryHandleFeishuIntegrationRoutes, isFeishuIntegrationPath } from "./feishu-integration-routes.ts";
 import { tryHandleAdminBillingAccountRoutes } from "./admin-billing-account-routes.ts";
 import {tryHandleNativeLearningRoutes} from "./lighttick-native-learning-routes.ts";
@@ -12,6 +13,7 @@ import { billingRequestEnvironment, billingDeploymentEnvironment, inBillingEnvir
 import { bindBillingResponseEnvironment } from "../modules/billing/billing-response-environment.ts";
 import { isAppleSandboxCandidate } from "../modules/billing/apple-sandbox-access.ts";
 import { tryHandleLightTickPlanningRoutes } from "./lighttick-planning-routes.ts";
+import { tryHandleLightTickCaseRoutes, tryHandleLightTickCaseModeration } from "./lighttick-case-routes.ts";
 import { AppContextResolver } from "../core/context/app-context.resolver.ts";
 import { HttpExceptionFilter } from "../core/filters/http-exception.filter.ts";
 import { AppAccessGuard } from "../core/guards/app-access.guard.ts";
@@ -223,6 +225,7 @@ export class BackendApplication extends BackendRouteContext {
     try {
       const ownsTransaction = ownsIdentityAuthTransaction(request.path) || isFeishuIntegrationPath(request.path) || ownsYaoheziHealthTransaction(request,this.yaoheziEnabled && this.yaoheziHealthEnabled) ||
         isAuthCodeDeliveryRequest(request) || isRevenueCatBillingRequest(request.method, request.path) ||
+        usesScopedRequestTransactions(request) ||
         (request.method === "GET" && request.path === "/api/health") ||
         (this.frogsleepEnabled && ownsPrivateSleepTransaction(request));
       const response = ownsTransaction ? await execute() : await this.database.withExclusiveSession(execute);
@@ -282,6 +285,8 @@ export class BackendApplication extends BackendRouteContext {
 
     const yaoheziResponse = await tryHandleYaoheziV1Routes(this, this.yaoheziEnabled, request, this.yaoheziHealthEnabled);
     if (yaoheziResponse) return yaoheziResponse;
+    const caseModeration = await tryHandleLightTickCaseModeration(this, this.lighttickEnabled, this.lighttickRuntime, request);
+    if (caseModeration) return caseModeration;
     const lightTickAdminResponse = await tryHandleLightTickAdminRoutes(this, this.lighttickEnabled, this.lighttickRuntime, request);
     if (lightTickAdminResponse) return lightTickAdminResponse;
     const bodyLogAdminResponse = await tryHandleBodyLogManagementRoutes(this, true, this.bodyLogAdminService, request);
@@ -358,6 +363,8 @@ export class BackendApplication extends BackendRouteContext {
     if(learningResponse)return learningResponse;
     const actionResponse=await tryHandleLightTickActionRoutes(this,this.lighttickEnabled,this.lighttickRuntime,request);
     if(actionResponse)return actionResponse;
+    const caseResponse = await tryHandleLightTickCaseRoutes(this, this.lighttickEnabled, this.lighttickRuntime, request);
+    if (caseResponse) return caseResponse;
     const planningResponse = await tryHandleLightTickPlanningRoutes(this,this.lighttickEnabled,this.lighttickRuntime,request);
     if (planningResponse) return planningResponse;
     const lightTickResponse = await tryHandleLightTickV1Routes(

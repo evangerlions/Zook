@@ -21,7 +21,8 @@ export async function prepareAiGeneration(repository: LightTickRepository, owner
   const schema = aiGenerationOutputSchema(sceneName);
   const constraints = constraintInstructions(sceneName, context, clock);
   // PostgreSQL JSONB may reorder request fields before the worker reads them.
-  const contextJson = JSON.stringify(context, (_key, value: unknown) => {
+  const modelContext = sceneName === "reading_guide" && "article" in context ? { article: context.article } : context;
+  const contextJson = JSON.stringify(modelContext, (_key, value: unknown) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     const fields = value as Record<string, unknown>;
     return Object.fromEntries(Object.keys(fields).sort().map(key => [key, fields[key]]));

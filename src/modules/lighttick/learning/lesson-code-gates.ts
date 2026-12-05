@@ -103,15 +103,24 @@ function evaluate(tokens: string[]): number {
   return value;
 }
 
+/** 带百分号的数值按 /100 折算；「= 80%」与「= 0.8」因此等价。 */
+function percentValue(raw: string): number | null {
+  const hasPercent = /[%％]/.test(raw);
+  const value = numericValue(raw.replace(/[%％]/g, " "));
+  if (value === null) return null;
+  return hasPercent ? value / 100 : value;
+}
+
 /** B3：逐句重算显式等式；只有两侧都能解析成纯数值才判断，否则跳过。 */
 function arithmeticIssues(content: string, unverified: string[]): string[] {
   const issues: string[] = [];
   // 只抓「纯数值表达式 = 纯数值表达式」这一小段，前后中文说明不参与解析，避免整句判定把算式漏掉。
-  const equalities = content.matchAll(/([\d()+.\s+\-*/×÷]+)\s*(?:=|＝)\s*([\d()+.\s+\-*/×÷]+)/g);
+  // 百分号必须参与解析：真实语料「4/5 = 80%」曾因 % 不在字符类里被读成 0.8 vs 80 而误判致命。
+  const equalities = content.matchAll(/([\d()+.\s+\-*/×÷%％]+)\s*(?:=|＝)\s*([\d()+.\s+\-*/×÷%％]+)/g);
   let evaluated = 0;
   for (const match of equalities) {
-    const left = numericValue(match[1]!);
-    const right = numericValue(match[2]!);
+    const left = percentValue(match[1]!);
+    const right = percentValue(match[2]!);
     if (left === null || right === null) continue;
     evaluated += 1;
     if (Math.abs(left - right) > 1e-9) {
@@ -122,39 +131,55 @@ function arithmeticIssues(content: string, unverified: string[]): string[] {
   return issues;
 }
 
-const OPTION_LINE = /^[ \t]*[(（]?([A-Da-d])[)）.．、][ \t]*(.+?)[ \t]*$/gm;
-const ANSWER_KEY = /答案[：:][ \t]*([A-Da-d](?:[ \t、,，/]*[A-Da-d])*)/;
+const OPTION_LINE = /^\s*(?:[-*]\s+)?[(（]?([A-Ha-h])[)）.．、]\s*(.+)$/;
+const ANSWER_KEY = /答案[：:][ \t]*([A-Ha-h](?:[ \t、,，/]+[A-Ha-h])*)/g;
+const CHOICE_STEM = /单选|以下哪[项个]|下列哪[项个]|哪一项|选择一[项个]|请选择|multiple choice|which (?:of|one)|choose (?:one|the)/i;
+const NON_SINGLE = /多选|不定项|分类|归类|配对|multiple answers|select all/i;
 
-/** B4：单选题选项去重、正确项恰好一个。 */
-function choiceIssues(content: string, reference: string, repairable: string[], unverified: string[]): void {
-  const options = [...content.matchAll(OPTION_LINE)].map(match => ({
-    label: match[1]!.toUpperCase(),
-    body: match[2]!.replace(/[\s，。、（）()]/g, ""),
-  }));
-  if (options.length < 2) {
-    unverified.push("choice:no_option_list");
+/** B4: a lettered list is only a choice group when the exercise identifies it as such. */
+function choiceIssues(exercise: string, reference: string, repairable: string[], unverified: string[]): void {
+  const groups: { stem: string; options: { label: string; body: string }[] }[] = [];
+  let stem = "";
+  let group: (typeof groups)[number] | undefined;
+  for (const line of exercise.split(/\r?\n/)) {
+    const match = OPTION_LINE.exec(line);
+    if (match) {
+      if (!group) {
+        group = { stem, options: [] };
+        groups.push(group);
+      }
+      group.options.push({ label: match[1]!.toUpperCase(), body: match[2]!.replace(/[\s，。、（）()]/g, "") });
+    } else if (line.trim()) {
+      if (group) stem = "";
+      group = undefined;
+      stem = (stem + "\n" + line).slice(-800);
+    }
+  }
+  const answers = [...reference.matchAll(ANSWER_KEY)];
+  const choices = groups.filter(({ stem, options }) => options.length >= 2 && !NON_SINGLE.test(stem) &&
+    (CHOICE_STEM.test(stem) || (groups.length === 1 && answers.length === 1)));
+  if (!choices.length) {
+    unverified.push("choice:no_confirmed_single_choice");
     return;
   }
-  const seen = new Map<string, string>();
-  for (const option of options) {
-    const previous = seen.get(option.body);
-    if (previous) {
-      repairable.push(`Lesson choice options ${previous} and ${option.label} are duplicates; regenerate distinct options.`);
-    } else seen.set(option.body, option.label);
-  }
-  const answer = ANSWER_KEY.exec(reference)?.[1];
-  if (!answer) {
-    unverified.push("choice:no_answer_key");
-    return;
-  }
-  const labels = [...answer.matchAll(/[A-Da-d]/g)].map(match => match[0].toUpperCase());
-  if (labels.length !== 1) {
-    repairable.push("Lesson choice answer key lists more than one correct option; keep exactly one.");
-    return;
-  }
-  const optionSet = new Set(options.map(option => option.label));
-  if (!optionSet.has(labels[0]!)) {
-    repairable.push(`Lesson choice answer key points at ${labels[0]}, which is not among the listed options.`);
+  for (const { options } of choices) {
+    const labels = new Set<string>();
+    const bodies = new Map<string, string>();
+    for (const option of options) {
+      const previous = bodies.get(option.body);
+      if (previous) repairable.push(`Lesson choice options ${previous} and ${option.label} are duplicates; regenerate distinct options.`);
+      else if (labels.has(option.label)) repairable.push(`Lesson choice repeats option label ${option.label} within one question.`);
+      bodies.set(option.body, option.label);
+      labels.add(option.label);
+    }
+    // Across multiple questions, an unnumbered answer cannot safely be assigned to a group.
+    if (choices.length !== 1 || answers.length !== 1) {
+      unverified.push("choice:answer_key_unassigned");
+      continue;
+    }
+    const correct = answers[0]![1]!.toUpperCase().match(/[A-H]/g) ?? [];
+    if (correct.length !== 1) repairable.push("Lesson choice answer key lists more than one correct option; keep exactly one.");
+    else if (!labels.has(correct[0]!)) repairable.push(`Lesson choice answer key points at ${correct[0]}, which is not among the listed options.`);
   }
 }
 
@@ -185,7 +210,14 @@ function normalizeForLeak(text: string): string {
   return text.replace(/[\s，。、；：！？""''（）()《》【】…—·.,;:!?]/g, "");
 }
 
-/** B6：参考分析的判定句若在可见区连续出现 ≥12 字，判为答案泄漏。 */
+/**
+ * B6：参考分析的判定句若在可见区连续出现 ≥20 字，判为答案泄漏。
+ * 窗口经过两轮实测校准：12 → 16 → 20。中文里 12–16 字的重合是常态（原则句、判定标准、
+ * 术语串都会命中），B 课第 6 节因「首句必须是明确的结论判断」（13 字）和
+ * 「只有已核对的事项可以作为确定依据」（16 字）两例整节课被误杀；
+ * 真正要拦的是把整句答案搬进正文，那类句子通常在 20 字以上。
+ * 调宽窗口是拿「漏检极短答案」换「不误杀整节课」，方向与 4.6「宁可不查，不可误杀」一致。
+ */
 function leakageIssues(visible: string, reference: string, repairable: string[], unverified: string[]): void {
   if (!reference.trim()) {
     unverified.push("leakage:no_reference_section");
@@ -193,7 +225,7 @@ function leakageIssues(visible: string, reference: string, repairable: string[],
   }
   const visibleNormalized = normalizeForLeak(visible);
   const sentences = reference.split(/[。！？；\n]/).map(line => line.trim()).filter(Boolean);
-  const WINDOW = 12;
+  const WINDOW = 20;
   let comparable = 0;
   for (const sentence of sentences) {
     const normalized = normalizeForLeak(sentence);
@@ -247,9 +279,18 @@ export function lessonCodeGates(content: string, blueprintMinutes: number): Less
   const repairable: string[] = [];
   const unverified: string[] = [];
   fatal.push(...arithmeticIssues(content, unverified));
-  choiceIssues(content, reference, repairable, unverified);
+  choiceIssues(sectionBody(visible, "练习"), reference, repairable, unverified);
   negativeStemIssues(visible, repairable, unverified);
-  leakageIssues(visible, reference, repairable, unverified);
+  // 找错/改错类练习天然要把待改原句放进正文（示范与练习都要引用），
+  // 而参考分析必然引用同一句给判定，逐字比对必然误判泄漏（D 课第 4 节实测）。
+  // 这类题不查泄漏，改为 unverified 留档，避免用「引用同一句」否定一份找错题。
+  const practiceStart = visible.search(/\n\s*#+\s*练习/);
+  const practiceText = practiceStart >= 0 ? visible.slice(practiceStart) : "";
+  if (/(找出|检查|修改|订正|对照|纠错|改正|不符)/.test(practiceText)) {
+    unverified.push("leakage:skipped_for_correction_task");
+  } else {
+    leakageIssues(visible, reference, repairable, unverified);
+  }
   fatal.push(...durationIssues(content, blueprintMinutes, unverified));
   return { fatal, repairable, unverified };
 }

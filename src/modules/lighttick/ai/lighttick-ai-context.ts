@@ -3,6 +3,7 @@ import { resolveGoalConditions } from "../goal-context/resolve-conditions.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type { LightTickReadingArticleRow } from "../reading/reading.types.ts";
+import { readingLanguage } from "../reading/reading-language.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 import { aggregateExecutionFacts } from "../lighttick-execution-facts.ts";
 
@@ -27,6 +28,8 @@ export async function assembleLightTickContext(repository: LightTickRepository, 
   const articleId = typeof input.article_id === "string" ? input.article_id : undefined;
   const article = articleId ? await repository.getReadingArticle(owner, articleId) : undefined;
   if (articleId && !article) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Reading article was not found.");
+  if (article && typeof input.article_revision === "number" && article.revision !== input.article_revision)
+    throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "The article was updated before analysis started.");
   const resolvedGoal = goal ? await resolveGoalConditions(repository, owner, goal) : undefined;
   return {
     request: input,
@@ -45,12 +48,12 @@ export async function assembleLightTickContext(repository: LightTickRepository, 
  * 正文进上下文的上限。超过就截断，并把依据降级成 summary——
  * 只给了前一段却声称「基于全文」，是这一域最不能出的谎。
  */
-export const READING_BODY_CONTEXT_CHARS = 8_000;
+export const READING_BODY_CONTEXT_CHARS = 20_000;
 
 function readingArticleContext(article: LightTickReadingArticleRow) {
   const truncated = article.bodyKind !== "none" && article.body.length > READING_BODY_CONTEXT_CHARS;
   return {
-    id: article.id, title: article.title, source: article.source, language: article.language,
+    id: article.id, title: article.title, source: article.source, language: readingLanguage(article),
     topic: article.topic, summary: article.summary, body_kind: article.bodyKind,
     body: article.bodyKind === "none" ? ""
       : truncated ? article.body.slice(0, READING_BODY_CONTEXT_CHARS) : article.body,

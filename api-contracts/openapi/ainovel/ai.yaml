@@ -82,11 +82,32 @@ paths:
         An unavailable mandatory tool rejects the request with `REQ_INVALID_BODY`
         before any upstream model request. Server-owned structured-output job
         tools enforce visibility but do not require client `suppliedTools`.
-        `import_book_agent` is called by the client-owned import loop with
-        thinking and automatic tool choice; Zook streams provider/tool facts
-        and uses a longer provider stream first-event/idle timeout because
-        import batches can spend longer in thinking before the first useful
-        delta.
+        `import_book_agent` is called by the client-owned import loop. Zook
+        defaults to 49,152 output tokens when the client omits `maxTokens`. Zook
+        enables thinking and automatic tool choice for the import steps other
+        than `summarize_cold_batch`, and uses longer provider stream first-event
+        and idle timeouts. The cold-summary step disables thinking and requires
+        a call to its only exposed tool, `submit_rolling_snapshot`.
+        For `import_book_agent` with `context.stepName: summarize_cold_batch`,
+        Zook fixes the logical model to `deepseek-v4-flash` for both streaming and
+        non-streaming requests. Auto or manual selection cannot override this
+        model, and Auto does not retry a different model. Providers are
+        resolved by the model's existing Zook routing.
+        The cold-summary step has its own per-account concurrency limit
+        (`importBook.maxParallelBatches`, default 4). In
+        `read_recent_checkpoint_groups`, clients using Pi may request
+        `submit_import_checkpoint_snapshots` for two or more checkpoint groups.
+        The tool returns a `chapterIndex` and `snapshot` record for each requested
+        chapter index in the task context. Zook preserves the supplied
+        message history for early summaries, cold snapshot generation, and
+        recent checkpoint reads. It also preserves history for the Pi
+        final-hot step when the client supplies the handoff tool without
+        the chapter reread tool.
+        On a follow-up containing only the system reminder, Zook caps the
+        requested output to the tokens still available after retaining the
+        complete history, except for `read_final_hot_batch`. AINovel uses
+        49,152 output tokens for that final step and its follow-ups. Requests
+        that exceed the budget return `AI_CONTEXT_TOO_LONG`.
         It emits generic `tool_call_delta` events from submit-tool argument
         deltas, and AINovel maps those generic deltas to product loading detail.
         `chat_compaction` is an internal no-tool summary scene for hard context
@@ -336,7 +357,10 @@ paths:
         price (default 2 credits) through the existing periodic/gift credit account.
         Failure, timeout, cancellation before settlement, empty results and blocked results
         cost no search credits. Auto chat promotions do not waive this independent fee.
-        Insufficient credits withhold results. toolCallId is an authenticated-user-scoped
+        Insufficient credits withhold results. A failed initial credit check rejects the search.
+        If settlement errors or reaches the search deadline after moderation succeeds,
+        return the valid results even if the charge outcome is unconfirmed.
+        toolCallId is an authenticated-user-scoped
         idempotency key. Clients use a random run namespace plus an invocation sequence,
         not reusable provider tool IDs; reuse with changed input is rejected. Retained successful results
         may be replayed without another upstream call or charge; missing replay data requires

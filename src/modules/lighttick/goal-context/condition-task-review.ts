@@ -1,15 +1,15 @@
 import { ApplicationError } from "../../../shared/errors.ts";
-import { randomId, sha256 } from "../../../shared/utils.ts";
+import { sha256 } from "../../../shared/utils.ts";
 import { canReadNativeLearning } from "../learning/native-learning-access.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
-import type { LightTickGoalRow, LightTickOwner, LightTickPlanRow, LightTickTaskRow } from "../lighttick.types.ts";
+import type { LightTickOwner } from "../lighttick.types.ts";
 import { taskScheduledDate, todayDateAt } from "../lighttick-today.service.ts";
-import { taskAwaitingExternalInput, taskExecutionProgressData, taskHasTransferredRemainingWork, taskRemainingEstimate } from "../lighttick-task-progress.ts";
+import { taskRemainingEstimate } from "../lighttick-task-progress.ts";
 import { canonical, manualTaskData, ManualPlanningService } from "../manual/manual-planning.service.ts";
 import { dateOnly } from "../manual/manual-planning.types.ts";
 import { findGoalRoadmapStage, stageIdForPlan } from "../planning/goal-roadmap.ts";
 import { findGoalSubject, subjectIdForPlan } from "../planning/goal-subjects.ts";
-import { assertOrdinaryTaskDateRange } from "../planning/roadmap-placement.ts";
+import { assertReviewedTaskMoveDate, isReviewableTaskMove, saveReviewedTaskMove } from "../planning/reviewed-task-move.ts";
 import { previewWeeklyPlanningCapacity } from "../planning/weekly-capacity.ts";
 import { assertDailyCapacity, conditionRevision, conditionsValue } from "./confirmed-conditions.ts";
 import { saveReviewedGoalCondition } from "./goal-conditions.service.ts";
@@ -45,20 +45,6 @@ function reviewInput(raw: Record<string, unknown>, applying = false) {
   return { period_start, period_end, condition: condition as Record<string, unknown> | null, moves: edits };
 }
 
-function editableDate(task: LightTickTaskRow, plan: LightTickPlanRow, goal: LightTickGoalRow, date: string, today: string) {
-  return goal.status === "active" && task.status === "pending" && !task.startedAt && !task.lessonSource &&
-    plan.status === "active" && plan.source !== "learning_schedule" && plan.source !== "deterministic_template" &&
-    !taskAwaitingExternalInput(task) && !taskHasTransferredRemainingWork(task) &&
-    !(task.executionProgress && taskRemainingEstimate(task) === undefined) && date >= today &&
-    !(goal.constraints.growth_practice === "work_report" && task.title === "60 秒工作汇报练习");
-}
-
-function assertMovePlacement(goal: LightTickGoalRow, plan: LightTickPlanRow, date: string, today: string) {
-  if (date < today || date < plan.periodStart.slice(0, 10) || date > plan.periodEnd.slice(0, 10))
-    throw new ApplicationError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Choose a date from today within the existing confirmed plan.");
-  assertOrdinaryTaskDateRange(goal, plan, date);
-}
-
 async function inspectReview(repository: LightTickRepository, owner: LightTickOwner, goalId: string,
   input: ReturnType<typeof reviewInput>, now: Date) {
   const goal = await repository.getGoal(owner, goalId);
@@ -92,7 +78,7 @@ async function inspectReview(repository: LightTickRepository, owner: LightTickOw
     const estimated_minutes = task.status === "completed" ? task.actualMinutes ?? task.estimatedMinutes : taskRemainingEstimate(task) ?? null;
     const stageOpen = !stageId || (!!stage && stage.outcome?.state !== "achieved" && (!stage.ends_on || stage.ends_on >= business_date));
     const editable = stageOpen && plan.periodEnd.slice(0, 10) >= business_date &&
-      (!goal.targetDate || goal.targetDate.slice(0, 10) >= business_date) && editableDate(task, plan, goal, from_date, business_date);
+      (!goal.targetDate || goal.targetDate.slice(0, 10) >= business_date) && from_date >= business_date && isReviewableTaskMove(task, plan, goal);
     return [{ task, plan, item: { task_id: task.id, title: task.title, version: task.version, from_date, to_date: from_date,
       estimated_minutes, editable,
       ...(stage_title ? { stage_title } : {}), ...(subject_title ? { subject_title } : {}) } }];
@@ -104,7 +90,7 @@ async function inspectReview(repository: LightTickRepository, owner: LightTickOw
       throw new ApplicationError(409, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "Review an editable upcoming action from this goal and window.");
     if (row.task.version !== move.base_version)
       throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "An action changed after review.");
-    assertMovePlacement(goal, row.plan, move.target_date, business_date);
+    assertReviewedTaskMoveDate(goal, row.plan, move.target_date, business_date);
     row.item.to_date = move.target_date;
     return row.item.to_date === row.item.from_date ? [] : [row];
   });
@@ -169,17 +155,7 @@ export async function applyConditionTaskReview(repository: LightTickRepository, 
     const saved = condition ? await saveReviewedGoalCondition(repository, owner, goal, condition, timestamp) : goal;
     const moved_tasks = [];
     for (const { task, item } of changed) {
-      const version = task.version + 1;
-      const moved = await repository.saveTask({ ...task, scheduledFor: item.to_date, updatedAt: timestamp }, {
-        event: { ...owner, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: task.id,
-          eventType: "task_reschedule", aggregateVersion: version,
-          payload: { action: "reschedule", source: "condition_review", previous_scheduled_for: task.scheduledFor, scheduled_for: item.to_date },
-          occurredAt: timestamp, createdAt: timestamp },
-        change: { ...owner, entityType: "task", entityId: task.id, entityVersion: version, operation: "upsert",
-          snapshot: { id: task.id, version, status: task.status, scheduled_for: item.to_date,
-            ...(task.executionProgress ? { execution_progress: taskExecutionProgressData(task.executionProgress) ?? null } : {}) },
-          changedAt: timestamp },
-      }, task.version);
+      const moved = await saveReviewedTaskMove(repository, task, item.to_date, timestamp, "condition_review");
       moved_tasks.push(manualTaskData(moved, preview.timezone));
     }
     return { goal: saved, condition, moved_tasks };

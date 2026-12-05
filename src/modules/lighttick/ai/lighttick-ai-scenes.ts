@@ -11,12 +11,15 @@ export const LIGHTTICK_AI_SCENES = {
   learning_route: { key: "lighttick.learning_route.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
     modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 90_000, maxContextTokens: 24_000,
     maxOutputTokens: 8_000, maxEstimatedCostUsd: 0.25, fallback: "none" },
+  // 课节正文要一次写满八段 + 四张表，真实模型常见 30–45s；30s 会把正常生成掐成 provider 超时。
+  // 这里给的是运行时可调的「天花板」：实际生效值由 zook_app_configs 的 lighttick.ai_routing 覆盖决定，
+  // runner 取 min(场景覆盖, 本处常量)，所以天花板留在 12k/90s，运营侧可按成本与延迟自行下调。
   learning_lesson: { key: "lighttick.learning_lesson.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
-    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 30_000, maxContextTokens: 20_000,
-    maxOutputTokens: 4_000, maxEstimatedCostUsd: 0.15, fallback: "none" },
+    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 90_000, maxContextTokens: 20_000,
+    maxOutputTokens: 12_000, maxEstimatedCostUsd: 0.55, fallback: "none" },
   // 课节盲解检查：与 learning_lesson 同模型，只判断题目是否自足可解，不重写正文、不做模板兜底。
   lesson_solvability: { key: "lighttick.lesson_solvability.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
-    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 20_000, maxContextTokens: 20_000,
+    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 30_000, maxContextTokens: 20_000,
     maxOutputTokens: 500, maxEstimatedCostUsd: 0.02, fallback: "none" },
   // 课程 brief 解析只做「一句愿望 → 可编辑八字段」，失败不降级：表单仍可手动填，不用假 brief 兜底。
   brief_intake: { key: "lighttick.brief_intake.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
@@ -68,8 +71,13 @@ export const LIGHTTICK_AI_SCENES = {
     maxOutputTokens: 2_000, maxEstimatedCostUsd: 0.04, fallback: "none" },
   // 阅读导读不做模板兜底：没有模型就不生成，界面上写「还没有导读」比给一份假导读诚实。
   reading_guide: { key: "lighttick.reading_guide.v1", kind: "reading_guide", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
-    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 10_000,
+    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 24_000,
     maxOutputTokens: 2_500, maxEstimatedCostUsd: 0.06, fallback: "none" },
+  // AI 找文章：同步调用，不建 run。模型只筛选搜索候选并写中文摘要；
+  // 失败降级为 search_only（原始搜索摘要），所以 fallback 语义是 facts_only。
+  reading_discovery: { key: "lighttick.reading_discovery.v1", kind: "reading_discovery", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
+    modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 20_000,
+    maxOutputTokens: 2_000, maxEstimatedCostUsd: 0.05, fallback: "facts_only" },
 } as const;
 
 export type LightTickAiSceneName = keyof typeof LIGHTTICK_AI_SCENES;

@@ -4,6 +4,10 @@ import { ApplicationError } from "../shared/errors.ts";
 import { parseSearchInput } from "../modules/ai-novel/search/search-types.ts";
 
 const base = "/api/v1/admin/apps/ai_novel/web-search";
+export function isAdminAiNovelSearchTestRequest(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.method === "POST" && request.path === `${base}/test`;
+}
+
 export async function tryHandleAdminAiNovelSearchRoutes(this: BackendRouteContext, request: HttpRequest): Promise<HttpResponse<unknown> | undefined> {
   if (request.path !== base && !request.path.startsWith(`${base}/`)) return undefined;
   const adminUser = this.authenticateAdmin(request);
@@ -16,7 +20,7 @@ export async function tryHandleAdminAiNovelSearchRoutes(this: BackendRouteContex
     const body = this.validationPipe.asObject(request.body);
     result = await service.config.save(body.config, this.validationPipe.optionalString(body, "desc")); action = "update";
   } else if (request.path === `${base}/records` && request.method === "GET") { result = { items: await service.usage.records() }; action = "records.read"; }
-  else if (request.path === `${base}/test` && request.method === "POST") {
+  else if (isAdminAiNovelSearchTestRequest(request)) {
     const body = this.validationPipe.asObject(request.body);
     if (body.region !== "CN" && body.region !== "GLOBAL") throw new ApplicationError(400, "REQ_INVALID_BODY", "Select a valid region.");
     const input = parseSearchInput({ sceneKey: "write_turn", agentProtocol: "pi-v1", toolCallId: request.requestId, query: body.query, limit: body.limit });

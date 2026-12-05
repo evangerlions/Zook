@@ -12,7 +12,9 @@ import { completeRequiredToolViaStream } from "../../src/modules/ai-novel/ai-nov
 
 test("required-tool retry compacts old history before its second provider request", async () => {
   const largeToolOutput = "x".repeat(600_000);
-  const retryResponse = "y".repeat(120_000);
+  // 重试轮内容要与旧工具结果合计越过 0.98×256k 的压缩预算（ASCII 估算 1/3 token/字），
+  // 第一轮 200k 估算仍在预算内不压缩，第二轮约 300k 才触发历史压缩。
+  const retryResponse = "y".repeat(300_000);
   const captured: LLMMessage[][] = [];
   const provider: LLMProvider = {
     async complete(request): Promise<LLMCompletionResult> {
