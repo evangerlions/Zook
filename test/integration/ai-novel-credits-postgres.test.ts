@@ -78,7 +78,7 @@ test("credits PostgreSQL migration, locks, rollback, and exact settlement surviv
     try {
       await blocker.query("BEGIN");
       await blocker.query("SELECT * FROM zook_ai_novel_credit_accounts WHERE user_id='search-user' FOR UPDATE");
-      const pending = restarted.settleFixedCharge("search-user", "cancelled", searchCreditCharge({ ...search, toolCallId: "cancelled" }, 2), abort.signal);
+      const pending = restarted.settleFixedCharge("search-user", "cancelled", searchCreditCharge({ ...search, toolCallId: "cancelled" }, 2), { signal: abort.signal });
       const rejection = assert.rejects(pending, /stop-while-waiting/);
       abort.abort(new Error("stop-while-waiting"));
       await blocker.query("COMMIT");

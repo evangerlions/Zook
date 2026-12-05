@@ -61,9 +61,14 @@ export interface CreditsTransaction {
   reporting?: import("./credits-reporting.ts").CreditReportingWrite;
 }
 
+export interface CreditsTransactionOptions {
+  signal?: AbortSignal;
+  deadlineAt?: number;
+}
+
 export interface AiNovelCreditsStore {
   /** Serializes this user's balance/job changes, commits both or neither. */
-  transact<T>(userId: string, jobId: string, work: (state: CreditsTransaction) => T): Promise<T>;
+  transact<T>(userId: string, jobId: string, work: (state: CreditsTransaction) => T, options?: CreditsTransactionOptions): Promise<T>;
   searchUsers?(field: import("./admin-credit-search.ts").CreditUserSearchField, term: string): Promise<import("./admin-credit-search.ts").CreditUserCandidate[]>;
   listAdminGrants?(offset: number, limit: number): Promise<import("./admin-credit-search.ts").CreditGrantRecord[]>;
   readUsageReport?(filter: { from: string; to: string; userId?: string }): Promise<import("../../../shared/types/ai-novel-usage-admin.ts").UsageSource>;

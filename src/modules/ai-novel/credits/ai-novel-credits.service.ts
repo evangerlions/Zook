@@ -3,7 +3,7 @@ import type { StructuredLogger } from "../../../infrastructure/logging/pino-logg
 import { pointMicrosToPoints } from "../../../services/llm-point-pricing.ts";
 import {
   CREDIT_MICROS, LOCAL_CREDIT_QUOTAS,
-  type AiNovelCreditsStore, type CreditsOutcome, type CreditsReceipt, type CreditsTier, type CreditsMembership,
+  type AiNovelCreditsStore, type CreditsOutcome, type CreditsReceipt, type CreditsTier, type CreditsMembership, type CreditsTransactionOptions,
 } from "./ai-novel-credits-model.ts";
 import { prepareGrantAccount, synchronizeReportedAccount, usageEvent } from "./credits-reporting.ts";
 import { AiNovelRequestConcurrency } from "./ai-novel-request-concurrency.ts";
@@ -23,12 +23,12 @@ export class AiNovelCreditsService {
     private readonly concurrency: AiNovelRequestConcurrency = new AiNovelRequestConcurrency(),
   ) { this.fixedCharges = new FixedCreditCharges(store, membership, now); }
 
-  async checkFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, signal?: AbortSignal) {
-    return this.fixedCharges.apply(userId, requestId, charge, false, signal);
+  async checkFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, options?: CreditsTransactionOptions) {
+    return this.fixedCharges.apply(userId, requestId, charge, false, options);
   }
 
-  async settleFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, signal?: AbortSignal) {
-    const result = await this.fixedCharges.apply(userId, requestId, charge, true, signal);
+  async settleFixedCharge(userId: string, requestId: string, charge: FixedCreditCharge, options?: CreditsTransactionOptions) {
+    const result = await this.fixedCharges.apply(userId, requestId, charge, true, options);
     this.logger?.info("AINovel fixed credit charge settled", { userId, requestId, source: charge.source,
       chargeId: charge.id, result, chargedMicros: result === "charged" ? charge.pointMicros : "0" });
     return result;

@@ -19,9 +19,11 @@ async function fixture() {
   (search as any).moderationReady = async () => true;
   (search as any).safety = { assertUserInputAllowed: async () => ({ allowed: true, layer: "llm" }) };
   let calls = 0;
+  const upstream = { fetch: async () =>
+    Response.json({ results: [{ title: "防潮资料", url: "https://example.com/reference", snippet: "场景资料" }] }) };
   (search as any).client = new DeepSeekSearchClient(async () => {
     calls++;
-    return Response.json({ results: [{ title: "防潮资料", url: "https://example.com/reference", snippet: "场景资料" }] });
+    return upstream.fetch();
   });
   async function post(body: Record<string, unknown> = payload) {
     const response = await fetch(`${f.url}/api/v1/ai_novel/ai/web-search`, { method: "POST", headers: {
@@ -32,7 +34,7 @@ async function fixture() {
     assert.equal(encrypted.encrypted, true);
     return decodeCreditsFixture(encrypted).data;
   }
-  return { ...f, search, credits, post, calls: () => calls };
+  return { ...f, search, credits, post, upstream, calls: () => calls };
 }
 
 test("fresh encrypted HTTP search charges under Auto-free, rejects client exemptions and replays without charging", async () => {
@@ -58,4 +60,33 @@ test("encrypted HTTP search denies insufficient credits without supplier calls o
     assert.equal(f.calls(), 0);
     assert.equal((await f.credits.balance("user_alice")).remainingPoints, 1);
   } finally { await f.close(); await f.runtime.close(); }
+});
+
+test("public app config can finish while an encrypted HTTP search awaits its supplier", async () => {
+  const f = await fixture();
+  let markSupplierEntered!: () => void;
+  let releaseSupplier!: () => void;
+  const entered = new Promise<void>(resolve => { markSupplierEntered = resolve; });
+  const gate = new Promise<void>(resolve => { releaseSupplier = resolve; });
+  const fetchFixture = f.upstream.fetch;
+  f.upstream.fetch = async () => {
+    markSupplierEntered();
+    await gate;
+    return fetchFixture();
+  };
+  const search = f.post();
+  try {
+    await Promise.race([entered, search.then(() => assert.fail("Search finished before hitting the supplier"))]);
+    const config = await fetch(`${f.url}/api/v1/ai_novel/public/config`, { signal: AbortSignal.timeout(1500) });
+    assert.equal(config.status, 200);
+    await config.arrayBuffer();
+  } finally {
+    releaseSupplier();
+    try {
+      assert.equal((await search).status, "completed");
+    } finally {
+      await f.close();
+      await f.runtime.close();
+    }
+  }
 });

@@ -82,6 +82,26 @@ test("reusing a paid tool ID with different input fails before another supplier 
   assert.equal(await f.balance(), 198);
 });
 
+test("paid retries prefer a confirmed record and ignore results for different input", async () => {
+  const f = await searchCreditFixture();
+  const paidOutput = await execute(f);
+  assert.equal(paidOutput.status, "completed");
+  const [paid] = await f.usage.records();
+  const lateOutput = { ...paidOutput, results: [{ ...paidOutput.results[0], title: "Late result" }] };
+  const sameInput = { ...paid, requestId: "late", output: lateOutput,
+    billingStatus: "settlement_unconfirmed" as const, chargedPoints: undefined };
+  const changedInput = { ...sameInput, requestId: "changed", input: { ...input, query: "different" },
+    output: { ...lateOutput, results: [{ ...lateOutput.results[0], title: "Wrong result" }] } };
+  f.usage.records = async () => [changedInput, sameInput, paid];
+  assert.deepEqual(await execute(f), paidOutput);
+  f.usage.records = async () => [changedInput, sameInput];
+  assert.deepEqual(await execute(f), lateOutput);
+  f.usage.records = async () => [changedInput];
+  assert.deepEqual(await execute(f), { status: "unavailable", code: "CALL_CONFLICT" });
+  assert.equal(f.calls(), 1);
+  assert.equal(await f.balance(), 198);
+});
+
 test("expired replay retention cannot turn a paid ID into fresh free searches", async () => {
   const f = await searchCreditFixture();
   await execute(f);
@@ -133,22 +153,46 @@ test("concurrent identical tool calls settle only once across credit service ins
   assert.equal(await f.balance(), 198);
 });
 
-test("price is captured before the supplier call and settlement failure exposes no results", async () => {
+test("price is captured before the supplier call and a settlement error preserves results", async () => {
   const f = await searchCreditFixture();
   f.upstream.fetch = async () => { f.config.pointsPerSearch = 10; return Response.json({ results: [searchRow] }); };
   await execute(f);
   assert.equal(await f.balance(), 198);
   assert.equal((await f.usage.records())[0].chargedPoints, 2);
   f.credits.settleFixedCharge = async () => { throw Error("database unavailable"); };
-  assert.deepEqual(await execute(f, "new"), { status: "unavailable", code: "BILLING_UNAVAILABLE" });
+  const result = await execute(f, "new");
+  assert.equal(result.status, "completed");
+  if (result.status === "completed") assert.equal(result.results.length, 1);
+  const record = (await f.usage.records())[0];
+  assert.equal(record.billingStatus, "settlement_unconfirmed");
+  assert.equal(record.chargedPoints, undefined);
   assert.equal(await f.balance(), 198);
+});
+
+test("successful search returns by its deadline when settlement keeps waiting", async () => {
+  const f = await searchCreditFixture();
+  f.config.totalTimeoutMs = 100;
+  let finishSettlement!: (result: "charged") => void;
+  const settlement = new Promise<"charged">((resolve) => { finishSettlement = resolve; });
+  f.credits.settleFixedCharge = async () => settlement;
+  const keepAlive = setTimeout(() => {}, 1000);
+  try {
+    const result = await execute(f);
+    assert.equal(result.status, "completed");
+    if (result.status === "completed") assert.equal(result.results.length, 1);
+    // The deadline can expire before the commit outcome is known.
+    assert.equal(await f.balance(), 200);
+  } finally {
+    finishSettlement("charged");
+    clearTimeout(keepAlive);
+  }
 });
 
 test("cancelled or expired transactions cannot write a delayed debit", async () => {
   const f = await searchCreditFixture();
   const stop = new AbortController();
   stop.abort(new Error("stop"));
-  await assert.rejects(f.credits.settleFixedCharge("u", "r", searchCreditCharge(input, 2), stop.signal), /stop/);
+  await assert.rejects(f.credits.settleFixedCharge("u", "r", searchCreditCharge(input, 2), { signal: stop.signal }), /stop/);
   assert.equal(await f.balance(), 200);
 });
 
@@ -182,7 +226,7 @@ test("abort while membership lookup is pending cannot leave a late debit", async
   const { AiNovelCreditsService } = await import("../../src/modules/ai-novel/credits/ai-novel-credits.service.ts");
   const delayed = new AiNovelCreditsService(f.store, async () => { await gate; return "free"; });
   const abort = new AbortController();
-  const pending = delayed.settleFixedCharge("u", "delayed", searchCreditCharge(input, 2), abort.signal);
+  const pending = delayed.settleFixedCharge("u", "delayed", searchCreditCharge(input, 2), { signal: abort.signal });
   abort.abort(new Error("deadline elapsed"));
   release();
   await assert.rejects(pending, /deadline elapsed/);

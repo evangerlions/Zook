@@ -1,4 +1,5 @@
 import { ownsIdentityAuthTransaction } from "./identity-auth-routes.ts";
+import { isAiNovelWebSearchRequest } from "./ai-novel-web-search-routes.ts";
 import { tryHandleFeishuIntegrationRoutes, isFeishuIntegrationPath } from "./feishu-integration-routes.ts";
 import { tryHandleAdminBillingAccountRoutes } from "./admin-billing-account-routes.ts";
 import {tryHandleNativeLearningRoutes} from "./lighttick-native-learning-routes.ts";
@@ -224,6 +225,7 @@ export class BackendApplication extends BackendRouteContext {
     try {
       const ownsTransaction = ownsIdentityAuthTransaction(request.path) || isFeishuIntegrationPath(request.path) || ownsYaoheziHealthTransaction(request,this.yaoheziEnabled && this.yaoheziHealthEnabled) ||
         isAuthCodeDeliveryRequest(request) || isRevenueCatBillingRequest(request.method, request.path) ||
+        isAiNovelWebSearchRequest(request) ||
         (request.method === "GET" && request.path === "/api/health") ||
         (this.frogsleepEnabled && ownsPrivateSleepTransaction(request));
       const response = ownsTransaction ? await execute() : await this.database.withExclusiveSession(execute);

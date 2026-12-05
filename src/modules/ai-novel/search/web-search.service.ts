@@ -2,22 +2,24 @@ import { beforeSearchDeadline } from "./search-deadline.ts";
 import type { AccountRegion } from "../../../shared/types.ts";
 import type { ContentSafetyService } from "../../../services/content-safety.service.ts";
 import type { StructuredLogger } from "../../../infrastructure/logging/pino-logger.module.ts";
+import { pointMicrosToPoints } from "../../../services/llm-point-pricing.ts";
 import { ApplicationError, isApplicationError } from "../../../shared/errors.ts";
 import { isAiNovelToolVisible } from "../tools/ai-novel-tool-visibility.ts";
 import { webSearchTool } from "../tools/web-search-tool.ts";
 import { DeepSeekSearchClient } from "./deepseek-search-client.ts";
 import { billingEnvironment } from "../../billing/billing-environment.ts";
-import { searchCreditCharge } from "./search-credit-charge.ts";
+import { searchCreditCharge, searchInputHash } from "./search-credit-charge.ts";
 import type { AiNovelCreditsService } from "../credits/ai-novel-credits.service.ts";
+import type { FixedCreditCharge } from "../credits/fixed-credit-charge.ts";
 import { SearchConfigService, type SearchConfig } from "./search-config.ts";
-import { SearchUsage } from "./search-usage.ts";
+import { SearchUsage, type SearchBillingStatus } from "./search-usage.ts";
 import { type SearchInput, type SearchOutcome, type SearchResult, type SearchUnavailableCode, SEARCH_SCENES } from "./search-types.ts";
 
 export interface SearchRequestContext { userId: string; requestId: string; accountRegion: AccountRegion; appVersion?: string; signal?: AbortSignal }
 
 interface SearchExecution {
-  signal: AbortSignal; upstreamCalls: number; filteredCount: number;
-  errorCode: SearchUnavailableCode; chargedPoints: number; billingStatus: "not_charged" | "charged" | "replayed" | "admin_test";
+  signal: AbortSignal; deadlineAt: number; upstreamCalls: number; filteredCount: number;
+  errorCode: SearchUnavailableCode; chargedPoints?: number; billingStatus: SearchBillingStatus;
 }
 
 export class WebSearchService {
@@ -47,7 +49,7 @@ export class WebSearchService {
       throw new ApplicationError(400, "WEB_SEARCH_UNSUPPORTED", "Search is unavailable for this client or scene.");
     ctx.signal?.throwIfAborted();
     const started = Date.now();
-    const state: SearchExecution = { signal: AbortSignal.any([AbortSignal.timeout(3000), ...(ctx.signal ? [ctx.signal] : [])]),
+    const state: SearchExecution = { signal: AbortSignal.any([AbortSignal.timeout(3000), ...(ctx.signal ? [ctx.signal] : [])]), deadlineAt: started + 3000,
       upstreamCalls: 0, filteredCount: 0, errorCode: "UPSTREAM_UNAVAILABLE", chargedPoints: 0, billingStatus: adminTest ? "admin_test" : "not_charged" };
     let outcome: SearchOutcome = { status: "unavailable", code: "UPSTREAM_UNAVAILABLE" };
     let lease: { release: () => Promise<void> } | undefined;
@@ -55,12 +57,16 @@ export class WebSearchService {
       const resolved = await beforeSearchDeadline(this.config.resolve(ctx.accountRegion), state.signal);
       if (!resolved) return outcome;
       const { config, key } = resolved;
-      state.signal = AbortSignal.any([AbortSignal.timeout(Math.max(1, config.totalTimeoutMs - (Date.now() - started))), ...(ctx.signal ? [ctx.signal] : [])]);
+      state.deadlineAt = started + config.totalTimeoutMs;
+      state.signal = AbortSignal.any([AbortSignal.timeout(Math.max(1, state.deadlineAt - Date.now())), ...(ctx.signal ? [ctx.signal] : [])]);
       const pointsPerSearch = config.pointsPerSearch;
       const charge = searchCreditCharge(input, pointsPerSearch);
       state.errorCode = "BILLING_UNAVAILABLE";
       if (!adminTest) {
-        const admission = await beforeSearchDeadline(this.credits.checkFixedCharge(ctx.userId, ctx.requestId, charge, state.signal), state.signal);
+        const admission = await beforeSearchDeadline(
+          this.credits.checkFixedCharge(ctx.userId, ctx.requestId, charge, { signal: state.signal, deadlineAt: state.deadlineAt }),
+          state.signal,
+        );
         if (admission === "quota_insufficient") return outcome = { status: "unavailable", code: "CREDITS_INSUFFICIENT" };
         if (admission === "replayed") {
           state.billingStatus = "replayed";
@@ -76,11 +82,9 @@ export class WebSearchService {
       ctx.signal?.throwIfAborted();
       if (!adminTest && outcome.status === "completed" && outcome.results.length) {
         state.errorCode = "BILLING_UNAVAILABLE";
-        // Await the transaction itself: never return a timeout while a debit is still committing.
-        const settled = await this.credits.settleFixedCharge(ctx.userId, ctx.requestId, charge, state.signal);
+        const settled = await this.settleCharge(ctx, state, charge);
+        ctx.signal?.throwIfAborted();
         if (settled === "quota_insufficient") return outcome = { status: "unavailable", code: "CREDITS_INSUFFICIENT" };
-        state.billingStatus = settled === "charged" ? "charged" : "replayed";
-        state.chargedPoints = settled === "charged" ? pointsPerSearch : 0;
       }
       return outcome;
     } catch (error) {
@@ -93,10 +97,33 @@ export class WebSearchService {
       await this.record(input, ctx, state, outcome, started);
     }
   }
+  private async settleCharge(ctx: SearchRequestContext, state: SearchExecution, charge: FixedCreditCharge) {
+    try {
+      const settled = await beforeSearchDeadline(
+        this.credits.settleFixedCharge(ctx.userId, ctx.requestId, charge, { signal: state.signal, deadlineAt: state.deadlineAt }),
+        state.signal,
+      );
+      if (settled === "quota_insufficient") return settled;
+      state.billingStatus = settled;
+      state.chargedPoints = settled === "charged" ? pointMicrosToPoints(charge.pointMicros) : 0;
+    } catch (error) {
+      if (ctx.signal?.aborted || (isApplicationError(error) && error.code === "AINOVEL_CREDITS_JOB_CONFLICT")) throw error;
+      // A deadline or lost response can leave a commit outcome unknown.
+      state.billingStatus = "settlement_unconfirmed";
+      state.chargedPoints = undefined;
+      this.logger?.warn("web_search credit settlement unconfirmed", {
+        requestId: ctx.requestId,
+        deadlineExpired: state.signal.aborted,
+        errorName: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
   private async replay(input: SearchInput, ctx: SearchRequestContext, signal: AbortSignal): Promise<SearchOutcome> {
     const records = await beforeSearchDeadline(this.usage.records(), signal);
-    const previous = records.find(row => row.userId === ctx.userId && row.toolCallId === input.toolCallId && row.billingEnvironment === billingEnvironment()
-      && row.output?.status === "completed" && row.output.results.length);
+    const inputHash = searchInputHash(input);
+    const matching = records.filter(row => row.userId === ctx.userId && row.toolCallId === input.toolCallId && row.billingEnvironment === billingEnvironment()
+      && row.input && searchInputHash(row.input) === inputHash && row.output?.status === "completed" && row.output.results.length);
+    const previous = matching.find(row => row.billingStatus === "charged") ?? matching[0];
     return previous?.output?.status === "completed" ? previous.output : { status: "unavailable", code: "CALL_CONFLICT" };
   }
   private async search(input: SearchInput, ctx: SearchRequestContext, config: SearchConfig, key: string, state: SearchExecution): Promise<SearchOutcome> {

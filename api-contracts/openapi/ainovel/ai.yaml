@@ -357,7 +357,10 @@ paths:
         price (default 2 credits) through the existing periodic/gift credit account.
         Failure, timeout, cancellation before settlement, empty results and blocked results
         cost no search credits. Auto chat promotions do not waive this independent fee.
-        Insufficient credits withhold results. toolCallId is an authenticated-user-scoped
+        Insufficient credits withhold results. A failed initial credit check rejects the search.
+        If settlement errors or reaches the search deadline after moderation succeeds,
+        return the valid results even if the charge outcome is unconfirmed.
+        toolCallId is an authenticated-user-scoped
         idempotency key. Clients use a random run namespace plus an invocation sequence,
         not reusable provider tool IDs; reuse with changed input is rejected. Retained successful results
         may be replayed without another upstream call or charge; missing replay data requires
