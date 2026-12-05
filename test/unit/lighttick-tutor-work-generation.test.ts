@@ -426,3 +426,78 @@ test("personal tutor turns do not use up the platform task count after switching
   const turn = await f.tutor.submit(owner, lessonId, command(version, "explain"), "tutor-platform-after-personal", authorize);
   assert.equal((await f.work.store.get(owner, turn.id))!.reservedMicros, 30000);
 });
+
+test("6.2 scripted teaching journey: first lesson, ask, feedback, stale-interrupt fence, recovery and cross-day continuation", { timeout: 15_000 }, async () => {
+  // 确定性夹具驱动功能链路（非模型质量证据）：首次 feedback 在途时改答案触发 fence，恢复后重放幂等。
+  const started = gate();
+  const release = gate();
+  let feedbackCalls = 0;
+  const f = setup(async body => {
+    if (body.action === "feedback") {
+      feedbackCalls += 1;
+      if (feedbackCalls === 1) {
+        started.resolve();
+        await release.signal;
+      }
+      return feedbackResponse;
+    }
+    return helpResponse;
+  });
+
+  // ① 首课：发布第一课，参考分析不调模型。
+  const { lessonId, version } = await publishFirstLesson(f);
+  const afterPublish = f.calls.length;
+  const reference = await f.tutor.submit(owner, lessonId, command(version, "reference", { consent: false }), "journey-reference", authorize);
+  await f.runner.execute(owner, reference.id);
+  assert.equal(f.calls.length, afterPublish);
+
+  // ② 答疑：explain → ask 带 parent 链，verdict=help，不转移私人笔记。
+  const explain = await f.tutor.submit(owner, lessonId, command(version, "explain"), "journey-explain", authorize);
+  await f.runner.execute(owner, explain.id);
+  const ask = await f.tutor.submit(owner, lessonId, command(version, "ask", { message: "依据怎样核对？", parent_id: explain.id }), "journey-ask", authorize);
+  await f.runner.execute(owner, ask.id);
+  assert.equal((await f.work.read(owner, ask.id)).output?.verdict, "help");
+  assert.equal(f.calls.at(-1)!.body.previous.reply, helpResponse.message);
+
+  // ③ 练习反馈在途 + ④ 中断：保存答案后提交 feedback，运行中改答案 → 上下文陈旧 fence，不产出可用反馈。
+  const state = await saveAnswer(f, lessonId, version, answer, 0);
+  const staleRequest = command(version, "feedback", { answer_revision: state.notes_revision });
+  const staleTurn = await f.tutor.submit(owner, lessonId, staleRequest, "journey-stale-feedback", authorize);
+  const running = f.runner.execute(owner, staleTurn.id);
+  await started.signal;
+  const changed = await saveAnswer(f, lessonId, version, "这是一份新答案。", state.notes_revision);
+  release.resolve();
+  await running;
+  const stored = await f.work.store.get(owner, staleTurn.id);
+  assert.equal(stored?.errorCode, "LEARNING_CONTEXT_STALE");
+  assert.equal(stored?.output, null);
+
+  // ⑤ 恢复：存回原答案，按最新 answer_revision 重新提交 feedback → 成功且 quote 为精确子串；同 key 重放不重复调模型。
+  const restored = await saveAnswer(f, lessonId, version, answer, changed.notes_revision);
+  const request = command(version, "feedback", { answer_revision: restored.notes_revision });
+  const queued = await f.tutor.submit(owner, lessonId, request, "journey-feedback", authorize);
+  await f.runner.execute(owner, queued.id);
+  assert.deepEqual(await f.tutor.submit(owner, lessonId, request, "journey-feedback", authorize), queued);
+  await f.runner.execute(owner, queued.id);
+  const final = await f.work.read(owner, queued.id);
+  assert.equal(final.output?.answer_quote, feedbackResponse.answer_quote);
+  assert.equal(f.calls.at(-1)!.body.submitted_answer, answer);
+  assert.ok(!JSON.stringify(f.calls.at(-1)!.body).includes("Private notes"));
+  assert.equal((await f.native.privateState(owner, lessonId, version)).completed, false, "反馈不自动宣称掌握");
+
+  // ⑥ 跨日接续：显式完成第一课 → 24h 后下一课需新授权发布，课节号递增。
+  await f.native.privateCommand(owner, lessonId, { action: "complete", base_revision: 0, content_version: version }, "journey-complete-first");
+  const route = (await f.repository.learningRoutes.getLearningRoute(owner, routeId))!;
+  const progress = await routeProgress(f.native, owner, routeId, true);
+  assert.deepEqual(progress.next_tutor_lesson, { number: 2, tutor_topic: STRUCTURED_THINKING_FOLLOWUP,
+    title: tutorMaterial(STRUCTURED_THINKING_FOLLOWUP).title, source_title: tutorMaterial(STRUCTURED_THINKING_FOLLOWUP).source.title });
+  f.elapse(24 * 60 * 60 * 1000);
+  const followup = await f.work.create(owner, { route_id: routeId, base_revision: route.revision, kind: "lesson_draft", number: 2, tutor_topic: STRUCTURED_THINKING_FOLLOWUP }, "journey-followup");
+  await f.runner.execute(owner, followup.id);
+  const draft = await f.work.read(owner, followup.id);
+  assert.equal(draft.status, "succeeded");
+  assert.equal(draft.lesson_number, 2);
+
+  // 全程不写任务、不冒充完成。
+  assert.equal((await f.repository.listTasks(owner)).length, 0);
+});
