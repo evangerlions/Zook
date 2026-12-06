@@ -18,7 +18,7 @@ function mapConnectError(error: Error | undefined): Error | undefined {
 }
 
 export class PostgresApplicationPool extends Pool {
-  constructor(config: Pick<PoolConfig, "connectionString" | "max">) {
+  constructor(config: Pick<PoolConfig, "connectionString" | "max" | "application_name">) {
     super({
       ...config,
       connectionTimeoutMillis: CONNECTION_WAIT_MS,

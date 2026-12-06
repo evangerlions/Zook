@@ -43,6 +43,12 @@ fi
 git fetch "${REMOTE}" --tags
 git fetch "${PUSH_REMOTE}" --tags
 
+release_source="${REMOTE}/${SOURCE_BRANCH}"
+if [[ -n "${ZOOK_RELEASE_SOURCE_SHA:-}" ]] && [[ "$(git rev-parse "${release_source}")" != "${ZOOK_RELEASE_SOURCE_SHA}" ]]; then
+  echo "Release source moved. Expected ${ZOOK_RELEASE_SOURCE_SHA}." >&2
+  exit 1
+fi
+
 if git show-ref --verify --quiet "refs/remotes/${PUSH_REMOTE}/${TARGET_BRANCH}"; then
   git checkout -B "${TARGET_BRANCH}" "${PUSH_REMOTE}/${TARGET_BRANCH}"
 elif git show-ref --verify --quiet "refs/remotes/${REMOTE}/${TARGET_BRANCH}"; then
@@ -71,7 +77,7 @@ planned_version_tag="version/${version_core}"
 
 git merge --no-ff -m "Merge ${REMOTE}/${SOURCE_BRANCH} into ${TARGET_BRANCH}
 
-release: ${version_core}" "${REMOTE}/${SOURCE_BRANCH}"
+release: ${version_core}" "${ZOOK_RELEASE_SOURCE_SHA:-$release_source}"
 
 existing_tag="$(git tag --points-at HEAD --list 'version/*' | head -n 1)"
 if [[ -n "${existing_tag}" ]]; then
