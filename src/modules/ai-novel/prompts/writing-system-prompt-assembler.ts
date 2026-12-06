@@ -22,6 +22,9 @@ export class WritingSystemPromptAssembler {
     if (writingPageTools.some(tool => available.has(tool.name))) {
       rules.push("For page actions, report completion only after status succeeded. For failed, follow errorMsg or the result's instruction. A cancelled action is finished.");
     }
+    if (available.has("navigate_to_passage")) {
+      rules.push("When the author asks to locate or jump to a passage, use navigate_to_passage with its chapterId and a short, unique, verbatim quote from the current draft.");
+    }
     if (available.has("advance_chapter")) {
       rules.push(
         "Use advance_chapter only when the author explicitly asks to create a chapter or run full chapter generation. Pass the stable chapterId of the latest chapter. Use create_next to add an empty chapter or create_next_and_generate to add and write the next chapter. Both next-chapter modes require the author to be on the latest chapter.",

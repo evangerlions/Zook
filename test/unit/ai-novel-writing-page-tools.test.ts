@@ -48,6 +48,37 @@ test("page tools require Writing Pi, a supported release and the app handler", (
   }).messages[0]!.content!.includes("awaiting_confirmation"), false);
 });
 
+test("Writing sends passage navigation to the model only when the client supplies it", () => {
+  const planFor = (suppliedTools: string[]) => buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"),
+    agentProtocol: "pi-v1",
+    appVersion: "1.9.0",
+    context: { suppliedTools },
+    messages: [{ role: "user", content: "Show me where this happens in Chapter 2." }],
+  });
+  const supported = planFor(["read_draft", "navigate_to_passage"]);
+  const navigate = supported.providerOptions?.tools?.find(tool => tool.function.name === "navigate_to_passage");
+  assert.deepEqual(navigate?.function.parameters, {
+    type: "object",
+    additionalProperties: false,
+    required: ["chapterId", "quote"],
+    properties: {
+      chapterId: {
+        type: "integer", minimum: 0, description: "Stable chapter ID from read_book_context or search_story_history.",
+      },
+      quote: {
+        type: "string", minLength: 1, maxLength: 2048,
+        description: "A short exact excerpt that appears only once in the current draft.",
+      },
+    },
+  });
+  assert.match(supported.messages[0]!.content!, /When the author asks to locate or jump to a passage/);
+
+  const withoutHandler = planFor(["read_draft"]);
+  assert.equal(withoutHandler.providerOptions?.tools?.some(tool => tool.function.name === "navigate_to_passage"), false);
+  assert.doesNotMatch(withoutHandler.messages[0]!.content!, /navigate_to_passage/);
+});
+
 test("historical Writing does not mention absent draft or generation tools", () => {
   const assembly = buildAiNovelPromptAssembly({
     profile: "write_turn",
