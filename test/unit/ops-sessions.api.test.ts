@@ -50,4 +50,5 @@ test("operations sessions rotate, preserve operator Admin access, and enforce mo
   assert.equal((await call("GET", root + "/llm", auth(monitor.accessToken))).statusCode, 401);
   assert.equal((await call("DELETE", root + "/sessions/current", auth(rotated.accessToken))).statusCode, 200);
   assert.equal((await call("GET", root + "/llm", auth(rotated.accessToken))).statusCode, 401);
+  assert.equal((await call("POST", root + "/sessions/refresh", {}, { refreshToken: rotated.refreshToken })).statusCode, 401);
 });

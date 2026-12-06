@@ -37,6 +37,7 @@ paths:
   /api/v1/ops/sessions/refresh:
     post:
       summary: Rotate the access and refresh tokens
+      description: Each successful monitor refresh renews its 30-day inactivity window. Operator sessions expire seven days after sign-in.
       operationId: refreshOpsSession
       security: []
       requestBody:
