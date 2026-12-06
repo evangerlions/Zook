@@ -1,0 +1,35 @@
+export interface OpsSqlHealth {
+  status: "ok" | "unavailable";
+  pool: { total: number; idle: number; waiting: number; checkoutMs: number };
+  blockers: {
+    oldestIdleTransactionMs: number;
+    blockedSessions: number;
+    requestLockWaiters: number;
+    requestLockOldestIdleMs: number;
+  } | null;
+}
+
+export interface OpsFeedbackSummary {
+  pendingReplies: number;
+  oldestPendingAt: string | null;
+}
+
+export interface OpsLlmSummary {
+  windowMinutes: number;
+  business: OpsLlmCounts;
+  moderation: OpsLlmCounts;
+}
+
+export interface OpsLlmCounts {
+  success: number;
+  failure: number;
+  timeout: number;
+  cancelled: number;
+  p95Ms: number | null;
+}
+
+export interface OpsHealthStore {
+  sql(): Promise<OpsSqlHealth>;
+  feedback(): Promise<OpsFeedbackSummary>;
+  llm(): Promise<OpsLlmSummary>;
+}

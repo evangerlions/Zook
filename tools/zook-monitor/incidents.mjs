@@ -1,0 +1,123 @@
+import { chmod, mkdir, readFile, readdir, rename, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+
+export async function atomicJson(path, value) {
+  const temporary = path + "." + randomUUID() + ".tmp";
+  await writeFile(temporary, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 });
+  await rename(temporary, path);
+}
+
+export async function getJson(path, fallback) {
+  try { return JSON.parse(await readFile(path, "utf8")); }
+  catch (error) { if (error.code === "ENOENT") return fallback; throw error; }
+}
+
+const shanghai = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+});
+const critical = new Set(["service"]);
+const knownSignals = new Set(["service", "sql", "llm", "moderation", "feedback", "opsAccess"]);
+export const deliveryChannels = incident => incident.severity === "critical" ? ["lark", "email"] : ["lark"];
+
+export class Incidents {
+  constructor(root, stateRoot = join(root, '..', 'incident-state')) {
+    this.root = root;
+    this.stateRoot = stateRoot;
+    this.records = new Map();
+    this.pendingWrites = new Map();
+  }
+
+  async load() {
+    await mkdir(this.root, { recursive: true, mode: 0o700 });
+    await chmod(this.root, 0o700);
+    await mkdir(this.stateRoot, { recursive: true, mode: 0o700 });
+    for (const year of await readdir(this.stateRoot, { withFileTypes: true })) {
+      if (!year.isDirectory() || !/^\d{4}$/.test(year.name)) continue;
+      const parent = join(this.stateRoot, year.name);
+      for (const entry of await readdir(parent, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        const id = join(year.name, entry.name);
+        const status = await getJson(join(parent, entry.name, "status.json"), null);
+        if (status?.id === id && knownSignals.has(status.signal)) {
+          this.records.set(id, { ...status, directory: join(this.root, id) });
+        }
+      }
+    }
+  }
+
+  active(signal) {
+    return [...this.records.values()].find(item => item.signal === signal && item.state === "open");
+  }
+
+  async save(incident) {
+    const previous = this.pendingWrites.get(incident.id);
+    const save = (previous ?? Promise.resolve()).catch(() => {}).then(() => {
+      const { directory, ...status } = incident;
+      const authoritative = join(this.stateRoot, incident.id);
+      return mkdir(authoritative, { recursive: true, mode: 0o700 }).then(async () => {
+        await atomicJson(join(authoritative, "status.json"), status);
+        const { signal, severity, state, investigation, openedAt, resolvedAt } = status;
+        await atomicJson(join(directory, "status.json"), { signal, severity, state, investigation, openedAt, resolvedAt });
+      });
+    });
+    this.pendingWrites.set(incident.id, save);
+    try { await save; } finally {
+      if (this.pendingWrites.get(incident.id) === save) this.pendingWrites.delete(incident.id);
+    }
+  }
+
+  async open(signal, sample, now) {
+    const date = shanghai.format(now);
+    const suffix = `${date.slice(5)}-${signal}-${randomUUID().slice(0, 8)}`;
+    const id = `${date.slice(0, 4)}/${suffix}`;
+    const directory = join(this.root, id), severity = critical.has(signal) ? "critical" : "warning";
+    const incident = { id, directory, signal, severity, state: "open", openedAt: now, lastEvidenceAt: now,
+      lastEvidenceKey: null, investigation: "pending", deliveries: {} };
+    await mkdir(join(directory, "context"), { recursive: true, mode: 0o700 });
+    await mkdir(join(this.stateRoot, id, "context"), { recursive: true, mode: 0o700 });
+    await writeFile(join(directory, "alert.md"),
+      `# Zook ${signal} alert\n\nSeverity: ${severity}\nOpened: ${new Date(now).toISOString()}\n\nRead the redacted measurements in context/. Write findings to result.md. Recovery is verified by the monitor.\n`,
+      { mode: 0o600 });
+    await this.addContext(incident, sample, now, true);
+    this.records.set(id, incident);
+    return incident;
+  }
+
+  async addContext(incident, sample, now, force = false) {
+    // Persist changes to failure mode immediately. Repeated measurements get one snapshot per five minutes.
+    const key = JSON.stringify(Object.fromEntries(Object.entries(sample).map(([name, value]) =>
+      [name, [value.status, value.reason, value.httpStatus]])));
+    if (!force && key === incident.lastEvidenceKey && now - incident.lastEvidenceAt < 300_000) return;
+    const name = `${now}-${randomUUID().slice(0, 8)}.json`;
+    const evidence = { sampledAt: new Date(now).toISOString(), checks: sample };
+    await atomicJson(join(this.stateRoot, incident.id, "context", name), evidence);
+    await atomicJson(join(incident.directory, "context", name), evidence);
+    incident.lastEvidenceAt = now;
+    incident.lastEvidenceKey = key;
+    await this.save(incident);
+  }
+
+  async resolve(incident, sample, now) {
+    incident.state = "resolved";
+    incident.resolvedAt = now;
+    await this.addContext(incident, sample, now, true);
+  }
+
+  latest(limit = 30) {
+    return [...this.records.values()].sort((a, b) => Number(b.state === "open") - Number(a.state === "open") || b.openedAt - a.openedAt)
+      .slice(0, limit)
+      .map(({ id, signal, severity, state, investigation, openedAt, resolvedAt }) =>
+        ({ id, signal, severity, state, investigation, openedAt, resolvedAt }));
+  }
+
+  async detail(id) {
+    const item = this.records.get(id);
+    if (!item) return null;
+    const { signal, severity, state, investigation, openedAt, resolvedAt } = item;
+    const evidence = join(this.stateRoot, id, "context");
+    const files = (await readdir(evidence)).filter(path => path.endsWith(".json")).sort().slice(-10);
+    const context = await Promise.all(files.map(file => getJson(join(evidence, file), null)));
+    return { id, signal, severity, state, investigation, openedAt, resolvedAt, context };
+  }
+}

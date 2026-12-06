@@ -1,0 +1,1082 @@
+[
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps",
+    "source": "admin-api-spec",
+    "description": "创建 app"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/{appId}",
+    "source": "admin-api-spec",
+    "description": "删除 app"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/ai-routing",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/{appId}/ai-routing",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/ai-routing/revisions/{revision}",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/ai-routing/revisions/{revision}/restore",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/config",
+    "source": "admin-api-spec",
+    "description": "获取当前配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/{appId}/config",
+    "source": "admin-api-spec",
+    "description": "更新配置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/config/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/config/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/i18n-settings",
+    "source": "admin-api-spec",
+    "description": "获取 i18n 设置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/{appId}/i18n-settings",
+    "source": "admin-api-spec",
+    "description": "更新 i18n 设置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/i18n-settings/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/i18n-settings/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/log-secret/reveal",
+    "source": "admin-api-spec",
+    "description": "获取 app log secret 明文"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/{appId}/names",
+    "source": "admin-api-spec",
+    "description": "更新多语言名称"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/revisions/{revision}",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/revisions/{revision}/restore",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/tasks",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/tasks",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/tasks/{taskId}",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/tasks/{taskId}/cancel",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/{appId}/remote-log-pull/tasks/{taskId}/file",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/ai-output-reports?limit={limit}&status={status}&category={category}",
+    "source": "admin-api-spec",
+    "description": "举报列表；不返回举报原文"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/ai-output-reports/{reportId}",
+    "source": "admin-api-spec",
+    "description": "受限读取举报详情并解密举报原文"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/apps/ai_novel/ai-output-reports/{reportId}/status",
+    "source": "admin-api-spec",
+    "description": "更新 `received/reviewing/resolved/rejected`，可附 resolution 字段"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/conversation-records",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/conversation-records?did={did}&page={page}",
+    "source": "admin-api-spec",
+    "description": "按请求 `X-DID` 查看已结束的 AINovel 对话 Turn（成功或失败）"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/conversation-records?page={page}",
+    "source": "admin-api-spec",
+    "description": "查看全部用户最新结束的 AINovel 对话 Turn"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/conversation-records?uid={uid}&page={page}",
+    "source": "admin-api-spec",
+    "description": "按 UID 查看已结束的 AINovel 对话 Turn（成功或失败）"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/credit-grants",
+    "source": "Admin web · lib/ai-novel-credit-admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/credit-grants",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/credit-grants?offset=0",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/credit-grants/users",
+    "source": "Admin web · lib/ai-novel-credit-admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/credit-grants/users?field=uid|phone|email&query=...",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/feedback",
+    "source": "Admin web · lib/admin-feedback-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/feedback?limit={limit}&status={status}&needsReply=true",
+    "source": "admin-api-spec",
+    "description": "查看 AINovel 反馈列表，默认 100 条，最大 500 条。可按 `new`、`doing`、`done` 或待回复筛选"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/feedback/{feedbackId}",
+    "source": "admin-api-spec",
+    "description": "读取反馈对话，传 `cursor` 查阅更早的消息"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/feedback/{feedbackId}/attachments/{attachmentId}",
+    "source": "admin-api-spec",
+    "description": "通过 Admin 会话读取反馈附件内容，返回 base64 内容和元数据"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/feedback/{feedbackId}/messages",
+    "source": "admin-api-spec",
+    "description": "发送文字、图片或图文，传 `submissionKey` 支持重试。传 `close: true` 则回复后结单"
+  },
+  {
+    "method": "PATCH",
+    "path": "/api/v1/admin/apps/ai_novel/feedback/{feedbackId}/status",
+    "source": "admin-api-spec",
+    "description": "调整反馈处理状态，body 为 `{ \"status\": \"new\" \\"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/model-point-pricing",
+    "source": "admin-api-spec",
+    "description": "获取 AINovel 模型点数单价、当前模型目录和版本历史"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/ai_novel/model-point-pricing",
+    "source": "admin-api-spec",
+    "description": "更新 AINovel 模型点数单价"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/model-point-pricing/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/model-point-pricing/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/model-selection",
+    "source": "admin-api-spec",
+    "description": "获取当前 AINovel 模型选择、可选文本模型和版本历史"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/ai_novel/model-selection",
+    "source": "admin-api-spec",
+    "description": "更新 AINovel 模型选择"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/model-selection/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定模型选择历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/model-selection/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定模型选择历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/usage",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/web-search",
+    "source": "Admin web · lib/admin-search-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/ai_novel/web-search",
+    "source": "Admin web · lib/admin-search-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/web-search/records",
+    "source": "Admin web · lib/admin-search-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/web-search/revisions/{revision}/restore",
+    "source": "Admin web · lib/admin-search-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/ai_novel/web-search/test",
+    "source": "Admin web · lib/admin-search-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/blocks?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "屏蔽关系列表"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/bodylog/blocks/{blockerUserId}/{blockedUserId}",
+    "source": "admin-api-spec",
+    "description": "移除屏蔽关系"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/challenges?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "挑战列表"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/challenges/{challengeId}",
+    "source": "admin-api-spec",
+    "description": "挑战详情"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/challenges/statistics",
+    "source": "admin-api-spec",
+    "description": "挑战统计"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/checkin/dashboard",
+    "source": "admin-api-spec",
+    "description": "none"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/checkin/records",
+    "source": "admin-api-spec",
+    "description": "`bodylog.checkin-records.read`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/checkin/records/export",
+    "source": "admin-api-spec",
+    "description": "`bodylog.checkin-records.export`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/config/notifications",
+    "source": "admin-api-spec",
+    "description": "获取通知配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/config/notifications",
+    "source": "admin-api-spec",
+    "description": "更新通知配置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/config/scoring",
+    "source": "admin-api-spec",
+    "description": "获取计分配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/config/scoring",
+    "source": "admin-api-spec",
+    "description": "更新计分配置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/config/seasons",
+    "source": "admin-api-spec",
+    "description": "获取赛季配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/config/seasons",
+    "source": "admin-api-spec",
+    "description": "更新赛季配置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/feature-flags",
+    "source": "admin-api-spec",
+    "description": "功能开关列表"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/feature-flags/{key}",
+    "source": "admin-api-spec",
+    "description": "设置开关，body `{ \"enabled\": true }`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/feature-flags/analytics",
+    "source": "admin-api-spec",
+    "description": "功能使用汇总"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/groups",
+    "source": "admin-api-spec",
+    "description": "none"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/groups/{groupId}/members",
+    "source": "admin-api-spec",
+    "description": "`bodylog.checkin-records.read`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/growth/plans?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "成长计划列表"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/growth/plans/{planId}",
+    "source": "admin-api-spec",
+    "description": "成长计划详情"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/growth/statistics",
+    "source": "admin-api-spec",
+    "description": "成长计划统计"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/habit-templates",
+    "source": "admin-api-spec",
+    "description": "none"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/bodylog/habit-templates",
+    "source": "admin-api-spec",
+    "description": "`bodylog.habit-templates.write`"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/bodylog/habit-templates/{id}",
+    "source": "admin-api-spec",
+    "description": "`bodylog.habit-templates.write`"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/habit-templates/{id}",
+    "source": "admin-api-spec",
+    "description": "`bodylog.habit-templates.write`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/habit-templates/usage",
+    "source": "admin-api-spec",
+    "description": "none"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/leaderboards/seasons?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "赛季列表"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/bodylog/leaderboards/seasons/{seasonLabel}/entries/{userId}",
+    "source": "admin-api-spec",
+    "description": "移除赛季排名条目"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/leaderboards/seasons/{seasonLabel}/rankings?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "赛季排名"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/operations/metrics?period=7d\\|30d\\|90d",
+    "source": "admin-api-spec",
+    "description": "周期指标"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/operations/summary",
+    "source": "admin-api-spec",
+    "description": "运营概览"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/reports?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "举报列表"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/bodylog/reports/{reportId}/resolve",
+    "source": "admin-api-spec",
+    "description": "处理举报，body `{ \"resolution\": \"...\" }`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/retention/metrics",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/rewards?page=&pageSize=",
+    "source": "admin-api-spec",
+    "description": "奖励列表"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/bodylog/rewards/manual-issue",
+    "source": "admin-api-spec",
+    "description": "为指定成长计划用户发放奖励"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/rewards/statistics",
+    "source": "admin-api-spec",
+    "description": "奖励统计"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/users?page=&pageSize=&search=",
+    "source": "admin-api-spec",
+    "description": "用户分页与搜索"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/bodylog/users/{userId}",
+    "source": "admin-api-spec",
+    "description": "用户详情"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/bodylog/users/{userId}/data",
+    "source": "admin-api-spec",
+    "description": "删除部分 BodyLog 用户资料与关联数据"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/bodylog/users/{userId}/status",
+    "source": "admin-api-spec",
+    "description": "设置用户状态，body `{ \"status\": \"active\\"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/auth-rate-limits",
+    "source": "admin-api-spec",
+    "description": "获取验证码相关公共风控阈值"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/auth-rate-limits",
+    "source": "admin-api-spec",
+    "description": "更新验证码相关公共风控阈值"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/auth-rate-limits/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/auth-rate-limits/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/content-safety",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/content-safety",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/content-safety/block-records",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/content-safety/revisions/{revision}",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/content-safety/revisions/{revision}/restore",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/content-safety/stats",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/content-safety/test",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/email-service",
+    "source": "admin-api-spec",
+    "description": "获取邮件服务配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/email-service",
+    "source": "admin-api-spec",
+    "description": "更新邮件服务配置"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/email-service/events",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/email-service/events?event={event}&email={email}&limit={limit}",
+    "source": "admin-api-spec",
+    "description": "查看腾讯云 SES 邮件回调记录"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/email-service/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/email-service/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/email-service/test-send",
+    "source": "admin-api-spec",
+    "description": "发送测试邮件"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/getui-gy-service",
+    "source": "admin-api-spec",
+    "description": "获取 GeYan 一键登录配置（敏感字段脱敏）"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/getui-gy-service",
+    "source": "admin-api-spec",
+    "description": "更新 GeYan 一键登录配置"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/getui-gy-service/apps/{appId}/{field}/reveal",
+    "source": "admin-api-spec",
+    "description": "二级密码验证后获取 `appKey` / `appSecret` / `masterSecret` 明文"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/getui-gy-service/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本（敏感字段脱敏）"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/getui-gy-service/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/llm-service",
+    "source": "admin-api-spec",
+    "description": "获取 LLM 配置"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/llm-service",
+    "source": "admin-api-spec",
+    "description": "更新 LLM 配置"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/llm-service/circuits/reset",
+    "source": "admin-api-spec",
+    "description": "解除一个 Chat route 的确认或熔断状态"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/llm-service/metrics",
+    "source": "admin-api-spec",
+    "description": "获取 LLM 聚合指标"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/llm-service/metrics/models/{modelKey}",
+    "source": "admin-api-spec",
+    "description": "获取单模型指标"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/llm-service/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/llm-service/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/llm-service/smoke-test",
+    "source": "admin-api-spec",
+    "description": "运行全量或指定路由的冒烟测试"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/passwords",
+    "source": "admin-api-spec",
+    "description": "获取密码项列表（掩码）"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/passwords",
+    "source": "admin-api-spec",
+    "description": "全量更新密码项"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/common/passwords/{key}",
+    "source": "admin-api-spec",
+    "description": "删除密码项"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/passwords/{key}/reveal",
+    "source": "admin-api-spec",
+    "description": "获取密码项明文"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/passwords/item",
+    "source": "admin-api-spec",
+    "description": "单项新增 / 更新"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/release-updates",
+    "source": "admin-api-spec",
+    "description": "获取全局升级目录与版本历史"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/release-updates",
+    "source": "admin-api-spec",
+    "description": "校验并保存全局升级目录"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/release-updates/revisions/{revision}",
+    "source": "admin-api-spec",
+    "description": "获取指定历史版本"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/release-updates/revisions/{revision}/restore",
+    "source": "admin-api-spec",
+    "description": "恢复指定历史版本"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/sms-service",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/sms-service",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/sms-service/revisions/{revision}",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/sms-service/revisions/{revision}/restore",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/sms-verifications",
+    "source": "Admin web · lib/admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/sms-verifications?appId={appId}",
+    "source": "admin-api-spec",
+    "description": "查看最近 7 天短信验证码记录，默认返回掩码元数据"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/sms-verifications/{recordId}/reveal",
+    "source": "admin-api-spec",
+    "description": "通过敏感操作授权后查看验证码明文"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/common/test-accounts",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/test-accounts",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/admin/apps/common/test-accounts/{id}",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/common/test-accounts/{id}",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/test-accounts/{id}/reset-code",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/common/test-accounts/{id}/reveal-code",
+    "source": "Admin web · lib/admin-test-account-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/frogsleep/buddy-invitation-deliveries",
+    "source": "admin-api-spec",
+    "description": "只读查询统一搭子邀请邮件投递"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/frogsleep/notifications/{id}/retry",
+    "source": "Admin web · lib/frogsleep-admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/frogsleep/operations",
+    "source": "Admin web · lib/frogsleep-admin-api.ts"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/frogsleep/records/{resource}",
+    "source": "Admin web · lib/frogsleep-admin-api.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/apps/lighttick/learning-migrations/{ownerId}/{preflight|freeze|import|verify|activate|abort}",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/lighttick/market-providers/tushare-credential",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/lighttick/market-providers/tushare-credential",
+    "source": "Admin web · components/market-credentials-card.tsx"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/lighttick/operations",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/auth/login",
+    "source": "admin-api-spec",
+    "description": "后台登录"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/auth/logout",
+    "source": "admin-api-spec",
+    "description": "后台登出"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing-accounts",
+    "source": "admin-api-spec",
+    "description": "Account metadata, cached samples, alert state, global settings, safe `providerOptions`"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts",
+    "source": "admin-api-spec",
+    "description": "Create/update `{id?,name,type,providers,alerts,warning,critical,credential?,login?:{username?,password?}}`"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{accountId}/login/{sessionId}/{operation}",
+    "source": "Admin web · lib/billing-accounts.ts"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/{sessionId}/close",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/{sessionId}/input",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/{sessionId}/read",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/{sessionId}/view",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/clear",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/login/start",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/billing-accounts/{id}/refresh",
+    "source": "admin-api-spec",
+    "description": "Explicit automatic-source query, body `{}`"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/billing-accounts/config",
+    "source": "admin-api-spec",
+    "description": "Save `{config,desc?}` global interval/repeat/failure/recovery settings; `rules` must be empty"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing/apps",
+    "source": "admin-api-spec",
+    "description": "应用注册表与 `integrated` 标记"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing/memberships",
+    "source": "admin-api-spec",
+    "description": "按精确用户 ID 查询当前会员快照，包括没有订单的会员"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing/orders",
+    "source": "admin-api-spec",
+    "description": "按用户、支付记录 ID、服务商交易号、支付服务商、运行平台、分发类型、状态和时间范围分页查询订单"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing/orders/{paymentId}",
+    "source": "admin-api-spec",
+    "description": "查看订单、当前会员投影、RevenueCat 交易与已持久化 webhook 时间线；必须指定 `appId`"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/billing/overview",
+    "source": "admin-api-spec",
+    "description": "按 UTC 日期、币种和所选维度统计购买数、购买金额和退款金额"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/bootstrap",
+    "source": "admin-api-spec",
+    "description": "加载后台工作区、默认 app 与管理员上下文"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/metrics/overview",
+    "source": "admin-api-spec",
+    "description": "概览指标"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/metrics/pages",
+    "source": "admin-api-spec",
+    "description": "页面指标"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/sensitive-operations/request-code",
+    "source": "admin-api-spec",
+    "description": "创建当前会话的敏感操作校验上下文"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/admin/sensitive-operations/verify",
+    "source": "admin-api-spec",
+    "description": "校验 6 位二级密码并授予 1 小时权限"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ops/feedback",
+    "source": "admin-api-spec",
+    "description": "OrangeWrite 待回复条数及最旧待回复时间"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ops/llm",
+    "source": "admin-api-spec",
+    "description": "最近 15 分钟业务模型和审核模型的调用结果"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/ops/sessions",
+    "source": "admin-api-spec",
+    "description": "使用管理会话创建 operator 或 monitor 登录凭证"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/ops/sessions/{sessionId}",
+    "source": "admin-api-spec",
+    "description": "管理员撤销自己的 CLI 会话"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/ops/sessions/current",
+    "source": "admin-api-spec",
+    "description": "撤销当前 CLI 会话"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/ops/sessions/refresh",
+    "source": "admin-api-spec",
+    "description": "轮换访问和刷新令牌"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/ops/sql",
+    "source": "admin-api-spec",
+    "description": "数据库连接池连通性及阻塞计数，包括不可用时的 503"
+  }
+]

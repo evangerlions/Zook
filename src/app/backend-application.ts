@@ -1,5 +1,6 @@
 import { ownsIdentityAuthTransaction } from "./identity-auth-routes.ts";
 import { usesScopedRequestTransactions } from "./scoped-request-transactions.ts";
+import { isOpsPath, tryHandleOpsRoutes } from "./ops-routes.ts";
 import { tryHandleFeishuIntegrationRoutes, isFeishuIntegrationPath } from "./feishu-integration-routes.ts";
 import { tryHandleAdminBillingAccountRoutes } from "./admin-billing-account-routes.ts";
 import {tryHandleNativeLearningRoutes} from "./lighttick-native-learning-routes.ts";
@@ -226,6 +227,7 @@ export class BackendApplication extends BackendRouteContext {
       const ownsTransaction = ownsIdentityAuthTransaction(request.path) || isFeishuIntegrationPath(request.path) || ownsYaoheziHealthTransaction(request,this.yaoheziEnabled && this.yaoheziHealthEnabled) ||
         isAuthCodeDeliveryRequest(request) || isRevenueCatBillingRequest(request.method, request.path) ||
         usesScopedRequestTransactions(request) ||
+        isOpsPath(request.path) ||
         (request.method === "GET" && request.path === "/api/health") ||
         (this.frogsleepEnabled && ownsPrivateSleepTransaction(request));
       const response = ownsTransaction ? await execute() : await this.database.withExclusiveSession(execute);
@@ -268,6 +270,8 @@ export class BackendApplication extends BackendRouteContext {
   }
 
   private async dispatch(request: HttpRequest): Promise<HttpResponse<unknown>> {
+    const opsResponse = await tryHandleOpsRoutes(this, request);
+    if (opsResponse) return opsResponse;
     const feishuResponse = await tryHandleFeishuIntegrationRoutes(this, request);
     if (feishuResponse) return feishuResponse;
     const balanceResponse = await tryHandleAdminBillingAccountRoutes(this, request);

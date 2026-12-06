@@ -1,0 +1,202 @@
+openapi: 3.1.1
+info:
+  title: Zook Operations API
+  version: 0.1.0
+  license:
+    name: Proprietary
+    url: https://docs.zook.dev/legal/api-license
+  description: Admin CLI authentication and read-only health summaries.
+servers:
+  - url: https://app.youwoai.net
+security:
+  - opsAccess: []
+paths:
+  /api/v1/ops/sessions:
+    post:
+      summary: Enroll an operations session from a browser Admin session
+      operationId: issueOpsSession
+      security:
+        - adminSession: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  enum: [operator, monitor]
+      responses:
+        '200':
+          $ref: '#/components/responses/OpsCredentials'
+        '401':
+          description: Admin session required
+        '403':
+          description: Operations tokens cannot enroll other sessions
+  /api/v1/ops/sessions/refresh:
+    post:
+      summary: Rotate the access and refresh tokens
+      operationId: refreshOpsSession
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken:
+                  type: string
+                  writeOnly: true
+      responses:
+        '200':
+          $ref: '#/components/responses/OpsCredentials'
+        '401':
+          description: Expired, revoked, or already rotated
+  /api/v1/ops/sessions/{sessionId}:
+    delete:
+      summary: Revoke an owned operations session
+      operationId: revokeOpsSession
+      security:
+        - opsAccess: []
+        - adminSession: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Use current for the calling operations session. Monitor tokens may only use current.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session revoked or already absent
+        '403':
+          description: Operations session lacks permission
+  /api/v1/ops/sql:
+    get:
+      operationId: getOpsSql
+      summary: Check application pool connectivity and database blocking
+      responses:
+        '200':
+          $ref: '#/components/responses/OpsSql'
+        '503':
+          $ref: '#/components/responses/OpsSql'
+        '401':
+          description: Credential required
+  /api/v1/ops/feedback:
+    get:
+      operationId: getOpsFeedback
+      summary: Read the OrangeWrite feedback backlog
+      responses:
+        '200':
+          description: Current pending reply summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [pendingReplies, oldestPendingAt]
+                    properties:
+                      pendingReplies: {type: integer}
+                      oldestPendingAt: {type: [string, 'null'], format: date-time}
+        '503':
+          description: Database probe unavailable
+        '401':
+          description: Credential required
+  /api/v1/ops/llm:
+    get:
+      operationId: getOpsLlm
+      summary: Read business and moderation LLM health
+      responses:
+        '200':
+          description: Outcome counts and successful call P95 for the sampled window
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [windowMinutes, business, moderation]
+                    properties:
+                      windowMinutes: {type: integer}
+                      business:
+                        $ref: '#/components/schemas/LlmCounts'
+                      moderation:
+                        $ref: '#/components/schemas/LlmCounts'
+        '503':
+          description: Database probe unavailable
+        '401':
+          description: Credential required
+components:
+  securitySchemes:
+    opsAccess:
+      type: http
+      scheme: bearer
+    adminSession:
+      type: apiKey
+      name: adminSession
+      in: cookie
+  responses:
+    OpsCredentials:
+      description: Tokens for this session. Store both together in the client credential store.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [sessionId, role, accessToken, refreshToken, accessExpiresAt, refreshExpiresAt]
+                properties:
+                  sessionId: {type: string, format: uuid}
+                  role: {enum: [operator, monitor]}
+                  accessToken: {type: string}
+                  refreshToken: {type: string}
+                  accessExpiresAt: {type: string, format: date-time}
+                  refreshExpiresAt: {type: string, format: date-time}
+    OpsSql:
+      description: Pool health and diagnostic counts. A 503 without data means no database result was available.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              data:
+                type: [object, 'null']
+                required: [status, pool, blockers]
+                properties:
+                  status: {enum: [ok, unavailable]}
+                  pool:
+                    type: object
+                    required: [total, idle, waiting, checkoutMs]
+                    properties:
+                      total: {type: integer}
+                      idle: {type: integer}
+                      waiting: {type: integer}
+                      checkoutMs: {type: integer}
+                  blockers:
+                    type: [object, 'null']
+                    required: [oldestIdleTransactionMs, blockedSessions, requestLockWaiters, requestLockOldestIdleMs]
+                    properties:
+                      oldestIdleTransactionMs: {type: integer}
+                      blockedSessions: {type: integer}
+                      requestLockWaiters: {type: integer}
+                      requestLockOldestIdleMs: {type: integer}
+  schemas:
+    LlmCounts:
+      type: object
+      required: [success, failure, timeout, cancelled, p95Ms]
+      properties:
+        success: {type: integer}
+        failure: {type: integer}
+        timeout: {type: integer}
+        cancelled: {type: integer}
+        p95Ms: {type: [number, 'null']}
