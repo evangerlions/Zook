@@ -11,7 +11,7 @@ const messages = [{ role: "user" as const, content: "Generate the next chapter."
 const context = { suppliedTools: ["read_draft", ...names] };
 
 test("Writing prompt V2 uses tool guidance in registry order on 1.9.0 and later", () => {
-  const suppliedTools = ["read_draft", "read_book_contract", "advance_chapter", "navigate_to_passage"];
+  const suppliedTools = ["read_draft", "read_writing_context", "advance_chapter", "navigate_to_passage"];
   const planFor = (appVersion: string, tools = suppliedTools) => buildAiNovelStreamRequestPlan({
     scene: resolveAiNovelChatScene("write_turn"),
     agentProtocol: "pi-v1",
@@ -29,9 +29,9 @@ test("Writing prompt V2 uses tool guidance in registry order on 1.9.0 and later"
   assert.equal(prompt.match(/For page actions,/g)?.length, 1);
   assert.doesNotMatch(JSON.stringify(first.providerOptions?.tools), /writingPrompt|requiresTools/);
 
-  const missingContract = planFor("1.9.0", ["read_draft", "advance_chapter"]);
-  assert.match(missingContract.messages[0]!.content!, /call advance_chapter once per chapter/);
-  assert.doesNotMatch(missingContract.messages[0]!.content!, /After generation succeeds|navigate_to_passage/);
+  const missingContext = planFor("1.9.0", ["read_draft", "advance_chapter"]);
+  assert.match(missingContext.messages[0]!.content!, /call advance_chapter once per chapter/);
+  assert.doesNotMatch(missingContext.messages[0]!.content!, /After generation succeeds|navigate_to_passage/);
   assert.match(planFor("1.8.0").messages[0]!.content!, /pass chapterIndex, offset and limit to read_draft/);
 });
 
@@ -202,15 +202,35 @@ test("Writing guidance distinguishes new chapters from edits and reads saved gen
     agentProtocol: "pi-v1",
     appVersion: "1.9.0",
     messages,
-    context: { suppliedTools: ["advance_chapter", "write_draft", "read_draft", "read_book_contract"] },
+    context: { suppliedTools: ["advance_chapter", "write_draft", "read_draft", "read_writing_context"] },
   }).messages[0]!.content!;
   assert.match(prompt, /create_next to add an empty chapter/);
   assert.match(prompt, /generate_latest to generate the existing latest chapter/);
   assert.match(prompt, /recoveryChapter identifies the surviving latest chapter/);
   assert.match(prompt, /confirmation before replacing non-empty text/);
   assert.match(prompt, /chapter.chapterId and chapter.revisionId/);
+  assert.match(prompt, /call read_writing_context with \{"section":"book_contract"\} for the current BookContract/);
   assert.match(prompt, /Use write_draft for a complete draft.*target chapterId/);
   assert.match(prompt, /read the chosen chapter before writing and use the chapterId from the read call/);
+});
+
+test("Writing uses one context reader for the three narrow reads since 1.9.0", () => {
+  const suppliedTools = ["read_writing_context", "read_book_contract", "read_chapter_frame", "read_story_window", "read_current_brief"];
+  const assemblyFor = (appVersion: string) => buildAiNovelPromptAssembly({
+    profile: "write_turn", agentProtocol: "pi-v1", appVersion, messages,
+    context: { suppliedTools },
+  });
+  const v2 = assemblyFor("1.9.0");
+  assert.deepEqual(v2.tools.map(tool => tool.name), ["read_writing_context"]);
+  const schema = v2.tools[0]!.inputSchema;
+  assert.deepEqual(schema.properties?.section, {
+    type: "string", enum: ["book_contract", "story_window", "current_brief"],
+    description: "book_contract returns contract. story_window returns storyWindow. current_brief returns currentBrief. Omit for full Writing context.",
+  });
+  assert.equal(schema.required, undefined);
+  const legacy = assemblyFor("1.8.0");
+  assert.deepEqual(legacy.tools.map(tool => tool.name), suppliedTools);
+  assert.deepEqual(legacy.tools[0]!.inputSchema.properties, {});
 });
 
 test("sparse tool declarations do not refer to unbound tools", () => {

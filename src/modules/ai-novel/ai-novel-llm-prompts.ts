@@ -10,7 +10,7 @@ import type {
 } from "./prompts/ai-novel-prompt-types.ts";
 import type { AiNovelAgentProtocol } from "./ai-novel-llm-request-validation.ts";
 import type { AiNovelToolDefinition } from "./tools/ai-novel-tool-definition.ts";
-import { readDraftTool } from "./tools/context-tools.ts";
+import { legacyWritingContextToolNames, readDraftTool, writingPageContextTool } from "./tools/context-tools.ts";
 import { chapterTargetedReadDraftTool, chapterTargetedWriteDraftTool, writeDraftTool } from "./tools/writing-tools.ts";
 import {
   filterAiNovelAgentTools,
@@ -76,9 +76,10 @@ export function buildAiNovelPromptAssembly(input: {
     const isPi = input.agentProtocol === "pi-v1";
     const usesWritingV2 = isPi && isAiNovelClientVersionAtLeast(input.appVersion, "1.9.0");
     const tools = usesWritingV2
-      ? visibleTools.map(tool => {
+      ? visibleTools.filter(tool => !legacyWritingContextToolNames.has(tool.name)).map(tool => {
           if (tool === readDraftTool) return chapterTargetedReadDraftTool;
           if (tool === writeDraftTool) return chapterTargetedWriteDraftTool;
+          if (tool.name === writingPageContextTool.name) return writingPageContextTool;
           return tool;
         })
       : visibleTools;

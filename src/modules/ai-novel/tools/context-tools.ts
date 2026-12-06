@@ -1,5 +1,34 @@
 import { defineAiNovelTool, type AiNovelToolDefinition } from "./ai-novel-tool-definition.ts";
 
+export const legacyWritingContextToolNames = new Set([
+  "read_book_contract",
+  "read_story_window",
+  "read_current_brief",
+  "read_chapter_frame",
+]);
+
+export const writingPageContextTool = defineAiNovelTool({
+  name: "read_writing_context",
+  description: "Read the bound chapter's full Writing context. Pass section to read only the book contract, recent story window, or chapter brief. For indentation, use firstLineIndentEnabled when present in the full result.",
+  visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  writingPrompt: [
+    {
+        text: "Use read_writing_context with section when you need just one part. Omit arguments for broader story context. Reuse a full result only from this turn with the same bound chapter and version.",
+    },
+  ],
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      section: {
+        type: "string",
+        enum: ["book_contract", "story_window", "current_brief"],
+        description: "book_contract returns contract. story_window returns storyWindow. current_brief returns currentBrief. Omit for full Writing context.",
+      },
+    },
+  },
+});
+
 export const contextReadTools: AiNovelToolDefinition[] = [
   defineAiNovelTool({
     name: "read_book_context",
@@ -27,11 +56,6 @@ export const contextReadTools: AiNovelToolDefinition[] = [
     name: "read_writing_context",
     description: "Read the bound chapter's draft, goal, book plan and recent story context. For indentation, use firstLineIndentEnabled when present.",
     visibility: {},
-    writingPrompt: [
-      {
-        text: "Call read_writing_context only for broader story context. Reuse a result only from this turn with the same bound chapter and version.",
-      },
-    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,

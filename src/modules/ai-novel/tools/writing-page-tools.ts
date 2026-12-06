@@ -23,8 +23,8 @@ export const writingPageTools: readonly AiNovelToolDefinition[] = [
         text: "Follow the author's final instruction. Stay in chat for discussion or when the author asks to wait. Ask if it is unclear whether to create a new chapter or generate the existing one. Use ordinary draft editing for revisions or continuations of existing text unless the author explicitly asks for full regeneration.",
       },
       {
-        text: "After generation succeeds, normally read the saved draft using chapter.chapterId and chapter.revisionId from the result, and read the current BookContract.",
-        requiresTools: ["read_draft", "read_book_contract"],
+        text: 'After generation succeeds, normally read the saved draft using chapter.chapterId and chapter.revisionId from the result, and call read_writing_context with {"section":"book_contract"} for the current BookContract.',
+        requiresTools: ["read_draft", "read_writing_context"],
       },
     ],
     inputSchema: {
