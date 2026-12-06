@@ -5,6 +5,15 @@ export const contextReadTools: AiNovelToolDefinition[] = [
     name: "read_book_context",
     description: "Read the book title, chapter count, and chapter details. currentChapter is where the author sent the message. isLatestChapter refers to that chapter. If chapterIndex or an exact title is supplied, targetChapter is the requested chapter and nearbyChapters surrounds it. The current, latest, target, and up to three nearby chapters include IDs, titles, saved revision IDs, character and line counts, and whether their drafts are blank.",
     visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+    writingPrompt: [
+      {
+        text: "Use read_book_context for chapter IDs, names, and draft counts. Omit all arguments for the current chapter, or pass chapterIndex or an exact title and use the returned targetChapter and its nearbyChapters. Use chapterId from the chapter object when calling chapter tools.",
+      },
+      {
+        text: "To read near the end of a chapter, use its lineCount to choose a read_draft offset.",
+        requiresTools: ["read_draft"],
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -18,6 +27,11 @@ export const contextReadTools: AiNovelToolDefinition[] = [
     name: "read_writing_context",
     description: "Read the bound chapter's draft, goal, book plan and recent story context. For indentation, use firstLineIndentEnabled when present.",
     visibility: {},
+    writingPrompt: [
+      {
+        text: "Call read_writing_context only for broader story context. Reuse a result only from this turn with the same bound chapter and version.",
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -96,6 +110,15 @@ export const storyHistoryTools: AiNovelToolDefinition[] = [
     name: "search_story_history",
     description: "Search distant accepted story history by query.",
     visibility: {},
+    writingPrompt: [
+      {
+        text: "Use search_story_history to locate relevant chapters when the source is unclear.",
+      },
+      {
+        text: "Pass the hit’s chapterId and revisionId to read_draft when verifying the indexed passage. Omit revisionId when you need the latest draft.",
+        requiresTools: ["read_draft"],
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,

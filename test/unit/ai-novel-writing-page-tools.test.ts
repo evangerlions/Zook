@@ -10,6 +10,31 @@ const names = [...writingPageTools.map(tool => tool.name), "edit_draft", "rename
 const messages = [{ role: "user" as const, content: "Generate the next chapter." }];
 const context = { suppliedTools: ["read_draft", ...names] };
 
+test("Writing prompt V2 uses tool guidance in registry order on 1.9.0 and later", () => {
+  const suppliedTools = ["read_draft", "read_book_contract", "advance_chapter", "navigate_to_passage"];
+  const planFor = (appVersion: string, tools = suppliedTools) => buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"),
+    agentProtocol: "pi-v1",
+    appVersion,
+    context: { suppliedTools: tools },
+    messages,
+  });
+
+  const first = planFor("1.9.0");
+  const later = planFor("2.0.0", [...suppliedTools].reverse());
+  assert.deepEqual(first.messages[0], later.messages[0]);
+  const prompt = first.messages[0]!.content!;
+  assert.match(prompt, /After generation succeeds, normally read the saved draft/);
+  assert.match(prompt, /When the author asks to locate or jump to a passage/);
+  assert.equal(prompt.match(/For page actions,/g)?.length, 1);
+  assert.doesNotMatch(JSON.stringify(first.providerOptions?.tools), /writingPrompt|requiresTools/);
+
+  const missingContract = planFor("1.9.0", ["read_draft", "advance_chapter"]);
+  assert.match(missingContract.messages[0]!.content!, /call advance_chapter once per chapter/);
+  assert.doesNotMatch(missingContract.messages[0]!.content!, /After generation succeeds|navigate_to_passage/);
+  assert.match(planFor("1.8.0").messages[0]!.content!, /pass chapterIndex, offset and limit to read_draft/);
+});
+
 test("page tools require Writing Pi, a supported release and the app handler", () => {
   const request = { profile: "write_turn" as const, messages, context, agentProtocol: "pi-v1" as const };
   for (const appVersion of [undefined, "bad", "1.8.0", "1.8.0+1080000", "1.8.9"]) {
@@ -107,7 +132,10 @@ test("chapter switches preserve the Writing system prompt and tool definitions",
   const latest = planFor(10);
   assert.deepEqual(historical.providerOptions?.tools, latest.providerOptions?.tools);
   assert.deepEqual(historical.messages[0], latest.messages[0]);
-  assert.match(historical.messages[0]!.content!, /Use set_book_contract, set_main_line, ask_question only when the current chapter is the book's latest chapter/);
+  assert.doesNotMatch(historical.messages[0]!.content!, /only when the current chapter is the book's latest chapter|On the latest chapter, (when|if)/);
+  assert.match(historical.messages[0]!.content!, /When the request is clear, update every affected Contract field and the MainLine/);
+  assert.match(historical.messages[0]!.content!, /call exactly one ask_question before durable writes/);
+  assert.match(historical.messages[0]!.content!, /Both next-chapter modes require the author to be on the latest chapter/);
   assert.notDeepEqual(historical.messages[1], latest.messages[1]);
 });
 
@@ -191,6 +219,36 @@ test("sparse tool declarations do not refer to unbound tools", () => {
     context: { suppliedTools: ["set_book_contract", "set_main_line"] },
   }).messages[0]!.content!;
   assert.doesNotMatch(prompt, /read_draft|write_draft|read_writing_context|ask_question|search_story_history|status succeeded/);
+});
+
+test("Writing V2 always uses its base and adds structural guidance only with both story tools", () => {
+  const promptFor = (suppliedTools: string[]) => buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"),
+    agentProtocol: "pi-v1",
+    appVersion: "1.9.0",
+    context: { suppliedTools },
+    messages,
+  }).messages[0]!.content!;
+
+  for (const tools of [[], ["set_book_contract"], ["set_main_line"], ["set_book_contract", "set_main_line"]]) {
+    const prompt = promptFor(tools);
+    assert.match(prompt, /^You are the writing assistant for OrangeWrite/);
+    assert.match(prompt, /## Role/);
+    assert.match(prompt, /## Output contract/);
+    assert.equal(prompt.includes("## Structural-change protocol"), tools.length === 2);
+    assert.equal(prompt.includes("set_book_contract.patch.extras"), tools.includes("set_book_contract"));
+    assert.equal(prompt.includes("Use set_main_line only"), tools.includes("set_main_line"));
+  }
+});
+
+test("Writing V2 omits the legacy title editor fallback", () => {
+  const promptFor = (appVersion: string) => buildAiNovelPromptAssembly({
+    profile: "write_turn", agentProtocol: "pi-v1", appVersion, messages,
+    context: { suppliedTools: ["write_draft"] },
+  }).messages[0]!.content!;
+
+  assert.match(promptFor("1.8.0"), /direct the author to the chapter title editor/);
+  assert.doesNotMatch(promptFor("1.9.0"), /chapter title editor|rename_chapter/);
 });
 
 test("Writing uses exact passage edits when the client supports edit_draft", () => {

@@ -13,6 +13,10 @@ export interface AiNovelToolVisibility {
 
 export interface AiNovelToolDefinition extends LLMToolDefinition {
   visibility: AiNovelToolVisibility;
+  writingPrompt?: readonly {
+    text: string;
+    requiresTools?: readonly string[];
+  }[];
 }
 
 /** Server-only compatibility metadata lives alongside the model-facing schema. */
