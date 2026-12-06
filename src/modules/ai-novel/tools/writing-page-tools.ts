@@ -42,6 +42,27 @@ export const writingPageTools: readonly AiNovelToolDefinition[] = [
     },
   }),
   defineAiNovelTool({
+    name: "update_book_settings",
+    description: "Update the requested settings for the whole book. Set firstLineIndent to true to indent the start of every paragraph or false to remove indentation.",
+    visibility: writingPageVisibility,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["patch"],
+      properties: {
+        patch: {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          properties: {
+            firstLineIndent: { type: "boolean", description: "Indent the first line of each paragraph throughout the book." },
+          },
+        },
+      },
+    },
+  }),
+  // Kept for installed clients that still supply the original tool name.
+  defineAiNovelTool({
     name: "set_first_line_indent",
     description: "Set whether the first line of each body paragraph starts with an indent in every chapter of this book. For example, 'Indent the start of every paragraph in this book' means enabled=true, and an English paragraph starting with 'The door opened.' will start with four spaces before 'The'.",
     visibility: writingPageVisibility,

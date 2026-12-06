@@ -21,6 +21,8 @@ test("page tools require Writing Pi, a supported release and the app handler", (
   assert.deepEqual(new Set(supported.tools.map(tool => tool.name)), new Set(context.suppliedTools));
   assert.doesNotMatch(supported.messages[0]!.content!, /queued|awaiting_confirmation/);
   assert.match(supported.messages[0]!.content!, /Use advance_chapter only when the author explicitly asks/);
+  assert.match(supported.messages[0]!.content!, /call advance_chapter once per chapter/);
+  assert.match(supported.messages[0]!.content!, /when generation is cancelled or fails/);
   assert.match(supported.messages[0]!.content!, /Use read_book_context/);
   assert.match(supported.messages[0]!.content!, /use the returned targetChapter and its nearbyChapters/);
   assert.match(supported.messages[0]!.content!, /If the task needs more text and nextRead is present/);
@@ -107,6 +109,37 @@ test("chapter switches preserve the Writing system prompt and tool definitions",
   assert.deepEqual(historical.messages[0], latest.messages[0]);
   assert.match(historical.messages[0]!.content!, /Use set_book_contract, set_main_line, ask_question only when the current chapter is the book's latest chapter/);
   assert.notDeepEqual(historical.messages[1], latest.messages[1]);
+});
+
+test("Writing uses the book settings schema and preserves old client support", () => {
+  const planFor = (name: string) => buildAiNovelStreamRequestPlan({
+    scene: resolveAiNovelChatScene("write_turn"),
+    agentProtocol: "pi-v1",
+    appVersion: "1.9.0",
+    context: { suppliedTools: [name] },
+    messages: [{ role: "user", content: "Turn off first-line indentation." }],
+  });
+  const newTools = planFor("update_book_settings").providerOptions?.tools ?? [];
+  assert.deepEqual(newTools.map(tool => tool.function.name), ["update_book_settings"]);
+  assert.deepEqual(newTools[0]?.function.parameters, {
+    type: "object",
+    additionalProperties: false,
+    required: ["patch"],
+    properties: {
+      patch: {
+        type: "object",
+        additionalProperties: false,
+        minProperties: 1,
+        properties: {
+          firstLineIndent: { type: "boolean", description: "Indent the first line of each paragraph throughout the book." },
+        },
+      },
+    },
+  });
+  assert.deepEqual(
+    planFor("set_first_line_indent").providerOptions?.tools?.map(tool => tool.function.name),
+    ["set_first_line_indent"],
+  );
 });
 
 test("Writing page schemas require a boolean and a nonempty array of stable chapter IDs", () => {

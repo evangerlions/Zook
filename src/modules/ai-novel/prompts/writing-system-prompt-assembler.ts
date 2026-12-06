@@ -29,6 +29,7 @@ export class WritingSystemPromptAssembler {
       rules.push(
         "Use advance_chapter only when the author explicitly asks to create a chapter or run full chapter generation. Pass the stable chapterId of the latest chapter. Use create_next to add an empty chapter or create_next_and_generate to add and write the next chapter. Both next-chapter modes require the author to be on the latest chapter.",
         "Use generate_latest to generate the existing latest chapter without adding another chapter, including when the author asks to continue a cancelled generation and recoveryChapter identifies the surviving latest chapter. The app asks for confirmation before replacing non-empty text. Pass the author's relevant requirements in authorRequirement. Full generation takes time and runs planning, drafting, review and repair as needed.",
+        "For an explicit request for multiple chapters, call advance_chapter once per chapter. Wait for each final result and use its chapter.chapterId as the next starting chapter. Stop after the requested number or when generation is cancelled or fails. Report which chapters were saved.",
         "Follow the author's final instruction. Stay in chat for discussion or when the author asks to wait. Ask if it is unclear whether to create a new chapter or generate the existing one. Use ordinary draft editing for revisions or continuations of existing text unless the author explicitly asks for full regeneration.",
       );
       if (available.has("read_draft") && available.has("read_book_contract")) {
