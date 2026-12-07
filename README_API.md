@@ -280,7 +280,7 @@ Coach目标隔离：聊天历史按当前账户、`goal_id`和`thread_id`共同�
 删除 LightTick 产品账号前，正式密码账户先调用 `/account/reauthentication` 提交
 `current_password`，取得 5 分钟有效、仅可使用一次且绑定当前 LightTick membership 的
 `reauthentication_token`；随后将该证明与 `confirmation=DELETE` 一并提交到
-`DELETE /api/v1/lighttick/me/account`。登出只撤销会话，不删除服务端产品数据。
+`DELETE /api/v1/lighttick/me/account`。旧 LightTick 会员进入 `DELETED` 终态，原会话失效。完成邮箱或手机号验证后可注册为全新的 LightTick 会员，既有联系人在其他应用的登录保持有效；重新注册不会恢复旧数据。登出只撤销会话，不删除服务端产品数据。
 
 写命令使用 `Idempotency-Key`；可并发修改资源的命令同时携带
 `base_version`。2026-11-03：sync push 对每个受支持 task 命令在同一事务内提交状态、变更日志与操作回执；并发相同已接受请求返回 duplicate，已冲突/拒绝的原请求重放仍保留 conflict/rejected，不能被客户端误当成功清队列。存储故障回滚当前操作；同批此前已提交的操作不回滚，客户端使用原 operation_id 与原 payload 重试。当前通用 push 不接受 record/learning 写入，它们继续使用各自领域接口与持久请求。
@@ -1515,7 +1515,7 @@ Coach目标隔离：聊天历史按当前账户、`goal_id`和`thread_id`共同�
 删除 LightTick 产品账号前，正式密码账户先调用 `/account/reauthentication` 提交
 `current_password`，取得 5 分钟有效、仅可使用一次且绑定当前 LightTick membership 的
 `reauthentication_token`；随后将该证明与 `confirmation=DELETE` 一并提交到
-`DELETE /api/v1/lighttick/me/account`。登出只撤销会话，不删除服务端产品数据。
+`DELETE /api/v1/lighttick/me/account`。旧 LightTick 会员进入 `DELETED` 终态，原会话失效。完成邮箱或手机号验证后可注册为全新的 LightTick 会员，既有联系人在其他应用的登录保持有效；重新注册不会恢复旧数据。登出只撤销会话，不删除服务端产品数据。
 
 写命令使用 `Idempotency-Key`；可并发修改资源的命令同时携带
 `base_version`。2026-11-03：sync push 对每个受支持 task 命令在同一事务内提交状态、变更日志与操作回执；并发相同已接受请求返回 duplicate，已冲突/拒绝的原请求重放仍保留 conflict/rejected，不能被客户端误当成功清队列。存储故障回滚当前操作；同批此前已提交的操作不回滚，客户端使用原 operation_id 与原 payload 重试。当前通用 push 不接受 record/learning 写入，它们继续使用各自领域接口与持久请求。
@@ -3231,7 +3231,7 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 
 ### LightTick 浏览器个人模型生成
 
-受正式账号、现有完整版本权限与相应场景订阅门控。路径前缀为 `/api/v1/lighttick/ai`。支持 `month_plan`、`week_plan`、`day_plan`、`planning_clarify`、`learning_route`、`learning_lesson`。规划澄清沿用场景的付费门控。账号模型配置由原接口管理，浏览器执行位置由当前 Web 浏览器按账号保存。
+受正式账号、现有完整版本权限与相应场景订阅门控。路径前缀为 `/api/v1/lighttick/ai`。支持 `month_plan`、`week_plan`、`day_plan`、`planning_clarify`、`learning_route`、`learning_lesson`、`learning_tutor`。规划澄清沿用场景的付费门控。账号模型配置由原接口管理，浏览器执行位置由当前 Web 浏览器按账号保存。
 
 | 方法和路径 | 用途 |
 | --- | --- |
@@ -3245,6 +3245,8 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 普通计划输入沿用 plan-runs 业务字段。对话规划提供规划会话 ID，输入与 `messages` 或 `drafts` 相同。课程输入沿用学习作业字段，kind 由 scene 决定。浏览器逐课支持已审阅文字和原资料收集任务。URL 与文件先经原资料收集流程，避免在准备尝试的事务里发起外部读取。
 
 生成包及回执使用 `Cache-Control: no-store`。一个账号最多两个未结算尝试，单次有效期十分钟，现有课程并发和每日业务次数保护继续生效。状态包括 prepared、succeeded、cancelled、expired、rejected。Worker 不认领浏览器尝试。规则、对象、阅读授权或账号权限变化时，迟到结果不被接纳。尝试结束时从记录清除生成包和冻结上下文，空闲过期由下一次读取或准备收尾。原键原文的成功提交重放相同结果，同键不同体返回 409。失败包括 409 `LIGHTTICK_GENERATION_VERSION_MISMATCH`、`LIGHTTICK_GENERATION_CONTEXT_CHANGED`、`LIGHTTICK_GENERATION_CANCELLED`、`LIGHTTICK_GENERATION_EXPIRED`、`LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH`，422 `LIGHTTICK_SCENE_OUTPUT_INVALID` 和 404 `LIGHTTICK_RESOURCE_NOT_FOUND`。撤销权限会阻止新写入，跨账号读写返回 404。
+
+课节初次提交未通过可修复的校验时，结果返回 `status=prepared` 和 `repair_round`（1 至 3）。客户端用原准备键重新取包，以该包的新修订和摘要提交，并为修订版选择新的结果幂等键。最终成功回执不带 `repair_round`，原键原文可重放。学习作业返回的 `error_message` 可用于区分课节校验失败原因，历史响应可能缺少该字段。
 
 浏览器调用用户选择的兼容模型，只发送该包的模型输入和可选的浏览器密钥。调用完成后，Zook 使用与服务器生成相同的校验和落库方式，只生成计划草案、对话回复或学习作业结果。计划确认、课程大纲采纳与发布、课次发布和排期确认仍由已有业务入口执行。
 

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { createApplication } from "../support/create-test-application.ts";
 import { ApplicationError } from "../../src/shared/errors.ts";
 import type { SmsVerificationSender } from "../../src/services/tencent-sms-verification.service.ts";
@@ -145,6 +146,30 @@ test("sms login rejects first-login into INVITE_ONLY apps", async () => {
 
   assert.equal(loginResponse.statusCode, 403);
   assert.equal(loginResponse.body.code, "APP_JOIN_INVITE_REQUIRED");
+});
+
+test("LightTick SMS re-registration keeps the platform phone and other app login on the old account", async () => {
+  const seed = buildDefaultSeed(undefined, { includeLightTick: true });
+  const old = seed.users.find(user => user.id === "user_alice")!;
+  old.phone = "+8618710100987";
+  seed.appUsers.push({ id: "lighttick-retired-sms", appId: "lighttick", userId: old.id,
+    status: "DELETED", accountRegion: "UNKNOWN", joinedAt: "2026-04-01T00:00:00.000Z" });
+  const runtime = await createApplication({ seed, lighttickEnabled: true,
+    registrationCodeGenerator: () => "111111", smsVerificationSender: createFakeSmsSender([]) });
+  const body = { appId: "lighttick", phone: "18710100987", phoneNa: "+86" };
+  const sent = await runtime.app.handle({ method: "POST", path: "/api/v1/auth/register/sms-code",
+    headers: {}, body, ipAddress: "198.51.100.72" });
+  assert.equal(sent.statusCode, 200);
+  const registered = await runtime.app.handle({ method: "POST", path: "/api/v1/auth/register/sms",
+    headers: { "x-platform": "android", "x-app-region": "CN" },
+    body: { ...body, smsCode: "111111", clientType: "app" }, ipAddress: "198.51.100.72" });
+  assert.equal(registered.statusCode, 200);
+  assert.notEqual(registered.body.data.user.id, old.id);
+  assert.equal(registered.body.data.user.phone, old.phone);
+  assert.equal(runtime.database.findUserByPhone(old.phone)?.id, old.id);
+  assert.equal(runtime.database.findAppUser("lighttick", old.id)?.status, "DELETED");
+  const legacy = await runtime.services.authService.login({ appId: "app_a", account: old.phone, password: "Password1234" });
+  assert.equal(legacy.userId, old.id);
 });
 
 test("sms registration creates a new account and rejects existing phone conflicts", async () => {

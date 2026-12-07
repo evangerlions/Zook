@@ -244,6 +244,20 @@ function leakageIssues(visible: string, reference: string, repairable: string[],
   if (comparable === 0) unverified.push("leakage:no_sentence_long_enough");
 }
 
+/** C3：答案分叉词。取自真实课节（BG08 2026-12-06）：参考分析里写「可能有争议…或者如果…则…」，
+ *  练习就没有唯一判定，评分只能靠主观。这里只收「明确承认不唯一」的说法，
+ * 不碰「取决于是否指明责任人」这类教学判据句，避免误杀。 */
+const ANSWER_KEY_AMBIGUITY = ["可能有争议", "不唯一", "两种答案", "无法确定", "也可以算", "存在歧义"];
+
+/** 参考分析是判分依据：要么给出一个可执行的唯一结论，要么至少显式声明判定口径。 */
+function answerKeyIssues(reference: string, repairable: string[], unverified: string[]): void {
+  if (!reference.trim()) return;
+  if (!/(答案|结论|标准答案|判定口径)/.test(reference)) unverified.push("answer_key:no_explicit_answer");
+  const ambiguous = ANSWER_KEY_AMBIGUITY.find(word => reference.includes(word));
+  if (ambiguous)
+    repairable.push(`Lesson reference analysis leaves the exercise answer open ("${ambiguous}"); state one decisive answer or one explicit grading criterion instead of two possible answers.`);
+}
+
 const DECLARED_TOTAL = /(?:本课|本节|合计|总计|共计|共)[^。\n]{0,8}?(\d+(?:\.\d+)?)\s*分钟/g;
 const SECTION_MINUTES = /^ {0,3}#{1,6}[ \t]+[^\n]*?(回忆检查|引导问题|概念|示范|边界|练习|参考分析|自查|记忆提示|迁移任务)[^\n]*?(\d+(?:\.\d+)?)\s*分钟/gm;
 
@@ -273,7 +287,41 @@ function durationIssues(content: string, blueprintMinutes: number, unverified: s
   return issues;
 }
 
-export function lessonCodeGates(content: string, blueprintMinutes: number): LessonCodeGateResult {
+/**
+ * C4 示例人物来源（BG08 真实样本驱动）：示例/迁移场景里的人物指称必须来自给定材料，
+ * 或在首次出现处显式标注「教学虚构」。BG08 两个真实课节凭空编造「王经理/李工/张总/小赵」被判编造事实，
+ * 当时只有评审模型能发现——这里补确定性检查。只认「姓+职称」「小X/老X」这类高置信人物指称；
+ * 给定材料里有、或就近标注了教学虚构的都放行。宁可不查，不可误杀。
+ */
+const PERSON_SURNAME = "王李张刘陈杨黄赵周吴徐孙马朱胡林郭何高罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘于蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱侯江尹薛段雷龙史陶黎贺顾毛郝龚邵万钱严武戴莫孔向汤";
+const PERSON_REF = new RegExp(`(?:老|小)[${PERSON_SURNAME}](?![${PERSON_SURNAME}])|[${PERSON_SURNAME}](?:经理|总监|总裁|总工|工程师|老师|主任|医生|同学|师傅|会计|秘书|工|总)`, "g");
+const FICTION_LABEL = /教学虚构|虚构示例|虚构人物|假设人物|hypothetical/i;
+
+function inventedFactsIssues(visible: string, givenFacts: string | null, repairable: string[], unverified: string[]): void {
+  if (givenFacts == null) {
+    unverified.push("invented_facts:no_sources_to_check");
+    return;
+  }
+  const seen = new Set<string>();
+  for (const match of visible.matchAll(PERSON_REF)) {
+    const token = match[0];
+    if (seen.has(token)) continue;
+    seen.add(token);
+    if (givenFacts.includes(token)) continue;
+    const at = match.index ?? 0;
+    // 「就近标注」按段落/行边界取窗：首现所在段（或紧邻上一行）内任何位置的
+    // 教学虚构标注都算数。定宽 60 字符窗口会把段首标注误判为未标注（真实模型
+    // 修复回合实测：按提示重标仍被拦），宁可不查，不可误杀。
+    const lookbackStart = Math.max(0, at - 240);
+    const lookback = visible.slice(lookbackStart, at);
+    const boundary = Math.max(lookback.lastIndexOf("\n\n"), lookback.lastIndexOf("\n"));
+    const window = visible.slice(lookbackStart + (boundary >= 0 ? boundary + 1 : 0), at + 120);
+    if (FICTION_LABEL.test(window)) continue;
+    repairable.push(`Lesson example names a person (${token}) that appears in none of the given source material; use names from the sources or label the example as teaching fiction (教学虚构) at first mention.`);
+  }
+}
+
+export function lessonCodeGates(content: string, blueprintMinutes: number, givenFacts?: string | null): LessonCodeGateResult {
   const { visible, reference } = lessonRegions(content);
   const fatal: string[] = [];
   const repairable: string[] = [];
@@ -291,13 +339,15 @@ export function lessonCodeGates(content: string, blueprintMinutes: number): Less
   } else {
     leakageIssues(visible, reference, repairable, unverified);
   }
+  answerKeyIssues(reference, repairable, unverified);
+  inventedFactsIssues(visible, givenFacts ?? null, repairable, unverified);
   fatal.push(...durationIssues(content, blueprintMinutes, unverified));
   return { fatal, repairable, unverified };
 }
 
 /** 直接失败用 fatal；可修复问题带 repair_targets，由 runner 决定是否再生成一次。 */
-export function assertLessonCodeGates(content: string, blueprintMinutes: number): void {
-  const result = lessonCodeGates(content, blueprintMinutes);
+export function assertLessonCodeGates(content: string, blueprintMinutes: number, givenFacts?: string | null): void {
+  const result = lessonCodeGates(content, blueprintMinutes, givenFacts);
   if (result.fatal.length) throw new ApplicationError(422, "VALIDATION_ERROR", result.fatal[0]!);
   if (result.repairable.length) {
     throw new ApplicationError(422, "VALIDATION_ERROR", result.repairable[0]!, {

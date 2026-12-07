@@ -53,6 +53,24 @@ export class TutorWork {
   }
 
   async submit(owner: LightTickOwner, lessonId: string, body: Record<string, unknown>, key: string, authorize: () => Promise<void>) {
+    const row = await this.turn(owner, lessonId, body, key, authorize);
+    await this.work.read(owner, row.id);
+    await this.work.dispatch(owner, row.id);
+    return this.work.data(row);
+  }
+
+  /**
+   * 浏览器围栏准备：访问、动作/父链/答案版本校验与输入冻结全部复用 turn()，
+   * 只跳过服务端预算与模型选择，把调用留给页面。reference 不调模型，浏览器直接读。
+   */
+  async prepareBrowser(owner: LightTickOwner, lessonId: string, body: Record<string, unknown>, key: string,
+    fence: { id: string; expiresAt: string }, authorize: () => Promise<void>) {
+    if (body.action === "reference") fail(422, "Reference analysis needs no model call; read it directly.");
+    return this.turn(owner, lessonId, body, key, authorize, fence);
+  }
+
+  private async turn(owner: LightTickOwner, lessonId: string, body: Record<string, unknown>, key: string,
+    authorize: () => Promise<void>, browserFence?: { id: string; expiresAt: string }): Promise<LearningWork> {
     keys(body, ["content_version", "action", "concept_id", "question_id", "consent", "answer_revision", "parent_id", "message"]);
     const contentVersion = version(body.content_version), action = text(body.action, 20, true) as TutorAction;
     if (!actions.includes(action)) fail(422, "Unknown tutor action.");
@@ -95,10 +113,10 @@ export class TutorWork {
         const original = rows.find(row => row.input.action === action && row.input.answer_revision === revision &&
           row.status !== "failed" && row.status !== "cancelled" &&
           row.input.parent_id === parentId && row.input.dispute === input.dispute);
-        if (original) return this.work.data(original);
+        if (original) return original;
       } else if (action === "reference") {
         const original = rows.find(row => row.input.action === action);
-        if (original) return this.work.data(original);
+        if (original) return original;
       }
       if (helpActions.includes(action)) {
         const observation = await new TutorObservations(this.work).snapshot(owner, lessonId, contentVersion);
@@ -112,7 +130,7 @@ export class TutorWork {
       if (allRows.length >= 50) fail(429, "This lesson has reached the tutor turn limit.");
       const now = this.work.native.clock().toISOString();
       let reservedMicros = 0;
-      if (action !== "reference") {
+      if (action !== "reference" && !browserFence) {
         // 个人模型的家教轮次与课节/大纲生成同一口径：不预留平台费用、不受每日预算限制，
         // 也不占用切回平台后的额度；reference 不调用模型，保持原样。
         const selection = await captureModel(this.work.native.repository, owner);
@@ -127,6 +145,8 @@ export class TutorWork {
           }
         }
         input.model_selection = selection;
+      }
+      if (action !== "reference") {
         input.material = {
           source: material.source.text,
           excerpt: tutorPublication(material.topic, publication.content).body.slice(0, 900),
@@ -138,16 +158,15 @@ export class TutorWork {
       }
       const row: LearningWork = {
         ...owner, id, routeId: route.id, revision: 1, kind: "tutor_turn",
-        status: action === "reference" ? "succeeded" : "queued",
+        status: browserFence ? "running" : action === "reference" ? "succeeded" : "queued",
         epoch: authority.epoch, baseRouteRevision: route.revision,
-        input, output: null, attempt: 0, fence: null, leaseUntil: null,
+        input, output: null, attempt: browserFence ? 1 : 0,
+        fence: browserFence?.id ?? null, leaseUntil: browserFence?.expiresAt ?? null,
         reservedMicros, errorCode: null, createdAt: now, updatedAt: now,
       };
       await this.work.store.save(row, 0);
-      return this.work.data(row);
+      return row;
     }, authorize);
-    await this.work.read(owner, receipt.id);
-    await this.work.dispatch(owner, receipt.id);
     return receipt;
   }
 }

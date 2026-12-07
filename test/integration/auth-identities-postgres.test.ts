@@ -6,11 +6,12 @@ import { PostgresDatabase } from '../../src/infrastructure/database/postgres/pos
 import { buildDefaultSeed } from '../../src/infrastructure/database/prisma/default-seed.ts';
 import { DevelopmentPasswordHasher } from '../../src/modules/auth/password-hasher.ts';
 import { AuthIdentityDirectory } from '../../src/modules/auth/identity/auth-identity-directory.ts';
+import { createApplication } from '../support/create-test-application.ts';
 
 const url = process.env.IDENTITY_TEST_DATABASE_URL;
 if (!url) throw new Error('IDENTITY_TEST_DATABASE_URL must point to a disposable database');
 test('PostgreSQL migration preserves legacy memberships and serializes identity ownership', async () => {
-  const seed = buildDefaultSeed(new DevelopmentPasswordHasher());
+  const seed = buildDefaultSeed(new DevelopmentPasswordHasher(), { includeLightTick: true });
   const first = await PostgresDatabase.create(url!, seed);
   const second = await PostgresDatabase.create(url!, seed);
   const sql = new Client({ connectionString: url });
@@ -44,4 +45,38 @@ test('PostgreSQL migration preserves legacy memberships and serializes identity 
     assert.equal((await sql.query(`SELECT count(*)::int AS n FROM zook_app_auth_identities WHERE app_id='ai_novel'`)).rows[0].n,0);
     assert.equal(await first.authIdentityStore.getChange('pg-pending'),undefined);
   } finally { await sql.end(); await first.close(); await second.close(); }
+});
+
+
+test('PostgreSQL keeps platform contact ownership during concurrent LightTick re-registration', async () => {
+  const hasher = new DevelopmentPasswordHasher();
+  const seed = buildDefaultSeed(hasher, { includeLightTick: true });
+  const database = await PostgresDatabase.create(url!, seed);
+  const second = await PostgresDatabase.create(url!, seed);
+  try {
+    const app = await createApplication({ seed, lighttickEnabled: true, databaseFactory: () => database });
+    const registry = app.services.appRegistryService;
+    const otherApp = await createApplication({ seed, lighttickEnabled: true, databaseFactory: () => second });
+    const old = await database.findUserByAccount('alice@example.com');
+    assert.ok(old);
+    await registry.ensureMembership('lighttick', old.id);
+    await database.updateAppUserStatus('lighttick', old.id, 'DELETED');
+
+    const firstDirectory = new AuthIdentityDirectory(database);
+    const secondDirectory = new AuthIdentityDirectory(second);
+    const contexts = [[firstDirectory, registry], [secondDirectory, otherApp.services.appRegistryService]] as const;
+    const racers = await Promise.allSettled(contexts.map(([directory, appRegistry]) => directory.resolveVerified({
+      appId: 'lighttick', kind: 'email', subject: 'alice@example.com', registry: appRegistry, hasher,
+      now: new Date(), password: 'Password5678', mode: 'register',
+    })));
+    const accepted = racers.find(result => result.status === 'fulfilled');
+    assert.ok(accepted);
+    assert.equal(racers.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(racers.filter(result => result.status === 'rejected' && result.reason.code === 'AUTH_ACCOUNT_ALREADY_EXISTS').length, 1);
+    assert.notEqual(accepted.value.user.id, old.id);
+    assert.equal((await database.findUserByAccount('alice@example.com'))?.id, old.id);
+    assert.equal((await secondDirectory.find('lighttick', 'email', 'alice@example.com'))?.id, accepted.value.user.id);
+    assert.equal((await secondDirectory.find('app_a', 'email', 'alice@example.com'))?.id, old.id);
+    assert.equal((await database.findAppUser('lighttick', old.id))?.status, 'DELETED');
+  } finally { await second.close(); await database.close(); }
 });

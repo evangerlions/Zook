@@ -93,15 +93,19 @@ test("reviewed course adjustments preserve lesson identity, retained dependencie
       items: [
         { id: "original-first", lesson_number: 1, purpose: "learn" as const, scheduled_for: "2026-11-20", estimated_minutes: 15 },
         { id: "original-second", lesson_number: 2, purpose: "learn" as const, scheduled_for: "2026-11-22", estimated_minutes: 20 },
-        { id: "original-review", lesson_number: 3, purpose: "review" as const, scheduled_for: "2026-11-21", estimated_minutes: 10 },
+        { id: "original-review", lesson_number: 3, purpose: "review" as const, scheduled_for: "2026-11-24", estimated_minutes: 10 },
       ],
     };
+    const outOfOrder = await preview({ ...schedule, items: [schedule.items[0], schedule.items[1],
+      { ...schedule.items[2], scheduled_for: "2026-11-21" }] });
+    assert.equal(outOfOrder.statusCode, 422);
+    assert.match(outOfOrder.body.message, /Lesson 3 is scheduled before lesson 2/);
     const original = schema(checkSchedule, await confirm(schema(checkSchedule, await preview(schedule))));
     const originalTasks = original.tasks as { id: string; version: number; lesson_source: { lesson_number: number } }[];
     const [first, second, retained] = [1, 2, 3].map(number => originalTasks.find(task => task.lesson_source.lesson_number === number)!);
     const upcomingPath = "learning/schedules?" + new URLSearchParams({ goal_id: goal.id, route_id: routeId });
     const upcoming = () => call(upcomingPath).then(result => schema(checkUpcoming, result));
-    assert.deepEqual((await upcoming()).items.map((item: { id: string }) => item.id), [first.id, retained.id, second.id]);
+    assert.deepEqual((await upcoming()).items.map((item: { id: string }) => item.id), [first.id, second.id, retained.id]);
     assert.equal((await call(upcomingPath, "GET", undefined, "unused", "user_bob")).statusCode, 404);
     const ref = ({ id, version }: { id: string; version: number }) => ({ id, version });
     const moveFirst = { ...schedule.items[0], source_task_id: first.id, scheduled_for: "2026-11-22", estimated_minutes: 10 };

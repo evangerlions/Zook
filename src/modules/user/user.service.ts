@@ -32,6 +32,14 @@ export class UserService {
   }
 
   async getProfile(userId: string, appId?: string, identitySchemaVersion?: string): Promise<AuthenticatedUserProfile> {
+    if (appId === "lighttick") {
+      const user = await this.getById(userId);
+      const bindings = await this.database.authIdentityStore.listBindings(appId, userId);
+      return this.toProfile({ ...user,
+        email: bindings.find(row => row.kind === "email")?.subject ?? user.email,
+        phone: bindings.find(row => row.kind === "phone")?.subject ?? user.phone,
+      });
+    }
     if (appId !== "ai_novel") return this.toProfile(await this.getById(userId));
     const profile = await this.database.withExclusiveSession(async () => {
       const user = await this.getById(userId);

@@ -166,14 +166,8 @@ export class AuthEmailFlow {
       label: "Email",
       consume: false,
     });
-    if (await this.identities.find(app.id, "email", email)) {
-      conflict(
-        "AUTH_ACCOUNT_ALREADY_EXISTS",
-        "Registration is not available for the provided email.",
-      );
-    }
     await this.identities.resolveVerified({ appId: app.id, kind: "email", subject: email,
-      registry: this.appRegistryService, hasher: this.passwordHasher, now, password: command.password, userId });
+      registry: this.appRegistryService, hasher: this.passwordHasher, now, password: command.password, userId, mode: "register" });
     const session = await this.sessionManager.issueSession(userId, app.id, now);
     await this.verificationLimiter.deleteVerificationCodeEntry(cacheKey);
     return session;

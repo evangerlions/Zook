@@ -119287,6 +119287,13 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                       "null"
                     ]
                   },
+                  "error_message": {
+                    "description": "校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
                   "output": {
                     "oneOf": [
                       {
@@ -120919,6 +120926,7 @@ export type LightTickTutorTurnsEnvelope = {
   "base_revision": number;
   "attempt": number;
   "error_code": string | null;
+  "error_message"?: string | null;
   "output": unknown | {
   "brief": {
   "title": string;
@@ -121546,11 +121554,12 @@ export const LightTickLocalGenerationSceneSchema = {
     "day_plan",
     "planning_clarify",
     "learning_route",
-    "learning_lesson"
+    "learning_lesson",
+    "learning_tutor"
   ]
 } as const;
 
-export type LightTickLocalGenerationScene = "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson";
+export type LightTickLocalGenerationScene = "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson" | "learning_tutor";
 
 export const LightTickLocalGenerationPrepareSchema = {
   "type": "object",
@@ -121568,7 +121577,8 @@ export const LightTickLocalGenerationPrepareSchema = {
         "day_plan",
         "planning_clarify",
         "learning_route",
-        "learning_lesson"
+        "learning_lesson",
+        "learning_tutor"
       ]
     },
     "planning_session_id": {
@@ -121584,7 +121594,7 @@ export const LightTickLocalGenerationPrepareSchema = {
 } as const;
 
 export type LightTickLocalGenerationPrepare = {
-  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson";
+  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson" | "learning_tutor";
   "planning_session_id"?: string;
   "input": {
   [key: string]: unknown;
@@ -121615,7 +121625,8 @@ export const LightTickLocalGenerationContractSchema = {
         "day_plan",
         "planning_clarify",
         "learning_route",
-        "learning_lesson"
+        "learning_lesson",
+        "learning_tutor"
       ]
     },
     "scene_key": {
@@ -121686,7 +121697,7 @@ export const LightTickLocalGenerationContractSchema = {
 } as const;
 
 export type LightTickLocalGenerationContract = {
-  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson";
+  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson" | "learning_tutor";
   "scene_key": string;
   "skill_key": string;
   "prompt_version": string;
@@ -121733,7 +121744,8 @@ export const LightTickLocalGenerationPreparedSchema = {
         "day_plan",
         "planning_clarify",
         "learning_route",
-        "learning_lesson"
+        "learning_lesson",
+        "learning_tutor"
       ]
     },
     "scene_key": {
@@ -121841,7 +121853,7 @@ export const LightTickLocalGenerationPreparedSchema = {
 } as const;
 
 export type LightTickLocalGenerationPrepared = {
-  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson";
+  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson" | "learning_tutor";
   "scene_key": string;
   "skill_key": string;
   "prompt_version": string;
@@ -121956,7 +121968,8 @@ export const LightTickLocalGenerationStatusSchema = {
         "day_plan",
         "planning_clarify",
         "learning_route",
-        "learning_lesson"
+        "learning_lesson",
+        "learning_tutor"
       ]
     },
     "status": {
@@ -121968,6 +121981,12 @@ export const LightTickLocalGenerationStatusSchema = {
         "expired",
         "rejected"
       ]
+    },
+    "repair_round": {
+      "description": "Present on a prepared result when a repairable lesson failure produces the next package. A fresh result key is required for each revised package.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 3
     },
     "expires_at": {
       "type": "string",
@@ -122000,8 +122019,9 @@ export const LightTickLocalGenerationStatusSchema = {
 
 export type LightTickLocalGenerationStatus = {
   "id": string;
-  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson";
+  "scene": "month_plan" | "week_plan" | "day_plan" | "planning_clarify" | "learning_route" | "learning_lesson" | "learning_tutor";
   "status": "prepared" | "succeeded" | "cancelled" | "expired" | "rejected";
+  "repair_round"?: number;
   "expires_at": string;
   "business_type": "run" | "work";
   "business_id": string;
@@ -125133,6 +125153,13 @@ export const LightTickNativeLearningWorkSchema = {
         "null"
       ]
     },
+    "error_message": {
+      "description": "校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "output": {
       "oneOf": [
         {
@@ -126699,6 +126726,7 @@ export type LightTickNativeLearningWork = {
   "base_revision": number;
   "attempt": number;
   "error_code": string | null;
+  "error_message"?: string | null;
   "output": unknown | {
   "brief": {
   "title": string;
@@ -127049,6 +127077,13 @@ export const LightTickNativeLearningWorkPageSchema = {
             "maximum": 3
           },
           "error_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "error_message": {
+            "description": "校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。",
             "type": [
               "string",
               "null"
@@ -128631,6 +128666,7 @@ export type LightTickNativeLearningWorkPage = {
   "base_revision": number;
   "attempt": number;
   "error_code": string | null;
+  "error_message"?: string | null;
   "output": unknown | {
   "brief": {
   "title": string;
@@ -129500,6 +129536,13 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
           "maximum": 3
         },
         "error_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error_message": {
+          "description": "校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。",
           "type": [
             "string",
             "null"
@@ -131079,6 +131122,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "base_revision": number;
   "attempt": number;
   "error_code": string | null;
+  "error_message"?: string | null;
   "output": unknown | {
   "brief": {
   "title": string;
@@ -131406,6 +131450,13 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                 "maximum": 3
               },
               "error_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "error_message": {
+                "description": "校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。",
                 "type": [
                   "string",
                   "null"
@@ -132996,6 +133047,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "base_revision": number;
   "attempt": number;
   "error_code": string | null;
+  "error_message"?: string | null;
   "output": unknown | {
   "brief": {
   "title": string;

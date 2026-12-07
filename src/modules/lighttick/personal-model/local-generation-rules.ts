@@ -3,6 +3,7 @@ import { LightTickNativeLearningCourseDocumentSchema } from "../../../generated/
 import { aiGenerationOutputSchema } from "../ai/lighttick-ai-generation.ts";
 import { LIGHTTICK_AI_SCENES, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-scenes.ts";
 import { LESSON_OUTPUT_SCHEMA } from "../learning/learning-work-generation.ts";
+import { TUTOR_SCHEMA } from "../learning/tutor-work.ts";
 import { digest } from "../learning/native-learning.validation.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
@@ -13,6 +14,13 @@ type SceneSettings = { modelAlias: string; maxContextTokens: number; maxOutputTo
 export type ResolveLocalScene = (name: LocalGenerationScene) => Promise<SceneSettings>;
 // Increment with acceptance changes whose rules are not represented by prompt text or schema.
 const acceptanceVersion = 2;
+
+/**
+ * 浏览器一跳调用的传输上限：只拦「配置夸大 + 页面必然超时」的极端组合。
+ * 实际生效值仍是 min(场景天花板, 个人模型配置)，因此本机模型小的时候不会被放大，
+ * 这里只保证 11-29 抬到 12k/90s 的课节与路线场景能在页面里跑起来。
+ */
+const BrowserLimits = { maxOutputTokens: 16_384, timeoutMs: 120_000 } as const;
 
 export async function localGenerationRules(
   repository: LightTickRepository, owner: LightTickOwner, name: LocalGenerationScene,
@@ -37,11 +45,12 @@ export async function localGenerationRules(
     temperature: 0.2,
     timeout_ms: learning ? Math.min(scene.timeoutMs, settings.timeoutMs) : settings.timeoutMs,
   };
-  if (model_requirements.max_output_tokens > 8192 || model_requirements.timeout_ms > 45000) {
+  if (model_requirements.max_output_tokens > BrowserLimits.maxOutputTokens ||
+    model_requirements.timeout_ms > BrowserLimits.timeoutMs) {
     throw new ApplicationError(503, "LIGHTTICK_GENERATION_RULES_UNAVAILABLE", "当前生成场景的模型限制超出浏览器支持范围。");
   }
   const schemas = { planning_clarify: CLARIFY_SCHEMA, learning_route: LightTickNativeLearningCourseDocumentSchema,
-    learning_lesson: LESSON_OUTPUT_SCHEMA };
+    learning_lesson: LESSON_OUTPUT_SCHEMA, learning_tutor: TUTOR_SCHEMA };
   const contract = {
     scene: name, scene_key: scene.key, skill_key: scene.key, prompt_version: scene.promptVersion, schema_version: scene.schemaVersion,
     system_prompt: LIGHTTICK_SYSTEM_PROMPT, scene_prompt: LIGHTTICK_SCENE_PROMPTS[name],

@@ -33,6 +33,8 @@ const ownerData = [
   ["content_publications", "id, request_hash, state, files", "$2, 'synthetic-hash', 'pending', '[]'"],
   ["content_refs", "hash, path", "'synthetic-hash', 'synthetic.md'"],
   ["learning_records", "module_id, filename, lesson_no, topic, completed_at", "'synthetic-module', 'lesson.md', 1, 'Lesson', NOW()"],
+  ["planned_rest_dates", "date, planned_rest, version", "CURRENT_DATE, TRUE, 1"],
+  ["planning_availability", "available_weekdays, version", "ARRAY[1, 2]::smallint[], 1"],
   ["module_sources", "module_id, source_type, source_config, storage_config", "$2, 'github', '{}', '{}'"],
   ["module_subscriptions", "module_id, owner_id", "'synthetic-module', 'synthetic-source-owner'"],
   ["user_storage", "storage_type, config", "'github', '{\"repository\":\"synthetic-owner/repo\"}'"],
@@ -118,26 +120,43 @@ test("platform account deletion holds the LightTick owner gate, purges all produ
       "delete-pg-original",
     );
     await k.mutate(other, "knowledge-keep", "save", body, "keep-pg-original");
-    await native.saveCollection(
-      owner,
-      "delete-course",
-      { base_revision: 0, title: "Delete course", archived: false },
-      "delete-collection",
-    );
-    const lesson = await native.publish(
-      owner,
-      "lesson-delete-pg",
-      {
-        base_revision: 0,
-        collection_id: "delete-course",
-        number: 1,
-        title: "Delete lesson",
-        content: "Synthetic private content",
-        references: "",
-        source_url: "",
-      },
-      "delete-publication",
-    );
+    async function publishLessonWithDesign(actor: typeof owner) {
+      await native.saveCollection(
+        actor,
+        "delete-course",
+        { base_revision: 0, title: "Delete course", archived: false },
+        "delete-collection",
+      );
+      const lesson = await native.publish(
+        actor,
+        "lesson-delete-pg",
+        {
+          base_revision: 0,
+          collection_id: "delete-course",
+          number: 1,
+          title: "Delete lesson",
+          content: "Synthetic private content",
+          references: "",
+          source_url: "",
+        },
+        "delete-publication",
+      );
+      await pool.query(
+        `INSERT INTO zook_lighttick_lesson_design(app_id,user_id,lesson_id,content_version,design,created_at)
+         VALUES($1,$2,$3,$4,'{}'::jsonb,NOW())`,
+        [actor.appId, actor.userId, lesson.id, lesson.content_version],
+      );
+      return lesson;
+    }
+    async function assertDesignCount(actor: typeof owner, count: number) {
+      const rows = await pool.query(
+        "SELECT count(*)::int AS n FROM zook_lighttick_lesson_design WHERE app_id=$1 AND user_id=$2",
+        [actor.appId, actor.userId],
+      );
+      assert.equal(rows.rows[0].n, count);
+    }
+    const lesson = await publishLessonWithDesign(owner);
+    await publishLessonWithDesign(other);
     await native.privateCommand(
       owner,
       lesson.id,
@@ -161,6 +180,7 @@ test("platform account deletion holds the LightTick owner gate, purges all produ
       ),
     );
     assert.ok(await repo.knowledge.get(owner, "knowledge-delete"));
+    await assertDesignCount(owner, 1);
     await assertOwnerDataCount(pool, owner.appId, owner.userId, 1);
     assert.ok(
       await repo.getNativePrivateState(
@@ -204,6 +224,8 @@ test("platform account deletion holds the LightTick owner gate, purges all produ
     await deletion;
     await assertOwnerDataCount(pool, owner.appId, owner.userId, 0);
     await assertOwnerDataCount(pool, other.appId, other.userId, 1);
+    await assertDesignCount(owner, 0);
+    await assertDesignCount(other, 1);
     const retainedOrders = await pool.query(
       "SELECT user_id FROM zook_lighttick_payment_orders WHERE app_id=$1 AND user_id=ANY($2::text[])",
       [owner.appId, [owner.userId, other.userId]],

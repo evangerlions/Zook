@@ -243,3 +243,117 @@ test("HTTP handlers on PostgreSQL preserve scheduled lesson identity, atomic com
     await pool.end();
   }
 });
+
+test("disabling native learning keeps scheduled history and the ordinary manual loop on PostgreSQL", async () => {
+  await runPostgresMigrations({ connectionString: dsn, log: () => {} });
+  const pool = new Pool({ connectionString: dsn });
+  const repo = new PostgresLightTickRepository(pool);
+  const owner = { appId: "lighttick" as const, userId: "user_alice" };
+  const seed = buildDefaultSeed(undefined, { includeLightTick: true });
+  const now = new Date();
+  const clock = () => now;
+  seed.appUsers.push({ id: "rollback-owner-fixture", ...owner, status: "ACTIVE", accountRegion: "UNKNOWN", joinedAt: now.toISOString() });
+  const app = await createApplication({ seed, lighttickEnabled: true, lighttickRepository: repo });
+  const runtime = app.services.lighttickRuntime!;
+  runtime.nativeLearning = new NativeLearningService(repo, true, clock);
+  const routes = new LearningRouteService(runtime.nativeLearning);
+  const headers = { "x-app-id": owner.appId, "x-lighttick-task-schema": "2",
+    authorization: "Bearer " + app.services.tokenService.issueAccessToken(owner.userId, owner.appId) };
+  const call = (path: string, method = "GET", body?: unknown, key = "rollback-read-only") =>
+    app.app.handle({ path: "/api/v1/lighttick/" + path, method, body, headers: { ...headers, "idempotency-key": key } });
+  const data = async (response: ReturnType<typeof call>, status = 200) => {
+    const result = await response;
+    assert.equal(result.statusCode, status, JSON.stringify(result.body));
+    return (result.body as { data: any }).data;
+  };
+  const assertDisabled = async (response: ReturnType<typeof call>) => {
+    const result = await response;
+    assert.equal(result.statusCode, 503, JSON.stringify(result.body));
+    assert.equal(result.body.code, "LIGHTTICK_APP_DISABLED");
+  };
+
+  try {
+    const day = (await data(call("today"))).business_date;
+    const goal = await runtime.goals.create(owner, { title: "Rollback course goal", constraints: {} });
+    const routeId = "plan-schedule-rollback";
+    await routes.save(owner, routeId, { ...routeFixture(), base_revision: 0 }, "rollback-save-route");
+    await routes.publish(owner, routeId, { base_revision: 1 }, "rollback-publish-route");
+    const first = await routes.publishLesson(owner, routeId, 1, { base_revision: 2, base_lesson_revision: 0,
+      lesson_id: "lesson-rollback-first", content: "First fixed publication." }, "rollback-publish-first");
+    const second = await routes.publishLesson(owner, routeId, 2, { base_revision: 3, base_lesson_revision: 0,
+      lesson_id: "lesson-rollback-second", content: "Second fixed publication." }, "rollback-publish-second");
+    const draftBody = { goal_id: goal.id, goal_base_version: goal.version, route_id: routeId, route_version: 1,
+      period_start: day, period_end: day, available_daily_minutes: 90, available_weekly_minutes: 100,
+      items: [{ id: "rollback-first-item", lesson_number: 1, purpose: "learn", scheduled_for: day, estimated_minutes: 15 },
+        { id: "rollback-second-item", lesson_number: 2, purpose: "learn", scheduled_for: day, estimated_minutes: 20 }] };
+    assert.equal((await data(call("learning/authority"))).scheduling_enabled, true);
+    const preview = await data(call("learning/schedules", "POST", draftBody, "rollback-preview-original"));
+    const unconfirmedGoal = await runtime.goals.create(owner, { title: "Unconfirmed course goal", constraints: {} });
+    const unconfirmed = await data(call("learning/schedules", "POST", {
+      ...draftBody, goal_id: unconfirmedGoal.id, goal_base_version: unconfirmedGoal.version,
+    }, "rollback-preview-unconfirmed"));
+    const schedulePath = "learning/schedules/" + preview.id;
+    const confirmBody = { base_version: preview.version, goal_base_version: preview.goal_version };
+    const confirmed = await data(call(schedulePath + "/confirm", "POST", confirmBody, "rollback-confirm-original"));
+    const [completedTask, pendingTask] = confirmed.tasks;
+    const completedPath = "learning/scheduled-tasks/" + completedTask.id;
+    const completeBody = { base_version: completedTask.version, lesson_id: first.id, content_version: first.content_version,
+      completion_base_revision: 0 };
+    const completed = await data(call(completedPath + "/complete", "POST", completeBody, "rollback-complete-original"));
+    assert.equal(completed.learning.completed, true);
+    const before = await data(call(schedulePath));
+
+    // The application creates this service with LIGHTTICK_NATIVE_LEARNING_ENABLED at startup.
+    runtime.nativeLearning = new NativeLearningService(repo, false, clock);
+    const authority = await data(call("learning/authority"));
+    assert.equal(authority.scheduling_enabled, false);
+    assert.equal(authority.write_enabled, false);
+    assert.equal(authority.reading_enabled, true);
+    assert.deepEqual(await data(call(schedulePath)), before);
+    assert.deepEqual(await data(call(schedulePath + "/confirm", "POST", confirmBody, "rollback-confirm-original")), confirmed);
+    assert.deepEqual(await data(call(completedPath + "/complete", "POST", completeBody, "rollback-complete-original")), completed);
+    const fixed = await data(call("learning/lessons/" + first.id + "/versions/" + first.content_version));
+    assert.equal(fixed.content, "First fixed publication.");
+    assert.equal((await data(call(completedPath))).lesson_source.content_version, first.content_version);
+    assert.equal((await data(call("learning/routes/" + routeId + "/progress"))).completed_lessons, 1);
+    assert.ok((await data(call("today"))).tasks.some((task: { id: string }) => task.id === pendingTask.id));
+
+    await assertDisabled(call("learning/schedules", "POST", draftBody, "rollback-block-new-preview"));
+    await assertDisabled(call("learning/schedules/" + unconfirmed.id + "/confirm", "POST",
+      { base_version: unconfirmed.version, goal_base_version: unconfirmed.goal_version }, "rollback-block-new-confirm"));
+    await assertDisabled(call("learning/scheduled-tasks/" + pendingTask.id + "/complete", "POST",
+      { base_version: pendingTask.version, lesson_id: second.id, content_version: second.content_version,
+        completion_base_revision: 0 }, "rollback-block-new-learning-completion"));
+    assert.equal((await repo.getPlan(owner, unconfirmed.id))?.status, "proposed");
+    assert.equal((await repo.listTasks(owner)).length, 2);
+    assert.equal((await repo.getTask(owner, pendingTask.id))?.status, "pending");
+
+    await data(call("tasks/" + pendingTask.id + "/complete", "POST",
+      { base_version: pendingTask.version }, "rollback-ordinary-completion"));
+    assert.equal((await repo.getTask(owner, pendingTask.id))?.status, "completed");
+    assert.equal((await runtime.nativeLearning.privateState(owner, second.id, second.content_version)).completed, false);
+
+    const manualGoal = await runtime.goals.create(owner, { title: "Independent manual goal", constraints: {} });
+    const manual = await data(call("manual-plans", "POST", {
+      goal_id: manualGoal.id, title: "Manual fallback",
+      completion_criteria: "Finish one ordinary action", period_start: day, period_end: day,
+      tasks: [{ id: "rollback-manual-step", title: "Ordinary action after rollback",
+        scheduled_for: day, estimated_minutes: 10, completion_criteria: "Write one note", guidance: "" }],
+    }, "rollback-manual-draft"));
+    const manualPlan = await data(call("manual-plans/" + manual.id + "/confirm", "POST",
+      { base_version: manual.version, goal_base_version: manual.goal_version }, "rollback-manual-confirm"));
+    const [manualTask] = manualPlan.tasks;
+    assert.ok((await data(call("today"))).tasks.some((task: { id: string }) => task.id === manualTask.id));
+    await data(call("tasks/" + manualTask.id + "/complete", "POST",
+      { base_version: manualTask.version }, "rollback-manual-complete"));
+    assert.equal((await repo.getTask(owner, manualTask.id))?.status, "completed");
+
+    runtime.nativeLearning = new NativeLearningService(repo, true, clock);
+    assert.equal((await data(call("learning/authority"))).scheduling_enabled, true);
+    assert.equal((await data(call("learning/routes/" + routeId + "/progress"))).completed_lessons, 1);
+    assert.equal((await repo.listTasks(owner)).length, 3);
+  } finally {
+    await repo.deleteOwnerData(owner);
+    await pool.end();
+  }
+});

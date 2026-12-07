@@ -7371,6 +7371,7 @@ components:
       - planning_clarify
       - learning_route
       - learning_lesson
+      - learning_tutor
     LightTickLocalGenerationId:
       type: string
       pattern: ^localgen-[a-f0-9]{40}$
@@ -7586,6 +7587,11 @@ components:
           - cancelled
           - expired
           - rejected
+        repair_round:
+          description: Present on a prepared result when a repairable lesson failure produces the next package. A fresh result key is required for each revised package.
+          type: integer
+          minimum: 1
+          maximum: 3
         expires_at:
           type: string
           format: date-time
@@ -20388,6 +20394,11 @@ components:
           minimum: 0
           maximum: 3
         error_code:
+          type:
+          - string
+          - 'null'
+        error_message:
+          description: 校验器原话（如工作量不足/超载的具体分钟数），用于区分失败原因；历史数据可能缺失。
           type:
           - string
           - 'null'

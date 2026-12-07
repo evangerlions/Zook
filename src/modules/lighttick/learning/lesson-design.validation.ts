@@ -27,6 +27,9 @@ const LOWER_SLACK_MINUTES = 1;
  *  这条门拦的是「正文几乎是空壳、只靠声明练习时长凑够分钟」的课，不是替代工作量核算。 */
 const SUBSTANCE_FLOOR_CJK = 300;
 const SUBSTANCE_CJK_PER_MINUTE = 40;
+// 20 分钟以上的长课给更硬的篇幅门槛（release-readiness 2.1）：长课最容易写短，
+// 每分钟实质字数要求从 40 提到 45（20 分钟课 900 字起）。
+const SUBSTANCE_CJK_PER_MINUTE_LONG = 45;
 /** 短课固定开销：分隔线、十段标题、回忆检查与迁移任务，合计约 5 分钟，与正文长度无关。 */
 const SHORT_LESSON_SLACK_MINUTES = 5;
 
@@ -253,7 +256,8 @@ export function validateLessonDesign(raw: unknown, blueprint: LessonBlueprint, c
 
   // 2.6 正文实质：分钟数可以对得上，正文却是空壳时，工作量核算会被练习时长掩盖（20 分钟课 230 字也能算满分）。
   // 缺的是教学内容而不是分秒，所以给一次定向修复而不是直接判死。
-  const substanceFloor = Math.max(SUBSTANCE_FLOOR_CJK, Math.round(blueprint.minutes * SUBSTANCE_CJK_PER_MINUTE));
+  const substanceRate = blueprint.minutes >= 20 ? SUBSTANCE_CJK_PER_MINUTE_LONG : SUBSTANCE_CJK_PER_MINUTE;
+  const substanceFloor = Math.max(SUBSTANCE_FLOOR_CJK, Math.round(blueprint.minutes * substanceRate));
   if (read.cjk < substanceFloor) {
     const message = `Lesson body has ${read.cjk} Chinese characters above the practice divider; a ${blueprint.minutes}-minute lesson needs at least ${substanceFloor} so the teaching is actually written, not just outlined.`;
     throw new ApplicationError(422, "VALIDATION_ERROR", message, { lesson_code_gate: true, repair_targets: [message] });
