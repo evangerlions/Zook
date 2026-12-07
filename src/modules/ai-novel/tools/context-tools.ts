@@ -1,10 +1,48 @@
 import { defineAiNovelTool, type AiNovelToolDefinition } from "./ai-novel-tool-definition.ts";
 
+export const legacyWritingContextToolNames = new Set([
+  "read_book_contract",
+  "read_story_window",
+  "read_current_brief",
+  "read_chapter_frame",
+]);
+
+export const writingPageContextTool = defineAiNovelTool({
+  name: "read_writing_context",
+  description: "Read the bound chapter's full Writing context. Pass section to read only the book contract, recent story window, or chapter brief. For indentation, use firstLineIndentEnabled when present in the full result.",
+  visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  writingPrompt: [
+    {
+        text: "Use read_writing_context with section when you need just one part. Omit arguments for broader story context. Reuse a full result only from this turn with the same bound chapter and version.",
+    },
+  ],
+  inputSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      section: {
+        type: "string",
+        enum: ["book_contract", "story_window", "current_brief"],
+        description: "book_contract returns contract. story_window returns storyWindow. current_brief returns currentBrief. Omit for full Writing context.",
+      },
+    },
+  },
+});
+
 export const contextReadTools: AiNovelToolDefinition[] = [
   defineAiNovelTool({
     name: "read_book_context",
     description: "Read the book title, chapter count, and chapter details. currentChapter is where the author sent the message. isLatestChapter refers to that chapter. If chapterIndex or an exact title is supplied, targetChapter is the requested chapter and nearbyChapters surrounds it. The current, latest, target, and up to three nearby chapters include IDs, titles, saved revision IDs, character and line counts, and whether their drafts are blank.",
     visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+    writingPrompt: [
+      {
+        text: "Use read_book_context for chapter IDs, names, and draft counts. Omit all arguments for the current chapter, or pass chapterIndex or an exact title and use the returned targetChapter and its nearbyChapters. Use chapterId from the chapter object when calling chapter tools.",
+      },
+      {
+        text: "To read near the end of a chapter, use its lineCount to choose a read_draft offset.",
+        requiresTools: ["read_draft"],
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -96,6 +134,15 @@ export const storyHistoryTools: AiNovelToolDefinition[] = [
     name: "search_story_history",
     description: "Search distant accepted story history by query.",
     visibility: {},
+    writingPrompt: [
+      {
+        text: "Use search_story_history to locate relevant chapters when the source is unclear.",
+      },
+      {
+        text: "Pass the hit’s chapterId and revisionId to read_draft when verifying the indexed passage. Omit revisionId when you need the latest draft.",
+        requiresTools: ["read_draft"],
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,
