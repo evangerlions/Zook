@@ -1,14 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { createApplication } from "../support/create-test-application.ts";
+import { type RegistrationEmailSender } from "../../src/services/tencent-ses-registration-email.service.ts";
 
-async function loginAlice(runtime: Awaited<ReturnType<typeof createApplication>>) {
+
+function createFakeRegistrationSender(sent: { email: string; code: string }[]): RegistrationEmailSender {
+  return {
+    async sendTemplateEmail() {
+      return { provider: "tencent_ses" };
+    },
+    async sendVerificationCode(command) {
+      sent.push({ email: command.email, code: command.code });
+      return { provider: "tencent_ses" };
+    },
+  };
+}
+
+async function loginAlice(runtime: Awaited<ReturnType<typeof createApplication>>, appId = "app_a") {
   const response = await runtime.app.handle({
     method: "POST",
     path: "/api/v1/auth/login",
     headers: {},
     body: {
-      appId: "app_a",
+      appId,
       account: "alice@example.com",
       password: "Password1234",
       clientType: "app",
@@ -259,4 +274,154 @@ test("users/me/delete requires DELETE confirmation with localized public error",
   assert.equal(response.body.code, "AUTH_ACCOUNT_DELETE_CONFIRMATION_INVALID");
   assert.equal(response.body.message, "请输入 DELETE 以确认注销账号。");
   assert.equal(runtime.database.findAppUser("app_a", "user_alice")?.status, "ACTIVE");
+});
+
+
+test("D2: 同邮箱再注册为全新空账户——旧账户 DELETED 不可重开、不做同名合并与数据找回", async () => {
+  const sent: { email: string; code: string }[] = [];
+  const seed = buildDefaultSeed(undefined, { includeLightTick: true });
+  seed.appUsers.push({ id: "lighttick-alice-d2", appId: "lighttick", userId: "user_alice",
+    status: "ACTIVE", accountRegion: "UNKNOWN", joinedAt: "2026-04-01T00:00:00.000Z" });
+  const runtime = await createApplication({ seed, lighttickEnabled: true,
+    registrationCodeGenerator: () => "123456",
+    registrationEmailSender: createFakeRegistrationSender(sent),
+  });
+  const session = await loginAlice(runtime, "lighttick");
+
+  runtime.database.feedbackRecords.push({
+    id: "feedback_d2_before",
+    appId: "lighttick",
+    userId: "user_alice",
+    message: "Pre-deletion record must not be inherited by the fresh account.",
+    messageHash: "hash_d2_before",
+    status: "new",
+    attachmentCount: 0,
+    metadata: {},
+    createdAt: "2026-04-01T00:00:00.000Z",
+    updatedAt: "2026-04-01T00:00:00.000Z",
+  });
+
+  const deleteResponse = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/users/me/delete",
+    headers: {
+      authorization: `Bearer ${session.accessToken}`,
+      "x-app-id": "lighttick",
+    },
+    body: { appId: "lighttick", confirmation: "DELETE" },
+  });
+  assert.equal(deleteResponse.statusCode, 200);
+  assert.equal(runtime.database.findAppUser("lighttick", "user_alice")?.status, "DELETED");
+
+  const sendCodeResponse = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/register/email-code",
+    headers: {},
+    body: { appId: "lighttick", email: "alice@example.com" },
+    ipAddress: "198.51.100.82",
+  });
+  assert.equal(sendCodeResponse.statusCode, 200);
+
+  const registerResponse = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/register",
+    headers: {},
+    body: {
+      appId: "lighttick",
+      email: "alice@example.com",
+      password: "Password5678",
+      emailCode: "123456",
+      clientType: "app",
+    },
+    ipAddress: "198.51.100.82",
+  });
+  assert.equal(registerResponse.statusCode, 200);
+
+  const freshUser = registerResponse.body.data.user;
+  assert.notEqual(freshUser.id, "user_alice");
+  assert.equal(freshUser.email, "alice@example.com");
+  assert.equal(runtime.database.findUserByAccount("alice@example.com")?.id, "user_alice");
+  assert.equal((await loginAlice(runtime)).user.id, "user_alice");
+
+  // 旧账户保持 DELETED 终态，不可重开；旧数据随注销清理且不被找回
+  assert.equal(runtime.database.findAppUser("lighttick", "user_alice")?.status, "DELETED");
+  assert.equal(runtime.database.feedbackRecords.some((item) => item.id === "feedback_d2_before"), false);
+  // 全新会员、空数据：不做同名合并、不做数据找回
+  assert.equal(runtime.database.findAppUser("lighttick", freshUser.id)?.status, "ACTIVE");
+  assert.equal(runtime.database.feedbackRecords.some((item) => item.userId === freshUser.id), false);
+  assert.equal(runtime.database.analyticsEvents.some((item) => item.userId === freshUser.id), false);
+
+  // 新密码可登录；旧密码、旧 token 均不可用
+  const newLogin = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/login",
+    headers: {},
+    body: {
+      appId: "lighttick",
+      account: "alice@example.com",
+      password: "Password5678",
+      clientType: "app",
+    },
+    ipAddress: "198.51.100.83",
+  });
+  assert.equal(newLogin.statusCode, 200);
+  assert.equal(newLogin.body.data.user.id, freshUser.id);
+
+  const oldPasswordLogin = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/login",
+    headers: {},
+    body: {
+      appId: "lighttick",
+      account: "alice@example.com",
+      password: "Password1234",
+      clientType: "app",
+    },
+    ipAddress: "198.51.100.84",
+  });
+  assert.equal(oldPasswordLogin.statusCode, 401);
+
+  const oldTokenResponse = await runtime.app.handle({
+    method: "GET",
+    path: "/api/v1/users/me",
+    headers: {
+      authorization: `Bearer ${session.accessToken}`,
+      "x-app-id": "lighttick",
+    },
+  });
+  assert.equal(oldTokenResponse.statusCode, 401);
+});
+
+test("D2: 邮箱仍属未注销账户时注册维持冲突拒绝", async () => {
+  const sent: { email: string; code: string }[] = [];
+  const runtime = await createApplication({
+    registrationCodeGenerator: () => "123456",
+    registrationEmailSender: createFakeRegistrationSender(sent),
+  });
+  await loginAlice(runtime);
+
+  const sendCodeResponse = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/register/email-code",
+    headers: {},
+    body: { appId: "app_a", email: "alice@example.com" },
+    ipAddress: "198.51.100.85",
+  });
+  assert.equal(sendCodeResponse.statusCode, 200);
+
+  const registerResponse = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/auth/register",
+    headers: {},
+    body: {
+      appId: "app_a",
+      email: "alice@example.com",
+      password: "Password5678",
+      emailCode: "123456",
+      clientType: "app",
+    },
+    ipAddress: "198.51.100.85",
+  });
+  assert.equal(registerResponse.statusCode, 409);
+  assert.equal(registerResponse.body.code, "AUTH_ACCOUNT_ALREADY_EXISTS");
 });

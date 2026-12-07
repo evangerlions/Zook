@@ -5,7 +5,7 @@ import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
 import { assertRefinementPreservesStages } from "./learning-route.validation.ts";
 import { isRouteDraft, type LearningSource, type LearningWork, type LearningWorkKind } from "./learning-work.types.ts";
-import { canonical, text, keys, fail } from "./native-learning.validation.ts";
+import { canonical, integer, keys, object, text, fail } from "./native-learning.validation.ts";
 import { REPORT_PROMPT, REPORT_RUBRIC, normalizeReportRubric, reportQuoteOptions, reportQuoteSchema, resolveReportQuotes, validateReportFeedback } from "./work-report-practice.ts";
 import { STRUCTURED_THINKING_FOLLOWUP, tutorMaterial, tutorPublication } from "./tutor-material.ts";
 import { TUTOR_SCHEMA, tutorOutput } from "./tutor-work.ts";
@@ -14,6 +14,8 @@ import { LESSON_BASE_SECTIONS, LESSON_DESIGN_SCHEMA, LESSON_DESIGN_SECTIONS, val
 import { assertLessonCodeGates } from "./lesson-code-gates.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
 import { compactLegacyPredecessor, includeReviewCaseFacts } from "./lesson-continuity.ts";
+
+export const LESSON_REPAIR_LIMIT = 3;
 
 function parseLearningOutput(output: string, isLesson: boolean): Record<string, unknown> {
   try {
@@ -59,8 +61,40 @@ export function learningGenerationScene(kind: LearningWorkKind) {
     case "report_review": return "learning_practice_review";
     case "route_draft": case "route_refine": return "learning_route";
     case "lesson_draft": return "learning_lesson";
+    case "brief_intake": return "brief_intake";
     default: throw new Error("Work has no model generation stage.");
   }
+}
+
+/**
+ * brief intake 的宽松结构：八字段都可为 null，只保证类型与范围。
+ * 严格的八字段完整性留给用户提交后的 courseBrief()——从一句愿望替人填满周期就是编造。
+ */
+export const BRIEF_INTAKE_SCHEMA = {type:'object',additionalProperties:false,
+  required:['title','goal','level','minutes','pacing','weeks','sessions','lesson_count'],
+  properties:{
+    title:{type:'string',minLength:1,maxLength:200},goal:{type:'string',minLength:1,maxLength:500},
+    level:{anyOf:[{type:'string',maxLength:100},{type:'null'}]},
+    minutes:{anyOf:[{type:'integer',minimum:5,maximum:120},{type:'null'}]},
+    pacing:{anyOf:[{type:'string',enum:['weekly','self_paced']},{type:'null'}]},
+    weeks:{anyOf:[{type:'integer',minimum:1,maximum:52},{type:'null'}]},
+    sessions:{anyOf:[{type:'integer',minimum:1,maximum:7},{type:'null'}]},
+    lesson_count:{anyOf:[{type:'integer',minimum:2,maximum:364},{type:'null'}]},
+  }};
+/** 把模型的原样八字段收成 brief_partial：null 原样保留，缺失项列出给表单提示。 */
+export function briefIntakeOutput(raw:unknown){
+  const value=object(raw),missing:string[]=[];
+  keys(value,['title','goal','level','minutes','pacing','weeks','sessions','lesson_count']);
+  const title=text(value.title,200,true),goal=text(value.goal,500,true);
+  const str=(key:string,max:number)=>{const v=value[key];if(v==null){missing.push(key);return null;}return text(v,max,true);};
+  const num=(key:string,min:number,max:number)=>{const v=value[key];if(v==null){missing.push(key);return null;}return integer(v,min,max);};
+  const level=str('level',100),minutes=num('minutes',5,120);
+  let pacing:string|null=null;
+  if(value.pacing!=null){pacing=text(value.pacing,16,true);if(!['weekly','self_paced'].includes(pacing))fail(422,'Unknown course pacing.');}
+  if(pacing===null)missing.push('pacing');
+  const weeks=pacing==='weekly'?num('weeks',1,52):null,sessions=pacing==='weekly'?num('sessions',1,7):null;
+  const lessonCount=pacing==='self_paced'?num('lesson_count',2,364):null;
+  return {brief_partial:{title,goal,level,minutes,pacing,weeks,sessions,lesson_count:lessonCount},missing_fields:[...new Set(missing)]};
 }
 
 export const LESSON_OUTPUT_SCHEMA = {
@@ -82,6 +116,7 @@ export function prepareLearningGeneration(
   previousContent?: string,
 ) {
   const review = work.kind === "report_review";
+  const brief = work.kind === "brief_intake";
   // 8.3：灰度/回退只在课节生成上生效；豁免必须带原因，随输出留档。
   const rollout = work.kind === "lesson_draft" ? lessonRollout(work) : null;
   const tutor = work.kind === "tutor_turn";
@@ -92,7 +127,7 @@ export function prepareLearningGeneration(
   const quotes = review ? reportQuoteOptions(work.input.submission) : [];
   // 3.1/3.2：判定口径取自随工作冻结的 rubric 快照；历史回落仍是通用工作汇报 rubric。
   const rubric = review ? normalizeReportRubric(work.input.rubric) : REPORT_RUBRIC;
-  const input: Record<string, unknown> = schedule ? work.input.schedule.modelInput : tutor ? {
+  const input: Record<string, unknown> = brief ? { text: work.input.text } : schedule ? work.input.schedule.modelInput : tutor ? {
     action: work.input.action,
     material: work.input.material,
     message: work.input.message,
@@ -109,7 +144,7 @@ export function prepareLearningGeneration(
   delete input.model_selection;
   delete input.tutor_prerequisite;
   const course = isRouteDraft(work.kind) ? courseGenerationContext(work.input.brief) : null;
-  const schema = schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
+  const schema = brief ? BRIEF_INTAKE_SCHEMA : schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
     course?.schema ?? LESSON_OUTPUT_SCHEMA;
   const instruction = review ? REPORT_PROMPT : LIGHTTICK_SCENE_PROMPTS[sceneName];
   const continuityRule = input.course_continuity
@@ -139,8 +174,13 @@ export function prepareLearningGeneration(
     ? previousContent.slice(0, 3500)
     : "";
   if (repairDraft) (input as Record<string, unknown>).previous_draft = repairDraft;
+  // 泄漏类失败的修复必须可执行：只写「不要重复」模型仍会照抄练习事实句，
+  // 这里明确给出「按位置/标签引用 + 用自己的话给判断」的动作，并禁止改动可见正文。
+  const leakRepairRule = leakRepair
+    ? " The reference analysis must be rewritten so it never repeats a 20+ character run of the visible body, including the exercise fact sheet: cite the item by position or label (例如「练习第三句」「选项 B」) and state the judgment in your own words. Keep every heading and keep the visible body as it is."
+    : "";
   const repairRule = repairTargets?.length
-    ? `\nREPAIR_JSON=${JSON.stringify({ repair_targets: repairTargets })}\nThe previous draft failed a lesson quality gate. Fix only the issues listed in repair_targets. ${repairDraft ? "previous_draft holds what you already wrote: keep its headings, examples and exercise, and EXPAND it — add teaching depth, worked steps and a second example above the --- divider until the minute budget is met. Never shorten an existing section, never restart from an outline." : ""} Keep the same objective, primary concept and blueprint topic. Do not reveal the exercise answer, the transfer answer or the recall answers above the --- separator. Keep the ten sections and stay within the blueprint minute budget.`
+    ? `\nREPAIR_JSON=${JSON.stringify({ repair_targets: repairTargets })}\nThe previous draft failed a lesson quality gate. Fix only the issues listed in repair_targets.${leakRepairRule} ${repairDraft ? "previous_draft holds what you already wrote: keep its headings, examples and exercise, and EXPAND it — add teaching depth, worked steps and a second example above the --- divider until the minute budget is met. Never shorten an existing section, never restart from an outline." : ""} Keep the same objective, primary concept and blueprint topic. Do not reveal the exercise answer, the transfer answer or the recall answers above the --- separator. Keep the ten sections and stay within the blueprint minute budget.`
     : "";
   // 复习课：prior_lessons 是本节之前所有已发布课节的要点。复习课的价值是「综合应用」，
   // 但单节课装不下前序全文；不把标准复述进正文，练习就只能要求学习者凭空记住课号，
@@ -164,13 +204,37 @@ export function prepareLearningGeneration(
     const weights: Array<[string, number]> = [["引导问题", 0.05], ["回忆检查", 0.06], ["概念", 0.25], ["示范", 0.30], ["边界", 0.12], ["练习", 0.12], ["迁移任务", 0.10]];
     return weights.map(([name, share]) => `${name} ${Math.round(total * share)}`).join(", ");
   })();
+  // 蓝图是英文时正文按英文计量（门对拉丁文按 200 词/分钟，对中文字按 350 字/分钟），
+  // 否则给模型的配额与门的下界口径不一致，英文课永远被判欠载。
+  const lessonBlueprintText = `${work.input.lesson?.topic ?? ""} ${work.input.lesson?.goal ?? ""} ${work.input.lesson?.exercise ?? ""}`;
+  const latinBlueprint = /[A-Za-z]{3,}/.test(lessonBlueprintText) && !/[\u4e00-\u9fff]{6,}/.test(lessonBlueprintText);
+  const budgetUnit = latinBlueprint ? `about ${Math.round(minutes * 2 / 3 * 200)} English words` : `roughly ${bodyTarget} Chinese characters`;
+  // 真实模型普遍「写短就收尾」（课程 B 第 2 节实测 15 分钟课只写到 8.5 分钟）。
+  // 配额写进提示词还不够，得要求在返回前自查一遍字数并补写，否则补写回合也要重掷。
+  const lengthCheckRule = work.kind === "lesson_draft" && minutes > 0
+    ? `\nBefore you return, count the ${latinBlueprint ? "English words" : "Chinese characters"} of the visible body above the --- divider. If it is under the body budget, expand 示范 with a second fully worked example and 概念 with the boundary cases until the budget is met. Never return a body below the budget.`
+    : "";
+  // 20 分钟以上的长课给更硬的篇幅门槛（release-readiness 2.1）：
+  // 长课最容易「写到一半就收」，分段完成线从 70% 提到 85%，总额不再是软目标而是硬门槛。
+  const longLesson = minutes >= 20;
+  const sectionFloor = longLesson ? 85 : 70;
   const bodyBudgetRule = work.kind === "lesson_draft" && minutes > 0
-    ? `\nBody budget: the visible body above the --- divider is costed at 350 Chinese characters per reading minute and the exercise takes about a third of the blueprint minutes. This ${minutes}-minute lesson therefore needs roughly ${bodyTarget} Chinese characters above the divider and about ${Math.round(minutes / 3)} declared practice minutes. Per-section targets in Chinese characters: ${sectionBudget}. Write to these targets: a section under 70% of its target counts as unfinished, and a body short of the total budget is rejected as under-length. Do not reach the divider before that budget is spent.`
+    ? `\nBody budget: the visible body above the --- divider is costed at ${latinBlueprint ? "200 English words" : "350 Chinese characters"} per reading minute and the exercise takes about a third of the blueprint minutes. This ${minutes}-minute lesson therefore needs ${budgetUnit} above the divider and about ${Math.round(minutes / 3)} declared practice minutes. Per-section shares of that budget: ${sectionBudget}. Write to these targets: a section under ${sectionFloor}% of its share counts as unfinished, and a body short of the total budget is rejected as under-length.${longLesson ? " This is a 20+-minute lesson: the body budget is a hard floor, never a soft target — do not stop early, and every section must reach at least 85% of its share." : ""} Do not reach the divider before that budget is spent.`
     : "";
   // previous_draft 会把上下文顶到上限：超容量时优先丢掉旧稿重算，
   // 而不是让一次「补写」把整节课判成不可生成。
   const courseConstraints = course ? `COURSE_CONSTRAINTS=${JSON.stringify(course.constraints)}\n` : "";
-  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}\n${courseConstraints}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
+  // 主概念门要求 design.primary_concept 是蓝图 topic/goal/exercise 的子串；模型习惯自己改写或翻译，
+  // 真实模型在英文蓝图下写中文概念会 100% 撞门，所以把「照抄子串、跟随蓝图语言」写进指令。
+  const primaryConceptRule = work.kind === "lesson_draft"
+    ? "\nDesign.primary_concept must be copied verbatim from INPUT_JSON.lesson.topic, INPUT_JSON.lesson.goal or INPUT_JSON.lesson.exercise: a contiguous substring in the blueprint's own language, never translated or paraphrased. Write the concept section in that same language and open it with that exact string."
+    : "";
+  // C4 示例人物来源规则（与 lesson-code-gates 的确定性检查配对）：示例人物要么出自给定材料，
+  // 要么首次出现就标注「教学虚构」。BG08 真实样本凭空编造「王经理/李工/张总」被判编造事实。
+  const exampleProvenanceRule = work.kind === "lesson_draft"
+    ? "\nEvery person or organization named in an example, the exercise or a transfer task must either appear in the given source material or be labeled as teaching fiction (教学虚构) at first mention. Never present invented people as real participants of the shared case."
+    : "";
+  const compose = () => `${instruction}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${primaryConceptRule}${exampleProvenanceRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}${lengthCheckRule}\n${courseConstraints}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
   const capacity = Math.min(scene.maxContextTokens, hard.maxContextTokens);
   let user = compose();
   if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity && typeof input.previous_draft === "string") {
@@ -213,7 +277,9 @@ export function validateLearningGeneration(
   const raw = parseLearningOutput(result.text, work.kind === "lesson_draft");
   let draft: Record<string, unknown>;
 
-  if (work.kind === "schedule_draft") {
+  if (work.kind === "brief_intake") {
+    draft = briefIntakeOutput(raw);
+  } else if (work.kind === "schedule_draft") {
     draft = parseScheduleSuggestion(work, raw);
   } else if (work.kind === "tutor_turn") {
     draft = tutorOutput(raw, work.input);
@@ -247,7 +313,13 @@ export function validateLearningGeneration(
     const separatedContent = separateExerciseAndAnalysis(content);
     // 4.6–4.9 / 5.1：确定性代码门（算式、单选、否定题干、答案泄漏、时长对账）。
     // 8.3 灰度：豁免时跳过并记录原因，绝不静默降级；工作量/主概念等既有门仍然生效。
-    if (!rollout?.gateWaiver) assertLessonCodeGates(separatedContent, work.input.lesson.minutes);
+    // C4 示例人物来源：示例人物必须来自给定材料或标注教学虚构（BG08 编造事实样本驱动）。
+    const givenFacts = [
+      JSON.stringify(work.input.brief ?? {}),
+      ...(work.input.course_continuity?.previous?.key_points ?? []),
+      ...sources.map(source => source.content),
+    ].join("\n");
+    if (!rollout?.gateWaiver) assertLessonCodeGates(separatedContent, work.input.lesson.minutes, givenFacts);
     if (typeof work.input.tutor_topic === "string") tutorPublication(work.input.tutor_topic, separatedContent);
     const urlPattern = /https?:\/\/[^\s<>\)\]"，。；]+/g;
     const allowed = new Set<string>();

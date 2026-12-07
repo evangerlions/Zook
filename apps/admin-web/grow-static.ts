@@ -6,13 +6,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export interface GrowStaticOptions { growEnabled?: boolean; growRoot?: string }
 const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const pages = new Set([
-  '/', '/today', '/learning', '/learning/new', '/learning/new/', '/learning/repository', '/learning/repository/', '/study-notes', '/reading', '/content-modules', '/github-local',
+  '/', '/today', '/learning', '/learning/new', '/learning/repository', '/study-notes', '/reading', '/content-modules', '/github-local',
   '/records', '/forms', '/plans', '/planning', '/coach', '/goals', '/actions',
-  '/practice', '/review', '/investments', '/settings',
-  '/growth', '/growth/start', '/growth/report-practice', '/growth/year', '/growth/year/', '/growth/goals', '/growth/plans', '/growth/actions', '/growth/practice',
+  '/practice', '/review', '/investments', '/settings', '/cases', '/cases/new', '/cases/mine', '/cases/enrollments',
+  '/growth', '/growth/start', '/growth/report-practice', '/growth/year', '/growth/goals', '/growth/plans', '/growth/actions', '/growth/practice',
   '/growth/review', '/growth/reports', '/growth/weekly', '/growth/behavior',
 ]);
-const recordDetail = /^\/records\/[a-zA-Z0-9_-]+$/;
+const detailPage = /^\/(?:records|learning\/lesson|cases(?:\/(?:mine|enrollments))?)\/[a-zA-Z0-9_-]+$/;
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 
 /** Loaded once at server creation: disabled mode performs no artifact I/O. */
@@ -56,7 +56,8 @@ export function createGrowStaticHandler(options: GrowStaticOptions = {}) {
     if (pathname.includes('%') || pathname.includes('\\') || pathname.includes('\0') || pathname.split('/').some(p => p === '.' || p === '..')) return end(400, 'Invalid path');
     if (!pathname) { response.writeHead(308, { Location: '/grow/', 'Cache-Control': 'no-store' }); response.end(); return true; }
     if (pathname === '/runtime-config.js') return end(200, `window.__GROW_CONFIG__=${JSON.stringify({ appId: 'lighttick', revision })};`, types['.js']);
-    const asset = assets.get(pages.has(pathname) || recordDetail.test(pathname) ? '/index.html' : pathname);
+    const pagePath = pathname.length > 1 ? pathname.replace(/\/$/, '') : pathname;
+    const asset = assets.get(pages.has(pagePath) || detailPage.test(pagePath) ? '/index.html' : pathname);
     if (!asset) return end(404, 'Not found');
     response.writeHead(200, { 'Content-Type': asset.type, 'Content-Length': asset.body.length, 'Cache-Control': pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache', 'ETag': '"' + asset.digest + '"', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': contentSecurityPolicy });
     response.end(request.method === 'HEAD' ? undefined : asset.body);

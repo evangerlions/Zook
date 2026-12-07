@@ -6,7 +6,7 @@ import type { AppRegistryService } from "../../app-registry/app-registry.service
 import type { PasswordHasher } from "../password-hasher.ts";
 import { maskIdentity, type AccountSecuritySummary, type AppIdentityAccount, type AppIdentityBinding, type IdentityKind } from "./auth-identity-models.ts";
 
-/** The only app-scoped identity lookup/write path. Other products keep legacy lookup. */
+/** App identity bindings take precedence over legacy platform contacts where supported. */
 export class AuthIdentityDirectory {
   constructor(private readonly database: ApplicationDatabase) {}
   private get store() { return this.database.authIdentityStore; }
@@ -30,11 +30,13 @@ export class AuthIdentityDirectory {
   }
 
   async find(appId: string, kind: IdentityKind, subject: string): Promise<UserRecord | undefined> {
-    if (!this.enabled(appId)) return this.globalUser(kind, subject);
+    if (!this.enabled(appId) && !(appId === "lighttick" && (kind === "email" || kind === "phone"))) {
+      return this.globalUser(kind, subject);
+    }
     let binding = await this.store.findBinding(appId, kind, subject);
     if (binding) return binding.status === "bound" ? this.database.findUserById(binding.userId) : undefined;
     const global = await this.globalUser(kind, subject);
-    if (!global) return undefined;
+    if (!global || appId === "lighttick") return global;
     const membership = await this.database.findAppUser(appId, global.id);
     if (!membership) return global;
     if (await this.store.getAccount(appId, global.id)) return undefined;
@@ -46,9 +48,21 @@ export class AuthIdentityDirectory {
   async resolveVerified(input: {
     appId: string; kind: IdentityKind; subject: string; registry: AppRegistryService;
     hasher: PasswordHasher; now: Date; password?: string; userId?: string; displayName?: string;
+    mode?: "register";
   }): Promise<{ user: UserRecord; autoCreatedUser: boolean }> {
     return this.database.withExclusiveSession(async () => {
       let user = await this.find(input.appId, input.kind, input.subject);
+      let bindFreshLightTickContact = false;
+      if (input.mode === "register" && user) {
+        const previous = input.appId === "lighttick" ? await this.database.findAppUser(input.appId, user.id) : undefined;
+        if (previous?.status !== "DELETED") {
+          conflict("AUTH_ACCOUNT_ALREADY_EXISTS", `Registration is not available for the provided ${input.kind}.`);
+        }
+        if (user.status === "BLOCKED") forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
+        // The new LightTick identity owns a product binding. The old user and their platform contacts remain valid elsewhere.
+        bindFreshLightTickContact = true;
+        user = undefined;
+      }
       const autoCreatedUser = !user;
       if (!user) {
         const app = await input.registry.getAppOrThrow(input.appId);
@@ -63,7 +77,7 @@ export class AuthIdentityDirectory {
       }
       if (user.status === "BLOCKED") forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
       await input.registry.ensureMembership(input.appId, user.id, input.now);
-      if (this.enabled(input.appId)) {
+      if (this.enabled(input.appId) || bindFreshLightTickContact) {
         await this.initialize(input.appId, user);
         await this.bind(input.appId, user.id, input.kind, input.subject, input.displayName);
       }

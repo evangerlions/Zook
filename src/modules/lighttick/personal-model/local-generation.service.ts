@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../../shared/errors.ts";
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
+import { LESSON_REPAIR_LIMIT } from "../learning/learning-work-generation.ts";
 import { digest, identity, keys, object } from "../learning/native-learning.validation.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LocalGenerationBusiness } from "./local-generation-business.ts";
@@ -131,7 +132,7 @@ export class LocalGenerationService {
     keys(body, ["base_revision", "digest", "output", "finish_reason", "provider", "model", "usage"]);
     identity(key);
     const { base_revision, digest: packageDigest, output, finish_reason, provider, model, usage } = body;
-    if (base_revision !== 1 || typeof packageDigest !== "string" || !/^[a-f0-9]{64}$/.test(packageDigest) ||
+    if (!Number.isInteger(base_revision) || base_revision < 1 || base_revision > 10 || typeof packageDigest !== "string" || !/^[a-f0-9]{64}$/.test(packageDigest) ||
       typeof output !== "string" || !output.trim() || Buffer.byteLength(output) > maxOutputBytes ||
       !["stop", "length", "tool_calls", "error"].includes(String(finish_reason)) ||
       (model !== undefined && (typeof model !== "string" || model.length > 200)) ||
@@ -151,9 +152,10 @@ export class LocalGenerationService {
         return row;
       }
       if (row.status !== "prepared" || !row.pending) return row;
-      if (row.pending.package.digest !== packageDigest) return { ...row, error: changed };
+      if (row.pending.package.digest !== packageDigest || row.pending.package.revision !== base_revision)
+        return { ...row, error: changed };
       await this.runtime.scopePolicy.assertFull();
-      const { body: rules } = await this.rules(owner, row.scene);
+      const { body: rules, settings } = await this.rules(owner, row.scene);
       const submission = { key: operationId, hash };
       let terminal: LocalGeneration;
       const problem = row.rulesDigest !== rules.rules_digest ? changed : undefined;
@@ -163,16 +165,41 @@ export class LocalGenerationService {
         terminal = await this.end(owner, row, "rejected", { status: 422, code: "LIGHTTICK_SCENE_OUTPUT_INVALID", message: "模型未返回完整结果。" });
       } else {
         try {
-          const resourceId = await this.business.accept(owner, row, output, String(model ?? "browser"));
+          const resourceId = await this.business.accept(owner, row, output, String(model ?? "browser"), settings);
           terminal = { ...row, pending: undefined, status: "succeeded", result: { ...submission, resourceId } };
           await this.store.save(terminal);
         } catch (error) {
-          if (!(error instanceof ApplicationError) ||
-            !["LIGHTTICK_SCENE_OUTPUT_INVALID", "LIGHTTICK_GENERATION_CONTEXT_CHANGED", "LIGHTTICK_GENERATION_CANCELLED"].includes(error.code)) throw error;
-          terminal = await this.end(owner, row, error.code === cancelled.code ? "cancelled" : "rejected",
-            { status: error.statusCode, code: error.code, message: error.message });
+          // 可修复的课节质量门失败：不落 rejected，而是把这一跳换成补写包，让页面再生成一次。
+          // 与服务端 runner 同预算（LESSON_REPAIR_LIMIT=3）：最多三跳补写，超过就照常收口。
+          const repair = error instanceof ApplicationError && (row.repairRound ?? 0) < LESSON_REPAIR_LIMIT
+            ? await this.business.repair(owner, row, output, error, settings) : undefined;
+          if (repair) {
+            const expiresAt = new Date(this.clock().getTime() + leaseMs).toISOString();
+            const messages = repair.request.messages.map(message => {
+              if ((message.role !== "system" && message.role !== "user") || typeof message.content !== "string") {
+                throw new ApplicationError(503, "LIGHTTICK_GENERATION_RULES_UNAVAILABLE", "场景消息格式暂不支持浏览器生成。");
+              }
+              return { role: message.role, content: message.content };
+            });
+            const { system_prompt: _system, scene_prompt: _prompt, ...metadata } = rules;
+            // 版本号只能取包自己的 revision：行上没有独立版本字段，拿行号会算出 NaN 再被回传校验拦掉。
+            const revision = row.pending!.package.revision + 1;
+            const packageBody = { ...metadata, output_schema: repair.schema, id, revision, expires_at: expiresAt, messages };
+            terminal = { ...row, expiresAt, repairRound: (row.repairRound ?? 0) + 1,
+              pending: { package: { ...packageBody, digest: digest(packageBody) }, snapshot: row.pending!.snapshot } };
+            await this.store.save(terminal);
+          } else {
+            if (!(error instanceof ApplicationError) ||
+              !["LIGHTTICK_SCENE_OUTPUT_INVALID", "VALIDATION_ERROR", "LIGHTTICK_GENERATION_CONTEXT_CHANGED", "LIGHTTICK_GENERATION_CANCELLED"].includes(error.code)) throw error;
+            terminal = await this.end(owner, row, error.code === cancelled.code ? "cancelled" : "rejected",
+              error.code === "VALIDATION_ERROR"
+                ? { status: 422, code: "LIGHTTICK_SCENE_OUTPUT_INVALID", message: error.message }
+                : { status: error.statusCode, code: error.code, message: error.message });
+          }
         }
       }
+      // 修复回合不是终态回执：不写幂等回执，页面拿 repair_round 再生成一次后重新提交。
+      if (terminal.status === "prepared" && terminal.repairRound) return terminal;
       const now = this.clock().toISOString();
       await this.repository.saveOperation({ ...owner, operationId, entityType, entityId: row.id,
         deviceId: "browser-generation", action: "result", payloadHash: hash, requestPayload: {}, resultPayload: {},
@@ -180,6 +207,9 @@ export class LocalGenerationService {
       return terminal;
     });
     if (finished.error) return throwFor(finished.error);
+    // repair_round 只描述「这一版是可补写的包」；收口成功后不能再带，否则页面会以为还要再跑一次。
+    if (finished.status === "prepared" && finished.repairRound)
+      return { ...this.data(finished), repair_round: finished.repairRound };
     if (finished.status !== "succeeded" || finished.result?.key !== operationId || finished.result.hash !== hash) return throwFor(complete);
     return this.data(finished);
   }

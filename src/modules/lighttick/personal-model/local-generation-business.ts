@@ -6,6 +6,7 @@ import { prepareAiGeneration, validateAiGeneration } from "../ai/lighttick-ai-ge
 import { collectLearningSources } from "../learning/learning-sources.ts";
 import { finalizeLearningWork } from "../learning/learning-work-finalize.ts";
 import { learningGenerationScene, prepareLearningGeneration, validateLearningGeneration } from "../learning/learning-work-generation.ts";
+import { TutorWork } from "../learning/tutor-work.ts";
 import { digest, fail, identity, integer, keys, text } from "../learning/native-learning.validation.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { preparePlanningGeneration, validatePlanningGeneration } from "../planning/planning-ai-generation.ts";
@@ -31,6 +32,7 @@ export class LocalGenerationBusiness {
     private readonly authorize: () => Promise<void>) {}
 
   async prepare(owner: LightTickOwner, {scene, input, planning_session_id}: Intent, settings: Settings, fence: BrowserFence) {
+    if (scene === "learning_tutor") return this.prepareTutor(owner, input, settings, fence);
     if (scene in learningKinds) return this.prepareLearning(owner, scene as keyof typeof learningKinds, input, settings, fence);
     if (planning_session_id) {
       if (!this.runtime.planningEnabled) fail(503, "Conversational planning is unavailable.");
@@ -70,6 +72,24 @@ export class LocalGenerationBusiness {
     return { businessType: "run" as const, businessId: run.id, prepared, snapshot };
   }
 
+  /**
+   * 课内家教：与 /tutor-work 同一访问、父链与答案版本校验，冻结同一 material/previous，
+   * 只把模型调用交给页面。快照 kind=learning，accept 走同一 finalizeLearningWork。
+   */
+  private async prepareTutor(owner: LightTickOwner, input: Record<string, unknown>, settings: Settings, fence: BrowserFence) {
+    const service = this.runtime.learningWork;
+    if (!service) fail(503, "Learning work is unavailable.");
+    const lessonId = identity(input.lesson_id, "lesson-");
+    const { lesson_id: _lesson, ...turnBody } = input;
+    const row = await new TutorWork(service).prepareBrowser(owner, lessonId, turnBody, fence.id, fence, this.authorize);
+    // 同一答案/父链的反馈已完成过时不会新建回合：不能让页面再调一次模型，必须明确失败。
+    if (row.status !== "running" || row.fence !== fence.id)
+      fail(409, "This tutor turn already has a result. Read it instead of generating again.");
+    const prepared = prepareLearningGeneration(row, [], settings);
+    const snapshot: LocalGenerationSnapshot = { kind: "learning", sources: [], consentRevision: row.input.consent_revision ?? 0 };
+    return { businessType: "work" as const, businessId: row.id, prepared, snapshot };
+  }
+
   private async prepareLearning(owner: LightTickOwner, scene: keyof typeof learningKinds, input: Record<string, unknown>,
     settings: Settings, fence: BrowserFence) {
     const service = this.runtime.learningWork;
@@ -86,7 +106,7 @@ export class LocalGenerationBusiness {
     return { businessType: "work" as const, businessId: work.id, prepared, snapshot };
   }
 
-  async accept(owner: LightTickOwner, row: LocalGeneration, raw: string, model: string) {
+  async accept(owner: LightTickOwner, row: LocalGeneration, raw: string, model: string, settings: Settings) {
     const { snapshot } = row.pending!;
     const result = { text: raw, finishReason: "stop", provider: "browser_personal", providerModel: model };
     if (snapshot.kind === "learning") {
@@ -97,7 +117,8 @@ export class LocalGenerationBusiness {
           throw new ApplicationError(409, "LIGHTTICK_GENERATION_CANCELLED", "生成尝试已取消。");
         return this.stale();
       }
-      const prepared = { work, sources: snapshot.sources, quotes: [], sceneKey: LIGHTTICK_AI_SCENES[learningGenerationScene(work.kind)].key };
+      // 复用与 prepare() 完全相同的准备结果：rubric/rollout 由工作与场景决定，浏览器不能另算一套。
+      const prepared = prepareLearningGeneration(work, snapshot.sources, settings);
       const output = this.validate(() => validateLearningGeneration(prepared, result));
       // 浏览器只有一跳模型调用：课节的盲解（练习是否可解）跑不了。这里显式留痕而不是静默省略，
       // 采用（发布）时由学习工作服务按这个标记要求用户确认。
@@ -123,6 +144,38 @@ export class LocalGenerationBusiness {
       .complete(owner, run, row.scene, output, result, run.attemptCount, started);
     if (finished.status !== "succeeded") return this.stale();
     return finished.resourceId;
+  }
+
+  /**
+   * 浏览器修复回合：课节代码门给出可修复问题（`lesson_code_gate` + `repair_targets`）时，
+   * 允许把同一份草稿补写。服务端 runner 早有修复预算（LESSON_REPAIR_LIMIT=3），浏览器只有一跳模型调用，
+   * 真实模型一次写不到配额会被整单 reject——这一跳就是把服务端的修复回合搬到浏览器路径。
+   * 只对课节生效、轮数由调用方按 repairRound 控制、沿用同一 work（不新建工作、不重复计费）。
+   */
+  async repair(owner: LightTickOwner, row: LocalGeneration, raw: string, error: unknown, settings: Settings) {
+    const snapshot = row.pending?.snapshot;
+    if (snapshot?.kind !== "learning") return;
+    const details = error instanceof ApplicationError
+      ? error.details as { lesson_code_gate?: boolean; repair_targets?: string[] } | undefined
+      : undefined;
+    if (!details?.lesson_code_gate || !Array.isArray(details.repair_targets) || details.repair_targets.length === 0) return;
+    const service = this.runtime.learningWork;
+    const work = service ? await this.currentWork(owner, row, snapshot.consentRevision) : undefined;
+    if (!service || !work || work.kind !== "lesson_draft") return;
+    let previousContent: string | undefined;
+    try {
+      const parsed = JSON.parse(raw) as { content?: unknown };
+      if (typeof parsed.content === "string") previousContent = parsed.content;
+    } catch { /* 上一稿不是合法 JSON 时，修复从冻结条件重新写。 */ }
+    const updated = {
+      ...work,
+      // 逐轮追加不覆盖：两跳的修复目标不同（例如先补工作量、再改答案泄漏），留档要能追溯。
+      repairNotes: [...(work.repairNotes ?? []), ...details.repair_targets.slice(0, 4).map(target => target.slice(0, 120))],
+      revision: work.revision + 1,
+      updatedAt: this.clock().toISOString(),
+    };
+    await service.store.save(updated, work.revision);
+    return prepareLearningGeneration(updated, snapshot.sources, settings, details.repair_targets, previousContent);
   }
 
   async currentRun(owner: LightTickOwner, row: LocalGeneration) {
@@ -184,6 +237,11 @@ export class LocalGenerationBusiness {
   private validate<T>(validate: () => T): T {
     try { return validate(); }
     catch (error) {
+      // 课节可修复门带着 repair_targets：不能在这里被折成通用 output-invalid，
+      // 否则上面的 submit 拿不到修复目标，浏览器就只有一跳可用。
+      const gate = error instanceof ApplicationError
+        ? error.details as { lesson_code_gate?: boolean } | undefined : undefined;
+      if (gate?.lesson_code_gate) throw error;
       if (error instanceof Error && "code" in error) return this.outputInvalid();
       if (error instanceof Error && error.message === "fields") return this.outputInvalid();
       throw error;

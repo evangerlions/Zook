@@ -2,20 +2,17 @@ import {selectionOption} from "../personal-model/personal-model.dispatcher.ts";
 import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConflicts } from "./lesson-continuity.ts";
 import { randomUUID } from "node:crypto";
 import type { LLMManager, LLMCompletionRequest, LLMCompletionResult, LLMStreamingCompletionCapability } from "../../../services/llm-manager.ts";
-import { courseDraftResult, courseGenerationContext } from "./learning-generation-context.ts";
-import { CASE_GENERATION_GUIDANCE, currentCaseExample } from "../cases/case-reference.ts";
+import { currentCaseExample } from "../cases/case-reference.ts";
 import { LIGHTTICK_AI_SCENES, type LightTickAiSceneName } from "../ai/lighttick-ai-scenes.ts";
-import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
+import { LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
-import type { LearningSource, LearningWork, LearningWorkProgress } from "./learning-work.types.ts";
+import { isRouteDraft, type LearningSource, type LearningWork, type LearningWorkProgress } from "./learning-work.types.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LEARNING_WORK_LIMITS, LearningWorkService } from "./learning-work.service.ts";
 import { collectLearningSources, type LearningSourceAdapters } from "./learning-sources.ts";
-import { REPORT_PROMPT, REPORT_RUBRIC, normalizeReportRubric, reportQuoteOptions, reportQuoteSchema, resolveReportQuotes, validateReportFeedback } from "./work-report-practice.ts";
 import { createProgressCoalescer, type ProgressCoalescer } from "./learning-stream-progress.ts";
 import { canonical, integer, keys, object, text, digest, fail } from "./native-learning.validation.ts";
-import { tutorMaterial } from "./tutor-material.ts";
-import { learningGenerationScene, prepareLearningGeneration, validateLearningGeneration } from "./learning-work-generation.ts";
+import { LESSON_REPAIR_LIMIT, learningGenerationScene, prepareLearningGeneration, validateLearningGeneration } from "./learning-work-generation.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
 import { constructiveExercisePass, parseSolvability, solvabilityInput, SOLVABILITY_OUTPUT_SCHEMA, type SolvabilityVerdict } from "./lesson-solvability.ts";
@@ -45,38 +42,6 @@ const LESSON_REQUIRED_ELEMENTS:Array<[string,RegExp]>=[
 export function elementGaps(exercise:string,material:string):string[]{
   return LESSON_REQUIRED_ELEMENTS.filter(([,pattern])=>pattern.test(exercise)&&!pattern.test(material)).map(([name])=>name);
 }
-/**
- * brief intake 的宽松结构：八字段都可为 null，只保证类型与范围。
- * 严格的八字段完整性留给用户提交后的 courseBrief()——从一句愿望替人填满周期就是编造。
- */
-const BRIEF_INTAKE_SCHEMA={type:'object',additionalProperties:false,
-  required:['title','goal','level','minutes','pacing','weeks','sessions','lesson_count'],
-  properties:{
-    title:{type:'string',minLength:1,maxLength:200},goal:{type:'string',minLength:1,maxLength:500},
-    level:{anyOf:[{type:'string',maxLength:100},{type:'null'}]},
-    minutes:{anyOf:[{type:'integer',minimum:5,maximum:120},{type:'null'}]},
-    pacing:{anyOf:[{type:'string',enum:['weekly','self_paced']},{type:'null'}]},
-    weeks:{anyOf:[{type:'integer',minimum:1,maximum:52},{type:'null'}]},
-    sessions:{anyOf:[{type:'integer',minimum:1,maximum:7},{type:'null'}]},
-    lesson_count:{anyOf:[{type:'integer',minimum:2,maximum:364},{type:'null'}]},
-  }};
-/** 把模型的原样八字段收成 brief_partial：null 原样保留，缺失项列出给表单提示。 */
-function briefIntakeOutput(raw:unknown){
-  const value=object(raw),missing:string[]=[];
-  keys(value,['title','goal','level','minutes','pacing','weeks','sessions','lesson_count']);
-  const title=text(value.title,200,true),goal=text(value.goal,500,true);
-  const str=(key:string,max:number)=>{const v=value[key];if(v==null){missing.push(key);return null;}return text(v,max,true);};
-  const num=(key:string,min:number,max:number)=>{const v=value[key];if(v==null){missing.push(key);return null;}return integer(v,min,max);};
-  const level=str('level',100),minutes=num('minutes',5,120);
-  let pacing:string|null=null;
-  if(value.pacing!=null){pacing=text(value.pacing,16,true);if(!['weekly','self_paced'].includes(pacing))fail(422,'Unknown course pacing.');}
-  if(pacing===null)missing.push('pacing');
-  const weeks=pacing==='weekly'?num('weeks',1,52):null,sessions=pacing==='weekly'?num('sessions',1,7):null;
-  const lessonCount=pacing==='self_paced'?num('lesson_count',2,364):null;
-  return {brief_partial:{title,goal,level,minutes,pacing,weeks,sessions,lesson_count:lessonCount},missing_fields:[...new Set(missing)]};
-}
-const LESSON_REPAIR_LIMIT = 2;
-
 function workBudgetMs(kind:string){
   const scene=LIGHTTICK_AI_SCENES[SCENE_BY_KIND[kind] as LightTickAiSceneName] as {timeoutMs?:number}|undefined;
   const base=Math.max(scene?.timeoutMs??0,30000);
@@ -195,68 +160,10 @@ export class LearningWorkRunner {
     }
     const sources=work.input.sources?await collectLearningSources(work,work.input.sources,this.sources,signal):work.input.collected_sources??[];
     if(work.kind==='collect_sources')return {sources};
-    // 家教回合、课程改写建议与排期建议共用统一生成管线：输入裁剪、输出校验与阶段保留规则都在
-    // learning-work-generation.ts，避免每个工种各写一套提示词与校验。
-    if(work.kind==='tutor_turn'||work.kind==='schedule_draft'||work.kind==='route_refine'||work.kind==='lesson_draft')
-      return await this.performUnified(work,sources,signal,report,live);
-    const review=work.kind==='report_review';
-    const routeWork=work.kind==='route_draft';
-    const briefIntake=work.kind==='brief_intake';
-    const sceneName=briefIntake?'brief_intake':review?'learning_practice_review':routeWork?'learning_route':'learning_lesson',scene=await this.resolveScene(sceneName),hard=LIGHTTICK_AI_SCENES[sceneName];
-    // 汇报反馈只把稿件与冻结评分标准发给模型；课程标识、模型选择等本地字段不进入提示词。
-    const quotes=review?reportQuoteOptions(work.input.submission):[];
-    // 3.1/3.2：判定口径取自随工作冻结的 rubric 快照；历史回落仍是通用工作汇报 rubric。
-    const rubric=review?normalizeReportRubric(work.input.rubric):REPORT_RUBRIC;
-    const input:Record<string,any>=briefIntake?{text:work.input.text}:review?{submission_segments:quotes,rubric}:{...work.input,sources};
-    const example = work.input.source_case && await currentCaseExample(this.service.native.repository, work.input.source_case, "course");
-    if (work.input.source_case && !example) fail(409, "The selected case is no longer available for reuse.");
-    delete input.source_case;
-    if (example) input.shared_example = example;
-    if(!review&&!briefIntake)delete input.collected_sources;
-    // 家教带教的课程草稿把首课的边界（概念、来源、练习）显式交给模型，避免它自行扩写范围。
-    let starterRule="";
-    if(typeof work.input.tutor_topic==='string'){
-      const material=tutorMaterial(work.input.tutor_topic);
-      input.starter_scope={concept:material.concept,source:material.source.text,practice:material.question.prompt};
-      starterRule="\nUse starter_scope as the lesson's boundary. Focus the first lesson on its selected concept. The dedicated exercise is rendered separately. Use the source example for teaching and do not solve starter_scope.practice in the visible lesson sections.";
-    }
-    const context=routeWork?courseGenerationContext(work.input.brief):null;
-    const schema=briefIntake?BRIEF_INTAKE_SCHEMA:review?reportQuoteSchema(quotes,rubric):context?context.schema:{type:'object',additionalProperties:false,required:['content','references'],properties:{content:{type:'string',maxLength:100000},references:{type:'string',maxLength:100000}}};
-    const instruction=review?REPORT_PROMPT:LIGHTTICK_SCENE_PROMPTS[sceneName];
-    const user=`${instruction}${starterRule}${example ? CASE_GENERATION_GUIDANCE : ""}\n${context?`COURSE_CONSTRAINTS=${JSON.stringify(context.constraints)}\n`:""}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
-    if(Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT+user)>Math.min(scene.maxContextTokens,hard.maxContextTokens))fail(422,'Reviewed source context exceeds learning scene capacity.');
-    await report({phase:'calling_model'});
-    const request:LLMCompletionRequest={modelKey:scene.modelAlias,messages:[{role:'system',content:LIGHTTICK_SYSTEM_PROMPT},{role:'user',content:user}],
-      maxTokens:Math.min(scene.maxOutputTokens,hard.maxOutputTokens),temperature:0.2,signal,usageOwner:{appId:work.appId,userId:work.userId},
-      providerOptions:{zookLightTickTimeoutMs:Math.min(scene.timeoutMs,hard.timeoutMs),...selectionOption(work.input.model_selection),response_format:{type:'json_object'},enable_thinking:false}};
-    // Capability is detected by presence, never by probing with try/catch: a
-    // failed stream must surface as a failure, not silently re-bill as a second call.
-    const streaming=this.llm.completeViaStream;
-    const complete=streaming
-      ?streaming.call(this.llm,request,{onContentDelta:(_delta,full)=>live.text(full)})
-      :this.llm.complete(request);
-    let timer:ReturnType<typeof setTimeout>|undefined;
-    let result:LLMCompletionResult;
-    try{result=await Promise.race([complete,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(Error('LEARNING_TIMEOUT')),Math.min(scene.timeoutMs,hard.timeoutMs));})]);}finally{if(timer)clearTimeout(timer);}
-    await live.close();
-    signal.throwIfAborted();await report({phase:'validating',received_chars:result.text.length});const raw=parseLightTickJson(result.text);
-    let draft:Record<string,any>;
-    if(briefIntake){
-      draft=briefIntakeOutput(raw);
-    }else if(routeWork){
-      if(result.finishReason==='length')fail(422,'The learning output was truncated.');
-      const {brief,document}=courseDraftResult(work.input.brief,raw);
-      for(const old of work.input.frozen??[])if(canonical(old)!==canonical(document.lessons[old.number-1]))fail(422,'AI draft changed an already published lesson blueprint.');
-      await report({lesson_count_so_far:document.lessons.length});
-      draft={brief,document};
-    }else if(review){
-      draft=validateReportFeedback(resolveReportQuotes(raw,quotes),work.input.submission,rubric);
-    }else{
-      // 2.7：lesson_draft 在上方已走 performUnified，这里只剩 route_draft/report_review/brief_intake。
-      // 旧的第二套课节标题与分隔线校验已删除，避免与 learning-work-generation.ts 互相矛盾。
-      fail(422,'Unsupported learning work kind for the legacy generation path.');
-    }
-    return {...draft,prompt_version:LIGHTTICK_PROMPT_VERSION,scene_key:hard.key,provider:result.provider,model:result.providerModel};
+    // 全部生成工种（含 route_draft / brief_intake / report_review）都走同一条管线：
+    // 输入裁剪、schema、提示词与校验只在 learning-work-generation.ts 里写一份，
+    // 浏览器取包与服务端 worker 才不会各组装一套而慢慢漂移。
+    return await this.performUnified(work,sources,signal,report,live);
   }
   private async performUnified(work:LearningWork,sources:LearningSource[],signal:AbortSignal,report:(patch:Partial<LearningWorkProgress>)=>Promise<void>,live:ProgressCoalescer):Promise<Record<string,any>>{
     const scene=await this.resolveScene(learningGenerationScene(work.kind));
@@ -269,6 +176,9 @@ export class LearningWorkRunner {
       let targets: string[];
       try {
         const draft=validateLearningGeneration(prepared,attempt) as Record<string,any>;
+        // 大纲进度（已排到第几课）在旧路径里上报过，合并到共享管线后必须保留。
+        if(isRouteDraft(work.kind)&&Array.isArray(draft.document?.lessons))
+          await report({lesson_count_so_far:draft.document.lessons.length});
         if(work.kind!=='lesson_draft')return draft;
         const [verdict, conflicts]=await Promise.all([
           this.blindSolve(work,sources,draft,signal),
