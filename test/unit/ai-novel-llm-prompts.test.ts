@@ -262,13 +262,23 @@ test("chapter_draft prompt prioritizes chapter-level execution without early pay
   assert.match(systemPrompt, /natural story details/);
 });
 
-test("chapter_draft_review prompt does not suggest future beat fixes", () => {
+test("chapter_draft_review separates the draft from continuity evidence", () => {
+  const context = {
+    targetChapter: { chapterIndex: 18 },
+    draft: { title: "The gate", content: "She tried the lock." },
+    continuitySnapshot: { throughChapterIndex: 15, content: "The gate was closed." },
+    recentChapterSummaries: [{ chapterIndex: 16, summary: "A storm approached." }],
+    previousChapter: { chapterIndex: 17, content: "She left the key on the railing." },
+  };
   const assembly = buildAiNovelPromptAssembly({
     profile: "chapter_draft_review",
-    messages: [],
+    messages: [{ role: "user", content: "Review the target draft." }],
+    context,
   });
 
   const systemPrompt = String(assembly.messages[0]?.content ?? "");
+  const userPrompt = String(assembly.messages[1]?.content ?? "");
+  assert.ok(userPrompt.includes(JSON.stringify(context, null, 2)));
   assert.deepEqual(
     assembly.tools.map((tool) => tool.name),
     ["submit_chapter_review"],
@@ -280,12 +290,19 @@ test("chapter_draft_review prompt does not suggest future beat fixes", () => {
   assert.match(systemPrompt, /Do not fail a chapter solely/);
   assert.match(systemPrompt, /draft\.characterCount/);
   assert.match(systemPrompt, /planned\/covered\/missed\/extra/);
+  assert.match(systemPrompt, /Review only draft\.content and its title for targetChapter/);
+  assert.match(systemPrompt, /previousChapter is the full text/);
+  assert.match(systemPrompt, /recentChapterSummaries contains older chapter summaries/);
+  assert.match(systemPrompt, /continuitySnapshot contains older story context/);
+  assert.match(systemPrompt, /fragments\.storyWindowTail as earlier continuity context/);
+  assert.match(systemPrompt, /Every issue and suggested fix must apply to the target draft/);
+  assert.match(systemPrompt, /Never review or request edits to earlier chapters/);
   assert.match(systemPrompt, /blocking field/);
   assert.match(systemPrompt, /Contract\.extras/);
   assert.match(systemPrompt, /requires needs_repair/);
   assert.match(
     systemPrompt,
-    /use only Contract\.extras, plannedChecklist, story window, and draft/,
+    /use only Contract\.extras, plannedChecklist, supplied continuity references, and draft/,
   );
   assert.doesNotMatch(systemPrompt, /10% hard acceptance variance/);
   assert.doesNotMatch(systemPrompt, /minChars \\* 0\\.9/);
@@ -297,7 +314,7 @@ test("chapter_draft_review prompt does not suggest future beat fixes", () => {
   assert.match(systemPrompt, /plannedChecklist\.endBoundary/);
   assert.match(systemPrompt, /current beat's unresolved consequence/);
   assert.match(systemPrompt, /current chapter boundary/);
-  assert.match(systemPrompt, /storyWindow facts/);
+  assert.match(systemPrompt, /established continuity facts/);
   assert.match(systemPrompt, /key object possession\/location\/status/);
   assert.match(systemPrompt, /plausible retrieval or transfer/);
   assert.match(systemPrompt, /materially breaks the current beat/);
