@@ -7,6 +7,11 @@ export const writeStateTools: AiNovelToolDefinition[] = [
     name: "set_book_contract",
     description: "Patch durable premise-based book contract fields.",
     visibility: {},
+    writingPrompt: [
+      {
+        text: "When saving an author's explicit wording requirement, preserve the full instruction, including required phrases and forbidden terms. Compare the saved value in the set_book_contract result with the request before confirming. If the result is incomplete, correct it or tell the author exactly what was saved. Refer to the Memory panel's Writing Requirements section when the author asks where to verify a custom rule.",
+      },
+    ],
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -154,6 +159,25 @@ const draftRevisionId = { type: "string", minLength: 1, description: "Saved revi
 export const chapterTargetedReadDraftTool = defineAiNovelTool({
   ...readDraftTool,
   description: "Read complete lines from a chapter. The JSON result contains content, revisionId, nextRead, and errorMsg. Copy nextRead to continue the same revision. Use rangeUnit: lines with offset or limit. Returns up to 2,000 lines or 50 KiB of UTF-8 text.",
+  writingPrompt: [
+    {
+      text: "Pass the target chapterId to read_draft. Use chapterId from the most recent location reminder when the author refers to the current or latest chapter. If the target remains unclear, ask in chat.",
+    },
+    {
+      text: "For a chapter number, look up its ID with read_book_context.",
+      requiresTools: ["read_book_context"],
+    },
+    {
+      text: "For a draft edit reminder in this turn, copy chapterId, revisionId, rangeUnit, offset, and limit into read_draft. For older reminders, reread the latest draft by chapterId. For a partial read, use rangeUnit=lines, a one-based line offset, and an optional line count limit. Use content as the draft text. If the task needs more text and nextRead is present, pass that object to read_draft unchanged.",
+    },
+    {
+      text: "When the author asks what the manuscript establishes, use read_draft for the relevant chapter or passage before asserting a fact. Cite the chapter or a short excerpt. Treat connections, motives, and claims such as 'only' or 'never' as inferences unless the text establishes them. If the source is inconclusive, say what it establishes and what remains unknown.",
+    },
+    {
+      text: "If read_draft reports DRAFT_LINE_TOO_LONG, pass nextLineRead to read_draft_line. If you need more of the same line, pass the returned nextLineRead again. After its final chunk, use nextRead from the oversized-line result if you need more lines.",
+      requiresTools: ["read_draft_line"],
+    },
+  ],
   inputSchema: {
     ...readDraftTool.inputSchema,
     required: ["chapterId"],
@@ -188,6 +212,15 @@ export const editDraftTool = defineAiNovelTool({
   name: "edit_draft",
   description: "Replace one or more passages in a chapter. Each oldText must match exactly once in the latest saved draft. Merge overlapping changes. Saves the batch as one revision and returns the edit count and first edited line.",
   visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  writingPrompt: [
+    {
+      text: "Use edit_draft for targeted changes and for continuing a nonempty chapter, and batch disjoint replacements in one call per chapter.",
+    },
+    {
+      text: "Read the affected passages with read_draft and use the chapterId from the read call. If an edit fails, reread the passage and correct the batch before retrying.",
+      requiresTools: ["read_draft"],
+    },
+  ],
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -214,6 +247,15 @@ export const editDraftTool = defineAiNovelTool({
 export const chapterTargetedWriteDraftTool = defineAiNovelTool({
   ...writeDraftTool,
   description: "Save the full body of the specified chapter in the current book.",
+  writingPrompt: [
+    {
+      text: "Use write_draft for a complete draft or an explicitly requested full rewrite. Always supply the full body and the target chapterId.",
+    },
+    {
+      text: "When working from an existing draft, read the chosen chapter before writing and use the chapterId from the read call. For a full rewrite, finish reading all pages of the draft first.",
+      requiresTools: ["read_draft"],
+    },
+  ],
   inputSchema: {
     ...writeDraftTool.inputSchema,
     required: ["chapterId", "content"],
@@ -228,6 +270,15 @@ export const renameChapterTool = defineAiNovelTool({
   name: "rename_chapter",
   description: "Change only the title of the specified chapter in the current book.",
   visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
+  writingPrompt: [
+    {
+      text: "For a title-only change, use rename_chapter with the requested title and target chapterId. If the target remains unclear, ask in chat.",
+    },
+    {
+      text: "Use read_book_context when the author refers to a chapter by number.",
+      requiresTools: ["read_book_context"],
+    },
+  ],
   inputSchema: {
     type: "object",
     additionalProperties: false,

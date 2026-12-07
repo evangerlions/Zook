@@ -19,6 +19,8 @@ interface Session {
 const scope = "zook.ops.sessions";
 const accessMs = 10 * 60_000;
 const dayMs = 24 * 60 * 60_000;
+const monitorWindowMs = 30 * dayMs;
+const operatorWindowMs = 7 * dayMs;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const matches = (value: string, expected: string) =>
   timingSafeEqual(Buffer.from(digest(value), "hex"), Buffer.from(expected, "hex"));
@@ -34,7 +36,8 @@ export class OpsSessions {
 
   async issue(username: string, role: OpsRole) {
     const now = this.now();
-    const base = { id: randomUUID(), username, role, createdAt: now, refreshExpiresAt: now + (role === "monitor" ? 30 : 7) * dayMs };
+    const base = { id: randomUUID(), username, role, createdAt: now,
+      refreshExpiresAt: now + (role === "monitor" ? monitorWindowMs : operatorWindowMs) };
     const { session, credentials } = this.rotate(base, now);
     await this.kv.setJson(scope, session.id, session, this.ttl(session));
     return credentials;
@@ -58,7 +61,8 @@ export class OpsSessions {
     if (!previous || previous.refreshExpiresAt <= now || !matches(value, previous.refreshDigest)) {
       unauthorized("ADMIN_AUTH_REQUIRED", "Invalid or expired operations refresh token.");
     }
-    const { session, credentials } = this.rotate(previous, now);
+    const refreshExpiresAt = previous.role === "monitor" ? now + monitorWindowMs : previous.refreshExpiresAt;
+    const { session, credentials } = this.rotate({ ...previous, refreshExpiresAt }, now);
     if (!await this.kv.applyAtomic(scope, {
       compare: [{ key: id, value: raw! }],
       set: [{ key: id, value: JSON.stringify(session), ttlSeconds: this.ttl(session) }],
