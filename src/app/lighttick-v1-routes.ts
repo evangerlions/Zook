@@ -64,7 +64,9 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if (!request.path.startsWith(PREFIX)) return undefined;
   const methodOverride = request.headers["x-http-method-override"] ?? request.headers["X-HTTP-Method-Override"];
   if (methodOverride !== undefined) {
-    if ((request.path !== `${PREFIX}profile` && !/^\/api\/v1\/lighttick\/manual-plans\/[a-zA-Z0-9_-]{1,128}$/.test(request.path)) || request.method !== "POST" || methodOverride.toUpperCase() !== "PATCH")
+    const acceptsPatchOverride = request.path === `${PREFIX}profile` || request.path === `${PREFIX}planning-capacity` ||
+      /^\/api\/v1\/lighttick\/manual-plans\/[a-zA-Z0-9_-]{1,128}$/.test(request.path);
+    if (!acceptsPatchOverride || request.method !== "POST" || methodOverride.toUpperCase() !== "PATCH")
       throw new ApplicationError(400, "REQ_METHOD_OVERRIDE_INVALID", "HTTP method override is not allowed for this route.");
     request = { ...request, method: "PATCH" };
   }

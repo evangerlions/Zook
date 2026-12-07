@@ -29,9 +29,10 @@ async function fixture() {
   let sequence = 0;
 
   async function call(path: string, method: HttpRequest["method"] = "GET", body?: HttpRequest["body"],
-    options: { key?: string; query?: HttpRequest["query"]; caller?: string } = {}) {
+    options: { key?: string; query?: HttpRequest["query"]; caller?: string; override?: string } = {}) {
     const response = await application.app.handle({
       path: "/api/v1/lighttick/" + path, method, query: options.query ?? {}, body, headers: {
+        ...(options.override ? { "x-http-method-override": options.override } : {}),
         authorization: "Bearer " + tokenService.issueAccessToken(options.caller ?? userId, appId),
         "x-app-id": appId, "x-lighttick-task-schema": "2", "idempotency-key": options.key ?? ("weekly-capacity-" + (++sequence)),
       },
@@ -92,6 +93,23 @@ test("weekly planning capacity is opt-in, account-local, versioned and replayabl
   const disabled = await saveBudget({ base_version: 2, weekly_available_minutes: null });
   assert.deepEqual(disabled.envelope.data.budget, { version: 3, weekly_available_minutes: null, plan_percent: 100 });
   assert.equal(disabled.envelope.data.week.limit_minutes, null);
+});
+
+test("the native budget transport replays the canonical PATCH receipt without widening method override", async () => {
+  const { call, capacity } = await fixture();
+  const body = { base_version: 0, weekly_available_minutes: 180, plan_percent: 50 };
+  const key = "native-budget-override";
+  const native = await call("planning-capacity", "POST", body, { key, override: "PATCH" });
+  assert.equal(native.statusCode, 200);
+  const canonical = await call("planning-capacity", "PATCH", body, { key });
+  assert.deepEqual(canonical.envelope.data, native.envelope.data);
+  const changed = await call("planning-capacity", "POST", { ...body, weekly_available_minutes: 200 }, { key, override: "PATCH" });
+  assert.equal(changed.envelope.code, "LIGHTTICK_IDEMPOTENCY_MISMATCH");
+  assert.equal((await capacity(undefined, "user_bob")).budget.version, 0);
+  assert.equal((await call("planning-calendar/availability", "POST", body, { override: "PATCH" })).envelope.code,
+    "REQ_METHOD_OVERRIDE_INVALID");
+  assert.equal((await call("planning-capacity", "POST", body, { override: "DELETE" })).envelope.code,
+    "REQ_METHOD_OVERRIDE_INVALID");
 });
 
 test("confirming competing goals shares capacity and never partially materializes rejected work", async () => {
