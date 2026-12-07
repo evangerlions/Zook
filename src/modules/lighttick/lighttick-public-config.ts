@@ -1,3 +1,4 @@
+import { LIGHTTICK_PUBLIC_PAGES } from "./lighttick-public-page-paths.ts";
 import { runtimeScope } from "./lighttick-runtime-scope.ts";
 import type { AppConfigRecord } from "../../shared/types.ts";
 
@@ -29,7 +30,7 @@ export interface LightTickPublicConfiguration {
 
 const BUILTIN_UPDATED_AT = "2026-08-19T00:00:00.000Z";
 const DEFAULT_GUEST_TTL_SECONDS = 30 * 24 * 60 * 60;
-const DEFAULT_URLS = {
+const RETIRED_DEFAULT_URLS = {
   privacyPolicyUrl: "https://api.zook.dev/api/v1/legal/privacy-policy",
   termsOfServiceUrl: "https://api.zook.dev/api/v1/legal/user-agreement",
   supportUrl: "https://api.zook.dev/support/lighttick",
@@ -63,6 +64,15 @@ function httpsUrl(value: unknown, fallback: string): string {
   } catch {
     return fallback;
   }
+}
+
+function legalUrl(
+  legal: JsonObject, key: keyof typeof LIGHTTICK_PUBLIC_PAGES, environment: LightTickRuntimeEnvironment,
+): string {
+  const origin = environment === "dev" ? "https://app-dev.youwoai.net" : "https://app.youwoai.net";
+  const fallback = origin + LIGHTTICK_PUBLIC_PAGES[key].path;
+  const configured = httpsUrl(legal[key], fallback);
+  return configured === RETIRED_DEFAULT_URLS[key] ? fallback : configured;
 }
 
 export function growWebUrl(
@@ -157,15 +167,9 @@ export function buildLightTickPublicConfiguration(
       ...(enabled && runtimeScope(raw) === "full" && Array.isArray(settings.casePilotAuthors) && settings.casePilotAuthors.length
         ? { case_catalog: true as const } : {}),
     },
-    privacy_policy_url: httpsUrl(
-      legal.privacyPolicyUrl,
-      DEFAULT_URLS.privacyPolicyUrl,
-    ),
-    terms_of_service_url: httpsUrl(
-      legal.termsOfServiceUrl,
-      DEFAULT_URLS.termsOfServiceUrl,
-    ),
-    support_url: httpsUrl(legal.supportUrl, DEFAULT_URLS.supportUrl),
+    privacy_policy_url: legalUrl(legal, "privacyPolicyUrl", environment),
+    terms_of_service_url: legalUrl(legal, "termsOfServiceUrl", environment),
+    support_url: legalUrl(legal, "supportUrl", environment),
     ...(enabled && growWebUrl(settings.growWebUrl, environment)
       ? { grow_web_url: growWebUrl(settings.growWebUrl, environment) }
       : {}),

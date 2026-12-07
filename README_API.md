@@ -205,6 +205,8 @@ GET        /api/v1/lighttick/behavior/applications/concepts
 注意：`src/app/lighttick-billing-routes.ts` 与 `lighttick-content-sync-routes.ts` 是未挂载的 Fastify 插件残留（当前自定义路由入口没有注册它们），因此 `billing/subscription`、`billing/upgrade`、`learning/modules/{moduleId}/sync`、`learning/modules/sync-all` **不对客户端提供**，也不在 canonical 合同内。Web 侧对应面板应下线或先在自定义路由补齐实现，再补合同与文档。
 
 `GET /api/v1/lighttick/public/config` 无需登录，即使 LightTick 业务能力默认关闭也可读取。
+
+公开配置中的隐私政策、用户协议与支持链接默认使用当前部署的 Zook Web 域名。默认路径为 `/legal/lighttick/privacy`、`/legal/lighttick/terms` 和 `/support/lighttick`。旧 `api.zook.dev` 默认链接自动映射到当前默认值，已配置的其他 HTTPS 地址继续生效。默认页面支持匿名 GET 和 HEAD，未安装正式正文时返回 503。
 它只返回固定 `app_id=lighttick`、`local/dev/online` 环境、配置版本、双端最低版本、
 游客有效期、公开功能开关及 HTTPS 法律/支持地址。响应由 `admin.delivery_config` 的
 显式白名单字段投影生成；密钥、Token、内部地址和其他管理配置不会透传。运行时
@@ -1440,6 +1442,8 @@ DELETE     /api/v1/lighttick/me/account
 ```
 
 `GET /api/v1/lighttick/public/config` 无需登录，即使 LightTick 业务能力默认关闭也可读取。
+
+公开配置中的隐私政策、用户协议与支持链接默认使用当前部署的 Zook Web 域名。默认路径为 `/legal/lighttick/privacy`、`/legal/lighttick/terms` 和 `/support/lighttick`。旧 `api.zook.dev` 默认链接自动映射到当前默认值，已配置的其他 HTTPS 地址继续生效。默认页面支持匿名 GET 和 HEAD，未安装正式正文时返回 503。
 它只返回固定 `app_id=lighttick`、`local/dev/online` 环境、配置版本、双端最低版本、
 游客有效期、公开功能开关及 HTTPS 法律/支持地址。响应由 `admin.delivery_config` 的
 显式白名单字段投影生成；密钥、Token、内部地址和其他管理配置不会透传。运行时
