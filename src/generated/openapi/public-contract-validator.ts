@@ -3,6 +3,7 @@ import addFormats from "ajv-formats";
 import type {
   AnalyticsBatchRequest,
   AiNovelStatisticsSnapshotRequest,
+  AiNovelToolUsageRequest,
   ChangePasswordRequest,
   EmailCodeRequest,
   EmailLoginRequest,
@@ -55,6 +56,7 @@ import type {
 import {
   AnalyticsBatchRequestSchema,
   AiNovelStatisticsSnapshotRequestSchema,
+  AiNovelToolUsageRequestSchema,
   ChangePasswordRequestSchema,
   EmailCodeRequestSchema,
   EmailLoginRequestSchema,
@@ -154,6 +156,7 @@ const validators = {
   refresh: ajv.compile(RefreshRequestSchema),
   logout: ajv.compile(LogoutRequestSchema),
   analyticsBatch: ajv.compile(AnalyticsBatchRequestSchema),
+  aiNovelToolUsage: ajv.compile(AiNovelToolUsageRequestSchema),
   aiNovelStatisticsSnapshot: ajv.compile(AiNovelStatisticsSnapshotRequestSchema),
   filePresign: ajv.compile(FilePresignRequestSchema),
   fileConfirm: ajv.compile(FileConfirmRequestSchema),
@@ -237,6 +240,9 @@ export const PublicContractValidator = {
   },
   validateAnalyticsBatch(input: unknown) {
     return validateWithSchema<AnalyticsBatchRequest>(validators.analyticsBatch, input);
+  },
+  validateAiNovelToolUsage(input: unknown) {
+    return validateWithSchema<AiNovelToolUsageRequest>(validators.aiNovelToolUsage, input);
   },
   validateAiNovelStatisticsSnapshot(input: unknown) {
     return validateWithSchema<AiNovelStatisticsSnapshotRequest>(

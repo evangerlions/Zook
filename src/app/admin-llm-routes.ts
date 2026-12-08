@@ -1,3 +1,4 @@
+import { getLlmToolUsage } from "../services/llm-tool-usage.service.ts";
 import { ApplicationError } from "../shared/errors.ts";
 import type {
   AdminLlmRouteCircuitResetRequest,
@@ -20,6 +21,7 @@ export async function tryHandleAdminLlmRoutes(
   if (request.method === "GET" && adminLlmRevisionMatch) return await handleAdminGetLlmServiceRevision.call(this, request, Number(adminLlmRevisionMatch[1]));
   const adminLlmRestoreMatch = request.path.match(/^\/api\/v1\/admin\/apps\/common\/llm-service\/revisions\/(\d+)\/restore$/);
   if (request.method === "POST" && adminLlmRestoreMatch) return await handleAdminRestoreLlmServiceRevision.call(this, request, Number(adminLlmRestoreMatch[1]));
+  if (request.method === "GET" && request.path === "/api/v1/admin/apps/common/llm-service/tool-usage") return await handleAdminLlmToolUsage.call(this, request);
   if (request.method === "GET" && request.path === "/api/v1/admin/apps/common/llm-service/metrics") return await handleAdminGetLlmMetrics.call(this, request);
   if (request.method === "POST" && request.path === "/api/v1/admin/apps/common/llm-service/circuits/reset") return await handleAdminResetLlmRouteCircuit.call(this, request);
   if (request.method === "POST" && request.path === "/api/v1/admin/apps/common/llm-service/smoke-test") return await handleAdminRunLlmSmokeTest.call(this, request);
@@ -150,6 +152,18 @@ export async function handleAdminGetLlmMetrics(this: BackendRouteContext,
   });
 
   return this.ok(result, request.requestId as string);
+}
+
+async function handleAdminLlmToolUsage(
+  this: BackendRouteContext,
+  request: HttpRequest,
+): Promise<HttpResponse<unknown>> {
+  this.authenticateAdmin(request);
+  const appId = request.query?.appId ?? "ai_novel";
+  const scene = request.query?.scene;
+  const range = parseLlmMetricsRange.call(this, request.query?.range);
+  const result = await getLlmToolUsage(this.getLlmToolUsageStore(), { appId, range, scene });
+  return { ...this.ok(result, request.requestId as string), headers: { "Cache-Control": "no-store" } };
 }
 
 export async function handleAdminResetLlmRouteCircuit(

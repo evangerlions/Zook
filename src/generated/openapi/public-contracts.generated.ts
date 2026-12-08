@@ -622,6 +622,61 @@ export type FeishuCategoriesEnvelope = {
 )[];
 };
 
+export const AiNovelToolUsageRequestSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sceneKey",
+    "events"
+  ],
+  "properties": {
+    "sceneKey": {
+      "type": "string",
+      "description": "AINovel chat scene for this execution batch."
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "toolName"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{24}$"
+          },
+          "toolName": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "skillName": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 100,
+            "description": "Set only for a successful read of an approved skill entry file."
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type AiNovelToolUsageRequest = {
+  "sceneKey": string;
+  "events": (
+{
+  "eventId": string;
+  "toolName": string;
+  "skillName"?: string;
+}
+)[];
+};
+
 export const AiNovelWebSearchInputSchema = {
   "type": "object",
   "required": [
@@ -207711,6 +207766,7 @@ export const GeneratedPublicContractNames = [
   "AiNovelStatisticsData",
   "AiNovelStatisticsSnapshotRequest",
   "AiNovelStatisticsSnapshotResponse",
+  "AiNovelToolUsageRequest",
   "AiNovelWebSearchInput",
   "AiNovelWebSearchOutcome",
   "AiNovelWebSearchResult",

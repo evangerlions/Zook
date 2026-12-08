@@ -1,3 +1,4 @@
+import { handleAiNovelToolUsage } from "./ai-novel-tool-usage-route.ts";
 import { tryHandleAiNovelWebSearchRoutes } from "./ai-novel-web-search-routes.ts";
 import { ApplicationError, isApplicationError } from "../shared/errors.ts";
 import { getHeader } from "../shared/utils.ts";
@@ -39,6 +40,9 @@ export async function tryHandleAiNovelRoutes(
       if (appId !== undefined) this.appAccessGuard.assertScope("ai_novel", appId);
     }
     return { ...this.ok(await this.aiNovelLlmService.getPublicModels(), request.requestId as string), headers: { "Cache-Control": "no-store" } };
+  }
+  if (request.method === "POST" && request.path === "/api/v1/ai_novel/tool-usage") {
+    return await handleAiNovelToolUsage.call(this, request);
   }
   const searchResponse = await tryHandleAiNovelWebSearchRoutes.call(this, request);
   if (searchResponse) return searchResponse;
