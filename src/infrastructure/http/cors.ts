@@ -3,6 +3,7 @@ const CORS_ALLOWLIST: Array<string | RegExp> = [
   /^http:\/\/127\.0\.0\.1:\d+$/,
   "https://app-dev.youwoai.net",
   "https://app.youwoai.net",
+  "https://youwoai.cn",
   "https://orangewrite.cn",
   "https://orangewrite.com",
   "https://www.orangewrite.com",
