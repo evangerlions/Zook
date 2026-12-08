@@ -56,7 +56,7 @@ test("read exposes the restricted virtual-path schema in agent scenes", () => {
     false,
   );
   assert.equal(
-    CHAPTER_DRAFT_TOOLS.some((tool) => tool.name === "read"),
-    false,
+    CHAPTER_DRAFT_TOOLS.find((tool) => tool.name === "read"),
+    READ_TOOL,
   );
 });

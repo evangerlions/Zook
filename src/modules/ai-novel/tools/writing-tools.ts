@@ -191,7 +191,7 @@ export const chapterTargetedReadDraftTool = defineAiNovelTool({
   },
 });
 
-const readDraftLineTool = defineAiNovelTool({
+export const readDraftLineTool = defineAiNovelTool({
   name: "read_draft_line",
   description: "Read an oversized line in chunks when read_draft suggests this tool in errorMsg. Copy nextLineRead from that result. Copy the returned nextLineRead to continue on the same line.",
   visibility: { agentProtocol: "pi-v1", minAppVersion: "1.9.0" },
