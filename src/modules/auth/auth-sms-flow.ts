@@ -112,14 +112,8 @@ export class AuthSmsFlow {
       maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
       now,
     });
-    if (await this.identities.find(app.id, "phone", phone)) {
-      conflict(
-        "AUTH_ACCOUNT_ALREADY_EXISTS",
-        "Registration is not available for the provided phone.",
-      );
-    }
     const { user } = await this.identities.resolveVerified({ appId: app.id, kind: "phone", subject: phone,
-      registry: this.appRegistryService, hasher: this.passwordHasher, now });
+      registry: this.appRegistryService, hasher: this.passwordHasher, now, mode: "register" });
     return await this.issueSession(user.id, app.id, now);
   }
 

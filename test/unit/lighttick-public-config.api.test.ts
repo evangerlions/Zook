@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
-import { resolveLightTickEnvironment } from "../../src/modules/lighttick/lighttick-public-config.ts";
+import { buildLightTickPublicConfiguration, resolveLightTickEnvironment } from "../../src/modules/lighttick/lighttick-public-config.ts";
 import { createApplication } from "../support/create-test-application.ts";
 
 test("LightTick public environment collapses deployment names to the contract enum", () => {
@@ -37,9 +37,9 @@ test("LightTick public config remains available while product capabilities are d
       notifications: false,
       ai_coach: false, conversational_planning: false,
     },
-    privacy_policy_url: "https://api.zook.dev/api/v1/legal/privacy-policy",
-    terms_of_service_url: "https://api.zook.dev/api/v1/legal/user-agreement",
-    support_url: "https://api.zook.dev/support/lighttick",
+    privacy_policy_url: "https://app.youwoai.net/legal/lighttick/privacy",
+    terms_of_service_url: "https://app.youwoai.net/legal/lighttick/terms",
+    support_url: "https://app.youwoai.net/support/lighttick",
     updated_at: "2026-08-19T00:00:00.000Z",
   });
 });
@@ -114,4 +114,16 @@ test("LightTick public config rejects a mismatched app identity", async () => {
 
   assert.equal(response.statusCode, 403);
   assert.equal(response.body.code, "AUTH_APP_SCOPE_MISMATCH");
+});
+
+test("LightTick migrates retired default legal links in dev while retaining a configured public document", () => {
+  const config = buildLightTickPublicConfiguration(false, {
+    configValue: JSON.stringify({ legal: {
+      privacyPolicyUrl: "https://api.zook.dev/api/v1/legal/privacy-policy",
+      supportUrl: "https://docs.example.com/lighttick/support",
+    } }),
+  } as Parameters<typeof buildLightTickPublicConfiguration>[1], "dev");
+  assert.equal(config.privacy_policy_url, "https://app-dev.youwoai.net/legal/lighttick/privacy");
+  assert.equal(config.terms_of_service_url, "https://app-dev.youwoai.net/legal/lighttick/terms");
+  assert.equal(config.support_url, "https://docs.example.com/lighttick/support");
 });

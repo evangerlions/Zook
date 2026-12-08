@@ -10,7 +10,7 @@ import type { ResolveLocalScene } from "./local-generation-rules.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 
 export const LOCAL_GENERATION_SCENES = [
-  "month_plan", "week_plan", "day_plan", "planning_clarify", "learning_route", "learning_lesson",
+  "month_plan", "week_plan", "day_plan", "planning_clarify", "learning_route", "learning_lesson", "learning_tutor",
 ] as const;
 
 export type LocalGenerationScene = (typeof LOCAL_GENERATION_SCENES)[number];
@@ -60,6 +60,8 @@ export interface LocalGeneration extends LightTickOwner {
   status: "prepared" | "succeeded" | "cancelled" | "expired" | "rejected";
   pending?: { package: LocalGenerationPackage; snapshot: LocalGenerationSnapshot };
   result?: { key: string; hash: string; resourceId?: string };
+  /** 浏览器修复回合计数：>0 表示这一跳是补写，回执里会带 repair_round 让页面再生成一次。 */
+  repairRound?: number;
   error?: { status: number; code: ErrorCode; message: string };
 }
 

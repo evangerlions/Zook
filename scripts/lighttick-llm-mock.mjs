@@ -97,7 +97,7 @@ const COACH_OUTPUT = {
 
 const LESSON_MINUTES_FALLBACK = 30;
 
-/** 与正文实质门同口径：可见区至少 max(300, 分钟 × 40) 个汉字；不足时补真实教学段，而不是拉长练习。 */
+/** 与正文实质门同口径：可见区至少 max(300, 分钟 × 40) 个汉字，长课（≥20 分钟）× 45；不足时补真实教学段，而不是拉长练习。 */
 const TEACHING_PARAGRAPHS = [
   "把动作拆成三步：先确认今天要产出的结果，再挑一个十分钟内能完成的起点，最后在结束后补上时间与感受。",
   "如果中途被打断，不必从头再来，回到被打断的那一步继续，并把中断原因记在当天的记录里。",
@@ -145,7 +145,11 @@ function primaryConceptFor(topic) {
   return topic.slice(0, Math.min(6, topic.length));
 }
 
-/** 十段正文 + design 块：满足设计质量门、代码门与工作量门，供本地验收使用。 */
+/** 十段正文 + design 块：满足设计质量门、代码门与工作量门，供本地验收使用。
+ *  段落顺序与 learning_lesson 提示词合同一致：引导问题→回忆检查→概念→示范→边界→练习→迁移任务，
+ *  分隔线之后才是参考分析→自查→记忆提示（迁移任务属于可见区教学内容，不在参考区）。
+ *  可见区字数按正文实质门补足：长课（≥20 分钟）45 字/分钟，其余 40 字/分钟，最低 300 字，
+ *  另加 80 字缓冲，避免标题与段落拼接的舍入把课节压在门槛线上（acceptance 2026-12-08 T2）。 */
 function lessonFor(prompt) {
   const input = lessonInputFrom(prompt);
   const blueprint = input.lesson ?? {};
@@ -154,11 +158,11 @@ function lessonFor(prompt) {
   const concept = primaryConceptFor(topic);
   const isReview = blueprint.kind === "review";
 
-  const visibleBase = `## 回忆检查
-先用一分钟回想上一节的核心动作：先做出最小动作，再决定是否加量。想不起来就回到上一节的示范段。
-
-## 引导问题
+  const visibleBase = `## 引导问题
 围绕「${concept}」，这次练习真正想解决的问题是什么？只写一句，不要展开。
+
+## 回忆检查
+先用一分钟回想上一节的核心动作：先做出最小动作，再决定是否加量。想不起来就回到上一节的示范段。
 
 ## 概念
 ${concept}：把动作拆到十分钟内可以完成，先拿到一次真实反馈。
@@ -172,11 +176,14 @@ ${concept}：把动作拆到十分钟内可以完成，先拿到一次真实反�
 不要在同一个时段里同时开两件事。
 
 ## 练习
-用十分钟完成一次最小练习，并记录起止时间与当时的感受。`;
+用十分钟完成一次最小练习，并记录起止时间与当时的感受。
+
+## 迁移任务
+把这套最小启动动作迁移到明天的一项真实任务，写下一句可检查的产出。`;
   // 正文实质门只看可见区汉字；按蓝图分钟补足，避免合成课在 422 上先死掉。
-  const floor = Math.max(300, Math.round(minutes * 40));
+  const floor = Math.max(300, Math.round(minutes * (minutes >= 20 ? 45 : 40)) + 80);
   const extra = teachingPaddingCjk(floor - cjkCount(visibleBase));
-  const visible = extra ? visibleBase.replace("## 练习", `## 展开\n${extra}\n\n## 练习`) : visibleBase;
+  const visible = extra ? visibleBase.replace("## 边界", `${extra}\n\n## 边界`) : visibleBase;
   const reference = `## 参考分析
 一段合格的记录应当同时出现实际动作与起止时间。
 若只有安排没有动作，本次练习按未完成处理。
@@ -187,10 +194,7 @@ ${concept}：把动作拆到十分钟内可以完成，先拿到一次真实反�
 若记录里只有计划没有实际动作，本次练习不算完成。
 
 ## 记忆提示
-先开始，再判断要不要加量。
-
-## 迁移任务
-把这套最小启动动作迁移到明天的一项真实任务，写下一句可检查的产出。`;
+先开始，再判断要不要加量。`;
   const content = `${visible}
 ---
 ${reference}`;

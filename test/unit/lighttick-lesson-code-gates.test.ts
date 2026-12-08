@@ -217,3 +217,54 @@ test("choice groups can reuse options across questions without sharing an answer
   const content = body({ practice: "第1题：请选择一项\n" + options + "\n\n第2题：请选择一项\n" + options });
   assert.ok(!lessonCodeGates(content, 8).repairable.some(issue => /duplicates/.test(issue)));
 });
+
+test("an answer key that admits two possible answers is repairable", () => {
+  const content = body({ referenceChars: 120 }).replace(
+    "## 参考分析",
+    "## 参考分析\n最稳妥的答案是只选第三句，但也可能有争议，如果允许团队作为责任人则第一句也算。",
+  );
+  const result = lessonCodeGates(content, 8);
+  assert.ok(result.repairable.some(reason => reason.includes("leaves the exercise answer open")), JSON.stringify(result));
+});
+
+test("a decisive answer key passes without the ambiguity reason", () => {
+  const content = body({ referenceChars: 120 }).replace(
+    "## 参考分析",
+    "## 参考分析\n标准答案：只选第三句，因为它同时写明了责任人和截止时间。",
+  );
+  const result = lessonCodeGates(content, 8);
+  assert.ok(!result.repairable.some(reason => reason.includes("leaves the exercise answer open")), JSON.stringify(result));
+});
+
+test("a reference section with no answer or criterion is left unverified instead of failing", () => {
+  const content = body({ referenceChars: 120 }).replace("## 参考分析", "## 参考分析\n先看句子有没有写清谁来做。");
+  const result = lessonCodeGates(content, 8);
+  assert.deepEqual(result.repairable, []);
+  assert.ok(result.unverified.includes("answer_key:no_explicit_answer"));
+});
+
+// C4 示例人物来源（BG08 真实样本驱动）：示例人物必须来自给定材料或标注教学虚构。
+test("an invented person in an example is repairable when absent from the given material", () => {
+  const content = body().replace("## 示范\n", "## 示范\n王经理在评审会上确认了交付日期，李工随后补了排期。\n");
+  const result = lessonCodeGates(content, 8, "给定材料：本周三的评审会纪要与需求单编号一致。");
+  assert.ok(result.repairable.some(reason => /teaching fiction/.test(reason) && reason.includes("王经理")), JSON.stringify(result));
+});
+
+test("a person that appears in the given material passes the invented facts check", () => {
+  const content = body().replace("## 示范\n", "## 示范\n王经理在评审会上确认了交付日期。\n");
+  const result = lessonCodeGates(content, 8, "给定材料：王经理确认的交付日期见评审会纪要。");
+  assert.ok(!result.repairable.some(reason => /teaching fiction/.test(reason)), JSON.stringify(result));
+});
+
+test("an invented person labeled as teaching fiction at first mention passes", () => {
+  const content = body().replace("## 示范\n", "## 示范\n（教学虚构人物）王经理在评审会上确认了交付日期。\n");
+  const result = lessonCodeGates(content, 8, "给定材料：本周三的评审会纪要。");
+  assert.ok(!result.repairable.some(reason => /teaching fiction/.test(reason)), JSON.stringify(result));
+});
+
+test("without given material the invented facts check is left unverified instead of failing", () => {
+  const content = body().replace("## 示范\n", "## 示范\n王经理在评审会上确认了交付日期。\n");
+  const result = lessonCodeGates(content, 8);
+  assert.ok(!result.repairable.some(reason => /teaching fiction/.test(reason)), JSON.stringify(result));
+  assert.ok(result.unverified.includes("invented_facts:no_sources_to_check"));
+});

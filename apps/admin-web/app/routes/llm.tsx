@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { LlmConfigTab } from "../components/llm-config-tab";
 import { LlmMonitorTab } from "../components/llm-monitor-tab";
+import { LlmToolsTab } from "../components/llm-tools-tab";
 import { LlmSmokeTab } from "../components/llm-smoke-tab";
 import { SaveConfirmModal } from "../components/save-confirm-modal";
 import { adminApi } from "../lib/admin-api";
@@ -26,15 +27,18 @@ import type {
   LlmConfigDraft,
 } from "../lib/types";
 
-const LLM_TAB_OPTIONS: Array<{ label: string; value: "monitor" | "config" | "smoke" }> = [
+type LlmTab = "monitor" | "config" | "smoke" | "tools";
+
+const LLM_TAB_OPTIONS: Array<{ label: string; value: LlmTab }> = [
   { label: "监控", value: "monitor" },
+  { label: "TOOLS", value: "tools" },
   { label: "冒烟测试", value: "smoke" },
   { label: "配置", value: "config" },
 ];
 
 export default function LlmRoute() {
   const { clearNotice, setNotice } = useAdminSession();
-  const [tab, setTab] = useState<"monitor" | "config" | "smoke">("monitor");
+  const [tab, setTab] = useState<LlmTab>("monitor");
   const [configMode, setConfigMode] = useState<"form" | "raw">("form");
   const [configSubTab, setConfigSubTab] = useState<"providers" | "models">("providers");
   const [document, setDocument] = useState<AdminLlmServiceDocument | null>(null);
@@ -266,7 +270,7 @@ export default function LlmRoute() {
       <div className="tab-row">
         <Segmented
           className="page-segmented"
-          onChange={(value) => setTab(value as "monitor" | "config" | "smoke")}
+          onChange={(value) => setTab(value as LlmTab)}
           options={LLM_TAB_OPTIONS}
           value={tab}
         />
@@ -274,6 +278,8 @@ export default function LlmRoute() {
 
       {tab === "monitor" ? (
         <LlmMonitorTab />
+      ) : tab === "tools" ? (
+        <LlmToolsTab />
       ) : tab === "smoke" ? (
         <LlmSmokeTab
           config={document?.config ?? null}

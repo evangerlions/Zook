@@ -205,6 +205,8 @@ GET        /api/v1/lighttick/behavior/applications/concepts
 注意：`src/app/lighttick-billing-routes.ts` 与 `lighttick-content-sync-routes.ts` 是未挂载的 Fastify 插件残留（当前自定义路由入口没有注册它们），因此 `billing/subscription`、`billing/upgrade`、`learning/modules/{moduleId}/sync`、`learning/modules/sync-all` **不对客户端提供**，也不在 canonical 合同内。Web 侧对应面板应下线或先在自定义路由补齐实现，再补合同与文档。
 
 `GET /api/v1/lighttick/public/config` 无需登录，即使 LightTick 业务能力默认关闭也可读取。
+
+公开配置中的隐私政策、用户协议与支持链接默认使用当前部署的 Zook Web 域名。默认路径为 `/legal/lighttick/privacy`、`/legal/lighttick/terms` 和 `/support/lighttick`。旧 `api.zook.dev` 默认链接自动映射到当前默认值，已配置的其他 HTTPS 地址继续生效。默认页面支持匿名 GET 和 HEAD，未安装正式正文时返回 503。
 它只返回固定 `app_id=lighttick`、`local/dev/online` 环境、配置版本、双端最低版本、
 游客有效期、公开功能开关及 HTTPS 法律/支持地址。响应由 `admin.delivery_config` 的
 显式白名单字段投影生成；密钥、Token、内部地址和其他管理配置不会透传。运行时
@@ -280,7 +282,7 @@ Coach目标隔离：聊天历史按当前账户、`goal_id`和`thread_id`共同�
 删除 LightTick 产品账号前，正式密码账户先调用 `/account/reauthentication` 提交
 `current_password`，取得 5 分钟有效、仅可使用一次且绑定当前 LightTick membership 的
 `reauthentication_token`；随后将该证明与 `confirmation=DELETE` 一并提交到
-`DELETE /api/v1/lighttick/me/account`。登出只撤销会话，不删除服务端产品数据。
+`DELETE /api/v1/lighttick/me/account`。旧 LightTick 会员进入 `DELETED` 终态，原会话失效。完成邮箱或手机号验证后可注册为全新的 LightTick 会员，既有联系人在其他应用的登录保持有效；重新注册不会恢复旧数据。登出只撤销会话，不删除服务端产品数据。
 
 写命令使用 `Idempotency-Key`；可并发修改资源的命令同时携带
 `base_version`。2026-11-03：sync push 对每个受支持 task 命令在同一事务内提交状态、变更日志与操作回执；并发相同已接受请求返回 duplicate，已冲突/拒绝的原请求重放仍保留 conflict/rejected，不能被客户端误当成功清队列。存储故障回滚当前操作；同批此前已提交的操作不回滚，客户端使用原 operation_id 与原 payload 重试。当前通用 push 不接受 record/learning 写入，它们继续使用各自领域接口与持久请求。
@@ -341,6 +343,22 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+
+该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
+
+```json
+{
+  "version": 1,
+  "text": "写作活动已开始",
+  "url": "https://example.com/writing",
+  "maxDisplays": 2
+}
+```
+
+`url` 可省略，配置时使用 HTTPS，且不能包含账号密码。`version` 和 `maxDisplays` 都是正整数。
+关闭才计入次数，同一次启动内关闭后隐藏，下一次启动可按剩余次数再次展示。
+增加 `version` 会开始新的计数。省略 `notice` 或设置为 `null` 时隐藏。
+返回公告时，`data.noticeHost` 标识本次请求的公开主机及端口，客户端用它隔离不同环境的缓存公告。
 
 当前返回示例：
 
@@ -609,6 +627,7 @@ Alipay recovery: the API process runs a startup pass and a one-minute bounded pa
 23. 一旦 AI 请求解密成功，业务成功结果与业务错误都会加密返回；客户端需要先解密，再读取其中的标准 `code + message + data + requestId` 响应包。
 24. `POST /api/v1/ai_novel/ai/chat-completions` 在 `stream=true` 时返回 `text/event-stream`；每个 SSE `data:` 事件仍是加密 outer envelope。解密后的正常事件包括 `reasoning_delta`、`content_delta`、`tool_call_delta`、`tool_call`、`usage`、`done`。`tool_call_delta` 仅是 provider/tool 参数进度，步骤 UI、重试和本地化仍由 AINovel 负责。assistant 历史可携带 `reasoningContent`，Zook 在兼容 provider 请求中转为 `reasoning_content`；`completionTokens` 已包含 reasoning 子集，客户端不得重复相加。`usage.contextWindowTokens` 是 Zook 固定下发的 256,000-token Agent operating budget，不按模型或 provider route 变化；`contextUsedRatio` 按该预算计算。所有 Agent scene 均只由 Zook 输出单轮模型结果，AINovel Pi Agent 执行工具并决定后续回合。Pi-v1 的 raw context 不进入 provider prompt；Zook 先按工具定义的版本范围与协议条件筛选，再与加密 `suppliedTools` 取交集。interactive Write Agent 在携带批准 catalog 和 `read` capability 时获得受限虚拟 `read(path)`：AINovel 在每个 app 生命周期首次通过加密 `agent-skills/query` / `agent-skills/fetch` 更新并固定本地 snapshot，Skill 与 references 的读取不在 tool round 内访问网络。旧客户端、其他 Agent scene 和 Generation Job 均不提供该 capability。Zook 不修复工具名大小写、不重写 tool payload，也不执行客户端 Skill。断开 SSE 会取消上游流；之后不保证有 `usage` 或 `done`，客户端必须持久化已收到的增量为 interrupted 状态。`AI_CONTEXT_TOO_LONG`、rate limit、timeout、provider 格式和配置错误各保留稳定业务码。
 24a. `POST /api/v1/ai_novel/agent-skills/query` 与 `POST /api/v1/ai_novel/agent-skills/fetch` 都使用相同 AES-256-GCM envelope 与 `ai_novel` 鉴权。query 的解密 response 只含 manifest（Skill name、description、虚拟 location、version、hash）；fetch 必须携带该 manifest 的 `skillSetVersion` 和非空去重 Skill name 列表，才返回指定的 text-only Skill package。客户端须在 app 生命周期首次懒加载时原子固定一个本地 snapshot；`AINOVEL_SKILL_SET_STALE` 表示必须重新 query，禁止拼接不同 revision 的 package。
+24b. `POST /api/v1/ai_novel/tool-usage` 使用同一加密与鉴权协议。解密请求包含 `sceneKey` 和 1–100 条 `events`，每条提供 `eventId`、`toolName`，成功读取技能入口文件时另提供 `skillName`。Zook 按鉴权 appId 与 eventId 去重；成功时解密 `data` 为 `{ "accepted": true }`。
 24b. AINovel 工具按场景及每个工具定义内的版本/协议可见性筛选。新增分章场景 `import_chapter_segmentation` 的 `match`、`read_lines`、`preview_chapters`、`submit_chapters` 要求 `X-App-Version >= 1.8.0` 且解密请求为 `agentProtocol: "pi-v1"`，再与客户端本轮 `context.suppliedTools` 取交集。版本头接受 `major.minor.patch` 及可选数字 `+build`，按 release 数字比较；未传、无法识别或预发布版本不满足新工具门槛。既有无版本门槛工具继续兼容旧客户端。`visibility.maxAppVersion` 为可选的包含上界，省略表示不限制最大版本；可只设置上界，或与 `minAppVersion` 组成闭区间，最小值不得大于最大值。不可见的必需工具会在上游调用前返回加密 `REQ_INVALID_BODY`；后台结构化任务的必需提交工具也执行版本/协议规则，但不依赖客户端 `suppliedTools`。
 25. **仅 local 联调环境**允许在 AI 加密 envelope 外层额外挂一个明文字段用于第 8 人员排查：客户端请求体可带 `localDebugRequestPlaintext`，服务端 chat-completion 成功响应可带 `localDebugResponseText`。这两个字段都只是调试镜像，前后端业务逻辑都不得依赖它们。
 26. **仅 local / dev 环境**开放 AINovel Trace Console：`POST /api/v1/ai_novel/debug/traces` 接收稳定 `sessionId`（详情页称为 `cid`）、结构化 trace capture 与最小 metadata（`kind`、`status`、可选 `bookId` / `chapterId` / `title`），并由鉴权用户自动记录 `uid`；按 `kind + sessionId` 追加保存。`GET /api/v1/ai_novel/debug/traces/data` 支持按 `uid`、`cid`、kind、status、book、chapter 和关键词过滤，默认按最近活动返回 sessions；`GET /api/v1/ai_novel/debug/traces/{sessionId}?kind=...` 默认渲染 Sessions → Turns → request details 的 HTML，使用 `Accept: application/json` 时返回同一会话的结构化 session、manifest 列表和 normalized view model，供 Admin `/conversation-records` 直接显示；turn 按一次用户消息及其 Pi/tool loop 聚合，并显示相邻 turn 的上下文 diff、彩色消息、可折叠历史请求和原始 JSON。AINovel 不生成或上传 HTML，发送使用 5 秒上限的 best-effort 异步任务，不阻塞产品完成。写入接口要求 `Authorization: Bearer <access_token>` 与 `X-App-Id: ai_novel`；shared dev 的全部 GET 复用 Admin 认证，本机 local/test 可直接查看。所有这些路由在 online / production 或非 local/dev host 都返回 `404`：代码可随 Zook 发布，但线上既不接收 trace、也不写文件、更不暴露 Console。
@@ -1440,6 +1459,8 @@ DELETE     /api/v1/lighttick/me/account
 ```
 
 `GET /api/v1/lighttick/public/config` 无需登录，即使 LightTick 业务能力默认关闭也可读取。
+
+公开配置中的隐私政策、用户协议与支持链接默认使用当前部署的 Zook Web 域名。默认路径为 `/legal/lighttick/privacy`、`/legal/lighttick/terms` 和 `/support/lighttick`。旧 `api.zook.dev` 默认链接自动映射到当前默认值，已配置的其他 HTTPS 地址继续生效。默认页面支持匿名 GET 和 HEAD，未安装正式正文时返回 503。
 它只返回固定 `app_id=lighttick`、`local/dev/online` 环境、配置版本、双端最低版本、
 游客有效期、公开功能开关及 HTTPS 法律/支持地址。响应由 `admin.delivery_config` 的
 显式白名单字段投影生成；密钥、Token、内部地址和其他管理配置不会透传。运行时
@@ -1515,7 +1536,7 @@ Coach目标隔离：聊天历史按当前账户、`goal_id`和`thread_id`共同�
 删除 LightTick 产品账号前，正式密码账户先调用 `/account/reauthentication` 提交
 `current_password`，取得 5 分钟有效、仅可使用一次且绑定当前 LightTick membership 的
 `reauthentication_token`；随后将该证明与 `confirmation=DELETE` 一并提交到
-`DELETE /api/v1/lighttick/me/account`。登出只撤销会话，不删除服务端产品数据。
+`DELETE /api/v1/lighttick/me/account`。旧 LightTick 会员进入 `DELETED` 终态，原会话失效。完成邮箱或手机号验证后可注册为全新的 LightTick 会员，既有联系人在其他应用的登录保持有效；重新注册不会恢复旧数据。登出只撤销会话，不删除服务端产品数据。
 
 写命令使用 `Idempotency-Key`；可并发修改资源的命令同时携带
 `base_version`。2026-11-03：sync push 对每个受支持 task 命令在同一事务内提交状态、变更日志与操作回执；并发相同已接受请求返回 duplicate，已冲突/拒绝的原请求重放仍保留 conflict/rejected，不能被客户端误当成功清队列。存储故障回滚当前操作；同批此前已提交的操作不回滚，客户端使用原 operation_id 与原 payload 重试。当前通用 push 不接受 record/learning 写入，它们继续使用各自领域接口与持久请求。
@@ -1572,6 +1593,22 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+
+该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
+
+```json
+{
+  "version": 1,
+  "text": "写作活动已开始",
+  "url": "https://example.com/writing",
+  "maxDisplays": 2
+}
+```
+
+`url` 可省略，配置时使用 HTTPS，且不能包含账号密码。`version` 和 `maxDisplays` 都是正整数。
+关闭才计入次数，同一次启动内关闭后隐藏，下一次启动可按剩余次数再次展示。
+增加 `version` 会开始新的计数。省略 `notice` 或设置为 `null` 时隐藏。
+返回公告时，`data.noticeHost` 标识本次请求的公开主机及端口，客户端用它隔离不同环境的缓存公告。
 
 当前返回示例：
 
@@ -1843,6 +1880,7 @@ Alipay recovery: the API process runs a startup pass and a one-minute bounded pa
 23. 一旦 AI 请求解密成功，业务成功结果与业务错误都会加密返回；客户端需要先解密，再读取其中的标准 `code + message + data + requestId` 响应包。
 24. `POST /api/v1/ai_novel/ai/chat-completions` 在 `stream=true` 时返回 `text/event-stream`；每个 SSE `data:` 事件仍是加密 outer envelope。解密后的正常事件包括 `reasoning_delta`、`content_delta`、`tool_call_delta`、`tool_call`、`usage`、`done`。`tool_call_delta` 仅是 provider/tool 参数进度，步骤 UI、重试和本地化仍由 AINovel 负责。assistant 历史可携带 `reasoningContent`，Zook 在兼容 provider 请求中转为 `reasoning_content`；`completionTokens` 已包含 reasoning 子集，客户端不得重复相加。`usage.contextWindowTokens` 是 Zook 固定下发的 256,000-token Agent operating budget，不按模型或 provider route 变化；`contextUsedRatio` 按该预算计算。所有 Agent scene 均只由 Zook 输出单轮模型结果，AINovel Pi Agent 执行工具并决定后续回合。Pi-v1 的 raw context 不进入 provider prompt；Zook 先按工具定义的版本范围与协议条件筛选，再与加密 `suppliedTools` 取交集。interactive Write Agent 在携带批准 catalog 和 `read` capability 时获得受限虚拟 `read(path)`：AINovel 在每个 app 生命周期首次通过加密 `agent-skills/query` / `agent-skills/fetch` 更新并固定本地 snapshot，Skill 与 references 的读取不在 tool round 内访问网络。旧客户端、其他 Agent scene 和 Generation Job 均不提供该 capability。Zook 不修复工具名大小写、不重写 tool payload，也不执行客户端 Skill。断开 SSE 会取消上游流；之后不保证有 `usage` 或 `done`，客户端必须持久化已收到的增量为 interrupted 状态。`AI_CONTEXT_TOO_LONG`、rate limit、timeout、provider 格式和配置错误各保留稳定业务码。
 24a. `POST /api/v1/ai_novel/agent-skills/query` 与 `POST /api/v1/ai_novel/agent-skills/fetch` 都使用相同 AES-256-GCM envelope 与 `ai_novel` 鉴权。query 的解密 response 只含 manifest（Skill name、description、虚拟 location、version、hash）；fetch 必须携带该 manifest 的 `skillSetVersion` 和非空去重 Skill name 列表，才返回指定的 text-only Skill package。客户端须在 app 生命周期首次懒加载时原子固定一个本地 snapshot；`AINOVEL_SKILL_SET_STALE` 表示必须重新 query，禁止拼接不同 revision 的 package。
+24b. `POST /api/v1/ai_novel/tool-usage` 使用同一加密与鉴权协议。解密请求包含 `sceneKey` 和 1–100 条 `events`，每条提供 `eventId`、`toolName`，成功读取技能入口文件时另提供 `skillName`。Zook 按鉴权 appId 与 eventId 去重；成功时解密 `data` 为 `{ "accepted": true }`。
 24b. AINovel 工具按场景及每个工具定义内的版本/协议可见性筛选。新增分章场景 `import_chapter_segmentation` 的 `match`、`read_lines`、`preview_chapters`、`submit_chapters` 要求 `X-App-Version >= 1.8.0` 且解密请求为 `agentProtocol: "pi-v1"`，再与客户端本轮 `context.suppliedTools` 取交集。版本头接受 `major.minor.patch` 及可选数字 `+build`，按 release 数字比较；未传、无法识别或预发布版本不满足新工具门槛。既有无版本门槛工具继续兼容旧客户端。`visibility.maxAppVersion` 为可选的包含上界，省略表示不限制最大版本；可只设置上界，或与 `minAppVersion` 组成闭区间，最小值不得大于最大值。不可见的必需工具会在上游调用前返回加密 `REQ_INVALID_BODY`；后台结构化任务的必需提交工具也执行版本/协议规则，但不依赖客户端 `suppliedTools`。
 25. **仅 local 联调环境**允许在 AI 加密 envelope 外层额外挂一个明文字段用于第 8 人员排查：客户端请求体可带 `localDebugRequestPlaintext`，服务端 chat-completion 成功响应可带 `localDebugResponseText`。这两个字段都只是调试镜像，前后端业务逻辑都不得依赖它们。
 26. **仅 local / dev 环境**开放 AINovel Trace Console：`POST /api/v1/ai_novel/debug/traces` 接收稳定 `sessionId`（详情页称为 `cid`）、结构化 trace capture 与最小 metadata（`kind`、`status`、可选 `bookId` / `chapterId` / `title`），并由鉴权用户自动记录 `uid`；按 `kind + sessionId` 追加保存。`GET /api/v1/ai_novel/debug/traces/data` 支持按 `uid`、`cid`、kind、status、book、chapter 和关键词过滤，默认按最近活动返回 sessions；`GET /api/v1/ai_novel/debug/traces/{sessionId}?kind=...` 默认渲染 Sessions → Turns → request details 的 HTML，使用 `Accept: application/json` 时返回同一会话的结构化 session、manifest 列表和 normalized view model，供 Admin `/conversation-records` 直接显示；turn 按一次用户消息及其 Pi/tool loop 聚合，并显示相邻 turn 的上下文 diff、彩色消息、可折叠历史请求和原始 JSON。AINovel 不生成或上传 HTML，发送使用 5 秒上限的 best-effort 异步任务，不阻塞产品完成。写入接口要求 `Authorization: Bearer <access_token>` 与 `X-App-Id: ai_novel`；shared dev 的全部 GET 复用 Admin 认证，本机 local/test 可直接查看。所有这些路由在 online / production 或非 local/dev host 都返回 `404`：代码可随 Zook 发布，但线上既不接收 trace、也不写文件、更不暴露 Console。
@@ -3231,7 +3269,7 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 
 ### LightTick 浏览器个人模型生成
 
-受正式账号、现有完整版本权限与相应场景订阅门控。路径前缀为 `/api/v1/lighttick/ai`。支持 `month_plan`、`week_plan`、`day_plan`、`planning_clarify`、`learning_route`、`learning_lesson`。规划澄清沿用场景的付费门控。账号模型配置由原接口管理，浏览器执行位置由当前 Web 浏览器按账号保存。
+受正式账号、现有完整版本权限与相应场景订阅门控。路径前缀为 `/api/v1/lighttick/ai`。支持 `month_plan`、`week_plan`、`day_plan`、`planning_clarify`、`learning_route`、`learning_lesson`、`learning_tutor`。规划澄清沿用场景的付费门控。账号模型配置由原接口管理，浏览器执行位置由当前 Web 浏览器按账号保存。
 
 | 方法和路径 | 用途 |
 | --- | --- |
@@ -3245,6 +3283,8 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 普通计划输入沿用 plan-runs 业务字段。对话规划提供规划会话 ID，输入与 `messages` 或 `drafts` 相同。课程输入沿用学习作业字段，kind 由 scene 决定。浏览器逐课支持已审阅文字和原资料收集任务。URL 与文件先经原资料收集流程，避免在准备尝试的事务里发起外部读取。
 
 生成包及回执使用 `Cache-Control: no-store`。一个账号最多两个未结算尝试，单次有效期十分钟，现有课程并发和每日业务次数保护继续生效。状态包括 prepared、succeeded、cancelled、expired、rejected。Worker 不认领浏览器尝试。规则、对象、阅读授权或账号权限变化时，迟到结果不被接纳。尝试结束时从记录清除生成包和冻结上下文，空闲过期由下一次读取或准备收尾。原键原文的成功提交重放相同结果，同键不同体返回 409。失败包括 409 `LIGHTTICK_GENERATION_VERSION_MISMATCH`、`LIGHTTICK_GENERATION_CONTEXT_CHANGED`、`LIGHTTICK_GENERATION_CANCELLED`、`LIGHTTICK_GENERATION_EXPIRED`、`LIGHTTICK_GENERATION_IDEMPOTENCY_MISMATCH`，422 `LIGHTTICK_SCENE_OUTPUT_INVALID` 和 404 `LIGHTTICK_RESOURCE_NOT_FOUND`。撤销权限会阻止新写入，跨账号读写返回 404。
+
+课节初次提交未通过可修复的校验时，结果返回 `status=prepared` 和 `repair_round`（1 至 3）。客户端用原准备键重新取包，以该包的新修订和摘要提交，并为修订版选择新的结果幂等键。最终成功回执不带 `repair_round`，原键原文可重放。学习作业返回的 `error_message` 可用于区分课节校验失败原因，历史响应可能缺少该字段。
 
 浏览器调用用户选择的兼容模型，只发送该包的模型输入和可选的浏览器密钥。调用完成后，Zook 使用与服务器生成相同的校验和落库方式，只生成计划草案、对话回复或学习作业结果。计划确认、课程大纲采纳与发布、课次发布和排期确认仍由已有业务入口执行。
 
@@ -3563,7 +3603,7 @@ Use `POST` on the same path with `Idempotency-Key` and the reviewed dates in the
 
 Registered LightTick owners can read `GET /api/v1/lighttick/planning-capacity?date=2026-11-23`. Omitting the date uses the account business date. Every view represents Monday through Sunday in the account time zone, including weekends. Responses use `Cache-Control: no-store`.
 
-Use `PATCH /api/v1/lighttick/planning-capacity` with `Idempotency-Key`, the latest `base_version` (initially 0), and `weekly_available_minutes`. Null disables the budget and 0 keeps a week free of new scheduled work. The default `plan_percent` is 80. Send 100 to use all available minutes. A change preserves existing arrangements and completion history.
+Use `PATCH /api/v1/lighttick/planning-capacity` with `Idempotency-Key`, the latest `base_version` (initially 0), and `weekly_available_minutes`. Null disables the budget and 0 keeps a week free of new scheduled work. The default `plan_percent` is 80. Send 100 to use all available minutes. A change preserves existing arrangements and completion history. Android may send POST on this exact path with `X-HTTP-Method-Override: PATCH`; both transports use the same idempotency receipt.
 
 The shared total includes scheduled work on active goals and active plans across the owner. Recorded completion uses its actual duration when present and counts in its completion week. Unfinished work uses the remaining estimate. Transferred and cancelled open items release their old reservation. The separate unknown counts disclose incomplete estimates; `remaining_minutes` is null when the total is incomplete. Over-limit confirmations return `422 LIGHTTICK_WEEKLY_CAPACITY_EXCEEDED`. Additional work requiring a missing estimate returns `422 LIGHTTICK_WEEKLY_CAPACITY_ESTIMATE_REQUIRED`.
 

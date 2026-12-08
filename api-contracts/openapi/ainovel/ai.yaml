@@ -239,6 +239,36 @@ paths:
         $ref: '#/components/schemas/AiNovelChatSceneKey'
       x-decrypted-usage-schema:
         $ref: '#/components/schemas/AiNovelChatUsage'
+  /api/v1/ai_novel/tool-usage:
+    post:
+      operationId: recordAiNovelToolUsage
+      summary: Record tool executions from an AINovel agent run
+      description: Accepts an encrypted AiNovelToolUsageRequest. Zook uses the authenticated app ID and deduplicates event IDs within that app.
+      tags: [ainovel]
+      parameters:
+        - $ref: '#/components/parameters/XAppId'
+        - $ref: '#/components/parameters/XDid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AesEncryptedAiRequestEnvelope'
+      responses:
+        '200':
+          description: Encrypted business envelope. Successful responses contain accepted set to true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AesEncryptedAiResponseEnvelope'
+        '400':
+          description: Invalid request envelope
+        '401':
+          description: Bearer authentication required
+        '403':
+          description: App scope mismatch
+      x-decrypted-request-schema:
+        $ref: '#/components/schemas/AiNovelToolUsageRequest'
   /api/v1/ai_novel/agent-skills/query:
     post:
       operationId: queryAiNovelAgentSkills
@@ -713,6 +743,34 @@ components:
           type: string
           description: local-only plaintext mirror for chat text; ignored by client business logic
       additionalProperties: false
+    AiNovelToolUsageRequest:
+      type: object
+      additionalProperties: false
+      required: [sceneKey, events]
+      properties:
+        sceneKey:
+          type: string
+          description: AINovel chat scene for this execution batch.
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [eventId, toolName]
+            properties:
+              eventId:
+                type: string
+                pattern: '^[A-Za-z0-9_-]{24}$'
+              toolName:
+                type: string
+                pattern: '^[a-z][a-z0-9_]{0,63}$'
+              skillName:
+                type: string
+                pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$'
+                maxLength: 100
+                description: Set only for a successful read of an approved skill entry file.
     AiNovelAgentSkillManifest:
       type: object
       required: [skillSetVersion, skills]

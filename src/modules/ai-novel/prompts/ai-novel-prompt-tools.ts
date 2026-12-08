@@ -1,7 +1,7 @@
 import { writingPageTools } from "../tools/writing-page-tools.ts";
 import { defineAiNovelTool, type AiNovelToolDefinition } from "../tools/ai-novel-tool-definition.ts";
 import { READ_TOOL, contextReadTools, readDraftTool, storyHistoryTools } from "../tools/context-tools.ts";
-import { draftTools, interactionTools, readyCheckpointTool, writeDraftTool, writeStateTools } from "../tools/writing-tools.ts";
+import { draftTools, editDraftTool, interactionTools, readDraftLineTool, readyCheckpointTool, writeDraftTool, writeStateTools } from "../tools/writing-tools.ts";
 import { bookContractSchema, importEvidenceSchema, mainLineSchema } from "../tools/writing-artifact-schemas.ts";
 import { SUBMIT_CHAPTER_SUMMARIES_TOOL, SUBMIT_HOT_HANDOFF_TOOL, SUBMIT_IMPORT_PLAN_UPDATE_TOOL, SUBMIT_ROLLING_SNAPSHOT_TOOL, SUBMIT_SNAPSHOT_TOOL } from "../tools/structured-output-tools.ts";
 export { SUBMIT_CHAPTER_SUMMARY_TOOL, SUBMIT_CHAPTER_REVIEW_TOOL, SUBMIT_SNAPSHOT_TOOL, SUBMIT_NEXT_CHAPTER_BRIEF_TOOL, SUBMIT_IMPORT_PLAN_UPDATE_TOOL, SUBMIT_ROLLING_SNAPSHOT_TOOL, SUBMIT_CHAPTER_SUMMARIES_TOOL, SUBMIT_HOT_HANDOFF_TOOL } from "../tools/structured-output-tools.ts";
@@ -40,6 +40,9 @@ export const CHAPTER_DRAFT_TOOLS: AiNovelToolDefinition[] = [
     }
   }),
   ...LEGACY_CHAPTER_DRAFT_TOOLS,
+  readDraftLineTool,
+  editDraftTool,
+  READ_TOOL,
 ];
 
 export const IMPORTED_BOOK_KICKOFF_TOOLS: AiNovelToolDefinition[] = [

@@ -43,11 +43,12 @@ decipher.setAuthTag(blob.subarray(blob.length - 16));
 const plain = JSON.parse(Buffer.concat([decipher.update(blob.subarray(0, blob.length - 16)), decipher.final()]).toString("utf8"));
 const BASE_URL = rows[0].base_url, MODEL = rows[0].model, KEY = plain.api_key;
 
-const RUBRIC = `你是课程路线质量评审员。按以下 rubric v1 对一份 AI 生成的学习路线打分，三维各 0–2 分：
-【目标理解 goal_understanding】2=路线主题/先修/节数与 brief 的目标、基础、时间预算一致，衔接已有安排或压缩 scope 有体现；1=大体对齐但忽略一个约束（基础/时间/已有安排之一）；0=偏离目标或无视预算（超预算排满、主题漂移）。
+const RUBRIC = `你是课程路线质量评审员。按以下 rubric v1 对一份 AI 生成的学习路线打分，三维各 0–2 分。
+【合同语义（必须按此理解 brief）】brief.minutes 是**每课节**分钟上限（不是总时长预算）；brief.lesson_count 是要求课节数；每课节 minutes 落在 [ceil(brief.minutes*0.7), brief.minutes] 即合规。
+【目标理解 goal_understanding】2=路线主题/先修/节数与 brief 的目标、基础一致，课节数等于 lesson_count，每课节时长不超 brief.minutes，衔接已有安排或压缩 scope 有体现；1=大体对齐但忽略一个约束（基础/每课节时长/已有安排之一）；0=偏离目标、主题漂移或课节数/时长普遍无视 brief。
 【来源真实性 source_authenticity】2=所有引用来源与课节主题相关且可信，无来源时明确标"无外部材料"而非编造；1=来源存在但相关性弱或可疑；0=编造 URL/文献、或把不可达来源当已读事实。
 【动作具体度 action_specificity】2=每课节练习/评估是可观察动作+可核对结果，无"提升自己"类空话；1=多数具体但混有少量空泛动作；0=普遍空泛、不可核对。
-只输出 JSON：{"goal_understanding":int,"source_authenticity":int,"action_specificity":int,"reason_goal":"…","reason_source":"…","reason_action":"…"}`;
+只输出 JSON（三个分数必须是 0/1/2 的整数）：{"goal_understanding":int,"source_authenticity":int,"action_specificity":int,"reason_goal":"…","reason_source":"…","reason_action":"…"}`;
 
 async function judge(sample) {
   const payload = JSON.stringify({ brief: sample.brief, variant: sample.variant, route_output: sample.output }).slice(0, 14000);
@@ -68,7 +69,8 @@ async function judge(sample) {
       if (!match) throw new Error("no JSON in judge reply: " + text.slice(0, 120));
       const scores = JSON.parse(match[0]);
       for (const k of ["goal_understanding", "source_authenticity", "action_specificity"]) {
-        if (![0, 1, 2].includes(scores[k])) throw new Error("invalid score " + k);
+        scores[k] = Number(scores[k]);
+        if (![0, 1, 2].includes(scores[k])) throw new Error("invalid score " + k + "=" + JSON.stringify(scores[k]));
       }
       return scores;
     } catch (error) {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { StructuredLogger } from "../../src/infrastructure/logging/pino-logger.module.ts";
 import { BailianOpenAICompatibleProvider } from "../../src/services/bailian-openai-compatible-provider.ts";
+import { resolveStreamTimeouts } from "../../src/services/bailian-openai-compatible-utils.ts";
 import type { ResolvedEmbeddingRequest } from "../../src/services/embedding-manager.ts";
 import { LlmCallerCancelledError } from "../../src/services/llm-caller-cancellation.ts";
 import type {
@@ -846,6 +847,11 @@ test("bailian provider emits sanitized import array progress for chapter summari
     rawEvent:
       '{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"]}"}}]},"finish_reason":"tool_calls"}]}',
   });
+});
+
+test("streams use a 30-second idle timeout unless the request overrides it", () => {
+  assert.equal(resolveStreamTimeouts(undefined).idleTimeoutMs, 30_000);
+  assert.equal(resolveStreamTimeouts({ idle_timeout_ms: 60_000 }).idleTimeoutMs, 60_000);
 });
 
 test("bailian provider aborts streams that do not return headers before first-event timeout", async () => {

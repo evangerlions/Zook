@@ -172,6 +172,7 @@ export class BackendRouteContext {
     return requireAdminSession(request);
   }
 
+  public getLlmToolUsageStore() { return this.database.llmToolUsage; }
   public getFrogSleepAdminStore() { return this.database.getFrogSleepAdminStore(); }
   public getYaoheziHealthStore() { return this.database.getYaoheziHealthStore(); }
   public getPersonalSyncRepository() { return this.database.getPersonalSyncRepository(); }

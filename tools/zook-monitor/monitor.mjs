@@ -19,6 +19,7 @@ export class Monitor {
   constructor({ origin, cli, incidents, policy = defaults, now = Date.now, log, fast = sampleFast, business = sampleBusiness }) {
     Object.assign(this, { origin, cli, incidents, policy, now, log, fast, business });
     this.latest = {};
+    this.checkSampledAt = {};
     this.streaks = new Map();
     this.lastBusiness = null;
   }
@@ -26,10 +27,14 @@ export class Monitor {
   async tick() {
     const now = this.now();
     const fast = await this.fast(this.origin, this.cli, { deadlineMs: this.policy.deadlineMs });
+    const fastSampledAt = this.now();
     const updateBusiness = this.lastBusiness === null || now - this.lastBusiness >= this.policy.businessIntervalMs;
     const business = updateBusiness ? await this.business(this.cli) : null;
-    if (updateBusiness) this.lastBusiness = now;
-    Object.assign(this.latest, fast, business);
+    this.recordSamples(fast, fastSampledAt);
+    if (updateBusiness) {
+      this.lastBusiness = now;
+      this.recordSamples(business, this.now());
+    }
     const signals = calculateSignals(this.latest, this.policy, now);
     this.signals = signals;
     for (const [signal, status] of Object.entries(signals)) {
@@ -42,6 +47,14 @@ export class Monitor {
       await this.updateIncident(signal, status, count, sample, now);
     }
     this.sampledAt = now;
+  }
+
+  recordSamples(readings, sampledAt) {
+    for (const [key, reading] of Object.entries(readings)) {
+      this.latest[key] = reading;
+      if (reading.status === "not configured") delete this.checkSampledAt[key];
+      else this.checkSampledAt[key] = sampledAt;
+    }
   }
 
   async updateIncident(signal, status, count, sample, now) {
@@ -60,6 +73,6 @@ export class Monitor {
   snapshot() {
     const stale = this.sampledAt !== undefined && this.now() - this.sampledAt >= this.policy.intervalMs * 3;
     return { origin: this.origin, sampledAt: this.sampledAt ?? null, stale, policy: this.policy,
-      checks: this.latest, signals: this.signals ?? {}, incidents: this.incidents.latest() };
+      checks: this.latest, checkSampledAt: this.checkSampledAt, signals: this.signals ?? {}, incidents: this.incidents.latest() };
   }
 }

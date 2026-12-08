@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { FeedbackIngress, FeedbackIngressError, feedbackIngressPolicy, holdFeedbackSlotThroughResponse, withFeedbackBodyDeadline, writeFeedbackIngressError } from "../../src/infrastructure/http/feedback-ingress.ts";
 import { bufferRequestBody, RequestBodyTooLargeError } from "../../src/infrastructure/http/request-body.ts";
 import { createGrowStaticHandler, type GrowStaticOptions } from "./grow-static.ts";
+import { serveLightTickPublicPage } from "./lighttick-public-pages.ts";
 import { localLoginDefaults } from "./local-login-defaults.ts";
 
 interface AdminServerOptions extends GrowStaticOptions {
@@ -13,6 +14,7 @@ interface AdminServerOptions extends GrowStaticOptions {
   brandName?: string;
   defaultAppId?: string;
   staticRoot?: string;
+  lighttickPublicRoot?: string;
   assetVersion?: string;
 }
 
@@ -378,6 +380,8 @@ async function handleRequest(
     serveInternalHealth(response);
     return;
   }
+
+  if (await serveLightTickPublicPage(request, response, pathname, options.lighttickPublicRoot)) return;
 
   const publicHandoff = FROGSLEEP_HANDOFF_PATHS.has(pathname);
   if (publicHandoff) {

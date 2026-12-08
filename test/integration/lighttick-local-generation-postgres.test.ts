@@ -194,8 +194,11 @@ test("course browser validation enforces teaching sections, reviewed sources and
   }));
   assert.equal((await f.repository.learningRoutes.listRouteLessonLinks(f.owner, f.routeId)).length, 0);
   const work = await f.work.read(f.owner, receipt.business_id);
+  // 浏览器只有一跳模型调用、没有盲解结论：未经显式确认不得采用（发布不可逆）。
+  await assert.rejects(f.work.adopt(f.owner, work.id, { base_revision: work.revision, base_route_revision: base,
+    expected_digest: work.output_digest }, randomUUID()), { code: "LIGHTTICK_LESSON_SOLVABILITY_UNVERIFIED" });
   const adopted = await f.work.adopt(f.owner, work.id, { base_revision: work.revision, base_route_revision: base,
-    expected_digest: work.output_digest }, randomUUID());
+    expected_digest: work.output_digest, acknowledge_unverified: true }, randomUUID());
   const revised = await service.prepare(f.owner, randomUUID(), { scene: "learning_route",
     input: { route_id: f.routeId, base_revision: adopted.result.route_revision, brief: draft.brief } });
   const changed = structuredClone(draft.document);

@@ -65,7 +65,10 @@ test("page tools require Writing Pi, a supported release and the app handler", (
 
   for (const profile of ["chapter_draft", "history_chapter_qa"] as const) {
     const assembly = buildAiNovelPromptAssembly({ ...request, profile, appVersion: "1.9.0" });
-    assert.equal(assembly.tools.some(tool => names.includes(tool.name)), false);
+    assert.deepEqual(
+      assembly.tools.filter(tool => names.includes(tool.name)).map(tool => tool.name),
+      profile === "chapter_draft" ? ["read_draft_line", "edit_draft"] : [],
+    );
   }
   assert.equal(buildAiNovelPromptAssembly({
     ...request, agentProtocol: undefined, appVersion: "1.9.0",

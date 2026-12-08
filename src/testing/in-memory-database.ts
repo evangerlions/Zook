@@ -1,3 +1,4 @@
+import { InMemoryLlmToolUsageStore } from "./in-memory-llm-tool-usage-store.ts";
 import { InMemoryFeedbackConversationStore, toFeedbackConversationRecord } from "./in-memory-feedback-conversations.ts";
 import type { FeedbackConversationRecord } from "../infrastructure/database/feedback-conversation-store.ts";
 import type {LightTickRepository} from "../modules/lighttick/lighttick.repository.ts";
@@ -154,6 +155,7 @@ export class InMemoryDatabase extends ApplicationDatabase {
   private readonly buddyDecisionSafetyContext = new AsyncLocalStorage<string>();
   readonly llmObservabilityStore = new InMemoryLlmObservabilityStore();
   readonly aiNovelCreditsStore = new InMemoryAiNovelCreditsStore(() => this.users.map(user => ({ uid: user.id, phone: user.phone ?? null, email: user.email ?? null })));
+  readonly llmToolUsage = new InMemoryLlmToolUsageStore();
   readonly aiNovelConversationStore: InMemoryAiNovelConversationStore;
 
   apps: AppRecord[];

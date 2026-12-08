@@ -80,6 +80,33 @@ test("agent scenes expose only client-supplied tools including virtual read", ()
   assert.equal(assembly.messages[1]?.content, "review continuity");
 });
 
+test("chapter draft uses the same restricted skill read as Writing Chat", () => {
+  const request = {
+    agentProtocol: "pi-v1" as const,
+    appVersion: "1.9.0",
+    messages: [],
+    context: {
+      suppliedTools: ["read", "edit_draft"],
+      skills: [{
+        name: "chapter-continuity-review",
+        description: "Review continuity.",
+        location: "/skills/ainovel/chapter-continuity-review/SKILL.md",
+      }],
+    },
+  };
+  const draft = buildAiNovelPromptAssembly({ ...request, profile: "chapter_draft" });
+  const chat = buildAiNovelPromptAssembly({ ...request, profile: "write_turn" });
+  const read = draft.tools.find(tool => tool.name === "read");
+  assert.ok(read);
+  assert.equal(read, chat.tools.find(tool => tool.name === "read"));
+  assert.match(String(draft.messages[0]?.content), /<name>chapter-continuity-review<\/name>/);
+  const withoutCatalog = buildAiNovelPromptAssembly({
+    ...request, profile: "chapter_draft", context: { suppliedTools: ["read", "edit_draft"] },
+  });
+  assert.equal(withoutCatalog.tools.some(tool => tool.name === "read"), false);
+  assert.doesNotMatch(String(withoutCatalog.messages[0]?.content), /<available_skills>/);
+});
+
 test("legacy requests never receive Skill schema or Skill instructions", () => {
   const assembly = buildAiNovelPromptAssembly({
     profile: "write_turn",
@@ -199,6 +226,36 @@ test("legacy chapter draft keeps its pre-Pi tools and supplied-context prompt", 
   const systemPrompt = String(assembly.messages[0]?.content ?? "");
   assert.match(systemPrompt, /Use the supplied context/);
   assert.doesNotMatch(systemPrompt, /read_writing_context/);
+});
+
+test("chapter draft uses the Writing V2 read and search definitions when the client provides them", () => {
+  const sharedNames = ["read_draft", "read_draft_line", "search_story_history", "edit_draft"];
+  const request = {
+    messages: [],
+    agentProtocol: "pi-v1" as const,
+    appVersion: "1.9.0",
+    context: { suppliedTools: sharedNames },
+  };
+  const chat = buildAiNovelPromptAssembly({ ...request, profile: "write_turn" });
+  const draft = buildAiNovelPromptAssembly({ ...request, profile: "chapter_draft" });
+  for (const name of sharedNames) {
+    const definition = draft.tools.find(tool => tool.name === name);
+    assert.ok(definition, name);
+    assert.equal(definition, chat.tools.find(tool => tool.name === name));
+  }
+  const sharedPrompt = String(draft.messages[0]?.content);
+  assert.match(sharedPrompt, /nextLineRead with read_draft_line/);
+  assert.match(sharedPrompt, /Fix only findings that warrant a change/);
+  assert.match(sharedPrompt, /reply exactly NO_CHANGES/);
+
+  const legacyDraft = buildAiNovelPromptAssembly({
+    ...request,
+    profile: "chapter_draft",
+    context: { suppliedTools: ["read_draft", "search_story_history"] },
+  });
+  assert.equal(legacyDraft.tools.some(tool => tool.name === "read_draft_line"), false);
+  assert.ok(legacyDraft.tools.find(tool => tool.name === "read_draft")?.inputSchema.properties?.chapterIndex);
+  assert.doesNotMatch(String(legacyDraft.messages[0]?.content), /NO_CHANGES/);
 });
 
 test("chapter_draft prompt prioritizes chapter-level execution without early payoff", () => {

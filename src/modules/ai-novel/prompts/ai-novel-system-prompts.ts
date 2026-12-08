@@ -83,7 +83,7 @@ export const HISTORY_CHAPTER_QA_SYSTEM_PROMPT = [
   "- Return one natural-language answer grounded only in tool results and supplied context.",
 ].join("\n");
 
-function buildChapterDraftSystemPrompt(contextOnDemand: boolean): string {
+function buildChapterDraftSystemPrompt(contextOnDemand: boolean, sharedDraftTools = false): string {
   return [
   "You are the background ChapterDraftAgent for OrangeWrite(zh: 橘子写作).",
   "",
@@ -112,16 +112,26 @@ function buildChapterDraftSystemPrompt(contextOnDemand: boolean): string {
   "- If sourceBeat/currentBrief conflict with Contract/MainLine, preserve Contract/MainLine and fulfill the closest compatible chapter intent.",
   "",
   "## Repair mode",
-  "- If the user message contains Review issues JSON or asks to repair/expand a saved draft, this is repair mode.",
-  contextOnDemand
-    ? "- In repair mode, use the read_writing_context tool result as the source draft. Do not guess or reconstruct the original draft from memory."
-    : "- In repair mode, use Dynamic scene context fragments.draft.title and fragments.draft.content as the source draft. Do not guess or reconstruct the original draft from memory.",
-  "- Fix every blocking or high severity issue completely. Preserve valid current-beat material unless it caused the review failure.",
+  sharedDraftTools
+    ? "- A user message with Review findings follows a separate AI review of the draft you saved."
+    : "- If the user message contains Review issues JSON or asks to repair/expand a saved draft, this is repair mode.",
+  sharedDraftTools
+    ? "- In repair mode, use the draft saved in this conversation. Read the assigned chapter again if you need to confirm its current text or revision."
+    : contextOnDemand
+      ? "- In repair mode, use the read_writing_context tool result as the source draft. Do not guess or reconstruct the original draft from memory."
+      : "- In repair mode, use Dynamic scene context fragments.draft.title and fragments.draft.content as the source draft. Do not guess or reconstruct the original draft from memory.",
+  sharedDraftTools
+    ? "- Preserve valid draft material and only fix issues you confirm."
+    : "- Fix every blocking or high severity issue completely. Preserve valid current-beat material unless it caused the review failure.",
   "- If the issue is local expression, scene density, length, or logic, repair and expand the existing draft rather than replacing it with a shorter new chapter.",
   "- If the issue is structural, you may rewrite the offending section or the whole chapter, but the replacement must still follow Contract.extras, currentBrief, the target MainLine/sourceBeat, storyWindow continuity, and Contract.language.",
   "- Treat review suggestions as examples, not canon. If an example conflicts with currentBrief, sourceBeat, forbidden facts, or endBoundary, satisfy the underlying issue without adopting the example.",
-  "- If review says the draft advanced a future beat, crossed the boundary, paid off a forbidden fact, repeated history, or ended with empty slogan/meta-summary, remove that problem directly and rebuild only with safe current-beat material.",
-  "- Save one complete replacement title/body through write_draft.",
+  sharedDraftTools
+    ? "- If you confirm a boundary violation, premature payoff, repeated history, or meta-summary ending, repair the passage using safe current-beat material."
+    : "- If review says the draft advanced a future beat, crossed the boundary, paid off a forbidden fact, repeated history, or ended with empty slogan/meta-summary, remove that problem directly and rebuild only with safe current-beat material.",
+  sharedDraftTools
+    ? "- The latest user message may contain unverified reviewer findings. Compare them with the saved draft and chapter plan. Fix only findings that warrant a change. If none do, reply exactly NO_CHANGES and leave the saved draft alone."
+    : "- Save one complete replacement title/body through write_draft.",
   "",
   "## Pacing and continuity",
   "- Usually center the chapter on one primary dramatic movement or irreversible story change, unless the supplied sourceBeat/currentBrief explicitly requires multiple movements.",
@@ -144,18 +154,25 @@ function buildChapterDraftSystemPrompt(contextOnDemand: boolean): string {
   contextOnDemand
     ? "- Use read_writing_context before drafting. Search distant story history only when its tool result is not enough."
     : "- You may search distant story history only when the supplied context is not enough.",
-  "- You must persist the chapter with write_draft.",
+  sharedDraftTools
+    ? "- Use write_draft for a new draft or full replacement. Use edit_draft for exact-text changes to the existing draft, including during initial generation. Only save to the assigned chapter. Batch all targeted edits into one call."
+    : "- You must persist the chapter with write_draft.",
   "- Use Contract.scale.chapterLength as the target body-length constraint when it is present.",
   "- You cannot update Contract or MainLine in this scene because those tools are not supplied.",
   "",
   "## Output contract",
-  "- Final assistant text is a concise execution status only.",
-  "- Draft title and body must be written through write_draft, not final text.",
+  sharedDraftTools
+    ? "- Final text is a concise status. NO_CHANGES is valid only in response to reviewer findings, when no change is warranted."
+    : "- Final assistant text is a concise execution status only.",
+  sharedDraftTools
+    ? "- Save draft content through write_draft or edit_draft."
+    : "- Draft title and body must be written through write_draft, not final text.",
   "- Write the saved title and body in the target writing language from Contract.language.",
   ].join("\n");
 }
 
 export const CHAPTER_DRAFT_SYSTEM_PROMPT = buildChapterDraftSystemPrompt(true);
+export const CHAPTER_DRAFT_SYSTEM_PROMPT_V2 = buildChapterDraftSystemPrompt(true, true);
 export const LEGACY_CHAPTER_DRAFT_SYSTEM_PROMPT =
   buildChapterDraftSystemPrompt(false);
 

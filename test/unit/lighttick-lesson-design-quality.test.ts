@@ -200,16 +200,31 @@ function thinSections() {
 }
 
 // 例 3d：分钟数自洽但正文是空壳，必须被正文实质门拦下，并给出可定向修复的理由。
+// 20 分钟以上长课有更硬的篇幅门槛（45 字/分钟 → 900 字起，release-readiness 2.1）。
 test("a lesson whose body barely exists is rejected even when the minutes add up", () => {
   const long = { number: 2, topic: "First", goal: "Explain", minutes: 20, kind: "lesson" as const };
   assert.throws(
     () => validateLessonDesign(design({ estimated_practice_minutes: 19 }), long, thinSections()),
     (error: any) =>
       error.statusCode === 422 &&
-      /needs at least 800/.test(error.message) &&
+      /needs at least 900/.test(error.message) &&
       error.details?.lesson_code_gate === true &&
       Array.isArray(error.details?.repair_targets),
   );
+});
+
+// 20 分钟课的篇幅门槛是 900 字（45 字/分钟），比 15 分钟以下的 40 字/分钟更硬。
+test("a twenty minute lesson is held to a harder substance floor than a short lesson", () => {
+  const long = { number: 2, topic: "First", goal: "Explain", minutes: 20, kind: "lesson" as const };
+  // 把补充正文插进可见区（分隔线以上）：约 810 字——对 40 字/分钟（800）够、对 45 字/分钟（900）不够，必须被拦。
+  const eighty = thinSections().replace("## 迁移任务", `## 补充说明\n${"核对来源并标注口径".repeat(88).slice(0, 700)}\n\n## 迁移任务`);
+  assert.throws(
+    () => validateLessonDesign(design({ estimated_practice_minutes: 19 }), long, eighty),
+    (error: any) => error.statusCode === 422 && /needs at least 900/.test(error.message),
+  );
+  // 同样密度放到 15 分钟课（门槛 600）就是达标的：长短课门槛不同。
+  const short = { number: 2, topic: "First", goal: "Explain", minutes: 15, kind: "lesson" as const };
+  assert.ok(validateLessonDesign(design({ estimated_practice_minutes: 13 }), short, eighty).design_check.cjk_characters >= 600);
 });
 
 // 例 3c：目标短到无法核对也算不合格。
@@ -284,7 +299,9 @@ test("a review lesson may only cover earlier lessons and an ordinary lesson cove
   // 普通课节误填 covers 不再判失败：服务端按蓝图裁决为空（2026-11-25 真实语料回归）。
   const normalized = validateLessonDesign(design({ covers: [1] }), blueprint, tenSections());
   assert.deepEqual(normalized.covers, []);
-  const ok = validateLessonDesign(design({ primary_concept: "Review", covers: [1] }), review, tenSections());
+  // 20 分钟复习课同样受 900 字硬门槛约束：夹具补足可见区正文后应通过。
+  const padded = tenSections().replace("## 迁移任务", `## 补充说明\n${"核对来源并标注口径".repeat(15).slice(0, 120)}\n\n## 迁移任务`);
+  const ok = validateLessonDesign(design({ primary_concept: "Review", covers: [1] }), review, padded);
   assert.deepEqual(ok.covers, [1]);
 });
 
@@ -311,20 +328,20 @@ test("one targeted repair adds the missing conditions and publishes the repaired
   assert.match(repair, /Do not reveal the exercise answer/);
 });
 
-// 例 8：盲解两次失败 → 不发布。
-test("a lesson that stays unsolvable after two repairs fails and is never published", async () => {
-  const f = setup({ solve: [unsolvable, unsolvable, unsolvable] });
+// 例 8：盲解三次失败 → 不发布（2026-12-06 预算 2→3：真实模型常换门再挂，两跳不够）。
+test("a lesson that stays unsolvable after three repairs fails and is never published", async () => {
+  const f = setup({ solve: [unsolvable, unsolvable, unsolvable, unsolvable] });
   const result = await draftLesson(f, "quality-unsolvable");
   assert.equal(result.status, "failed");
   assert.equal(result.error_code, "LEARNING_OUTPUT_INVALID");
   assert.equal(result.output, null);
-  assert.equal(f.calls.length, 6, "首稿盲解 + 两次修复各带一次盲解，不再有第三次修复");
+  assert.equal(f.calls.length, 8, "首稿盲解 + 三次修复各带一次盲解，预算用尽即收口");
   assert.equal((await f.repository.learningRoutes.listRouteLessonLinks(owner, routeId)).length, 0);
 });
 
 // 盲解失败不能只留一句「unsolvable」：缺失条件与蓝图要素缺口必须落到 work 文档，供事后复核。
 test("an unsolvable lesson records the blind solve diagnostics for later review", async () => {
-  const f = setup({ solve: [unsolvable, unsolvable, unsolvable] });
+  const f = setup({ solve: [unsolvable, unsolvable, unsolvable, unsolvable] });
   const result = await draftLesson(f, "quality-unsolvable-diagnostics");
   assert.equal(result.status, "failed");
   const raw = await f.work.store.get(owner, result.id);
@@ -507,7 +524,7 @@ test("an owner outside the gate cohort generates with an explicit waiver instead
 test("an owner inside the cohort still hits the code gate", async () => {
   const violation = { content: tenSections("以下哪项不属于已核实事实？"), references: source.title, design: design() };
   await withEnv({ LIGHTTICK_LESSON_GATE_POLICY: "cohort", LIGHTTICK_LESSON_GATE_COHORT: owner.userId }, async () => {
-    const f = setup({ lesson: [violation, violation, violation] });
+    const f = setup({ lesson: [violation, violation, violation, violation] });
     const result = await draftLesson(f, "quality-waiver-enforced");
     assert.equal(result.status, "failed", JSON.stringify(result));
     assert.equal(result.output, null);
@@ -554,14 +571,14 @@ test("a repairable code gate violation triggers exactly one targeted regeneratio
   assert.equal(result.output.solvability.repairs, 1);
 });
 
-test("a code gate violation that survives both regenerations fails and is never published", async () => {
+test("a code gate violation that survives all regenerations fails and is never published", async () => {
   const violation = { content: tenSections("以下哪项不属于已核实事实？"), references: source.title, design: design() };
-  const f = setup({ lesson: [violation, violation, violation] });
+  const f = setup({ lesson: [violation, violation, violation, violation] });
   const result = await draftLesson(f, "quality-code-gate-second-fail");
   assert.equal(result.status, "failed", JSON.stringify(result));
   assert.equal(result.error_code, "LEARNING_OUTPUT_INVALID");
   assert.equal(result.output, null);
-  assert.equal(f.calls.length, 3, "两次修复用尽后不再重出");
+  assert.equal(f.calls.length, 4, "三次修复用尽后不再重出");
   assert.equal((await f.repository.learningRoutes.listRouteLessonLinks(owner, routeId)).length, 0);
 });
 
@@ -582,8 +599,8 @@ test("case fact conflicts are targeted for repair and never pass when all repair
     const first = { content: tenSections(wrong), references: source.title, design: design() };
     const corrected = { ...first, content: tenSections(right) };
     const f = setup({
-      lesson: [first, alwaysWrong ? first : corrected, first],
-      conflicts: [[wrong + "应保留剩2项联调。"], ...(alwaysWrong ? [[wrong], [wrong]] : [[]])],
+      lesson: [first, alwaysWrong ? first : corrected, first, first],
+      conflicts: [[wrong + "应保留剩2项联调。"], ...(alwaysWrong ? [[wrong], [wrong], [wrong]] : [[]])],
     });
     const fixture = routeFixture();
     fixture.brief.goal = "共享案例：" + right;
@@ -594,7 +611,7 @@ test("case fact conflicts are targeted for repair and never pass when all repair
     await f.runner.execute(owner, job.id);
     const result = await f.work.read(owner, job.id);
     const audits = f.calls.filter(call => call.body.candidate_lesson !== undefined);
-    assert.equal(audits.length, alwaysWrong ? 3 : 2);
+    assert.equal(audits.length, alwaysWrong ? 4 : 2);
     assert.equal(audits[0]?.body.confirmed_course_goal, fixture.brief.goal);
     assert.ok(f.calls.some(call => call.instruction.includes("Course case conflict:")));
     if (alwaysWrong) {
@@ -606,4 +623,36 @@ test("case fact conflicts are targeted for repair and never pass when all repair
       assert.ok(!result.output!.content.includes(wrong));
     }
   }
+});
+
+// release-readiness 2.1：配额指令按段细化——短课 70% 完成线，20 分钟以上长课 85% + 硬门槛；
+// C4 示例人物来源规则（教学虚构标注）必须写进课节指令。
+test("quota instructions harden for twenty minute lessons and carry the example provenance rule", async () => {
+  // 短课（15 分钟）：70% 完成线、无硬门槛表述。
+  const f = setup();
+  await f.routes.save(owner, routeId, { base_revision: 0, ...routeFixture() }, "quota-route");
+  const route = await f.routes.publish(owner, routeId, { base_revision: 1 }, "quota-publish");
+  const shortJob = await f.work.create(owner, {
+    kind: "lesson_draft", route_id: routeId, base_revision: route.revision, number: 1, sources: [source],
+  }, "quota-short");
+  await f.runner.execute(owner, shortJob.id);
+  const shortInstruction = f.calls.filter(c => c.body.lesson)[0]!.instruction;
+  assert.ok(/under 70% of its share/.test(shortInstruction), shortInstruction);
+  assert.ok(!/hard floor/.test(shortInstruction), shortInstruction);
+  assert.ok(/teaching fiction/.test(shortInstruction), shortInstruction);
+
+  // 长课（20 分钟）：85% 完成线 + 硬门槛表述。
+  const rf = routeFixture();
+  const longRf = { ...rf, document: { ...rf.document, lessons: [{ ...rf.document.lessons[0], minutes: 20 }, rf.document.lessons[1]] } };
+  const g = setup();
+  await g.routes.save(owner, routeId, { base_revision: 0, ...longRf }, "quota-long-route");
+  const longRoute = await g.routes.publish(owner, routeId, { base_revision: 1 }, "quota-long-publish");
+  const longJob = await g.work.create(owner, {
+    kind: "lesson_draft", route_id: routeId, base_revision: longRoute.revision, number: 1, sources: [source],
+  }, "quota-long");
+  await g.runner.execute(owner, longJob.id);
+  const longInstruction = g.calls.filter(c => c.body.lesson)[0]!.instruction;
+  assert.ok(/under 85% of its share/.test(longInstruction), longInstruction);
+  assert.ok(/hard floor/.test(longInstruction), longInstruction);
+  assert.ok(/teaching fiction/.test(longInstruction), longInstruction);
 });
