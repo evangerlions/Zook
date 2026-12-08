@@ -3,6 +3,7 @@ import addFormats from "ajv-formats";
 import type {
   AnalyticsBatchRequest,
   AiNovelStatisticsSnapshotRequest,
+  AiNovelToolUsageRequest,
   ChangePasswordRequest,
   EmailCodeRequest,
   EmailLoginRequest,
@@ -41,6 +42,7 @@ import type {
   OneClickLoginRequest,
   PasswordLoginRequest,
   PublicConfigData,
+  AINovelNotice,
   PublicReleaseUpdateData,
   QrLoginCreateRequest,
   RegisterRequest,
@@ -54,6 +56,7 @@ import type {
 import {
   AnalyticsBatchRequestSchema,
   AiNovelStatisticsSnapshotRequestSchema,
+  AiNovelToolUsageRequestSchema,
   ChangePasswordRequestSchema,
   EmailCodeRequestSchema,
   EmailLoginRequestSchema,
@@ -95,6 +98,7 @@ import {
   OneClickLoginRequestSchema,
   PasswordLoginRequestSchema,
   PublicConfigDataSchema,
+  AINovelNoticeSchema,
   PublicReleaseUpdateDataSchema,
   QrLoginCreateRequestSchema,
   RefreshRequestSchema,
@@ -128,6 +132,15 @@ function validateWithSchema<T>(
   return { ok: false, errors, details: validator.errors ?? [] };
 }
 
+const { notice: _notice, ...genericConfigProperties } = PublicConfigDataSchema.properties.config.properties;
+const genericPublicConfigSchema = {
+  ...PublicConfigDataSchema,
+  properties: {
+    ...PublicConfigDataSchema.properties,
+    config: { ...PublicConfigDataSchema.properties.config, properties: genericConfigProperties },
+  },
+};
+
 const validators = {
   passwordLogin: ajv.compile(PasswordLoginRequestSchema),
   emailCode: ajv.compile(EmailCodeRequestSchema),
@@ -143,6 +156,7 @@ const validators = {
   refresh: ajv.compile(RefreshRequestSchema),
   logout: ajv.compile(LogoutRequestSchema),
   analyticsBatch: ajv.compile(AnalyticsBatchRequestSchema),
+  aiNovelToolUsage: ajv.compile(AiNovelToolUsageRequestSchema),
   aiNovelStatisticsSnapshot: ajv.compile(AiNovelStatisticsSnapshotRequestSchema),
   filePresign: ajv.compile(FilePresignRequestSchema),
   fileConfirm: ajv.compile(FileConfirmRequestSchema),
@@ -179,6 +193,8 @@ const validators = {
   logFail: ajv.compile(LogFailRequestSchema),
   notificationSend: ajv.compile(NotificationSendRequestSchema),
   publicConfig: ajv.compile(PublicConfigDataSchema),
+  genericPublicConfig: ajv.compile(genericPublicConfigSchema),
+  aiNovelNotice: ajv.compile(AINovelNoticeSchema),
   publicReleaseUpdate: ajv.compile(PublicReleaseUpdateDataSchema),
 } as const;
 
@@ -224,6 +240,9 @@ export const PublicContractValidator = {
   },
   validateAnalyticsBatch(input: unknown) {
     return validateWithSchema<AnalyticsBatchRequest>(validators.analyticsBatch, input);
+  },
+  validateAiNovelToolUsage(input: unknown) {
+    return validateWithSchema<AiNovelToolUsageRequest>(validators.aiNovelToolUsage, input);
   },
   validateAiNovelStatisticsSnapshot(input: unknown) {
     return validateWithSchema<AiNovelStatisticsSnapshotRequest>(
@@ -327,8 +346,12 @@ export const PublicContractValidator = {
   validateNotificationSend(input: unknown) {
     return validateWithSchema<NotificationSendRequest>(validators.notificationSend, input);
   },
-  validatePublicConfigData(input: unknown) {
-    return validateWithSchema<PublicConfigData>(validators.publicConfig, input);
+  validateAiNovelNotice(input: unknown) {
+    return validateWithSchema<AINovelNotice>(validators.aiNovelNotice, input);
+  },
+  validatePublicConfigData(input: unknown, appId = "ai_novel") {
+    const validator = appId === "ai_novel" ? validators.publicConfig : validators.genericPublicConfig;
+    return validateWithSchema<PublicConfigData>(validator, input);
   },
   validatePublicReleaseUpdateData(input: unknown) {
     return validateWithSchema<PublicReleaseUpdateData>(validators.publicReleaseUpdate, input);

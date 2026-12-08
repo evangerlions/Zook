@@ -143,6 +143,7 @@ function forcedStructuredToolPayload(
 
 interface CreateAiNovelRuntimeOptions {
   llmProvider?: LLMProvider;
+  adminBasicAuth?: { username: string; password: string };
 }
 
 async function createAiNovelRuntime(options: CreateAiNovelRuntimeOptions = {}) {
@@ -223,6 +224,7 @@ async function createAiNovelRuntime(options: CreateAiNovelRuntimeOptions = {}) {
   };
 
   const runtime = await createApplication({
+    adminBasicAuth: options.adminBasicAuth,
     llmProviders: {
       bailian: llmProvider,
     },
@@ -5289,4 +5291,63 @@ test("ai_novel streamed chat returns sensitive error event for blocked input", a
   assert.equal(decrypted.code, "AI_INPUT_CONTENT_SENSITIVE");
   assert.equal(decrypted.message, "这段内容暂时无法发送，请调整后再试。");
   assert.equal(decrypted.data, null);
+});
+
+test("tool usage ingestion authenticates, deduplicates and filters Admin totals by app, range and scene", async () => {
+  const { runtime, aiKey } = await createAiNovelRuntime({
+    adminBasicAuth: { username: "admin", password: "AdminPass123!" },
+  });
+  const path = "/api/v1/ai_novel/tool-usage";
+  const token = runtime.services.tokenService.issueAccessToken("user_alice", "ai_novel");
+  const headers = { authorization: `Bearer ${token}`, "X-App-Id": "ai_novel" };
+  const usage = {
+    sceneKey: "write_turn",
+    events: [
+      { eventId: "a".repeat(24), toolName: "read", skillName: "story-structure" },
+      { eventId: "b".repeat(24), toolName: "read" },
+      { eventId: "c".repeat(24), toolName: "edit_draft" },
+    ],
+  };
+  const record = (body: Record<string, unknown>, auth = headers) =>
+    runtime.app.handle({ method: "POST", path, headers: auth, body: encryptAiPayload(body, aiKey) });
+  assert.equal((await record(usage, { ...headers, authorization: "" })).statusCode, 401);
+  const invalid = await record({ ...usage, appId: "other-app" });
+  assert.equal(decryptAiPayload(invalid.body as Record<string, unknown>, aiKey).code, "REQ_INVALID_BODY");
+  for (const batch of [usage, usage, {
+    sceneKey: "chapter_draft",
+    events: [{ eventId: "d".repeat(24), toolName: "write_draft" }],
+  }]) {
+    const response = await record(batch);
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(decryptAiPayload(response.body as Record<string, unknown>, aiKey).data, { accepted: true });
+  }
+  await runtime.database.llmToolUsage.record("other-app", "write_turn", [
+    { eventId: "a".repeat(24), toolName: "other_tool" },
+  ]);
+
+  const adminPath = "/api/v1/admin/apps/common/llm-service/tool-usage";
+  assert.equal((await runtime.app.handle({ method: "GET", path: adminPath, headers: {} })).statusCode, 401);
+  const login = await runtime.app.handle({
+    method: "POST", path: "/api/v1/admin/auth/login", headers: {},
+    body: { username: "admin", password: "AdminPass123!" },
+  });
+  const report = async (query: Record<string, string> = {}) =>
+    runtime.app.handle({ method: "GET", path: adminPath, query, headers: { cookie: login.headers!["Set-Cookie"]! } });
+  const all = (await report()).body.data;
+  assert.equal(all.appId, "ai_novel");
+  assert.equal(all.totalToolExecutions, 4);
+  assert.equal(all.totalSkillLoads, 1);
+  assert.equal(all.distinctTools, 3);
+  assert.equal(all.distinctSkills, 1);
+  assert.deepEqual(all.skills, [{ name: "story-structure", count: 1 }]);
+  assert.deepEqual(all.scenes, ["chapter_draft", "write_turn"]);
+  const writing = (await report({ scene: "write_turn", range: "7d" })).body.data;
+  assert.equal(writing.range, "7d");
+  assert.equal(writing.totalToolExecutions, 3);
+  assert.deepEqual(writing.tools, [{ name: "read", count: 2 }, { name: "edit_draft", count: 1 }]);
+  assert.deepEqual(writing.scenes, all.scenes);
+  const other = (await report({ appId: "other-app" })).body.data;
+  assert.deepEqual(other.tools, [{ name: "other_tool", count: 1 }]);
+  assert.equal(other.totalSkillLoads, 0);
+  assert.equal((await report({ range: "invalid" })).statusCode, 400);
 });

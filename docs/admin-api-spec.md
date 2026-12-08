@@ -168,6 +168,10 @@ local/dev/online 的后台配置独立，不跨部署同步价格。
 删除 `billing.alipay` 停止新销售；旧订单、幂等重放和支付确认仍使用冻结金额。
 这些低敏价格随公开配置返回，App Store/Google Play 的价格仍由商店决定。
 
+在同一个配置编辑器修改 `ai_novel` 的 `notice`，通过现有保存和历史恢复流程发布。配置包含
+`version`、`text`、`maxDisplays` 和可选的 HTTPS `url`。更新原公告时保留 `version`，向所有客户端
+发布新公告时增加 `version`。省略 `notice` 或设置为 `null` 可下架；保存和恢复时校验公告结构。
+
 `ai_novel` 可在同一个配置编辑器设置 `importBook.serverContextBudgetTokens`。
 它只用于书籍导入的章节识别和导入 Agent，预算包含估算输入和预留输出。
 缺省为 192,000 tokens（256,000 的 75%）。保存和恢复时校验该字段为正安全整数，
@@ -532,6 +536,7 @@ must stay outside Git and runtime images, with permissions restricted to its own
 | `PUT` | `/api/v1/admin/apps/common/llm-service` | 更新 LLM 配置 |
 | `GET` | `/api/v1/admin/apps/common/llm-service/revisions/{revision}` | 获取指定历史版本 |
 | `POST` | `/api/v1/admin/apps/common/llm-service/revisions/{revision}/restore` | 恢复指定历史版本 |
+| `GET` | `/api/v1/admin/apps/common/llm-service/tool-usage` | 获取工具执行和技能加载统计 |
 | `GET` | `/api/v1/admin/apps/common/llm-service/metrics` | 获取 LLM 聚合指标 |
 | `GET` | `/api/v1/admin/apps/common/llm-service/metrics/models/{modelKey}` | 获取单模型指标 |
 | `POST` | `/api/v1/admin/apps/common/llm-service/circuits/reset` | 解除一个 Chat route 的确认或熔断状态 |
@@ -539,6 +544,7 @@ must stay outside Git and runtime images, with permissions restricted to its own
 
 说明：
 
+- 工具统计支持 `appId`（默认 `ai_novel`）、`range`（`24h`、`48h` 默认、`7d`、`30d`）和可选 `scene`。返回 `from`、`to`、`totalToolExecutions`、`totalSkillLoads`、`distinctTools`、`distinctSkills` 及按次数排序的 `tools`、`skills`（每项含 `name` 和 `count`）。`scenes` 是当前应用和时间范围内有记录的场景，独立于已选场景。
 - `GET /api/v1/admin/apps/common/llm-service/metrics` 的 `models` 按实际 Provider Model 和调用类型统计，并按当前范围 Token/调用量返回有界结果。
 - metrics 默认范围为 `48h`；支持 `24h / 48h / 7d / 30d`，并可使用 `operation=chat|embedding`、`provider`、`providerModel` 组合筛选。短范围按小时、长范围按天返回一条筛选后的 timeline。
 - `models` 按实际 `providerModel × operation` 汇总；`providerMetrics` 按 `provider × operation` 汇总；`crossMetrics` 按 Provider × Provider Model × operation 汇总矩阵；`routes` 按路由 Model × Provider × Provider Model × operation 汇总动态路由。

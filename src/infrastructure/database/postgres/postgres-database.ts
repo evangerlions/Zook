@@ -1,3 +1,4 @@
+import { PostgresLlmToolUsageStore } from "./postgres-llm-tool-usage-store.ts";
 import {PostgresFilePurgeStore} from "./postgres-file-purge-store.ts";
 import type {FilePurgeTask} from "../../files/file-purge.types.ts";
 import {PostgresUserStore} from "./postgres-users.ts";
@@ -128,6 +129,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   private readonly buddyDecisionSafetyTransaction: PostgresBuddyDecisionSafetyTransaction<PoolClient>;
   private readonly aiNovelStatistics: PostgresAiNovelStatisticsStore;
   private readonly aiNovelBilling: PostgresAiNovelBillingStore;
+  readonly llmToolUsage = new PostgresLlmToolUsageStore((sql, values) => this.query(sql, values));
   readonly aiNovelConversationStore: PostgresAiNovelConversationStore;
   private readonly aiOutputReporting: PostgresAiOutputReportingStore;
   private readonly operationalRecords: PostgresOperationalRecordsStore;

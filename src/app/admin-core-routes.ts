@@ -132,12 +132,15 @@ export async function handleGetPublicAppConfig(this: BackendRouteContext,
   if (appId === "ai_novel" && this.identityAuth) {
     config.config.auth = { ...(config.config.auth as Record<string, unknown> || {}), thirdPartyProviders: await this.identityAuth.thirdParty.capabilities(appId) };
   }
-  const countryCode = appId === 'ai_novel'
+  const countryCode = appId === "ai_novel"
     ? await this.resolveNetworkCountry(request)
     : undefined;
-  const result = countryCode ? { ...config, countryCode } : config;
+  const noticeHost = appId === "ai_novel" && config.config.notice
+    ? getHeader(request.headers, "host")?.toLowerCase()
+    : undefined;
+  const result = { ...config, ...(countryCode && { countryCode }), ...(noticeHost && { noticeHost }) };
   this.requireValidPublicContract(
-    PublicContractValidator.validatePublicConfigData(result),
+    PublicContractValidator.validatePublicConfigData(result, appId),
     request,
   );
   return this.ok(result, request.requestId as string,

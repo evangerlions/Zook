@@ -1,3 +1,4 @@
+import type { LlmToolUsageStore } from "./llm-tool-usage-store.ts";
 import type { FeedbackConversationRecord, FeedbackConversationStore } from "./feedback-conversation-store.ts";
 import type {FilePurgeTask} from "../files/file-purge.types.ts";
 import type { BuddySupportRepository } from "../../modules/frogsleep/buddy-support/buddy-support.types.ts";
@@ -88,6 +89,7 @@ export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
   getYaoheziProfileStore(): import("../../modules/yaohezi/profiles/yaohezi-profile-store.ts").YaoheziProfileStore | undefined { return undefined; }
   abstract getBuddySupportRepository(): BuddySupportRepository;
   abstract readonly llmObservabilityStore: LlmObservabilityStore;
+  abstract readonly llmToolUsage: LlmToolUsageStore;
   abstract readonly aiNovelConversationStore: AiNovelConversationStore;
   abstract readonly aiNovelCreditsStore: AiNovelCreditsStore;
   abstract getSleepGuestStore(): SleepGuestStore;

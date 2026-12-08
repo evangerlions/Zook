@@ -266,7 +266,7 @@ function buildTimeline(
   });
 }
 
-function buildMetricsWindow(range: LlmMetricsRange, now: Date): {
+export function buildMetricsWindow(range: LlmMetricsRange, now: Date): {
   from: Date;
   to: Date;
   granularity: "hour" | "day";

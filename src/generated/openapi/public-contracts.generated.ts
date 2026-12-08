@@ -622,6 +622,61 @@ export type FeishuCategoriesEnvelope = {
 )[];
 };
 
+export const AiNovelToolUsageRequestSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sceneKey",
+    "events"
+  ],
+  "properties": {
+    "sceneKey": {
+      "type": "string",
+      "description": "AINovel chat scene for this execution batch."
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eventId",
+          "toolName"
+        ],
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{24}$"
+          },
+          "toolName": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$"
+          },
+          "skillName": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "maxLength": 100,
+            "description": "Set only for a successful read of an approved skill entry file."
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type AiNovelToolUsageRequest = {
+  "sceneKey": string;
+  "events": (
+{
+  "eventId": string;
+  "toolName": string;
+  "skillName"?: string;
+}
+)[];
+};
+
 export const AiNovelWebSearchInputSchema = {
   "type": "object",
   "required": [
@@ -73622,6 +73677,48 @@ export const AINovelPublicConfigSchema = {
   "type": "object",
   "additionalProperties": true,
   "properties": {
+    "notice": {
+      "description": "Omit or use null to hide the bookshelf notice.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "version",
+            "text",
+            "maxDisplays"
+          ],
+          "properties": {
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Increase to publish a new notice and reset its dismissal count."
+            },
+            "text": {
+              "type": "string",
+              "pattern": "\\S",
+              "description": "Text shown in the bookshelf banner."
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://[^/?#\\s]",
+              "description": "Optional HTTPS link opened by tapping the notice. Credentials are forbidden."
+            },
+            "maxDisplays": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991,
+              "description": "Number of dismissals allowed for this version. Views and link taps are free."
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "auth": {
       "type": "object",
       "additionalProperties": true,
@@ -74197,6 +74294,14 @@ export const AINovelPublicConfigSchema = {
 } as const;
 
 export type AINovelPublicConfig = {
+  "notice"?: (
+{
+  "version": number;
+  "text": string;
+  "url"?: string;
+  "maxDisplays": number;
+}
+) | unknown;
   "auth"?: {
   "thirdPartyProviders"?: (
 {
@@ -74319,6 +74424,48 @@ export type AINovelPublicConfig = {
   [key: string]: unknown;
 };
 
+export const AINovelNoticeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "text",
+    "maxDisplays"
+  ],
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Increase to publish a new notice and reset its dismissal count."
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S",
+      "description": "Text shown in the bookshelf banner."
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^/?#\\s]",
+      "description": "Optional HTTPS link opened by tapping the notice. Credentials are forbidden."
+    },
+    "maxDisplays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "Number of dismissals allowed for this version. Views and link taps are free."
+    }
+  }
+} as const;
+
+export type AINovelNotice = {
+  "version": number;
+  "text": string;
+  "url"?: string;
+  "maxDisplays": number;
+};
+
 export const PublicConfigDataSchema = {
   "type": "object",
   "required": [
@@ -74334,10 +74481,56 @@ export const PublicConfigDataSchema = {
       "type": "string",
       "description": "Estimated country of the current request, when available (ISO 3166-1 alpha-2)."
     },
+    "noticeHost": {
+      "type": "string",
+      "description": "Host and optional port that supplied the notice. Used to keep cached notices within their deployment."
+    },
     "config": {
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "notice": {
+          "description": "Omit or use null to hide the bookshelf notice.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "text",
+                "maxDisplays"
+              ],
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Increase to publish a new notice and reset its dismissal count."
+                },
+                "text": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "Text shown in the bookshelf banner."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https://[^/?#\\s]",
+                  "description": "Optional HTTPS link opened by tapping the notice. Credentials are forbidden."
+                },
+                "maxDisplays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Number of dismissals allowed for this version. Views and link taps are free."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "auth": {
           "type": "object",
           "additionalProperties": true,
@@ -74921,7 +75114,16 @@ export const PublicConfigDataSchema = {
 export type PublicConfigData = {
   "appId": string;
   "countryCode"?: string;
+  "noticeHost"?: string;
   "config": {
+  "notice"?: (
+{
+  "version": number;
+  "text": string;
+  "url"?: string;
+  "maxDisplays": number;
+}
+) | unknown;
   "auth"?: {
   "thirdPartyProviders"?: (
 {
@@ -207552,6 +207754,7 @@ export type FrogSleepEnvelope = {
 // END FROGSLEEP GENERATED CONTRACTS
 
 export const GeneratedPublicContractNames = [
+  "AINovelNotice",
   "AINovelPublicConfig",
   "AccountDeletionData",
   "AccountDeletionRequest",
@@ -207563,6 +207766,7 @@ export const GeneratedPublicContractNames = [
   "AiNovelStatisticsData",
   "AiNovelStatisticsSnapshotRequest",
   "AiNovelStatisticsSnapshotResponse",
+  "AiNovelToolUsageRequest",
   "AiNovelWebSearchInput",
   "AiNovelWebSearchOutcome",
   "AiNovelWebSearchResult",

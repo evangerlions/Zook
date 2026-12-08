@@ -11,7 +11,7 @@ import type {
 import type { AiNovelAgentProtocol } from "./ai-novel-llm-request-validation.ts";
 import type { AiNovelToolDefinition } from "./tools/ai-novel-tool-definition.ts";
 import { legacyWritingContextToolNames, readDraftTool, writingPageContextTool } from "./tools/context-tools.ts";
-import { chapterTargetedReadDraftTool, chapterTargetedWriteDraftTool, writeDraftTool } from "./tools/writing-tools.ts";
+import { chapterTargetedReadDraftTool, chapterTargetedWriteDraftTool, editDraftTool, readDraftLineTool, writeDraftTool } from "./tools/writing-tools.ts";
 import {
   filterAiNovelAgentTools,
   isAiNovelToolVisible,
@@ -28,6 +28,7 @@ import {
 } from "./prompts/ai-novel-prompt-tools.ts";
 import {
   CHAPTER_DRAFT_SYSTEM_PROMPT,
+  CHAPTER_DRAFT_SYSTEM_PROMPT_V2,
   HISTORY_CHAPTER_QA_SYSTEM_PROMPT,
   IMPORTED_BOOK_KICKOFF_SYSTEM_PROMPT,
   IMPORT_BOOK_AGENT_SYSTEM_PROMPT,
@@ -117,20 +118,29 @@ export function buildAiNovelPromptAssembly(input: {
 
   if (input.profile === "chapter_draft") {
     const isPiAgent = input.agentProtocol === "pi-v1";
+    const visibleTools = filterAiNovelAgentTools(
+      isPiAgent ? CHAPTER_DRAFT_TOOLS : LEGACY_CHAPTER_DRAFT_TOOLS,
+      { ...input, skillsEnabled },
+    );
+    const usesWritingReaders = visibleTools.includes(readDraftLineTool) && visibleTools.includes(readDraftTool);
+    const tools = usesWritingReaders
+      ? visibleTools.map(tool => tool === readDraftTool ? chapterTargetedReadDraftTool : tool)
+      : visibleTools;
+    const prompt = visibleTools.includes(editDraftTool)
+      ? CHAPTER_DRAFT_SYSTEM_PROMPT_V2
+      : isPiAgent ? CHAPTER_DRAFT_SYSTEM_PROMPT : LEGACY_CHAPTER_DRAFT_SYSTEM_PROMPT;
+    const readerGuidance = usesWritingReaders
+      ? "\nFollow nextRead to continue. For an oversized line, use nextLineRead with read_draft_line."
+      : "";
     return {
       messages: [
         {
           role: "system",
-          content: isPiAgent
-            ? CHAPTER_DRAFT_SYSTEM_PROMPT
-            : LEGACY_CHAPTER_DRAFT_SYSTEM_PROMPT,
+          content: appendSkillSystemPrompt(prompt + readerGuidance, skillsEnabled, input.context),
         },
         ...messagesWithContext,
       ],
-      tools: filterAiNovelAgentTools(
-        isPiAgent ? CHAPTER_DRAFT_TOOLS : LEGACY_CHAPTER_DRAFT_TOOLS,
-        input,
-      ),
+      tools,
     };
   }
 
@@ -202,7 +212,8 @@ function canUseSkills(input: {
   context: unknown;
   agentProtocol?: AiNovelAgentProtocol;
 }): boolean {
-  if (input.agentProtocol !== "pi-v1" || input.profile !== "write_turn") {
+  if (input.agentProtocol !== "pi-v1" ||
+      (input.profile !== "write_turn" && input.profile !== "chapter_draft")) {
     return false;
   }
   if (input.context === null || typeof input.context !== "object") {
