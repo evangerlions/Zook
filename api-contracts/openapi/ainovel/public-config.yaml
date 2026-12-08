@@ -319,10 +319,39 @@ components:
               items:
                 type: string
                 minLength: 1
+    AINovelNotice:
+      type: object
+      additionalProperties: false
+      required: [version, text, maxDisplays]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Increase to publish a new notice and reset its dismissal count.
+        text:
+          type: string
+          pattern: '\S'
+          description: Text shown in the bookshelf banner.
+        url:
+          type: string
+          format: uri
+          pattern: '^https://[^/?#\s]'
+          description: Optional HTTPS link opened by tapping the notice. Credentials are forbidden.
+        maxDisplays:
+          type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Number of dismissals allowed for this version. Views and link taps are free.
     AINovelPublicConfig:
       type: object
       additionalProperties: true
       properties:
+        notice:
+          description: Omit or use null to hide the bookshelf notice.
+          anyOf:
+            - $ref: "#/components/schemas/AINovelNotice"
+            - type: "null"
         auth:
           type: object
           additionalProperties: true
@@ -408,6 +437,9 @@ components:
         countryCode:
           type: string
           description: Estimated country of the current request, when available (ISO 3166-1 alpha-2).
+        noticeHost:
+          type: string
+          description: Host and optional port that supplied the notice. Used to keep cached notices within their deployment.
         config:
           $ref: "#/components/schemas/AINovelPublicConfig"
         updatedAt: { type: string, format: date-time }

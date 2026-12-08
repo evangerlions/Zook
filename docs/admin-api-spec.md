@@ -168,6 +168,10 @@ local/dev/online 的后台配置独立，不跨部署同步价格。
 删除 `billing.alipay` 停止新销售；旧订单、幂等重放和支付确认仍使用冻结金额。
 这些低敏价格随公开配置返回，App Store/Google Play 的价格仍由商店决定。
 
+在同一个配置编辑器修改 `ai_novel` 的 `notice`，通过现有保存和历史恢复流程发布。配置包含
+`version`、`text`、`maxDisplays` 和可选的 HTTPS `url`。更新原公告时保留 `version`，向所有客户端
+发布新公告时增加 `version`。省略 `notice` 或设置为 `null` 可下架；保存和恢复时校验公告结构。
+
 `ai_novel` 可在同一个配置编辑器设置 `importBook.serverContextBudgetTokens`。
 它只用于书籍导入的章节识别和导入 Agent，预算包含估算输入和预留输出。
 缺省为 192,000 tokens（256,000 的 75%）。保存和恢复时校验该字段为正安全整数，

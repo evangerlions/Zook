@@ -82,6 +82,7 @@ SPECS: dict[str, list[str]] = {
     "ainovel/public-config.yaml": [
         "KickoffPublicConfig",
         "AINovelPublicConfig",
+        "AINovelNotice",
         "PublicConfigData",
         "ReleaseVersion",
         "ReleaseUpdateArtifact",

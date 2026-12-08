@@ -41,6 +41,7 @@ import type {
   OneClickLoginRequest,
   PasswordLoginRequest,
   PublicConfigData,
+  AINovelNotice,
   PublicReleaseUpdateData,
   QrLoginCreateRequest,
   RegisterRequest,
@@ -95,6 +96,7 @@ import {
   OneClickLoginRequestSchema,
   PasswordLoginRequestSchema,
   PublicConfigDataSchema,
+  AINovelNoticeSchema,
   PublicReleaseUpdateDataSchema,
   QrLoginCreateRequestSchema,
   RefreshRequestSchema,
@@ -127,6 +129,15 @@ function validateWithSchema<T>(
     ["payload is invalid"];
   return { ok: false, errors, details: validator.errors ?? [] };
 }
+
+const { notice: _notice, ...genericConfigProperties } = PublicConfigDataSchema.properties.config.properties;
+const genericPublicConfigSchema = {
+  ...PublicConfigDataSchema,
+  properties: {
+    ...PublicConfigDataSchema.properties,
+    config: { ...PublicConfigDataSchema.properties.config, properties: genericConfigProperties },
+  },
+};
 
 const validators = {
   passwordLogin: ajv.compile(PasswordLoginRequestSchema),
@@ -179,6 +190,8 @@ const validators = {
   logFail: ajv.compile(LogFailRequestSchema),
   notificationSend: ajv.compile(NotificationSendRequestSchema),
   publicConfig: ajv.compile(PublicConfigDataSchema),
+  genericPublicConfig: ajv.compile(genericPublicConfigSchema),
+  aiNovelNotice: ajv.compile(AINovelNoticeSchema),
   publicReleaseUpdate: ajv.compile(PublicReleaseUpdateDataSchema),
 } as const;
 
@@ -327,8 +340,12 @@ export const PublicContractValidator = {
   validateNotificationSend(input: unknown) {
     return validateWithSchema<NotificationSendRequest>(validators.notificationSend, input);
   },
-  validatePublicConfigData(input: unknown) {
-    return validateWithSchema<PublicConfigData>(validators.publicConfig, input);
+  validateAiNovelNotice(input: unknown) {
+    return validateWithSchema<AINovelNotice>(validators.aiNovelNotice, input);
+  },
+  validatePublicConfigData(input: unknown, appId = "ai_novel") {
+    const validator = appId === "ai_novel" ? validators.publicConfig : validators.genericPublicConfig;
+    return validateWithSchema<PublicConfigData>(validator, input);
   },
   validatePublicReleaseUpdateData(input: unknown) {
     return validateWithSchema<PublicReleaseUpdateData>(validators.publicReleaseUpdate, input);

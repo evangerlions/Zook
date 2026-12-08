@@ -344,6 +344,22 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
 
+该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
+
+```json
+{
+  "version": 1,
+  "text": "写作活动已开始",
+  "url": "https://example.com/writing",
+  "maxDisplays": 2
+}
+```
+
+`url` 可省略，配置时使用 HTTPS，且不能包含账号密码。`version` 和 `maxDisplays` 都是正整数。
+关闭才计入次数，同一次启动内关闭后隐藏，下一次启动可按剩余次数再次展示。
+增加 `version` 会开始新的计数。省略 `notice` 或设置为 `null` 时隐藏。
+返回公告时，`data.noticeHost` 标识本次请求的公开主机及端口，客户端用它隔离不同环境的缓存公告。
+
 当前返回示例：
 
 ```json
@@ -1576,6 +1592,22 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+
+该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
+
+```json
+{
+  "version": 1,
+  "text": "写作活动已开始",
+  "url": "https://example.com/writing",
+  "maxDisplays": 2
+}
+```
+
+`url` 可省略，配置时使用 HTTPS，且不能包含账号密码。`version` 和 `maxDisplays` 都是正整数。
+关闭才计入次数，同一次启动内关闭后隐藏，下一次启动可按剩余次数再次展示。
+增加 `version` 会开始新的计数。省略 `notice` 或设置为 `null` 时隐藏。
+返回公告时，`data.noticeHost` 标识本次请求的公开主机及端口，客户端用它隔离不同环境的缓存公告。
 
 当前返回示例：
 

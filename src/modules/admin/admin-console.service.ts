@@ -66,6 +66,7 @@ import { AiNovelConversationRecordService } from "../ai-novel/ai-novel-conversat
 import { cleanAiNovelRevenueCatConfig } from "./ainovel-revenuecat-config.ts";
 import { validateAiNovelAlipayPricing } from "../billing/ainovel-alipay-pricing.ts";
 import { validateAiNovelImportContextConfig } from "../ai-novel/ai-novel-import-context-config.ts";
+import { validateAiNovelNoticeConfig } from "../ai-novel/ai-novel-notice-config.ts";
 
 export class AdminConsoleService extends AdminConsoleCommonFacade {
   constructor(
@@ -236,6 +237,7 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     const normalized = cleanAiNovelRevenueCatConfig(app.id, normalizeConfig(rawJson));
     validateAiNovelAlipayPricing(app.id, normalized);
     validateAiNovelImportContextConfig(app.id, normalized);
+    validateAiNovelNoticeConfig(app.id, normalized);
     validateMarketDeliveryConfig(app.id,normalized);
     validateRuntimeScope(app.id,normalized);
 
@@ -258,6 +260,7 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     }
     validateAiNovelAlipayPricing(app.id, existing.content);
     validateAiNovelImportContextConfig(app.id, existing.content);
+    validateAiNovelNoticeConfig(app.id, existing.content);
     validateMarketDeliveryConfig(app.id,existing.content);
     validateRuntimeScope(app.id,existing.content);
     await this.appConfigService.restoreValue(app.id, ADMIN_CONFIG_KEY, revision, desc?.trim() || `恢复到版本 R${revision}`);
