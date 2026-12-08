@@ -20,6 +20,7 @@ test("cors allowlist accepts local and deployed web origins", () => {
     origin: "https://app-dev.youwoai.net",
   });
   for (const origin of [
+    "https://youwoai.cn",
     "https://orangewrite.cn",
     "https://orangewrite.com",
     "https://www.orangewrite.com",
@@ -33,10 +34,9 @@ test("cors allowlist accepts local and deployed web origins", () => {
 
 test("cors allowlist rejects unknown origins and allows missing origin", () => {
   assert.deepEqual(resolveCorsDecision(), { allowed: true });
-  assert.deepEqual(resolveCorsDecision("https://evil.example.com"), {
-    allowed: false,
-    origin: "https://evil.example.com",
-  });
+  for (const origin of ["https://evil.example.com", "http://youwoai.cn", "https://youwoai.cn.example.com"]) {
+    assert.deepEqual(resolveCorsDecision(origin), { allowed: false, origin });
+  }
 });
 
 test("cors headers include credential and preflight metadata", () => {
