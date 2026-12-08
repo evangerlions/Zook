@@ -36,6 +36,38 @@ async function fixture(t) {
   return { dir, cwd, incidents };
 }
 
+test("each check retains the timestamp of its latest recorded sample", async t => {
+  const { incidents } = await fixture(t);
+  let time = 1000;
+  const monitor = new Monitor({
+    origin: "https://test.example",
+    incidents,
+    now: () => time,
+    log,
+    fast: async () => { time += 250; return restored; },
+    business: async () => {
+      time += 500;
+      return { feedback: { status: "ok" }, llm: { status: "not configured" } };
+    },
+  });
+
+  assert.deepEqual(monitor.snapshot().checkSampledAt, {});
+  await monitor.tick();
+  assert.deepEqual(monitor.snapshot().checkSampledAt, {
+    process: 1250, appConfig: 1250, sql: 1250, feedback: 1750,
+  });
+
+  time = 16_000;
+  await monitor.tick();
+  assert.deepEqual(monitor.snapshot().checkSampledAt, {
+    process: 16_250, appConfig: 16_250, sql: 16_250, feedback: 1750,
+  });
+
+  time = 61_000;
+  await monitor.tick();
+  assert.equal(monitor.snapshot().checkSampledAt.feedback, 61_750);
+});
+
 test("repeated outage is one persisted incident, with independent notifications and recovery", async t => {
   const { incidents, cwd, dir } = await fixture(t);
   let reading = block, time = Date.UTC(2026, 11, 6);

@@ -10,11 +10,11 @@ Open http://127.0.0.1:18747. The dashboard shows both HTTP health and the public
 
 ## Install on macOS
 
-Build the dashboard with `flutter build web --release --no-web-resources-cdn`. Transfer the CLI and monitor directories, including the built dashboard. Use Node 22 or newer. Run `./install-macos.sh` under the monitor account. Set `ZOOK_MONITOR_NODE` to the absolute Node binary if using a version manager.
+Build the React dashboard with `npm ci --prefix dashboard` and `npm run build --prefix dashboard` from this directory. The static output stays at `dashboard/build/web`. Run `npm test --prefix dashboard` for the data tests and `npm run test:browser --prefix dashboard` after building to verify the dashboard in Google Chrome. Transfer the CLI and monitor directories, including the built dashboard. Use Node 22 or newer. Run `./install-macos.sh` under the monitor account. Set `ZOOK_MONITOR_NODE` to the absolute Node binary if using a version manager.
 
 The launch agent uses `~/.zook/ops-monitor/config.json` for settings and writes transitions to `service.ndjson`. Public checks run with an empty config. Host-only settings take effect after restarting the launch agent. Incidents are grouped in `investigation/zookAlert/YYYY/MM-DD-signal-id/` under the state directory. Codex writes its findings to `result.md`. The monitor keeps authoritative statuses, measurements, delivery receipts, and publishing journals under `incident-state`.
 
-Public and SQL checks run every 15 seconds with a 3-second deadline. Three consecutive bad samples open an incident and three healthy samples close it. Feedback and LLM summaries are checked every minute. Defaults are 48 hours for the oldest pending OrangeWrite feedback and 10% failed or timed-out LLM calls over the past 15 minutes with at least 30 completed calls. Business and moderation are evaluated separately. Cancelled requests do not enter the denominator. Monitor authentication failures are tracked separately.
+Public and SQL checks run every 15 seconds with a 3-second deadline. Three consecutive bad samples open an incident and three healthy samples close it. Feedback and LLM summaries are checked every minute. The dashboard shows how long ago each latest result was recorded using the per-check timestamps in `GET /monitor/status` (`checkSampledAt`, Unix milliseconds). Defaults are 48 hours for the oldest pending OrangeWrite feedback and 10% failed or timed-out LLM calls over the past 15 minutes with at least 30 completed calls. Business and moderation are evaluated separately. Cancelled requests do not enter the denominator. Monitor authentication failures are tracked separately.
 
 ## CLI
 
