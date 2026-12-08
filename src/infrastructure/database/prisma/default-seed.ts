@@ -364,11 +364,6 @@ export function buildDefaultSeed(
           guestSessionTtlSeconds: 2592000,
           featureFlags: { guestSessions: false, accountUpgrade: false,
             aiPlanning: false, offlineSync: false, notifications: false },
-          legal: {
-            privacyPolicyUrl: "https://api.zook.dev/api/v1/legal/privacy-policy",
-            termsOfServiceUrl: "https://api.zook.dev/api/v1/legal/user-agreement",
-            supportUrl: "https://api.zook.dev/support/lighttick",
-          },
           settings: { apiBasePath: "/api/v1/lighttick", runtimeScope: "full" },
         }, null, 2),
         updatedAt: "2026-08-19T00:00:00.000Z",

@@ -1,5 +1,7 @@
 > 2026-11-08 LightTick版本范围：既有项目配置GET/PUT与revisions/restore继续维护 `admin.delivery_config.settings.runtimeScope`，枚举 `core`／`full`，缺省core。写入和恢复拒绝未知值；这是有独立业务含义的版本开放范围，不新增env、凭据或第二份配置。full不代替原能力／权限，不授权真实迁移或发布。收紧后API新命令拒绝、尚未执行的任务延期、恢复／调度停止，迟到输出重新核验；历史读取、原请求回执、取消和停止监控继续有效。配置变更应记录说明，并核对现有未终态任务，不清队列、不覆盖已确认事实。
 
+> LightTick 公开文档由既有 Web 进程从 Docker 已包含的 `static/lighttick-public/` 目录提供。发布前安装产品负责人确认的 `privacy.html`、`terms.html` 和带正式联系方式的 `support.html`，并从匿名浏览器检查内容。这三个文件由同一发布镜像或既有 dev 槽挂载提供。未安装正文时使用 503 表示不可用。若已存在正式托管页，可通过同一版本化 `admin.delivery_config.legal` 填写 HTTPS 地址。
+
 # Admin API Spec
 
 PostgreSQL 连接等待超过 5 秒，或处理请求的事务连接被关闭时，Admin 接口可返回 `503 SYS_DATABASE_UNAVAILABLE`。重试写操作时沿用原接口的幂等标识。
