@@ -243,7 +243,10 @@ test("chapter draft uses the Writing V2 read and search definitions when the cli
     assert.ok(definition, name);
     assert.equal(definition, chat.tools.find(tool => tool.name === name));
   }
-  assert.match(String(draft.messages[0]?.content), /nextLineRead with read_draft_line/);
+  const sharedPrompt = String(draft.messages[0]?.content);
+  assert.match(sharedPrompt, /nextLineRead with read_draft_line/);
+  assert.match(sharedPrompt, /Fix only findings that warrant a change/);
+  assert.match(sharedPrompt, /reply exactly NO_CHANGES/);
 
   const legacyDraft = buildAiNovelPromptAssembly({
     ...request,
@@ -252,6 +255,7 @@ test("chapter draft uses the Writing V2 read and search definitions when the cli
   });
   assert.equal(legacyDraft.tools.some(tool => tool.name === "read_draft_line"), false);
   assert.ok(legacyDraft.tools.find(tool => tool.name === "read_draft")?.inputSchema.properties?.chapterIndex);
+  assert.doesNotMatch(String(legacyDraft.messages[0]?.content), /NO_CHANGES/);
 });
 
 test("chapter_draft prompt prioritizes chapter-level execution without early payoff", () => {
