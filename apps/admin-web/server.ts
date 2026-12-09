@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { stat } from "node:fs/promises";
 import { createReadStream, readFileSync } from "node:fs";
 import { extname, join, normalize, resolve } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { FeedbackIngress, FeedbackIngressError, feedbackIngressPolicy, holdFeedbackSlotThroughResponse, withFeedbackBodyDeadline, writeFeedbackIngressError } from "../../src/infrastructure/http/feedback-ingress.ts";
 import { bufferRequestBody, RequestBodyTooLargeError } from "../../src/infrastructure/http/request-body.ts";
@@ -161,7 +162,7 @@ async function proxyApiRequest(
   try {
     const upstreamResponse = await fetch(upstreamUrl, init);
     response.statusCode = upstreamResponse.status;
-    const contentType = upstreamResponse.headers.get("content-type") ?? "";
+    const mediaType = upstreamResponse.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
 
     upstreamResponse.headers.forEach((value, key) => {
       if (key.toLowerCase() === "set-cookie") {
@@ -179,40 +180,24 @@ async function proxyApiRequest(
       response.setHeader("Referrer-Policy", "no-referrer");
     }
 
-    if (contentType.toLowerCase().includes("text/event-stream") && upstreamResponse.body) {
-      response.setHeader("Cache-Control", "no-cache, no-transform");
-      response.setHeader("Connection", "keep-alive");
-      response.flushHeaders();
-
-      const reader = upstreamResponse.body.getReader();
-      const cancelReader = () => {
-        void reader.cancel().catch(() => undefined);
-      };
-      request.once("close", cancelReader);
-      response.once("close", cancelReader);
-
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) {
-            break;
-          }
-          if (value) {
-            response.write(Buffer.from(value));
-          }
-        }
-      } finally {
-        request.off("close", cancelReader);
-        response.off("close", cancelReader);
+    if ((mediaType === "text/event-stream" || mediaType === "application/x-ndjson") && upstreamResponse.body) {
+      if (mediaType === "text/event-stream") {
+        response.setHeader("Cache-Control", "no-cache, no-transform");
+        response.setHeader("Connection", "keep-alive");
       }
-
-      response.end();
+      response.flushHeaders();
+      await pipeline(upstreamResponse.body, response);
       return;
     }
 
     const buffer = Buffer.from(await upstreamResponse.arrayBuffer());
     response.end(buffer);
   } catch (error) {
+    if (response.destroyed) return;
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
     response.statusCode = 502;
     response.setHeader("Content-Type", "application/json; charset=utf-8");
     response.end(
