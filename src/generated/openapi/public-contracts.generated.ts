@@ -119943,10 +119943,38 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                   "maxLength": 400
                                 }
                               },
+                              "answer_key": {
+                                "type": "string",
+                                "enum": [
+                                  "consistent",
+                                  "suspect"
+                                ],
+                                "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                              },
+                              "answer_consistency": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                },
+                                "description": "Human-readable mismatch records behind a suspect answer key."
+                              },
+                              "answer_consistency_unverified": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                              },
                               "repairs": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "maximum": 1
+                                "maximum": 3
                               }
                             }
                           },
@@ -121206,6 +121234,9 @@ export type LightTickTutorTurnsEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -124871,10 +124902,38 @@ export const LightTickNativeLearningLessonDraftOutputSchema = {
             "maxLength": 400
           }
         },
+        "answer_key": {
+          "type": "string",
+          "enum": [
+            "consistent",
+            "suspect"
+          ],
+          "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+        },
+        "answer_consistency": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "description": "Human-readable mismatch records behind a suspect answer key."
+        },
+        "answer_consistency_unverified": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+        },
         "repairs": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 3
         }
       }
     },
@@ -124960,6 +125019,9 @@ export type LightTickNativeLearningLessonDraftOutput = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -125264,10 +125326,38 @@ export const LightTickLessonSolvabilitySchema = {
         "maxLength": 400
       }
     },
+    "answer_key": {
+      "type": "string",
+      "enum": [
+        "consistent",
+        "suspect"
+      ],
+      "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+    },
+    "answer_consistency": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "description": "Human-readable mismatch records behind a suspect answer key."
+    },
+    "answer_consistency_unverified": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+    },
     "repairs": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 1
+      "maximum": 3
     }
   }
 } as const;
@@ -125279,6 +125369,9 @@ export type LightTickLessonSolvability = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
 
@@ -125809,10 +125902,38 @@ export const LightTickNativeLearningWorkSchema = {
                     "maxLength": 400
                   }
                 },
+                "answer_key": {
+                  "type": "string",
+                  "enum": [
+                    "consistent",
+                    "suspect"
+                  ],
+                  "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                },
+                "answer_consistency": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "description": "Human-readable mismatch records behind a suspect answer key."
+                },
+                "answer_consistency_unverified": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                },
                 "repairs": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 3
                 }
               }
             },
@@ -127006,6 +127127,9 @@ export type LightTickNativeLearningWork = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -127738,10 +127862,38 @@ export const LightTickNativeLearningWorkPageSchema = {
                           "maxLength": 400
                         }
                       },
+                      "answer_key": {
+                        "type": "string",
+                        "enum": [
+                          "consistent",
+                          "suspect"
+                        ],
+                        "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                      },
+                      "answer_consistency": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "description": "Human-readable mismatch records behind a suspect answer key."
+                      },
+                      "answer_consistency_unverified": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                      },
                       "repairs": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 1
+                        "maximum": 3
                       }
                     }
                   },
@@ -128946,6 +129098,9 @@ export type LightTickNativeLearningWorkPage = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -130197,10 +130352,38 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                         "maxLength": 400
                       }
                     },
+                    "answer_key": {
+                      "type": "string",
+                      "enum": [
+                        "consistent",
+                        "suspect"
+                      ],
+                      "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                    },
+                    "answer_consistency": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "description": "Human-readable mismatch records behind a suspect answer key."
+                    },
+                    "answer_consistency_unverified": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                    },
                     "repairs": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 1
+                      "maximum": 3
                     }
                   }
                 },
@@ -131402,6 +131585,9 @@ export type LightTickNativeLearningWorkEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -132111,10 +132297,38 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                               "maxLength": 400
                             }
                           },
+                          "answer_key": {
+                            "type": "string",
+                            "enum": [
+                              "consistent",
+                              "suspect"
+                            ],
+                            "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                          },
+                          "answer_consistency": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "description": "Human-readable mismatch records behind a suspect answer key."
+                          },
+                          "answer_consistency_unverified": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                          },
                           "repairs": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 1
+                            "maximum": 3
                           }
                         }
                       },
@@ -133327,6 +133541,9 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
