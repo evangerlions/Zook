@@ -37,6 +37,7 @@ export const LIGHTTICK_OWNED_TABLES = [
   "native_learning_history",
   "native_learning_private",
   "lesson_design",
+  "lesson_issue_reports",
   "lesson_publications",
   "native_lessons",
   "learning_collections",

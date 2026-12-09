@@ -517,6 +517,70 @@ paths:
         '413': { $ref: ./api.yaml#/components/responses/LightTickError }
         '422': { $ref: ./api.yaml#/components/responses/LightTickError }
         '429': { $ref: ./api.yaml#/components/responses/LightTickError }
+  /api/v1/lighttick/learning/lessons/{lessonId}/issue-reports:
+    parameters:
+      - { name: lessonId, in: path, required: true, schema: { type: string, pattern: '^lesson-[a-z0-9-]+$' } }
+    get:
+      operationId: listLightTickLessonIssueReports
+      summary: Read the owner's issue reports on one publication version and the lesson review flag
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: content_version, in: query, required: true, schema: { type: string, pattern: '^[a-f0-9]{64}$' } }
+      responses:
+        '200':
+          description: Owner issue inbox for this publication version.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickLessonIssueInboxEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '404': { $ref: ./api.yaml#/components/responses/LightTickError }
+    post:
+      operationId: submitLightTickLessonIssueReport
+      summary: File a content issue on one spot of a published lesson
+      description: Idempotent. The report id derives from the dedupe key (owner, lesson, version,
+        location, kind, message), so re-submitting the same issue returns the original record.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: ./api.yaml#/components/schemas/LightTickLessonIssueReportSubmit }
+      responses:
+        '200':
+          description: Durable issue report; the original key and body replay the same record.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickLessonIssueReportEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '409': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '422': { $ref: ./api.yaml#/components/responses/LightTickError }
+  /api/v1/lighttick/learning/lessons/{lessonId}/issue-reports/{reportId}:
+    parameters:
+      - { name: lessonId, in: path, required: true, schema: { type: string, pattern: '^lesson-[a-z0-9-]+$' } }
+      - { name: reportId, in: path, required: true, schema: { type: string, pattern: '^issue-[a-f0-9]{24}$' } }
+    post:
+      operationId: updateLightTickLessonIssueReportStatus
+      summary: Open or resolve one of the owner's issue reports
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: ./api.yaml#/components/schemas/LightTickLessonIssueReportStatusUpdate }
+      responses:
+        '200':
+          description: Updated issue report.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickLessonIssueReportEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '404': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '409': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '422': { $ref: ./api.yaml#/components/responses/LightTickError }
   /api/v1/lighttick/learning/lessons/{lessonId}/private:
     get:
       operationId: nativeLearningPrivate

@@ -20353,6 +20353,67 @@ components:
         message: { type: string }
         data: { $ref: '#/components/schemas/LightTickWorkReportPractice' }
         requestId: { type: string }
+    LightTickLessonIssueReportSubmit:
+      type: object
+      additionalProperties: false
+      required: [content_version, location, kind, message]
+      properties:
+        content_version: { type: string, pattern: '^[a-f0-9]{64}$' }
+        location: { type: string, enum: [lesson_body, exercise, reference_analysis, feedback, other] }
+        kind: { type: string, enum: [answer_key, factual_error, instruction, format, other] }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+        quote: { type: string, maxLength: 400 }
+    LightTickLessonIssueReportStatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [open, resolved] }
+    LightTickLessonIssueReport:
+      type: object
+      additionalProperties: false
+      required: [report_id, lesson_id, content_version, location, kind, message, quote, status, created_at]
+      properties:
+        report_id: { type: string, pattern: '^issue-[a-f0-9]{24}$' }
+        lesson_id: { type: string, pattern: '^lesson-[a-z0-9-]+$' }
+        content_version: { type: string, pattern: '^[a-f0-9]{64}$' }
+        location: { type: string, enum: [lesson_body, exercise, reference_analysis, feedback, other] }
+        kind: { type: string, enum: [answer_key, factual_error, instruction, format, other] }
+        message: { type: string, maxLength: 2000 }
+        quote: { type: string, maxLength: 400 }
+        status: { type: string, enum: [open, resolved] }
+        created_at: { type: string, format: date-time }
+    LightTickLessonIssueInbox:
+      type: object
+      additionalProperties: false
+      required: [reports, lesson_needs_review]
+      properties:
+        reports:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
+        lesson_needs_review:
+          type: boolean
+          description: True once distinct reporters on this lesson reach the review threshold;
+            a weak signal routed to human review, never an automatic verdict.
+    LightTickLessonIssueInboxEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickLessonIssueInbox' }
+        requestId: { type: string }
+    LightTickLessonIssueReportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
+        requestId: { type: string }
     LightTickNativeLearningWork:
       type: object
       additionalProperties: false
@@ -24671,6 +24732,8 @@ components:
           - claimed
           - calling_model
           - validating
+          - blind_solve
+          - repairing
           - done
           - failed
         received_chars:
