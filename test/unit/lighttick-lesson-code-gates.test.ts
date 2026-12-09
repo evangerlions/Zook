@@ -250,6 +250,15 @@ test("an invented person in an example is repairable when absent from the given 
   assert.ok(result.repairable.some(reason => /teaching fiction/.test(reason) && reason.includes("王经理")), JSON.stringify(result));
 });
 
+test("minutes followed by work does not name a person, but a later reference to 钟工 still counts", () => {
+  const content = body().replace("## 示范\n", "## 示范\n练习三分钟工作汇报。\n");
+  const sources = "给定材料：汇报结构为结论、依据和下一步。";
+  assert.ok(!lessonCodeGates(content, 8, sources).repairable.some(reason => reason.includes("(钟工)")));
+
+  const namedPerson = content.replace("练习三分钟工作汇报。", "练习三分钟工作汇报。钟工确认了截止日期。");
+  assert.ok(lessonCodeGates(namedPerson, 8, sources).repairable.some(reason => reason.includes("(钟工)")));
+});
+
 test("a person that appears in the given material passes the invented facts check", () => {
   const content = body().replace("## 示范\n", "## 示范\n王经理在评审会上确认了交付日期。\n");
   const result = lessonCodeGates(content, 8, "给定材料：王经理确认的交付日期见评审会纪要。");
