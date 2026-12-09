@@ -16,6 +16,7 @@ import { LESSON_REPAIR_LIMIT, learningGenerationScene, prepareLearningGeneration
 import { lessonRollout } from "./lesson-rollout.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
 import { constructiveExercisePass, parseSolvability, solvabilityInput, SOLVABILITY_OUTPUT_SCHEMA, type SolvabilityVerdict } from "./lesson-solvability.ts";
+import { answerConsistencyIssues } from "./lesson-code-gates.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 
 /**
@@ -184,12 +185,24 @@ export class LearningWorkRunner {
           this.blindSolve(work,sources,draft,signal),
           this.caseConflicts(work,draft.content,signal),
         ]);
-        if(verdict.answerable&&!conflicts.length)return {...draft,solvability:{...verdict,repairs}};
-        if(repairs>=LESSON_REPAIR_LIMIT) {
+        // B2 答案一致性：盲解与参考分析的唯一结论不一致时判「答案键存疑」，只定向重写一次；
+        // 仍不一致不拦发布，随 solvability 留档（answer_key: suspect）供复核——盲解者也可能答错。
+        const consistency=verdict.answerable?answerConsistencyIssues(verdict.solved_answer??"",draft.content):{comparable:false,suspect:[] as string[],unverified:[] as string[]};
+        const self=work as LearningWork & { consistencyRepaired?: boolean };
+        const canRepairConsistency=consistency.suspect.length>0&&self.consistencyRepaired!==true&&repairs<LESSON_REPAIR_LIMIT;
+        const solvabilityAudit={
+          ...(consistency.comparable?{answer_key:consistency.suspect.length?"suspect":"consistent"}:{}),
+          ...(consistency.suspect.length?{answer_consistency:consistency.suspect}:{}),
+          ...(consistency.unverified.length?{answer_consistency_unverified:consistency.unverified}:{}),
+        };
+        if(verdict.answerable&&!conflicts.length&&!canRepairConsistency)
+          return {...draft,solvability:{...verdict,repairs,...solvabilityAudit}};
+        if(repairs>=LESSON_REPAIR_LIMIT&&!(verdict.answerable&&!conflicts.length)) {
           if(conflicts.length) fail(422, "Lesson contradicts the confirmed course case: "+conflicts[0]);
           throw this.unsolvable(work,sources,draft,verdict,repairs,`Lesson exercise is still unsolvable after ${repairs} targeted repairs; the lesson is not published.`);
         }
-        targets=[...conflicts.map(conflict=>"Course case conflict: "+conflict),...verdict.missing_conditions];
+        if(canRepairConsistency)self.consistencyRepaired=true;
+        targets=[...conflicts.map(conflict=>"Course case conflict: "+conflict),...verdict.missing_conditions,...(canRepairConsistency?consistency.suspect:[])];
       } catch(error) {
         const codeTargets=gateRepairTargets(error);
         if(!codeTargets||repairs>=LESSON_REPAIR_LIMIT)throw error;

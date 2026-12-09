@@ -20264,7 +20264,24 @@ components:
           type: array
           maxItems: 8
           items: { type: string, minLength: 1, maxLength: 400 }
-        repairs: { type: integer, minimum: 0, maximum: 1 }
+        answer_key:
+          type: string
+          enum: [consistent, suspect]
+          description: Present only when the exercise is closed-form and the blind solve answer was
+            compared against the reference analysis conclusion. "suspect" means the two disagreed
+            after one targeted re-derivation; the lesson may still publish carrying this audit flag.
+        answer_consistency:
+          type: array
+          maxItems: 4
+          items: { type: string, minLength: 1, maxLength: 400 }
+          description: Human-readable mismatch records behind a suspect answer key.
+        answer_consistency_unverified:
+          type: array
+          maxItems: 8
+          items: { type: string, minLength: 1, maxLength: 80 }
+          description: Comparison steps deliberately skipped as not comparable (open questions,
+            ambiguous extractions); recorded so a skipped check is never silent.
+        repairs: { type: integer, minimum: 0, maximum: 3 }
     LightTickWorkReportRubric:
       type: object
       required: [id, title, task, criteria]

@@ -656,3 +656,41 @@ test("quota instructions harden for twenty minute lessons and carry the example 
   assert.ok(/hard floor/.test(longInstruction), longInstruction);
   assert.ok(/teaching fiction/.test(longInstruction), longInstruction);
 });
+
+// B2 答案一致性：盲解与参考分析的唯一结论不一致时，只定向重写一次参考分析；
+// 仍不一致不拦发布，带着 answer_key: suspect 留档供复核（盲解者也可能答错）。
+test("a blind solve contradicting the answer key gets one re-derivation and then publishes flagged suspect", async () => {
+  const keyed = tenSections().replace("## 参考分析\n", "## 参考分析\n答案：42。\n");
+  const f = setup({
+    solve: [
+      { ...solvable, solved_answer: "答案是 35" },
+      { ...solvable, solved_answer: "答案是 35" },
+    ],
+    lesson: [
+      { content: keyed, references: source.title, design: design() },
+      { content: keyed, references: source.title, design: design() },
+    ],
+  });
+  const result = await draftLesson(f, "quality-answer-key-suspect");
+  assert.equal(result.status, "succeeded", JSON.stringify(result));
+  assert.equal(result.output.solvability.answer_key, "suspect");
+  assert.match(result.output.solvability.answer_consistency[0], /35 but the reference analysis gives 42/);
+  assert.equal(result.output.solvability.repairs, 1);
+  assert.equal(f.calls.length, 4, "lesson, solve, re-derivation, solve");
+  assert.match(f.calls[2]!.instruction, /answer key may be wrong/);
+});
+
+// 反向守卫：盲解与答案键一致时不产生修复，answer_key 记 consistent。
+test("a blind solve matching the answer key records answer_key consistent without a repair", async () => {
+  const keyed = tenSections().replace("## 参考分析\n", "## 参考分析\n答案：0.8。\n");
+  const f = setup({
+    solve: [{ ...solvable, solved_answer: "答案是 80%" }],
+    lesson: [{ content: keyed, references: source.title, design: design() }],
+  });
+  const result = await draftLesson(f, "quality-answer-key-consistent");
+  assert.equal(result.status, "succeeded", JSON.stringify(result));
+  assert.equal(result.output.solvability.answer_key, "consistent");
+  assert.equal(result.output.solvability.answer_consistency, undefined);
+  assert.equal(result.output.solvability.repairs, 0);
+  assert.equal(f.calls.length, 2, "lesson plus one blind solve; no repair round");
+});

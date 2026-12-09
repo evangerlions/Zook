@@ -258,6 +258,81 @@ function answerKeyIssues(reference: string, repairable: string[], unverified: st
     repairable.push(`Lesson reference analysis leaves the exercise answer open ("${ambiguous}"); state one decisive answer or one explicit grading criterion instead of two possible answers.`);
 }
 
+/** B2：盲解者在 solved_answer 里点名的选项字母；多个不同字母视为拿不准，返回 null。 */
+function solvedChoiceLetter(text: string): string | null {
+  const explicit = [...text.matchAll(/(?:选项|选择|选|应选|答案\s*[是为]|答案[:：])\s*[（(]?([A-Ha-h])[)）]?(?![a-zA-Z0-9])/g)]
+    .map(match => match[1]!.toUpperCase());
+  const unique = [...new Set(explicit)];
+  if (unique.length > 1) return null;
+  if (unique.length === 1) return unique[0]!;
+  const standalone = text.trim().match(/^[（("'“']?([A-Ha-h])[)）。.、"'”，,]?(?:\s|$)/);
+  return standalone ? standalone[1]!.toUpperCase() : null;
+}
+
+/** B2：文本里的「唯一最终答案数值」。只认答案句里恰好出现一个数字的句子；
+ * 一句出现多个数字（如「4/5 = 80%」）就认不出哪个是最终答案，跳过不比对。 */
+function uniqueNumericAnswer(text: string): { value: number; raw: string } | null {
+  const candidates = new Map<number, string>();
+  let contradictory = false;
+  for (const sentence of text.split(/[。！？；\n]/)) {
+    if (!/(最终答案|正确答案|答案|计算结果|结论|结果)/.test(sentence)) continue;
+    const tokens = [...sentence.matchAll(/[+\-]?\d+(?:\.\d+)?\s*[%％]?/g)].map(match => match[0].trim());
+    if (tokens.length !== 1) continue;
+    const value = percentValue(tokens[0]!);
+    if (value === null) continue;
+    if (candidates.size && ![...candidates.keys()].some(v => Math.abs(v - value) <= 1e-6)) contradictory = true;
+    candidates.set(value, tokens[0]!);
+  }
+  if (!candidates.size || contradictory) return null;
+  const [value, raw] = [...candidates.entries()][0]!;
+  return { value, raw };
+}
+
+/**
+ * B2 答案一致性（improve-ai-course-design-quality 4.3 启用）：
+ * 盲解者给出的独立答案与参考分析的唯一结论比对，只对闭合题（单选、唯一数值答案）生效。
+ *
+ * 两侧都必须能抽出唯一答案才比对；抽不出来就跳过并留档——宁可不查，不可误杀。
+ * 盲解者也可能答错，所以不一致只判「答案键存疑」：runner 定向重写参考分析一次，
+ * 仍不一致就带着 answer_key: suspect 留档发布，不无限卡住一份能教的课。
+ */
+export function answerConsistencyIssues(
+  solvedAnswer: string,
+  content: string,
+): { comparable: boolean; suspect: string[]; unverified: string[] } {
+  const { reference } = lessonRegions(content);
+  const suspect: string[] = [];
+  const unverified: string[] = [];
+  const solved = solvedAnswer.trim();
+  if (!solved) {
+    unverified.push("answer_consistency:no_solved_answer");
+    return { comparable: false, suspect, unverified };
+  }
+  // 单选：参考分析给出唯一「答案：X」且盲解也点名单一选项字母时才比对；
+  // 比完就返回，避免把选项字母后带的数字当数值答案。
+  const keys = [...reference.matchAll(ANSWER_KEY)].flatMap(match => match[1]!.toUpperCase().match(/[A-H]/g) ?? []);
+  const uniqueKeys = [...new Set(keys)];
+  const solvedLetter = solvedChoiceLetter(solved);
+  if (uniqueKeys.length === 1) {
+    if (!solvedLetter) {
+      unverified.push("answer_consistency:choice_not_comparable");
+      return { comparable: false, suspect, unverified };
+    }
+    if (solvedLetter !== uniqueKeys[0])
+      suspect.push(`Lesson answer key may be wrong: the blind solve chose option ${solvedLetter} but the reference analysis keys ${uniqueKeys[0]}; re-derive the reference analysis and state one decisive answer with verifiable steps.`);
+    return { comparable: true, suspect, unverified };
+  }
+  const expected = uniqueNumericAnswer(reference);
+  const got = uniqueNumericAnswer(solved);
+  if (!expected || !got) {
+    unverified.push(!expected ? "answer_consistency:no_numeric_answer_key" : "answer_consistency:no_numeric_solved_answer");
+    return { comparable: false, suspect, unverified };
+  }
+  if (Math.abs(expected.value - got.value) > 1e-6)
+    suspect.push(`Lesson answer key may be wrong: the blind solve computed ${got.raw} but the reference analysis gives ${expected.raw}; re-derive the reference analysis and state one decisive answer with verifiable steps.`);
+  return { comparable: true, suspect, unverified };
+}
+
 const DECLARED_TOTAL = /(?:本课|本节|合计|总计|共计|共)[^。\n]{0,8}?(\d+(?:\.\d+)?)\s*分钟/g;
 const SECTION_MINUTES = /^ {0,3}#{1,6}[ \t]+[^\n]*?(回忆检查|引导问题|概念|示范|边界|练习|参考分析|自查|记忆提示|迁移任务)[^\n]*?(\d+(?:\.\d+)?)\s*分钟/gm;
 
