@@ -1,6 +1,6 @@
 import type { LightTickOwner } from "../lighttick.types.ts";
 export type LearningWorkKind = "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "report_review" | "file_ingest" | "brief_intake" | "tutor_turn" | "schedule_draft";
-export type LearningWorkPhase = "claimed" | "calling_model" | "validating" | "done" | "failed";
+export type LearningWorkPhase = "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
 export interface LearningWorkProgress {
   phase: LearningWorkPhase;
   received_chars: number;

@@ -121039,6 +121039,8 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                               "claimed",
                               "calling_model",
                               "validating",
+                              "blind_solve",
+                              "repairing",
                               "done",
                               "failed"
                             ]
@@ -121376,7 +121378,7 @@ export type LightTickTutorTurnsEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -126998,6 +127000,8 @@ export const LightTickNativeLearningWorkSchema = {
                 "claimed",
                 "calling_model",
                 "validating",
+                "blind_solve",
+                "repairing",
                 "done",
                 "failed"
               ]
@@ -127269,7 +127273,7 @@ export type LightTickNativeLearningWork = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -127296,6 +127300,8 @@ export const LightTickNativeLearningWorkProgressSchema = {
         "claimed",
         "calling_model",
         "validating",
+        "blind_solve",
+        "repairing",
         "done",
         "failed"
       ]
@@ -127318,7 +127324,7 @@ export const LightTickNativeLearningWorkProgressSchema = {
 } as const;
 
 export type LightTickNativeLearningWorkProgress = {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -128958,6 +128964,8 @@ export const LightTickNativeLearningWorkPageSchema = {
                       "claimed",
                       "calling_model",
                       "validating",
+                      "blind_solve",
+                      "repairing",
                       "done",
                       "failed"
                     ]
@@ -129240,7 +129248,7 @@ export type LightTickNativeLearningWorkPage = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -131448,6 +131456,8 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                     "claimed",
                     "calling_model",
                     "validating",
+                    "blind_solve",
+                    "repairing",
                     "done",
                     "failed"
                   ]
@@ -131727,7 +131737,7 @@ export type LightTickNativeLearningWorkEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -133393,6 +133403,8 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                           "claimed",
                           "calling_model",
                           "validating",
+                          "blind_solve",
+                          "repairing",
                           "done",
                           "failed"
                         ]
@@ -133683,7 +133695,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;

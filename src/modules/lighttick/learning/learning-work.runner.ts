@@ -181,6 +181,8 @@ export class LearningWorkRunner {
         if(isRouteDraft(work.kind)&&Array.isArray(draft.document?.lessons))
           await report({lesson_count_so_far:draft.document.lessons.length});
         if(work.kind!=='lesson_draft')return draft;
+        // 分段进度（AINovel 借鉴批次 2）：盲解与修复是两个可见阶段，UI 不再只看到生成转圈。
+        await report({phase:'blind_solve'});
         const [verdict, conflicts]=await Promise.all([
           this.blindSolve(work,sources,draft,signal),
           this.caseConflicts(work,draft.content,signal),
@@ -217,6 +219,7 @@ export class LearningWorkRunner {
         if(typeof parsed.content==='string') previousContent=parsed.content;
       } catch { /* A repair can start from the confirmed context when the prior output is malformed. */ }
       prepared=prepareLearningGeneration(work,sources,scene,targets,previousContent);
+      await report({phase:'repairing'});
     }
   }
   private async caseConflicts(work:LearningWork, content:string, signal:AbortSignal):Promise<string[]> {

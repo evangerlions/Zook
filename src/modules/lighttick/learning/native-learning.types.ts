@@ -58,6 +58,30 @@ export interface LessonDesignRecord extends LightTickOwner {
   design: Record<string, unknown>;
   createdAt: string;
 }
+/** 课节报错：用户对发布态课节某处内容的纠错记录（AINovel 借鉴批次 2）。 */
+export type LessonIssueLocation =
+  | "lesson_body"
+  | "exercise"
+  | "reference_analysis"
+  | "feedback"
+  | "other";
+export type LessonIssueKind =
+  | "answer_key"
+  | "factual_error"
+  | "instruction"
+  | "format"
+  | "other";
+export interface LessonIssueReportRecord extends LightTickOwner {
+  reportId: string;
+  lessonId: string;
+  contentVersion: string;
+  location: LessonIssueLocation;
+  kind: LessonIssueKind;
+  message: string;
+  quote: string;
+  status: "open" | "resolved";
+  createdAt: string;
+}
 export interface LearningAnswer {
   id: string;
   prompt: string;
@@ -275,6 +299,29 @@ export interface NativeLearningRepository {
     version: string,
   ): Promise<LessonDesignRecord | undefined>;
   insertLessonDesign(row: LessonDesignRecord): Promise<void>;
+  /** 幂等写入：report_id 由去重键派生，重复提交返回既有记录。 */
+  insertLessonIssueReport(
+    row: LessonIssueReportRecord,
+  ): Promise<LessonIssueReportRecord>;
+  listLessonIssueReports(
+    owner: LightTickOwner,
+    lessonId: string,
+    contentVersion: string,
+  ): Promise<LessonIssueReportRecord[]>;
+  getLessonIssueReport(
+    owner: LightTickOwner,
+    reportId: string,
+  ): Promise<LessonIssueReportRecord | undefined>;
+  updateLessonIssueReportStatus(
+    owner: LightTickOwner,
+    reportId: string,
+    status: "open" | "resolved",
+  ): Promise<void>;
+  /** 跨用户计数：同课节报错人数达到阈值即标「待复核」。 */
+  countLessonIssueReporters(
+    appId: "lighttick",
+    lessonId: string,
+  ): Promise<number>;
   getNativePrivateState(
     owner: LightTickOwner,
     lessonId: string,
