@@ -305,10 +305,12 @@ function inventedFactsIssues(visible: string, givenFacts: string | null, repaira
   const seen = new Set<string>();
   for (const match of visible.matchAll(PERSON_REF)) {
     const token = match[0];
+    const at = match.index ?? 0;
+    // 「三分钟工作汇报」跨词边界命中「钟工」，不算人物的首次出现。
+    if (token === "钟工" && visible.startsWith("分钟工作", at - 1)) continue;
     if (seen.has(token)) continue;
     seen.add(token);
     if (givenFacts.includes(token)) continue;
-    const at = match.index ?? 0;
     // 「就近标注」按段落/行边界取窗：首现所在段（或紧邻上一行）内任何位置的
     // 教学虚构标注都算数。定宽 60 字符窗口会把段首标注误判为未标注（真实模型
     // 修复回合实测：按提示重标仍被拦），宁可不查，不可误杀。

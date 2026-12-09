@@ -70,6 +70,49 @@ test('admin web proxy preserves SSE streaming instead of buffering the whole res
   assert.equal(completed.done, true);
 });
 
+test('Grow receives NDJSON search progress before the upstream finishes', async (t) => {
+  const { promise: finishUpstream, resolve: releaseUpstream } = Promise.withResolvers<void>();
+  const path = '/api/v1/lighttick/reading/discovery/stream';
+  const progress = '{"type":"progress","stage":"searching"}\n';
+  const result = '{"type":"result"}\n';
+  const upstream = createServer(async (request, response) => {
+    for await (const _chunk of request) { /* Consume the search input before responding. */ }
+    response.writeHead(200, {
+      'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    response.write(progress);
+    await finishUpstream;
+    response.end(result);
+  });
+  const upstreamPort = await listen(upstream);
+  const admin = createAdminServer({ proxyTarget: `http://127.0.0.1:${upstreamPort}` });
+  const adminPort = await listen(admin);
+  t.after(async () => {
+    releaseUpstream();
+    admin.closeAllConnections();
+    upstream.closeAllConnections();
+    await Promise.all([admin, upstream].map(server => new Promise<void>(resolve => server.close(() => resolve()))));
+  });
+
+  const response = await fetch(`http://127.0.0.1:${adminPort}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: '科技' }),
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store, no-transform');
+  assert.equal(response.headers.get('x-accel-buffering'), 'no');
+  assert.equal(response.headers.get('content-type'), 'application/x-ndjson; charset=utf-8');
+  const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+  assert.deepEqual(await reader.read(), { done: false, value: progress });
+  releaseUpstream();
+  assert.deepEqual(await reader.read(), { done: false, value: result });
+  assert.equal((await reader.read()).done, true);
+});
+
 
 test('admin forwards only exact GET handoffs and preserves token query and manual deep-link redirects', async t => {
   const seen: string[] = [];
