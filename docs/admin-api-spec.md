@@ -2,6 +2,17 @@
 
 > LightTick 公开文档由既有 Web 进程从 Docker 已包含的 `static/lighttick-public/` 目录提供。发布前安装产品负责人确认的 `privacy.html`、`terms.html` 和带正式联系方式的 `support.html`，并从匿名浏览器检查内容。这三个文件由同一发布镜像或既有 dev 槽挂载提供。未安装正文时使用 503 表示不可用。若已存在正式托管页，可通过同一版本化 `admin.delivery_config.legal` 填写 HTTPS 地址。
 
+## LightTick 默认 Gitee 内容仓库
+
+在管理平台选择 LightTick，打开 **LightTick 默认内容仓库（Gitee）**。使用已初始化的 Gitee 私有仓库和可提交的分支。Gitee 私人令牌需要仓库权限 `projects`，可在 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) 生成。
+
+- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回仓库、分支、当前修订、更新时间和配置状态。
+- `PUT` 接收 `base_revision, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。相同目标可传 `token: null` 沿用。仓库、分支与 Token 均传 null 可停用。
+- 保存时读取固定 Gitee API，验证仓库为私有且目标分支可读。平台 Token 使用服务端 AES-GCM 加密，保存在独立 KV 配置记录中，响应及审计不包含令牌，配置变更不会迁移课程。
+- 当前供普通用户显式确认后存档课程 Markdown。Zook 继续保存课程业务数据。仓库成员在 Gitee 的访问范围按该仓库权限管理。
+
+唯一管理端合同为 `api-contracts/openapi/common/lighttick-managed-repository-admin.yaml`。
+
 # Admin API Spec
 
 PostgreSQL 连接等待超过 5 秒，或处理请求的事务连接被关闭时，Admin 接口可返回 `503 SYS_DATABASE_UNAVAILABLE`。重试写操作时沿用原接口的幂等标识。
@@ -830,17 +841,6 @@ LightTick 的专属与平台通用账号删除复用同一领域表清单，包�
 文件物理清理由既有 worker tick 处理 `zook_owner_file_purges`，每批最多 20、45 秒租约、fence、有限退避重试；不新增服务/队列凭据或 env。删除元数据时登记明确的 owner/storage_key，磁盘 IO 不占 owner 事务。仍有平台元数据引用的路径保留；只删除持久根内单个文件，不递归、不扫描其他历史、不跟随父目录逃逸。迟到学习文本上传必须重新核验有效 membership 与元数据，删除后不能确认上传；失败再次登记清理，防止先删后写遗留。平台文件只在 worker 恢复后最终清除，不能宣称事务提交瞬间物理擦除，也不覆盖数据库/文件备份的独立保留策略。
 
 验证只使用专用 localhost 数据库与临时合成文件；本轮未执行真实账号或真实文件清理。监控应观察 worker 聚合清理/重试/保留计数，不把正文、磁盘路径或凭据写入日志。
-
-## LightTick 默认 Gitee 内容仓库
-
-在管理平台选择 LightTick，打开 **LightTick 默认内容仓库（Gitee）**。使用已初始化的 Gitee 私有仓库和可提交的分支。Gitee 私人令牌需要仓库权限 `projects`，可在 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) 生成。
-
-- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回仓库、分支、当前修订、更新时间和配置状态。
-- `PUT` 接收 `base_revision, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。相同目标可传 `token: null` 沿用。仓库、分支与 Token 均传 null 可停用。
-- 保存时读取固定 Gitee API，验证仓库为私有且目标分支可读。平台 Token 使用服务端 AES-GCM 加密，保存在独立 KV 配置记录中，响应及审计不包含令牌，配置变更不会迁移课程。
-- 当前供普通用户显式确认后存档课程 Markdown。Zook 继续保存课程业务数据。仓库成员在 Gitee 的访问范围按该仓库权限管理。
-
-唯一管理端合同为 `api-contracts/openapi/common/lighttick-managed-repository-admin.yaml`。
 
 ## LightTick 行情供应商与凭据
 
