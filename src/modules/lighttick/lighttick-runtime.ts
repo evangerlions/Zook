@@ -38,6 +38,7 @@ export interface LightTickRuntime {
  researchAI?:import("./investments/research-ai/research-ai.service.ts").ResearchAIService;
  readingDiscovery?:import("./reading/reading-discovery.service.ts").ReadingDiscoveryService;
  readingTranslation?:import("./reading/reading-translation.service.ts").ReadingTranslationService;
+  managedRepository?: import("./github/managed-gitee-settings.ts").ManagedGiteeSettings;
  github?:import("./github/github.service.ts").GitHubService;
  personalModel?:import("./personal-model/personal-model.service.ts").PersonalModelService;
  personalModelDispatcher?:import("./personal-model/personal-model.dispatcher.ts").PersonalModelDispatcher;

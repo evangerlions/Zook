@@ -831,6 +831,17 @@ LightTick 的专属与平台通用账号删除复用同一领域表清单，包�
 
 验证只使用专用 localhost 数据库与临时合成文件；本轮未执行真实账号或真实文件清理。监控应观察 worker 聚合清理/重试/保留计数，不把正文、磁盘路径或凭据写入日志。
 
+## LightTick 默认 Gitee 内容仓库
+
+在管理平台选择 LightTick，打开 **LightTick 默认内容仓库（Gitee）**。使用已初始化的 Gitee 私有仓库和可提交的分支。Gitee 私人令牌需要仓库权限 `projects`，可在 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) 生成。
+
+- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回仓库、分支、当前修订、更新时间和配置状态。
+- `PUT` 接收 `base_revision, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。相同目标可传 `token: null` 沿用。仓库、分支与 Token 均传 null 可停用。
+- 保存时读取固定 Gitee API，验证仓库为私有且目标分支可读。平台 Token 使用服务端 AES-GCM 加密，保存在独立 KV 配置记录中，响应及审计不包含令牌，配置变更不会迁移课程。
+- 当前供普通用户显式确认后存档课程 Markdown。Zook 继续保存课程业务数据。仓库成员在 Gitee 的访问范围按该仓库权限管理。
+
+唯一管理端合同为 `api-contracts/openapi/common/lighttick-managed-repository-admin.yaml`。
+
 ## LightTick 行情供应商与凭据
 
 供应商开关复用现有 LightTick 项目版本化 `admin.delivery_config`（原 GET/PUT config 及 revisions/restore），字段 `investment_market.providers.{csv,tushare,eastmoney,tencent}.enabled`，不新增配置库或 env。同一供应商只能有 enabled，不接受 token、host、重试或备用源字段；写入和恢复都会校验，凭据不能进入这段配置的版本历史。缺省 CSV=true，其余=false；一个来源失败不切到另一个来源。

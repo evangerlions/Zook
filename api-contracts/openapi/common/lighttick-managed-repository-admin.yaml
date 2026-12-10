@@ -1,0 +1,103 @@
+openapi: 3.1.1
+info:
+  title: LightTick Managed Content Repository Admin
+  version: 0.1.0
+  description: Administrator configuration for the default private Gitee course archive.
+  license: {name: Proprietary, url: https://docs.zook.dev/legal/api-license}
+servers:
+- url: https://api.zook.dev
+security:
+- adminSession: []
+tags:
+- name: admin-lighttick-managed-repository
+  description: Managed Gitee archive configuration.
+paths:
+  /api/v1/admin/apps/lighttick/managed-repository:
+    get:
+      operationId: getLightTickManagedRepository
+      summary: Read credential metadata without returning secret values
+      tags: [admin-lighttick-managed-repository]
+      responses:
+        '200':
+          description: No-store metadata only.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LightTickManagedRepositoryEnvelope'}
+        '401': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateLightTickManagedRepository
+      summary: Configure or disable the default Gitee archive
+      description: Requires lighttick.managed_repository.write sensitive authorization. Saving checks repository privacy and branch readability. A null token retains the existing token for the same repository and branch. Three null fields disable the target.
+      tags: [admin-lighttick-managed-repository]
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema: {type: string, minLength: 16, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LightTickManagedRepositoryWrite'}
+      responses:
+        '200':
+          description: No-store metadata, never a token value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LightTickManagedRepositoryEnvelope'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+        '422': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    adminSession: {type: apiKey, in: cookie, name: adminSession}
+  responses:
+    Error:
+      description: Existing administrator authentication, sensitive grant, CAS or validation error.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, requestId]
+            properties:
+              code: {type: string}
+              message: {type: string}
+              requestId: {type: string}
+  schemas:
+    LightTickManagedRepositoryWrite:
+      type: object
+      additionalProperties: false
+      required: [base_revision, repository, branch, token]
+      properties:
+        base_revision: {type: integer, minimum: 0, maximum: 2147483646}
+        repository: {type: [string, "null"], maxLength: 160}
+        branch: {type: [string, "null"], maxLength: 160}
+        token:
+          anyOf:
+          - {type: string, minLength: 1, maxLength: 1000, writeOnly: true}
+          - {type: 'null'}
+    LightTickManagedRepositorySummary:
+      type: object
+      additionalProperties: false
+      required: [revision, repository, branch, configured, updated_at]
+      properties:
+        revision: {type: integer, minimum: 0}
+        repository: {type: [string, "null"], maxLength: 160}
+        branch: {type: [string, "null"], maxLength: 160}
+        configured: {type: boolean}
+        updated_at:
+          anyOf:
+          - {type: string, format: date-time}
+          - {type: 'null'}
+    LightTickManagedRepositoryEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: {type: string, enum: [OK]}
+        message: {type: string}
+        data: {$ref: '#/components/schemas/LightTickManagedRepositorySummary'}
+        requestId: {type: string}
