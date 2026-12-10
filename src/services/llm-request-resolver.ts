@@ -263,13 +263,13 @@ export class LlmRequestResolver {
         operation: model.kind,
       }),
     ));
-    const circuitOpen = await Promise.all(model.routes.map((route) =>
-      this.options.managerOptions.llmRouteCircuitBreaker?.isOpen({
+    const circuitReasons = await Promise.all(model.routes.map((route) =>
+      this.options.managerOptions.llmRouteCircuitBreaker?.getOpenReason({
         modelKey: model.key,
         provider: route.provider,
         providerModel: route.providerModel,
         operation: "chat",
-      }, Boolean(config.routeCircuitBreaker?.enabled)) ?? false,
+      }, Boolean(config.routeCircuitBreaker?.enabled)),
     ));
     const evaluation = evaluateLlmRoutes(
       model.strategy,
@@ -278,7 +278,7 @@ export class LlmRequestResolver {
         providerEnabled: providerMap.get(route.provider)?.enabled ?? false,
         credentialMissing: providerMap.get(route.provider)?.credentialMissing,
         runtimeAvailable: Boolean(this.options.providers[providerMap.get(route.provider)?.type ?? route.provider]),
-        circuitOpen: circuitOpen[index],
+        circuitOpen: circuitReasons[index] !== undefined,
         healthScore: healthSnapshots[index]?.healthScore ?? 100,
       })),
     );
@@ -287,24 +287,17 @@ export class LlmRequestResolver {
       : this.options.managerOptions.random?.() ??
         resolveLlmRoutingUnit(routingIdentity?.did, routingIdentity?.uid);
     const chosenRoute = selectLlmRoute(evaluation, () => routingUnit)?.route;
-    if (!chosenRoute) {
+    const provider = chosenRoute && providerMap.get(chosenRoute.provider);
+    if (!chosenRoute?.enabled || !provider?.enabled || !this.options.providers[provider.type ?? provider.key]) {
+      const blockedRoutes = circuitReasons.filter((_, index) => evaluation.routes[index]?.ineligibleReason === "circuit_open");
+      const reason = blockedRoutes.length === 0 ? undefined
+        : blockedRoutes.every((reason) => reason === "insufficient_balance")
+          ? "circuit_open_quota_exhausted" : "circuit_open";
       throw new ApplicationError(
         503,
         "LLM_ROUTE_NOT_AVAILABLE",
         `Model ${model.key} does not have a routable provider.`,
-      );
-    }
-
-    const provider = providerMap.get(chosenRoute.provider);
-    if (
-      !chosenRoute.enabled ||
-      !provider?.enabled ||
-      !this.options.providers[provider.type ?? provider.key]
-    ) {
-      throw new ApplicationError(
-        503,
-        "LLM_ROUTE_NOT_AVAILABLE",
-        `LLM provider ${chosenRoute.provider} is not available in the current runtime.`,
+        reason ? { reason } : undefined,
       );
     }
 

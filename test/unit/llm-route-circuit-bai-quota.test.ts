@@ -35,17 +35,9 @@ async function fixture(provider = "bai") {
 }
 
 for (const provider of ["bai", "openrouter"]) {
-  test(`${provider}: two balance failures start confirmation, not immediate isolation`, async () => {
-    const { circuit, ref } = await fixture(provider);
-    assert.equal(await circuit.recordPreFirstChunkFailure(ref, "same-user", true, "balance", true), undefined);
-    assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "closed");
-    assert.deepEqual(await circuit.recordPreFirstChunkFailure(ref, "same-user", true, "balance", true), ref);
-    assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "confirming");
-  });
-
   test(`${provider}: one balance probe opens circuit without a second probe; recovery remains automatic`, async () => {
     const { circuit, ref, configService, at } = await fixture(provider);
-    for (let i = 0; i < 2; i++) await circuit.recordPreFirstChunkFailure(ref, "same-user", true, "balance", true);
+    for (let i = 0; i < 4; i++) await circuit.recordPreFirstChunkFailure(ref, "same-user", true, "timeout");
     let probes = 0;
     const recovery = new LlmRouteCircuitRecoveryService(configService, circuit, { [provider]: {
       async complete() { probes++; if (probes === 1) throw balanceError(provider); return { text: "OK" }; },
@@ -60,9 +52,9 @@ for (const provider of ["bai", "openrouter"]) {
     assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "closed");
   });
 
-  test(`${provider}: real adapter payload reaches manager and triggers only the second request`, async () => {
+  test(`${provider}: first real adapter error isolates the route and dispatches a sweep`, async () => {
     const { circuit, ref, configService } = await fixture(provider);
-    let calls = 0, confirmations = 0;
+    let calls = 0, sweeps = 0;
     const Adapter = provider === "bai" ? BaiOpenAICompatibleProvider : OpenRouterOpenAICompatibleProvider;
     const adapter = new Adapter({ fetchImplementation: async () => {
       calls++;
@@ -71,21 +63,19 @@ for (const provider of ["bai", "openrouter"]) {
       } }), { status: provider === "bai" ? 400 : 402 });
     } });
     const manager = new LLMManager({ [provider]: adapter }, {}, {
-      llmRouteCircuitBreaker: circuit, onLlmRouteCircuitConfirmation: () => { confirmations++; }, commonLlmConfigService: configService,
+      llmRouteCircuitBreaker: circuit, onLlmProviderBalanceFailure: () => { sweeps++; }, commonLlmConfigService: configService,
     });
     const call = async () => { for await (const _ of manager.stream({ modelKey: ref.modelKey, messages: [{ role: "user", content: "hello" }], usageOwner: { appId: "app", userId: "same-user" } })) {} };
     await assert.rejects(call, { code: "LLM_PROVIDER_REQUEST_FAILED" });
-    assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "closed");
-    await assert.rejects(call, { code: "LLM_PROVIDER_REQUEST_FAILED" });
-    assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "confirming");
-    assert.equal(calls, 2);
-    assert.equal(confirmations, 1);
+    assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "open");
+    assert.equal(calls, 1);
+    assert.equal(sweeps, 1);
   });
 }
 
 test("confirmation and recovery use the same shorter chat probe to detect insufficient balance", async () => {
   const { circuit, ref, configService, at } = await fixture();
-  for (let i = 0; i < 2; i++) await circuit.recordPreFirstChunkFailure(ref, "user", true, quota, true);
+  for (let i = 0; i < 4; i++) await circuit.recordPreFirstChunkFailure(ref, "user", true, "timeout");
   const sizes: number[] = [];
   let balanceAvailable = false;
   const recovery = new LlmRouteCircuitRecoveryService(configService, circuit, { bai: {
@@ -108,17 +98,6 @@ test("confirmation and recovery use the same shorter chat probe to detect insuff
   assert.deepEqual(sizes.slice(1), [sizes[0], sizes[0]]);
 });
 
-test("balance window expires at exactly 24h and first effective chunk resets balance counts", async () => {
-  const { circuit, ref, at } = await fixture();
-  await circuit.recordPreFirstChunkFailure(ref, "user", true, quota, true);
-  at("2030-01-02T00:00:00Z");
-  assert.equal(await circuit.recordPreFirstChunkFailure(ref, "user", true, quota, true), undefined);
-  assert.equal((await circuit.getRuntimeStatus(ref, true)).failureCount, 1);
-  await circuit.recordFirstEffectiveChunk(ref, true);
-  assert.equal(await circuit.recordPreFirstChunkFailure(ref, "user", true, quota, true), undefined);
-  assert.equal((await circuit.getRuntimeStatus(ref, true)).failureCount, 1);
-});
-
 test("generic probe failure retries once and success clears confirmation", async () => {
   const { circuit, ref, configService } = await fixture();
   for (let i = 0; i < 4; i++) await circuit.recordPreFirstChunkFailure(ref, "user", true, "timeout");
@@ -128,17 +107,6 @@ test("generic probe failure retries once and success clears confirmation", async
   } } as never);
   await recovery.confirmRoute(ref);
   assert.equal(probes, 2);
-  assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "closed");
-});
-
-test("concurrent balance failures dispatch only one confirmation and disabled circuits do not count", async () => {
-  const { circuit, ref } = await fixture();
-  await circuit.recordPreFirstChunkFailure(ref, "user", false, quota, true);
-  assert.equal((await circuit.getRuntimeStatus(ref, true)).failureCount, 0);
-  const results = await Promise.all(Array.from({ length: 8 }, () => circuit.recordPreFirstChunkFailure(ref, "user", true, quota, true)));
-  assert.equal(results.filter(Boolean).length, 1);
-  assert.equal((await circuit.getRuntimeStatus(ref, true)).failureCount, 2);
-  await circuit.recoverDueRoutes(false, async () => true);
   assert.equal((await circuit.getRuntimeStatus(ref, true)).state, "closed");
 });
 

@@ -107,13 +107,11 @@ export class LLMManager {
       };
     } catch (error) {
       const completedAt = this.getNow();
-      await observation?.finalize({ error, completedAt });
-      if (!resolution.request.signal?.aborted && !isLlmCallerCancelledError(error)) {
-        this.options.llmRouteCircuitBreaker?.logIgnoredFailure(
-          resolution.routeRef,
-          "non_stream_request",
-          llmErrorDiagnosticCode(error),
-        );
+      if (resolution.request.signal?.aborted || isLlmCallerCancelledError(error)) {
+        await observation?.finalize({ outcome: "cancelled", completedAt });
+      } else {
+        await observation?.finalize({ error, completedAt });
+        await this.recordPreFirstChunkFailure(resolution, error, "non_stream");
       }
       throw error;
     }
@@ -492,16 +490,37 @@ export class LLMManager {
   private async recordPreFirstChunkFailure(
     resolution: ResolvedLlmRequest,
     error: unknown,
+    mode: "stream" | "non_stream" = "stream",
   ): Promise<void> {
     const circuitBreaker = this.options.llmRouteCircuitBreaker;
     if (!circuitBreaker) return;
     try {
+      const { routeRef, request, circuitBreakerEnabled } = resolution;
+      const adapterType = request.model.adapterType ?? routeRef.provider;
+      if (circuitBreakerEnabled && isLlmBalanceFailure(routeRef.provider, error, adapterType)) {
+        const snapshot = await this.options.commonLlmConfigService?.getRuntimeConfigSnapshot();
+        const provider = snapshot?.config.providers.find((item) => item.key === routeRef.provider);
+        if (!snapshot?.config.enabled || !snapshot.config.routeCircuitBreaker?.enabled
+          || snapshot.revision !== resolution.routingConfigRevision || !provider?.enabled
+          || provider.apiKey !== request.model.providerConfig?.apiKey
+          || provider.baseUrl !== request.model.providerConfig?.baseUrl) return;
+        const opened = await circuitBreaker.openForBalanceFailure(routeRef);
+        if (opened || await circuitBreaker.isOpen(routeRef, true)) {
+          void Promise.resolve(this.options.onLlmProviderBalanceFailure?.({ route: routeRef, revision: snapshot.revision, providerConfig: provider })).catch((cause: unknown) => {
+            circuitBreaker.logDiagnosticFailure(routeRef, "balance_sweep_dispatch_failed", llmErrorDiagnosticCode(cause));
+          });
+        }
+        return;
+      }
+      if (mode === "non_stream") {
+        circuitBreaker.logIgnoredFailure(routeRef, "non_stream_request", llmErrorDiagnosticCode(error));
+        return;
+      }
       const confirmation = await circuitBreaker.recordPreFirstChunkFailure(
         resolution.routeRef,
         resolution.request.usageOwner?.userId,
         resolution.circuitBreakerEnabled,
         llmErrorDiagnosticCode(error),
-        isLlmBalanceFailure(resolution.routeRef.provider, error, resolution.request.model.adapterType),
       );
       if (confirmation) {
         void Promise.resolve(

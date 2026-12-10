@@ -97,3 +97,26 @@ test("logs untruncated chapter draft input for moderation failures across provid
     assert.deepEqual(log?.rejectedInput, [{ role: "user", content: text }]);
   }
 });
+
+test("a blocked route reports a temporary outage and preserves actual configuration errors", () => {
+  for (const [reason, code, status] of [
+    ["circuit_open_quota_exhausted", "AI_UPSTREAM_QUOTA_EXHAUSTED", 503],
+    ["circuit_open", "AI_UPSTREAM_BAD_GATEWAY", 503],
+    [undefined, "AI_UPSTREAM_CONFIG_INVALID", 502],
+  ] as const) {
+    const error = new ApplicationError(
+      503, "LLM_ROUTE_NOT_AVAILABLE", "Internal provider detail",
+      reason ? { reason, provider: "private-provider" } : undefined,
+    );
+    const mapped = mapAndLogAiNovelUpstreamError(error, {
+      stage: "chat", sceneKey: "write_turn", sceneRouteKey: "write_turn",
+    });
+    assert.ok(mapped instanceof ApplicationError);
+    assert.equal(mapped.code, code);
+    assert.equal(mapped.statusCode, status);
+    if (reason) {
+      assert.equal(mapped.message, "The AI service is temporarily unavailable.");
+      assert.equal(mapped.details, undefined);
+    }
+  }
+});
