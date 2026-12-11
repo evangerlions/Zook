@@ -77,6 +77,11 @@ export class PostgresLightTickRepository implements LightTickRepository {
   insertLessonPublication=(...args:Parameters<PostgresNativeLearningStore["insertLessonPublication"]>)=>this.transaction(args[0],()=>this.nativeLearning.insertLessonPublication(...args));
   getLessonDesign=this.nativeLearning.getLessonDesign.bind(this.nativeLearning);
   insertLessonDesign=(...args:Parameters<PostgresNativeLearningStore["insertLessonDesign"]>)=>this.transaction(args[0],()=>this.nativeLearning.insertLessonDesign(...args));
+  insertLessonIssueReport=(...args:Parameters<PostgresNativeLearningStore["insertLessonIssueReport"]>)=>this.transaction(args[0],()=>this.nativeLearning.insertLessonIssueReport(...args));
+  listLessonIssueReports=this.nativeLearning.listLessonIssueReports.bind(this.nativeLearning);
+  getLessonIssueReport=this.nativeLearning.getLessonIssueReport.bind(this.nativeLearning);
+  updateLessonIssueReportStatus=this.nativeLearning.updateLessonIssueReportStatus.bind(this.nativeLearning);
+  countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=(...args:Parameters<PostgresNativeLearningStore["saveNativePrivateState"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveNativePrivateState(...args));

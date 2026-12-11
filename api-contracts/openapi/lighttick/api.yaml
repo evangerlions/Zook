@@ -20264,7 +20264,24 @@ components:
           type: array
           maxItems: 8
           items: { type: string, minLength: 1, maxLength: 400 }
-        repairs: { type: integer, minimum: 0, maximum: 1 }
+        answer_key:
+          type: string
+          enum: [consistent, suspect]
+          description: Present only when the exercise is closed-form and the blind solve answer was
+            compared against the reference analysis conclusion. "suspect" means the two disagreed
+            after one targeted re-derivation; the lesson may still publish carrying this audit flag.
+        answer_consistency:
+          type: array
+          maxItems: 4
+          items: { type: string, minLength: 1, maxLength: 400 }
+          description: Human-readable mismatch records behind a suspect answer key.
+        answer_consistency_unverified:
+          type: array
+          maxItems: 8
+          items: { type: string, minLength: 1, maxLength: 80 }
+          description: Comparison steps deliberately skipped as not comparable (open questions,
+            ambiguous extractions); recorded so a skipped check is never silent.
+        repairs: { type: integer, minimum: 0, maximum: 3 }
     LightTickWorkReportRubric:
       type: object
       required: [id, title, task, criteria]
@@ -20335,6 +20352,67 @@ components:
         code: { type: string, const: OK }
         message: { type: string }
         data: { $ref: '#/components/schemas/LightTickWorkReportPractice' }
+        requestId: { type: string }
+    LightTickLessonIssueReportSubmit:
+      type: object
+      additionalProperties: false
+      required: [content_version, location, kind, message]
+      properties:
+        content_version: { type: string, pattern: '^[a-f0-9]{64}$' }
+        location: { type: string, enum: [lesson_body, exercise, reference_analysis, feedback, other] }
+        kind: { type: string, enum: [answer_key, factual_error, instruction, format, other] }
+        message: { type: string, minLength: 1, maxLength: 2000 }
+        quote: { type: string, maxLength: 400 }
+    LightTickLessonIssueReportStatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, enum: [open, resolved] }
+    LightTickLessonIssueReport:
+      type: object
+      additionalProperties: false
+      required: [report_id, lesson_id, content_version, location, kind, message, quote, status, created_at]
+      properties:
+        report_id: { type: string, pattern: '^issue-[a-f0-9]{24}$' }
+        lesson_id: { type: string, pattern: '^lesson-[a-z0-9-]+$' }
+        content_version: { type: string, pattern: '^[a-f0-9]{64}$' }
+        location: { type: string, enum: [lesson_body, exercise, reference_analysis, feedback, other] }
+        kind: { type: string, enum: [answer_key, factual_error, instruction, format, other] }
+        message: { type: string, maxLength: 2000 }
+        quote: { type: string, maxLength: 400 }
+        status: { type: string, enum: [open, resolved] }
+        created_at: { type: string, format: date-time }
+    LightTickLessonIssueInbox:
+      type: object
+      additionalProperties: false
+      required: [reports, lesson_needs_review]
+      properties:
+        reports:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
+        lesson_needs_review:
+          type: boolean
+          description: True once distinct reporters on this lesson reach the review threshold;
+            a weak signal routed to human review, never an automatic verdict.
+    LightTickLessonIssueInboxEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickLessonIssueInbox' }
+        requestId: { type: string }
+    LightTickLessonIssueReportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
         requestId: { type: string }
     LightTickNativeLearningWork:
       type: object
@@ -24654,6 +24732,8 @@ components:
           - claimed
           - calling_model
           - validating
+          - blind_solve
+          - repairing
           - done
           - failed
         received_chars:

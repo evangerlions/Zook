@@ -8,6 +8,7 @@ import type {
   NativeLesson,
   LessonPublication,
   LessonDesignRecord,
+  LessonIssueReportRecord,
   NativePrivateState,
   CompletedLessonEntry,
   LearningHistoryEntry,
@@ -268,6 +269,42 @@ export class PostgresNativeLearningStore implements NativeLearningRepository {
         "LIGHTTICK_VERSION_CONFLICT",
         "Published lesson design is immutable.",
       );
+  }
+  async insertLessonIssueReport(r: LessonIssueReportRecord) {
+    await this.query(
+      "INSERT INTO zook_lighttick_lesson_issue_reports (app_id,user_id,report_id,lesson_id,content_version,location,kind,message,quote,status,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING",
+      [r.appId, r.userId, r.reportId, r.lessonId, r.contentVersion, r.location, r.kind, r.message, r.quote, r.status, r.createdAt],
+    );
+    // report_id 由去重键派生：重复提交落同一主键，这里回读既有记录，创建时间不被覆盖。
+    return (await this.one<LessonIssueReportRecord>(
+      "SELECT * FROM zook_lighttick_lesson_issue_reports WHERE app_id=$1 AND user_id=$2 AND report_id=$3",
+      [r.appId, r.userId, r.reportId],
+    ))!;
+  }
+  async listLessonIssueReports(o: LightTickOwner, lessonId: string, contentVersion: string) {
+    return this.query(
+      "SELECT * FROM zook_lighttick_lesson_issue_reports WHERE app_id=$1 AND user_id=$2 AND lesson_id=$3 AND content_version=$4 ORDER BY created_at DESC, report_id COLLATE \"C\"",
+      [o.appId, o.userId, lessonId, contentVersion],
+    ).then(r => r.rows.map(row => mapRow<LessonIssueReportRecord>(row)));
+  }
+  async getLessonIssueReport(o: LightTickOwner, reportId: string) {
+    return this.one<LessonIssueReportRecord>(
+      "SELECT * FROM zook_lighttick_lesson_issue_reports WHERE app_id=$1 AND user_id=$2 AND report_id=$3",
+      [o.appId, o.userId, reportId],
+    );
+  }
+  async updateLessonIssueReportStatus(o: LightTickOwner, reportId: string, status: "open" | "resolved") {
+    await this.query(
+      "UPDATE zook_lighttick_lesson_issue_reports SET status=$4 WHERE app_id=$1 AND user_id=$2 AND report_id=$3",
+      [o.appId, o.userId, reportId, status],
+    );
+  }
+  async countLessonIssueReporters(appId: "lighttick", lessonId: string) {
+    const r = await this.query(
+      "SELECT count(DISTINCT user_id)::int AS count FROM zook_lighttick_lesson_issue_reports WHERE app_id=$1 AND lesson_id=$2",
+      [appId, lessonId],
+    );
+    return Number(r.rows[0].count);
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return this.one<NativePrivateState>(

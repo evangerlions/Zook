@@ -31,6 +31,12 @@ const SUPPORTED_PLATFORMS = new Set<ReleaseUpdatePlatform>([
   "windows",
   "web",
 ]);
+const ANDROID_STORE_SCHEMES = new Map([
+  ["oppo", "market"],
+  ["honor", "honormarket"],
+  ["vivo", "vivomarket"],
+]);
+const ANDROID_PACKAGE_PATTERN = /^[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z][a-zA-Z0-9_]*)+$/;
 const SUPPORTED_DELIVERIES = new Set<ReleaseUpdateDelivery>(["download", "store"]);
 
 const COMMON_APP_SUMMARY: AdminAppSummary = {
@@ -220,7 +226,10 @@ export class CommonReleaseUpdateConfigService {
     const delivery = this.requireEnum(source.delivery, SUPPORTED_DELIVERIES, `${path}.delivery`) as ReleaseUpdateDelivery;
     const enabled = this.requireBoolean(source.enabled, `${path}.enabled`, true);
     const mandatory = this.requireBoolean(source.mandatory, `${path}.mandatory`, false);
-    const latest = this.normalizeArtifact(source.latest, `${path}.latest`, delivery, platform);
+    const nativeStoreScheme = platform === "android" && delivery === "store"
+      ? ANDROID_STORE_SCHEMES.get(channel)
+      : undefined;
+    const latest = this.normalizeArtifact(source.latest, `${path}.latest`, delivery, platform, nativeStoreScheme);
     const minimumSupported = source.minimumSupported === undefined
       ? undefined
       : this.normalizeVersion(source.minimumSupported, `${path}.minimumSupported`);
@@ -237,6 +246,7 @@ export class CommonReleaseUpdateConfigService {
         `${path}.experiments[${index}]`,
         delivery,
         platform,
+        nativeStoreScheme,
       );
       if (experimentIds.has(normalized.id)) {
         badRequest("REQ_INVALID_BODY", `Duplicate release experiment id: ${normalized.id}`);
@@ -264,13 +274,14 @@ export class CommonReleaseUpdateConfigService {
     path: string,
     delivery: ReleaseUpdateDelivery,
     platform: ReleaseUpdatePlatform,
+    nativeStoreScheme?: string,
   ): ReleaseUpdateExperiment {
     const source = this.requireObject(value, path);
     return {
       id: this.requireIdentifier(source.id, `${path}.id`),
       enabled: this.requireBoolean(source.enabled, `${path}.enabled`, true),
       rolloutPercent: this.requirePercent(source.rolloutPercent, `${path}.rolloutPercent`),
-      artifact: this.normalizeArtifact(source.artifact, `${path}.artifact`, delivery, platform),
+      artifact: this.normalizeArtifact(source.artifact, `${path}.artifact`, delivery, platform, nativeStoreScheme),
     };
   }
 
@@ -279,6 +290,7 @@ export class CommonReleaseUpdateConfigService {
     path: string,
     delivery: ReleaseUpdateDelivery,
     platform: ReleaseUpdatePlatform,
+    nativeStoreScheme?: string,
   ): ReleaseUpdateArtifact {
     const source = this.requireObject(value, path);
     const artifact: ReleaseUpdateArtifact = {
@@ -292,7 +304,7 @@ export class CommonReleaseUpdateConfigService {
       badRequest("REQ_INVALID_BODY", `${path}.fileName must not contain a path.`);
     }
     const downloadUrl = this.optionalUrl(source.downloadUrl, `${path}.downloadUrl`);
-    const storeUrl = this.optionalUrl(source.storeUrl, `${path}.storeUrl`);
+    const storeUrl = this.optionalUrl(source.storeUrl, `${path}.storeUrl`, nativeStoreScheme);
     if (delivery === "download" && !downloadUrl) {
       badRequest("REQ_INVALID_BODY", `${path}.downloadUrl is required for download targets.`);
     }
@@ -400,14 +412,19 @@ export class CommonReleaseUpdateConfigService {
     return this.requireText(value, path);
   }
 
-  private optionalUrl(value: unknown, path: string): string | undefined {
+  private optionalUrl(value: unknown, path: string, nativeStoreScheme?: string): string | undefined {
     const text = this.optionalText(value, path);
     if (!text) return undefined;
+    if (nativeStoreScheme) {
+      const prefix = `${nativeStoreScheme}://details?id=`;
+      if (text.startsWith(prefix) && ANDROID_PACKAGE_PATTERN.test(text.slice(prefix.length))) return text;
+    }
     try {
       const parsed = new URL(text);
       if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("unsupported");
     } catch {
-      badRequest("REQ_INVALID_BODY", `${path} must be an HTTP(S) URL.`);
+      const allowed = nativeStoreScheme ? ` or ${nativeStoreScheme}://details?id=<Android package>` : "";
+      badRequest("REQ_INVALID_BODY", `${path} must be an HTTP(S) URL${allowed}.`);
     }
     return text;
   }

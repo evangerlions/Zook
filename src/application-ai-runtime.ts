@@ -132,6 +132,8 @@ export function createApplicationAiRuntime(
     llmHealthService: options.llmHealthService,
     llmMetricsService: options.llmMetricsService,
     llmRouteCircuitBreaker: options.llmRouteCircuitBreaker,
+    onLlmProviderBalanceFailure: (trigger: Parameters<typeof llmRouteCircuitRecoveryService.sweepProviderBalance>[0]) =>
+      llmRouteCircuitRecoveryService.sweepProviderBalance(trigger),
     onLlmRouteCircuitConfirmation: (route: Parameters<typeof llmRouteCircuitRecoveryService.confirmRoute>[0]) =>
       llmRouteCircuitRecoveryService.confirmRoute(route),
     ...statisticsUsageOptions,

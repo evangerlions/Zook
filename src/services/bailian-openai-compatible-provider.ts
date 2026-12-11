@@ -83,7 +83,8 @@ export class BailianOpenAICompatibleProvider
     try {
       return await this.completeChat(request);
     } catch (error) {
-      if (request.providerOptions?.[ZOOK_LOG_BODY_MODE_OPTION] !== "suppress" || (request.signal?.aborted && !(error instanceof ApplicationError))) throw error;
+      request.signal?.throwIfAborted();
+      if (request.providerOptions?.[ZOOK_LOG_BODY_MODE_OPTION] !== "suppress") throw error;
       throw suppressProviderError(error, this.providerName);
     }
   }
@@ -110,6 +111,7 @@ export class BailianOpenAICompatibleProvider
         request.model.providerConfig?.apiKey ?? this.apiKey,
         request.model.providerConfig?.timeoutMs ?? 0,
         requestBody,
+        request.signal,
       ),
     );
     const payload = await this.readJsonPayload(response, !response.ok);
@@ -399,16 +401,11 @@ export class BailianOpenAICompatibleProvider
     apiKey: string,
     timeoutMs: number,
     body: Record<string, unknown>,
+    signal?: AbortSignal,
   ): RequestInit {
-    return this.buildRequestInit(
-      apiKey,
-      body,
-      timeoutMs > 0 &&
-        typeof AbortSignal !== "undefined" &&
-        "timeout" in AbortSignal
-        ? AbortSignal.timeout(timeoutMs)
-        : undefined,
-    );
+    const timeout = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined;
+    const requestSignal = signal && timeout ? AbortSignal.any([signal, timeout]) : signal ?? timeout;
+    return this.buildRequestInit(apiKey, body, requestSignal);
   }
 
   protected buildChatRequestBody(

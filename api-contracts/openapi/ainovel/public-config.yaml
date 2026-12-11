@@ -76,6 +76,10 @@ components:
         storeUrl:
           type: string
           format: uri
+          description: >-
+            HTTP(S) store URL, or a native Android store URL in the form
+            scheme://details?id=<package>, using market for OPPO, honormarket for
+            Honor, or vivomarket for vivo.
         sha256:
           type: string
           pattern: '^[a-fA-F0-9]{64}$'

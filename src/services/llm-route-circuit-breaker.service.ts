@@ -4,13 +4,12 @@ import { KVManager } from "../infrastructure/kv/kv-manager.ts";
 import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 import type { LlmRouteCircuitRuntimeStatus } from "../shared/types.ts";
 import type { LlmRouteRef } from "./llm-health.service.ts";
-import type { CircuitFailure, CircuitState } from "./llm-route-circuit-state.ts";
+import type { CircuitFailure, CircuitOpenReason, CircuitState } from "./llm-route-circuit-state.ts";
 
 const SCOPE = "llm-route-circuit-breaker";
 const INDEX_KEY = "route-index";
 const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
 const OPEN_AFTER_FAILURES = 4;
-const CONFIRM_AFTER_BALANCE_FAILURES = 2;
 const INITIAL_RECOVERY_DELAY_MS = 5 * 60 * 1000;
 const RECOVERY_DELAYS_MS = [10, 20, 60, 120].map((minutes) => minutes * 60 * 1000);
 const FAILURE_STATE_TTL_SECONDS = FAILURE_WINDOW_MS / 1000 + 60;
@@ -45,15 +44,19 @@ export class LlmRouteCircuitBreakerService {
   ) {}
 
   async isOpen(ref: LlmRouteRef, enabled: boolean): Promise<boolean> {
-    if (!enabled) return false;
+    return (await this.getOpenReason(ref, enabled)) !== undefined;
+  }
+
+  async getOpenReason(ref: LlmRouteRef, enabled: boolean): Promise<CircuitOpenReason | "unknown" | undefined> {
+    if (!enabled) return undefined;
     const state = await this.getState(ref);
-    if (state?.state !== "open") return false;
+    if (state?.state !== "open") return undefined;
     this.logOnce(ref, "route_skipped_while_open", "warn", "LLM route skipped because its circuit is open", {
       blockedUntil: state.blockedUntil,
       nextRecoveryAt: state.nextRecoveryAt,
       recoveryFailureCount: state.recoveryFailureCount,
     });
-    return true;
+    return state.openReason ?? "unknown";
   }
 
   async getRuntimeStatus(
@@ -103,7 +106,6 @@ export class LlmRouteCircuitBreakerService {
     userId: string | undefined,
     enabled: boolean,
     errorCode?: string,
-    balanceFailure = false,
   ): Promise<LlmRouteRef | undefined> {
     if (!enabled) {
       this.logIgnoredFailure(ref, "circuit_disabled", errorCode);
@@ -126,10 +128,9 @@ export class LlmRouteCircuitBreakerService {
       const now = this.getNow();
       const failures = (current?.failures ?? [])
         .filter((failure) => now.getTime() - Date.parse(failure.occurredAt) < FAILURE_WINDOW_MS)
-        .concat({ userHash: hashUserId(userId), occurredAt: now.toISOString(), balanceFailure });
+        .concat({ userHash: hashUserId(userId), occurredAt: now.toISOString() });
       const distinctUsers = new Set(failures.map((failure) => failure.userHash)).size;
-      const balanceFailureCount = failures.filter((failure) => failure.balanceFailure).length;
-      const shouldOpen = failures.length >= OPEN_AFTER_FAILURES || balanceFailureCount >= CONFIRM_AFTER_BALANCE_FAILURES;
+      const shouldOpen = failures.length >= OPEN_AFTER_FAILURES;
       const decision = shouldOpen
         ? "threshold_reached"
         : "failure_count_below_threshold";
@@ -153,8 +154,6 @@ export class LlmRouteCircuitBreakerService {
       if (shouldOpen) {
         this.logTransition(ref, "confirmation_started", "warn", {
           failureCount: failures.length,
-          balanceFailureCount,
-          balanceFailureThreshold: CONFIRM_AFTER_BALANCE_FAILURES,
           distinctUserCount: distinctUsers,
           failureThreshold: OPEN_AFTER_FAILURES,
           failureWindowMs: FAILURE_WINDOW_MS,
@@ -164,8 +163,6 @@ export class LlmRouteCircuitBreakerService {
         this.logOnce(ref, `failure_window_progress:${decision}`, "warn", "LLM route circuit failure window updated", {
           decision,
           failureCount: failures.length,
-          balanceFailureCount,
-          balanceFailureThreshold: CONFIRM_AFTER_BALANCE_FAILURES,
           distinctUserCount: distinctUsers,
           failureThreshold: OPEN_AFTER_FAILURES,
           failureWindowMs: FAILURE_WINDOW_MS,
@@ -238,6 +235,7 @@ export class LlmRouteCircuitBreakerService {
   async completeCircuitConfirmation(
     confirmation: LlmRouteCircuitConfirmation,
     succeeded: boolean,
+    failureReason: "confirmation_probes_failed" | "insufficient_balance" = "confirmation_probes_failed",
   ): Promise<"cleared" | "opened" | "skipped"> {
     return (await this.withRouteLock(confirmation.ref, async () => {
       const current = await this.getState(confirmation.ref);
@@ -254,24 +252,62 @@ export class LlmRouteCircuitBreakerService {
         });
         return "cleared" as const;
       }
-      const now = this.getNow();
-      await this.setState(current.ref, {
-        ...current,
-        state: "open",
-        confirmationLeaseId: undefined,
-        confirmationLeaseUntil: undefined,
-        openedAt: now.toISOString(),
-        blockedUntil: addMilliseconds(now, INITIAL_RECOVERY_DELAY_MS).toISOString(),
-        nextRecoveryAt: addMilliseconds(now, INITIAL_RECOVERY_DELAY_MS).toISOString(),
-      });
-      this.logTransition(current.ref, "circuit_opened", "error", {
-        failureCount: current.failures.length,
-        distinctUserCount: distinctUserCount(current.failures),
-        blockedUntil: addMilliseconds(now, INITIAL_RECOVERY_DELAY_MS).toISOString(),
-        reason: "confirmation_probes_failed",
-      });
+      await this.openCircuit(current, failureReason);
       return "opened" as const;
     })) ?? "skipped";
+  }
+
+  async openForBalanceFailure(
+    ref: LlmRouteRef,
+    reason: "insufficient_balance" | "balance_sweep_probe_failed" = "insufficient_balance",
+  ): Promise<boolean> {
+    if (normalizeRef(ref).operation !== "chat") return false;
+    return (await this.withRouteLock(ref, async () => {
+      const current = await this.getState(ref);
+      if (current?.state === "open") return false;
+      await this.openCircuit(current ?? {
+        ref: normalizeRef(ref),
+        state: "closed",
+        failures: [],
+        recoverySuccessCount: 0,
+        recoveryFailureCount: 0,
+      }, reason);
+      return true;
+    })) ?? false;
+  }
+
+  async claimBalanceSweep(provider: string): Promise<number | undefined> {
+    const deadline = Date.now() + INITIAL_RECOVERY_DELAY_MS;
+    const claimed = await this.kvManager.setStringIfAbsent(
+      SCOPE, `balance-sweep:${provider}`, "1", INITIAL_RECOVERY_DELAY_MS / 1000,
+    );
+    return claimed ? deadline : undefined;
+  }
+
+  private async openCircuit(
+    current: CircuitState,
+    reason: CircuitOpenReason,
+  ): Promise<void> {
+    const now = this.getNow();
+    const nextRecoveryAt = addMilliseconds(now, INITIAL_RECOVERY_DELAY_MS).toISOString();
+    await this.setState(current.ref, {
+      ...current,
+      state: "open",
+      confirmationLeaseId: undefined,
+      confirmationLeaseUntil: undefined,
+      probeLeaseId: undefined,
+      probeLeaseUntil: undefined,
+      openedAt: now.toISOString(),
+      openReason: reason,
+      blockedUntil: nextRecoveryAt,
+      nextRecoveryAt,
+    });
+    this.logTransition(current.ref, "circuit_opened", "error", {
+      failureCount: current.failures.length,
+      distinctUserCount: distinctUserCount(current.failures),
+      blockedUntil: nextRecoveryAt,
+      reason,
+    });
   }
 
   async resetAll(): Promise<void> {

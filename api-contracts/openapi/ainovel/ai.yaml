@@ -135,6 +135,11 @@ paths:
         responses, and service configuration failures retain distinct business
         codes. `AI_UPSTREAM_QUOTA_EXHAUSTED` intentionally keeps the generic
         temporary-unavailable message and must not expose account quota details.
+        If every otherwise usable route for a selected model is blocked and
+        each circuit confirmed provider quota exhaustion, later requests return
+        that same business code. Other circuit outages return
+        `AI_UPSTREAM_BAD_GATEWAY`. Both use the existing encrypted JSON or SSE
+        error envelope. Configuration failures retain `AI_UPSTREAM_CONFIG_INVALID`.
       tags: [ainovel, ai]
       parameters:
         - $ref: "#/components/parameters/XAppId"

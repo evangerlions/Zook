@@ -10,6 +10,7 @@ import type {
   NativeLesson,
   LessonPublication,
   LessonDesignRecord,
+  LessonIssueReportRecord,
   NativePrivateState,
   LearningHistoryEntry,
   NativeLearningRepository,
@@ -249,6 +250,30 @@ export class InMemoryNativeLearningStore implements Omit<
         "Published lesson design is immutable.",
       );
     if (!old) this.designs.set(id, copy(r));
+  }
+  private issueReports = new Map<string, LessonIssueReportRecord>();
+  async insertLessonIssueReport(r: LessonIssueReportRecord) {
+    const id = key(r, r.reportId),
+      old = this.issueReports.get(id);
+    if (!old) this.issueReports.set(id, copy(r));
+    return copy(old ?? r);
+  }
+  async listLessonIssueReports(o: LightTickOwner, lessonId: string, contentVersion: string) {
+    return copy([...this.issueReports.values()]
+      .filter(r => r.appId === o.appId && r.userId === o.userId && r.lessonId === lessonId && r.contentVersion === contentVersion)
+      .sort((a, b) => compare(b.createdAt, a.createdAt) || compare(a.reportId, b.reportId)));
+  }
+  async getLessonIssueReport(o: LightTickOwner, reportId: string) {
+    return copy(this.issueReports.get(key(o, reportId)));
+  }
+  async updateLessonIssueReportStatus(o: LightTickOwner, reportId: string, status: "open" | "resolved") {
+    const row = this.issueReports.get(key(o, reportId));
+    if (row) this.issueReports.set(key(o, reportId), { ...copy(row), status });
+  }
+  async countLessonIssueReporters(appId: "lighttick", lessonId: string) {
+    return new Set([...this.issueReports.values()]
+      .filter(r => r.appId === appId && r.lessonId === lessonId)
+      .map(r => r.userId)).size;
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return copy(this.states.get(key(o, id, v)));

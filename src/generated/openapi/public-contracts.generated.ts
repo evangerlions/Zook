@@ -74076,7 +74076,8 @@ export const AINovelPublicConfigSchema = {
                   },
                   "storeUrl": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                   },
                   "sha256": {
                     "type": "string",
@@ -74188,7 +74189,8 @@ export const AINovelPublicConfigSchema = {
                         },
                         "storeUrl": {
                           "type": "string",
-                          "format": "uri"
+                          "format": "uri",
+                          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                         },
                         "sha256": {
                           "type": "string",
@@ -74888,7 +74890,8 @@ export const PublicConfigDataSchema = {
                       },
                       "storeUrl": {
                         "type": "string",
-                        "format": "uri"
+                        "format": "uri",
+                        "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                       },
                       "sha256": {
                         "type": "string",
@@ -75000,7 +75003,8 @@ export const PublicConfigDataSchema = {
                             },
                             "storeUrl": {
                               "type": "string",
-                              "format": "uri"
+                              "format": "uri",
+                              "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                             },
                             "sha256": {
                               "type": "string",
@@ -75302,7 +75306,8 @@ export const ReleaseUpdateArtifactSchema = {
     },
     "storeUrl": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
     },
     "sha256": {
       "type": "string",
@@ -75389,7 +75394,8 @@ export const ReleaseUpdateExperimentSchema = {
         },
         "storeUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
         },
         "sha256": {
           "type": "string",
@@ -75535,7 +75541,8 @@ export const ReleaseUpdateTargetSchema = {
         },
         "storeUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
         },
         "sha256": {
           "type": "string",
@@ -75647,7 +75654,8 @@ export const ReleaseUpdateTargetSchema = {
               },
               "storeUrl": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
               },
               "sha256": {
                 "type": "string",
@@ -75815,7 +75823,8 @@ export const PublicReleaseUpdateConfigSchema = {
               },
               "storeUrl": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
               },
               "sha256": {
                 "type": "string",
@@ -75927,7 +75936,8 @@ export const PublicReleaseUpdateConfigSchema = {
                     },
                     "storeUrl": {
                       "type": "string",
-                      "format": "uri"
+                      "format": "uri",
+                      "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                     },
                     "sha256": {
                       "type": "string",
@@ -76115,7 +76125,8 @@ export const PublicReleaseUpdateDataSchema = {
                   },
                   "storeUrl": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                   },
                   "sha256": {
                     "type": "string",
@@ -76227,7 +76238,8 @@ export const PublicReleaseUpdateDataSchema = {
                         },
                         "storeUrl": {
                           "type": "string",
-                          "format": "uri"
+                          "format": "uri",
+                          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                         },
                         "sha256": {
                           "type": "string",
@@ -119943,10 +119955,38 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                   "maxLength": 400
                                 }
                               },
+                              "answer_key": {
+                                "type": "string",
+                                "enum": [
+                                  "consistent",
+                                  "suspect"
+                                ],
+                                "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                              },
+                              "answer_consistency": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                },
+                                "description": "Human-readable mismatch records behind a suspect answer key."
+                              },
+                              "answer_consistency_unverified": {
+                                "type": "array",
+                                "maxItems": 8,
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                              },
                               "repairs": {
                                 "type": "integer",
                                 "minimum": 0,
-                                "maximum": 1
+                                "maximum": 3
                               }
                             }
                           },
@@ -121011,6 +121051,8 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                               "claimed",
                               "calling_model",
                               "validating",
+                              "blind_solve",
+                              "repairing",
                               "done",
                               "failed"
                             ]
@@ -121206,6 +121248,9 @@ export type LightTickTutorTurnsEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -121345,7 +121390,7 @@ export type LightTickTutorTurnsEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -124871,10 +124916,38 @@ export const LightTickNativeLearningLessonDraftOutputSchema = {
             "maxLength": 400
           }
         },
+        "answer_key": {
+          "type": "string",
+          "enum": [
+            "consistent",
+            "suspect"
+          ],
+          "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+        },
+        "answer_consistency": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "description": "Human-readable mismatch records behind a suspect answer key."
+        },
+        "answer_consistency_unverified": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+        },
         "repairs": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 1
+          "maximum": 3
         }
       }
     },
@@ -124960,6 +125033,9 @@ export type LightTickNativeLearningLessonDraftOutput = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -125264,10 +125340,38 @@ export const LightTickLessonSolvabilitySchema = {
         "maxLength": 400
       }
     },
+    "answer_key": {
+      "type": "string",
+      "enum": [
+        "consistent",
+        "suspect"
+      ],
+      "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+    },
+    "answer_consistency": {
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      },
+      "description": "Human-readable mismatch records behind a suspect answer key."
+    },
+    "answer_consistency_unverified": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+    },
     "repairs": {
       "type": "integer",
       "minimum": 0,
-      "maximum": 1
+      "maximum": 3
     }
   }
 } as const;
@@ -125279,6 +125383,9 @@ export type LightTickLessonSolvability = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
 
@@ -125809,10 +125916,38 @@ export const LightTickNativeLearningWorkSchema = {
                     "maxLength": 400
                   }
                 },
+                "answer_key": {
+                  "type": "string",
+                  "enum": [
+                    "consistent",
+                    "suspect"
+                  ],
+                  "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                },
+                "answer_consistency": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "description": "Human-readable mismatch records behind a suspect answer key."
+                },
+                "answer_consistency_unverified": {
+                  "type": "array",
+                  "maxItems": 8,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                },
                 "repairs": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 3
                 }
               }
             },
@@ -126877,6 +127012,8 @@ export const LightTickNativeLearningWorkSchema = {
                 "claimed",
                 "calling_model",
                 "validating",
+                "blind_solve",
+                "repairing",
                 "done",
                 "failed"
               ]
@@ -127006,6 +127143,9 @@ export type LightTickNativeLearningWork = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -127145,7 +127285,7 @@ export type LightTickNativeLearningWork = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -127172,6 +127312,8 @@ export const LightTickNativeLearningWorkProgressSchema = {
         "claimed",
         "calling_model",
         "validating",
+        "blind_solve",
+        "repairing",
         "done",
         "failed"
       ]
@@ -127194,7 +127336,7 @@ export const LightTickNativeLearningWorkProgressSchema = {
 } as const;
 
 export type LightTickNativeLearningWorkProgress = {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -127738,10 +127880,38 @@ export const LightTickNativeLearningWorkPageSchema = {
                           "maxLength": 400
                         }
                       },
+                      "answer_key": {
+                        "type": "string",
+                        "enum": [
+                          "consistent",
+                          "suspect"
+                        ],
+                        "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                      },
+                      "answer_consistency": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "description": "Human-readable mismatch records behind a suspect answer key."
+                      },
+                      "answer_consistency_unverified": {
+                        "type": "array",
+                        "maxItems": 8,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                      },
                       "repairs": {
                         "type": "integer",
                         "minimum": 0,
-                        "maximum": 1
+                        "maximum": 3
                       }
                     }
                   },
@@ -128806,6 +128976,8 @@ export const LightTickNativeLearningWorkPageSchema = {
                       "claimed",
                       "calling_model",
                       "validating",
+                      "blind_solve",
+                      "repairing",
                       "done",
                       "failed"
                     ]
@@ -128946,6 +129118,9 @@ export type LightTickNativeLearningWorkPage = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -129085,7 +129260,7 @@ export type LightTickNativeLearningWorkPage = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -130197,10 +130372,38 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                         "maxLength": 400
                       }
                     },
+                    "answer_key": {
+                      "type": "string",
+                      "enum": [
+                        "consistent",
+                        "suspect"
+                      ],
+                      "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                    },
+                    "answer_consistency": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "description": "Human-readable mismatch records behind a suspect answer key."
+                    },
+                    "answer_consistency_unverified": {
+                      "type": "array",
+                      "maxItems": 8,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                    },
                     "repairs": {
                       "type": "integer",
                       "minimum": 0,
-                      "maximum": 1
+                      "maximum": 3
                     }
                   }
                 },
@@ -131265,6 +131468,8 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                     "claimed",
                     "calling_model",
                     "validating",
+                    "blind_solve",
+                    "repairing",
                     "done",
                     "failed"
                   ]
@@ -131402,6 +131607,9 @@ export type LightTickNativeLearningWorkEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -131541,7 +131749,7 @@ export type LightTickNativeLearningWorkEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;
@@ -132111,10 +132319,38 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                               "maxLength": 400
                             }
                           },
+                          "answer_key": {
+                            "type": "string",
+                            "enum": [
+                              "consistent",
+                              "suspect"
+                            ],
+                            "description": "Present only when the exercise is closed-form and the blind solve answer was compared against the reference analysis conclusion. \"suspect\" means the two disagreed after one targeted re-derivation; the lesson may still publish carrying this audit flag."
+                          },
+                          "answer_consistency": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "description": "Human-readable mismatch records behind a suspect answer key."
+                          },
+                          "answer_consistency_unverified": {
+                            "type": "array",
+                            "maxItems": 8,
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80
+                            },
+                            "description": "Comparison steps deliberately skipped as not comparable (open questions, ambiguous extractions); recorded so a skipped check is never silent."
+                          },
                           "repairs": {
                             "type": "integer",
                             "minimum": 0,
-                            "maximum": 1
+                            "maximum": 3
                           }
                         }
                       },
@@ -133179,6 +133415,8 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                           "claimed",
                           "calling_model",
                           "validating",
+                          "blind_solve",
+                          "repairing",
                           "done",
                           "failed"
                         ]
@@ -133327,6 +133565,9 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "confidence": number;
   "solved_answer"?: string;
   "item_flaws"?: string[];
+  "answer_key"?: "consistent" | "suspect";
+  "answer_consistency"?: string[];
+  "answer_consistency_unverified"?: string[];
   "repairs": number;
 };
   "solvability_skipped"?: boolean;
@@ -133466,7 +133707,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
 )[];
 };
   "progress"?: unknown | {
-  "phase": "claimed" | "calling_model" | "validating" | "done" | "failed";
+  "phase": "claimed" | "calling_model" | "validating" | "blind_solve" | "repairing" | "done" | "failed";
   "received_chars": number;
   "lesson_count_so_far": number;
   "updated_at": string;

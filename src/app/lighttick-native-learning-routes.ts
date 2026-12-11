@@ -1,4 +1,5 @@
 import { WorkReportPracticeService } from "../modules/lighttick/learning/work-report-practice.ts";
+import { LessonIssueReportService } from "../modules/lighttick/learning/lesson-issue-report.ts";
 import { publicationQuestions } from "../modules/lighttick/learning/learning-questions.ts";
 import { STRUCTURED_THINKING, tutorMaterial, tutorPublication } from "../modules/lighttick/learning/tutor-material.ts";
 import { TutorWork } from "../modules/lighttick/learning/tutor-work.ts";
@@ -116,6 +117,8 @@ export async function tryHandleNativeLearningRoutes(
     const scheduling = handleLearningScheduling(runtime, owner, path, r.method, body, key, assertActive, r.query);
     if (scheduling) return context.ok(await scheduling, r.requestId ?? "", { "Cache-Control": "no-store" });
     const report = /^\/lessons\/(lesson-[a-z0-9-]+)\/report-practice$/.exec(path);
+    const issueReports = /^\/lessons\/(lesson-[a-z0-9-]+)\/issue-reports$/.exec(path);
+    const issueReport = /^\/lessons\/(lesson-[a-z0-9-]+)\/issue-reports\/(issue-[a-f0-9]+)$/.exec(path);
     const tutor = /^\/lessons\/(lesson-[a-z0-9-]+)\/tutor-work$/.exec(path);
     const observation = /^\/lessons\/(lesson-[a-z0-9-]+)\/tutor-observation$/.exec(path);
     if (path === "/tutor/starter" && r.method === "GET") {
@@ -148,6 +151,15 @@ export async function tryHandleNativeLearningRoutes(
       if(r.method==='GET') result=await reports.read(owner,report[1],String(r.query?.content_version??''));
       else if(r.method==='POST') result=await reports.submit(owner,report[1],body,key,assertActive);
       else throw new ApplicationError(405,"VALIDATION_ERROR","Use GET or POST.");
+    } else if (issueReports || issueReport) {
+      const inbox = new LessonIssueReportService(service);
+      if (issueReport && r.method === "POST")
+        result = await inbox.updateStatus(owner, issueReport[1], issueReport[2], body, key, assertActive);
+      else if (issueReports && r.method === "GET")
+        result = await inbox.read(owner, issueReports[1], String(r.query?.content_version ?? ""));
+      else if (issueReports && r.method === "POST")
+        result = await inbox.submit(owner, issueReports[1], body, key, assertActive);
+      else throw new ApplicationError(405, "VALIDATION_ERROR", "Use GET or POST.");
     }
     else if (path === "/work" || path.startsWith("/work/")) {
       const work = runtime.learningWork;
