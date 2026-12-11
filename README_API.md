@@ -12,6 +12,9 @@
 | POST | `/api/v1/auth/login/third-party` | 用华为授权码校验身份并返回原有会话、`nextAction` |
 | POST | `/api/v1/auth/identity-changes` | `kind: huawei` 发起绑定/换绑，沿用 UID、revision 和现有身份验证规则 |
 | POST | `/api/v1/auth/identity-changes/{changeId}/complete` | 用 `proof.type: third_party` 完成同一登录方式变更 |
+
+After the account passes the region check, OrangeWrite Google sign-in attempts to link an available Gmail or verified Google Workspace address to the signed-in account if that account has no linked email. A conflicting or failed link leaves the Google session response unchanged. The Google subject remains the sign-in identifier.
+
 | GET | `/api/v1/users/me` | schema v2 所有平台均返回已绑定华为身份；旧 schema 投影兼容旧解码器 |
 
 客户端先取回 `authorizationId` 和公开参数 `clientId/nonce/state`，再调用 HarmonyOS

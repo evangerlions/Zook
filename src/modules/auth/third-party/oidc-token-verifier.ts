@@ -10,6 +10,7 @@ interface IdClaims {
   nonce?: string;
   email?: unknown;
   email_verified?: unknown;
+  hd?: unknown;
   display_name?: unknown;
 }
 interface SigningKey extends JsonWebKey { kid?: string; alg?: string; use?: string }

@@ -354,14 +354,16 @@ export class BackendRouteContext {
     },
     clientType: ClientType,
     request: HttpRequest,
-    appIdOverride?: string,
-    revokeOnRegionDenied = true,
+    options: {
+      appIdOverride?: string;
+      revokeOnRegionDenied?: boolean;
+      afterRegionApproval?: () => Promise<void>;
+    } = {},
   ): Promise<AuthSuccessPayload> {
-    const appId = session.appId ?? appIdOverride;
+    const appId = session.appId ?? options.appIdOverride;
     if (!appId) {
       throw new Error('Authenticated session is missing app scope.');
     }
-    const user = await this.userService.getProfile(session.userId, appId, getHeader(request.headers, "x-identity-schema-version"));
     let accountRegion: AccountRegion;
     try {
       accountRegion = await this.resolveAccountRegion(
@@ -370,11 +372,13 @@ export class BackendRouteContext {
         session.userId,
       );
     } catch (error) {
-      if (revokeOnRegionDenied && isApplicationError(error) && error.code === "AUTH_LOGIN_FORBIDDEN") {
+      if (options.revokeOnRegionDenied !== false && isApplicationError(error) && error.code === "AUTH_LOGIN_FORBIDDEN") {
         await this.authService.revokeIssuedSession(session.refreshToken);
       }
       throw error;
     }
+    await options.afterRegionApproval?.();
+    const user = await this.userService.getProfile(session.userId, appId, getHeader(request.headers, "x-identity-schema-version"));
     return clientType === "app"
       ? {
           accessToken: session.accessToken,
