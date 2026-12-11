@@ -235,3 +235,63 @@ test("release update config rejects non-setup Windows executables", async () => 
   assert.equal(response.statusCode, 400);
   assert.equal(response.body.code, "REQ_INVALID_BODY");
 });
+
+test("release update accepts native links for the matching Android stores", async () => {
+  const runtime = await createApplication({
+    adminBasicAuth: { username: "admin", password: "AdminPass123!" },
+  });
+  const headers = { authorization: adminHeader() };
+  const packageName = "com.zhizhuokai.orangewrite";
+  const markets = [
+    ["oppo", "market"],
+    ["honor", "honormarket"],
+    ["vivo", "vivomarket"],
+  ];
+  const targets = markets.map(([channel, scheme]) => ({
+    id: `android-${channel}`,
+    platform: "android",
+    channel,
+    delivery: "store",
+    enabled: channel !== "vivo",
+    latest: {
+      version: "1.9.0",
+      buildNumber: 1090000,
+      packageName,
+      storeUrl: `${scheme}://details?id=${packageName}`,
+    },
+  }));
+  const update = (targets: object[]) => runtime.app.handle({
+    method: "PUT",
+    path: "/api/v1/admin/apps/common/release-updates",
+    headers,
+    body: { schemaVersion: 1, products: { ai_novel: { targets } } },
+  });
+
+  const saved = await update(targets);
+  assert.equal(saved.statusCode, 200);
+  const published = await runtime.app.handle({
+    method: "GET",
+    path: "/api/v1/ai_novel/public/update",
+    headers: { "x-app-id": "ai_novel" },
+  });
+  assert.equal(published.statusCode, 200);
+  assert.deepEqual(
+    published.body.data.config.targets.map((target: { latest: { storeUrl: string } }) => target.latest.storeUrl),
+    targets.slice(0, 2).map((target) => target.latest.storeUrl),
+  );
+
+  const oppo = targets[0];
+  for (const invalid of [
+    { ...oppo, platform: "ios" },
+    { ...oppo, channel: "direct" },
+    { ...oppo, latest: { ...oppo.latest, storeUrl: targets[1].latest.storeUrl } },
+    { ...oppo, latest: { ...oppo.latest, storeUrl: "market://details" } },
+    { ...oppo, latest: { ...oppo.latest, storeUrl: `${oppo.latest.storeUrl}&id=other.app` } },
+    { ...oppo, delivery: "download", latest: { ...oppo.latest, downloadUrl: oppo.latest.storeUrl } },
+    { ...oppo, latest: { ...oppo.latest, downloadUrl: oppo.latest.storeUrl } },
+  ]) {
+    const response = await update([invalid]);
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.code, "REQ_INVALID_BODY");
+  }
+});

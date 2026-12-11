@@ -242,6 +242,9 @@ local/dev/online 的后台配置独立，不跨部署同步价格。
 
 `platform + channel` 在同一产品内必须唯一。`download` target 必须有 HTTPS/HTTP
 下载地址，`store` target 必须有商店地址；版本号使用 `x.y.z`，build number 为正整数。
+Android 商店地址除 HTTP(S) 外，还支持指定渠道的原生跳转：OPPO 使用
+`market://details?id=<包名>`，荣耀使用 `honormarket://details?id=<包名>`，vivo 使用
+`vivomarket://details?id=<包名>`。原生地址只用于对应渠道的 `storeUrl`，下载地址仍使用 HTTP(S)。
 `reminder.maxCount` 为同一已安装 build 的可选升级最多提醒次数，`0` 表示不限次数；
 `reminder.intervalSeconds` 为两次提醒的最小间隔。客户端可按本机平台 / 渠道选择 target，
 再按当前 build number 与 `mandatory` / `minimumSupported` 决定升级提示方式。强制升级仍

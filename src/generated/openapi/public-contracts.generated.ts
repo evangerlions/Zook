@@ -74076,7 +74076,8 @@ export const AINovelPublicConfigSchema = {
                   },
                   "storeUrl": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                   },
                   "sha256": {
                     "type": "string",
@@ -74188,7 +74189,8 @@ export const AINovelPublicConfigSchema = {
                         },
                         "storeUrl": {
                           "type": "string",
-                          "format": "uri"
+                          "format": "uri",
+                          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                         },
                         "sha256": {
                           "type": "string",
@@ -74888,7 +74890,8 @@ export const PublicConfigDataSchema = {
                       },
                       "storeUrl": {
                         "type": "string",
-                        "format": "uri"
+                        "format": "uri",
+                        "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                       },
                       "sha256": {
                         "type": "string",
@@ -75000,7 +75003,8 @@ export const PublicConfigDataSchema = {
                             },
                             "storeUrl": {
                               "type": "string",
-                              "format": "uri"
+                              "format": "uri",
+                              "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                             },
                             "sha256": {
                               "type": "string",
@@ -75302,7 +75306,8 @@ export const ReleaseUpdateArtifactSchema = {
     },
     "storeUrl": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
     },
     "sha256": {
       "type": "string",
@@ -75389,7 +75394,8 @@ export const ReleaseUpdateExperimentSchema = {
         },
         "storeUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
         },
         "sha256": {
           "type": "string",
@@ -75535,7 +75541,8 @@ export const ReleaseUpdateTargetSchema = {
         },
         "storeUrl": {
           "type": "string",
-          "format": "uri"
+          "format": "uri",
+          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
         },
         "sha256": {
           "type": "string",
@@ -75647,7 +75654,8 @@ export const ReleaseUpdateTargetSchema = {
               },
               "storeUrl": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
               },
               "sha256": {
                 "type": "string",
@@ -75815,7 +75823,8 @@ export const PublicReleaseUpdateConfigSchema = {
               },
               "storeUrl": {
                 "type": "string",
-                "format": "uri"
+                "format": "uri",
+                "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
               },
               "sha256": {
                 "type": "string",
@@ -75927,7 +75936,8 @@ export const PublicReleaseUpdateConfigSchema = {
                     },
                     "storeUrl": {
                       "type": "string",
-                      "format": "uri"
+                      "format": "uri",
+                      "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                     },
                     "sha256": {
                       "type": "string",
@@ -76115,7 +76125,8 @@ export const PublicReleaseUpdateDataSchema = {
                   },
                   "storeUrl": {
                     "type": "string",
-                    "format": "uri"
+                    "format": "uri",
+                    "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                   },
                   "sha256": {
                     "type": "string",
@@ -76227,7 +76238,8 @@ export const PublicReleaseUpdateDataSchema = {
                         },
                         "storeUrl": {
                           "type": "string",
-                          "format": "uri"
+                          "format": "uri",
+                          "description": "HTTP(S) store URL, or a native Android store URL in the form scheme://details?id=<package>, using market for OPPO, honormarket for Honor, or vivomarket for vivo."
                         },
                         "sha256": {
                           "type": "string",
