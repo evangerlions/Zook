@@ -2,7 +2,7 @@ import type { CommonLlmConfigService } from "./common-llm-config.service.ts";
 import type { LLMProvider } from "./llm-manager.ts";
 import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 import { llmErrorDiagnosticCode } from "./llm-error-diagnostic-code.ts";
-import { isLlmBalanceFailure } from "./llm-balance-failure.ts";
+import { isLlmBalanceFailure, type LlmBalanceSweepTrigger } from "./llm-balance-failure.ts";
 import { buildLlmSmokeChatRequest } from "./llm-smoke-chat-request.ts";
 import type {
   LlmRouteCircuitBreakerService,
@@ -18,6 +18,48 @@ export class LlmRouteCircuitRecoveryService {
     private readonly chatProviders: Record<string, LLMProvider>,
     private readonly logger?: StructuredLogger,
   ) {}
+
+  async sweepProviderBalance({ route: trigger, revision: triggerRevision, providerConfig }: LlmBalanceSweepTrigger): Promise<void> {
+    if (trigger.operation !== undefined && trigger.operation !== "chat") return;
+    const snapshot = await this.commonLlmConfigService.getRuntimeConfigSnapshot();
+    if (!snapshot || snapshot.revision !== triggerRevision) return;
+    const { config, revision } = snapshot;
+    const provider = config?.providers.find((item) => item.key === trigger.provider && item.enabled);
+    if (!config?.enabled || !config.routeCircuitBreaker?.enabled || !provider
+      || provider.apiKey !== providerConfig.apiKey || provider.baseUrl !== providerConfig.baseUrl
+      || !this.chatProviders[provider.type ?? provider.key]) return;
+    const deadline = await this.circuitBreaker.claimBalanceSweep(provider.key);
+    if (deadline === undefined) return;
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) return;
+    const signal = AbortSignal.timeout(remainingMs);
+    const canContinue = async () => {
+      const latest = await this.commonLlmConfigService.getRuntimeConfigSnapshot();
+      const current = latest?.config.providers.find((item) => item.key === provider.key);
+      return !signal.aborted && latest?.revision === revision && current?.enabled
+        && current.apiKey === provider.apiKey && current.baseUrl === provider.baseUrl;
+    };
+    this.logger?.info("LLM provider balance sweep started", { provider: provider.key });
+    for (const model of config.models) {
+      if (model.kind !== "chat") continue;
+      for (const route of model.routes) {
+        if (signal.aborted) return;
+        if (!route.enabled || route.provider !== provider.key) continue;
+        if (model.key === trigger.modelKey && route.providerModel === trigger.providerModel) continue;
+        const ref = { modelKey: model.key, provider: provider.key, providerModel: route.providerModel, operation: "chat" as const };
+        if (await this.circuitBreaker.isOpen(ref, true)) continue;
+        if (!(await canContinue())) return;
+        const result = await this.probe(config, ref, signal);
+        if (!(await canContinue())) return;
+        if (result !== "success") {
+          await this.circuitBreaker.openForBalanceFailure(
+            ref, result === "insufficient_balance" ? result : "balance_sweep_probe_failed",
+          );
+        }
+      }
+    }
+    this.logger?.info("LLM provider balance sweep completed", { provider: provider.key });
+  }
 
   async runDueRecoveries(): Promise<{ attempted: number; restored: number; failed: number }> {
     const config = await this.commonLlmConfigService.getRuntimeConfig();
@@ -65,14 +107,18 @@ export class LlmRouteCircuitRecoveryService {
     confirmation: LlmRouteCircuitConfirmation,
   ): Promise<"cleared" | "opened" | "skipped"> {
     const first = await this.probe(config, confirmation.ref);
-    // Credit failure is conclusive: never let a second cheap success cancel it.
-    const succeeded = first === "success" || (first === "failure" && await this.probe(config, confirmation.ref) === "success");
-    return this.circuitBreaker.completeCircuitConfirmation(confirmation, succeeded);
+    // Retry only an ordinary failure. A structured balance error is conclusive.
+    const result = first === "failure" ? await this.probe(config, confirmation.ref) : first;
+    return this.circuitBreaker.completeCircuitConfirmation(
+      confirmation, result === "success",
+      result === "insufficient_balance" ? result : "confirmation_probes_failed",
+    );
   }
 
   private async probe(
     config: Awaited<ReturnType<CommonLlmConfigService["getRuntimeConfig"]>>,
     ref: Required<LlmRouteRef>,
+    signal?: AbortSignal,
   ): Promise<"success" | "failure" | "insufficient_balance"> {
     const model = config?.models.find((item) => item.key === ref.modelKey && item.kind === "chat");
     if (!model) {
@@ -97,7 +143,7 @@ export class LlmRouteCircuitRecoveryService {
       return "failure";
     }
     try {
-      const response = await adapter.complete(buildLlmSmokeChatRequest({ model, route, provider }, "representative"));
+      const response = await adapter.complete({ ...buildLlmSmokeChatRequest({ model, route, provider }, "representative"), signal });
       const succeeded = Boolean(response.text.trim() || response.reasoningText?.trim() || response.toolCalls?.length);
       if (!succeeded) this.logProbeFailure(ref, "probe_returned_empty_response");
       return succeeded ? "success" : "failure";

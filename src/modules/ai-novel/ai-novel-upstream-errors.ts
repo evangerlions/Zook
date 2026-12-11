@@ -124,6 +124,17 @@ function mapAiNovelUpstreamError(error: unknown): unknown {
     );
   }
 
+  if (error.code === "LLM_ROUTE_NOT_AVAILABLE") {
+    const reason = getDetailString(error.details, "reason");
+    if (reason === "circuit_open_quota_exhausted" || reason === "circuit_open") {
+      return new ApplicationError(
+        503,
+        reason === "circuit_open_quota_exhausted" ? "AI_UPSTREAM_QUOTA_EXHAUSTED" : "AI_UPSTREAM_BAD_GATEWAY",
+        "The AI service is temporarily unavailable.",
+      );
+    }
+  }
+
   if (
     error.code === "LLM_ROUTE_NOT_AVAILABLE" ||
     error.code === "LLM_SERVICE_NOT_CONFIGURED" ||

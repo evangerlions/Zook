@@ -1,3 +1,4 @@
+import { ApplicationError } from "../../src/shared/errors.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -264,7 +265,12 @@ test("LLM manager only counts failures before a non-empty stream chunk", async (
         // no-op
       }
     },
-    (error: unknown) => error instanceof Error && "code" in error && error.code === "LLM_ROUTE_NOT_AVAILABLE",
+    (error: unknown) => {
+      assert.ok(error instanceof ApplicationError);
+      assert.equal(error.code, "LLM_ROUTE_NOT_AVAILABLE");
+      assert.deepEqual(error.details, { reason: "circuit_open" });
+      return true;
+    },
   );
   assert.ok(logger.records.some((record) => record.event === "route_skipped_while_open"));
 });

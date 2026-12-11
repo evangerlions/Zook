@@ -1,3 +1,4 @@
+import type { LlmBalanceSweepTrigger } from "./llm-balance-failure.ts";
 import type { OpenRouterRouteConfig } from "../shared/openrouter-route-config.ts";
 import type { CommonLlmConfigService } from "./common-llm-config.service.ts";
 import type { LlmHealthService } from "./llm-health.service.ts";
@@ -160,6 +161,7 @@ export interface LLMManagerOptions {
   llmMetricsService?: LlmMetricsService;
   llmCallObservationRecorder?: LlmCallObservationRecorder;
   llmRouteCircuitBreaker?: LlmRouteCircuitBreakerService;
+  onLlmProviderBalanceFailure?: (trigger: LlmBalanceSweepTrigger) => Promise<void> | void;
   onLlmRouteCircuitConfirmation?: (route: LlmRouteRef) => Promise<void> | void;
   usageRecorder?: (event: {
     appId: string;

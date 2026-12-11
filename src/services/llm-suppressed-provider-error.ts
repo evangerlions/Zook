@@ -1,4 +1,5 @@
 import { ApplicationError } from '../shared/errors.ts';
+import { isLlmPlanQuotaError } from './llm-plan-quota-error.ts';
 
 /** Preserve actionable classification without retaining provider-controlled text. */
 export function suppressProviderError(error: unknown, provider: string): ApplicationError {
@@ -18,6 +19,7 @@ export function suppressProviderError(error: unknown, provider: string): Applica
     ? details.statusCode
     : undefined;
   const reason = details.reason === 'timeout' || details.reason === 'network_error' ? details.reason : undefined;
+  const isPlanQuota = isLlmPlanQuotaError(provider, statusCode, details.errorCode);
   const isOpenRouterCredit = details.limitSource === 'openrouter_credits';
   return new ApplicationError(
     original?.statusCode ?? 502,
@@ -28,7 +30,7 @@ export function suppressProviderError(error: unknown, provider: string): Applica
       ...(statusCode === undefined ? {} : { statusCode }),
       ...(details.errorCode === 402 || details.errorCode === '402'
         ? { errorCode: 402 }
-        : details.errorCode === 'insufficient_user_quota' ? { errorCode: 'insufficient_user_quota' } : {}),
+        : details.errorCode === 'insufficient_user_quota' || isPlanQuota ? { errorCode: details.errorCode } : {}),
       ...(reason === undefined ? {} : { reason }),
       ...(isOpenRouterCredit ? { limitSource: 'openrouter_credits',
         ...(details.creditReason === 'weight_exceeds_budget' || details.creditReason === 'unknown'

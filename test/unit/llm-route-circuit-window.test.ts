@@ -111,10 +111,9 @@ test("concurrent single-user failures dispatch only one confirmation", async () 
 
 test("admin circuit hint describes 24 hour confirmation without a user quorum", () => {
   const view = readFileSync(new URL("../../apps/admin-web/app/components/llm-config-tab.tsx", import.meta.url), "utf8");
-  assert.match(view, /24 小时内累计失败 4 次/);
-  assert.match(view, /余额不足 2 次触发后台确认/);
-  assert.match(view, /确认探测遇到明确余额不足立即熔断/);
-  assert.match(view, /OpenRouter 仅识别 credits 来源/);
-  assert.match(view, /排除请求超预算和未知原因/);
+  assert.match(view, /累计 4 次（24 小时内）/);
+  assert.match(view, /明确余额不足时立即熔断当前聊天路由/);
+  assert.match(view, /同一供应商实例的其他已启用聊天路由/);
+  assert.match(view, /BAI、OpenRouter、百炼 Token Plan 和方舟 Agent Plan 支持识别余额或额度不足/);
   assert.ok(!view.includes("2 分钟内至少 2 位用户"));
 });
