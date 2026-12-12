@@ -4,16 +4,13 @@ export interface GitHubCredentials {
   branch: string;
   token: string;
 }
-export function githubFields(b: Record<string, unknown>) {
+export function githubFields(b: Record<string, unknown>, provider: "github" | "gitee" = "github") {
   const repository = text(b.repository, 160, true),
     branch = text(b.branch, 160, true);
-  if (
-    !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/.test(
-      repository,
-    ) ||
-    repository.split("/")[1] === "." ||
-    repository.split("/")[1] === ".."
-  )
+  const repositoryPattern = provider === "gitee"
+    ? /^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}\/[A-Za-z0-9_.-]{1,100}$/
+    : /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]{1,100}$/;
+  if (!repositoryPattern.test(repository) || /\/\.{1,2}$/.test(repository))
     fail(422, "Repository must be owner/name, not a URL.");
   if (
     !/^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(branch) ||

@@ -16,6 +16,34 @@ tags:
 - name: lighttick-github-settings
   description: Owner-selected OpenAI compatible service settings and bounded tests.
 paths:
+  /api/v1/lighttick/account/github/managed-course-archives/{routeId}:
+    post:
+      operationId: archiveLightTickCourseToManagedRepository
+      summary: Archive a published course to the default private Gitee repository
+      description: Requires explicit consent and the current course and repository revisions. The server archives only the owner's published course as Markdown. Repeating a request for identical content reuses the same file. The shared location and credentials are not returned.
+      tags: [lighttick-github-settings]
+      parameters:
+      - name: routeId
+        in: path
+        required: true
+        schema: {type: string, pattern: '^plan-[a-zA-Z0-9-]+$', maxLength: 75}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LightTickManagedCourseArchiveWrite'}
+      responses:
+        '200':
+          description: Archived or identical file already archived.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LightTickManagedCourseArchiveEnvelope'}
+        '403': {description: Account or course access unavailable.}
+        '404': {description: Course not found.}
+        '409': {description: Course, repository or settings changed.}
+        '413': {description: Course Markdown exceeds the archive size limit.}
+        '422': {description: Invalid request or Gitee rejected the archive.}
+        '503': {description: Archiving is temporarily unavailable.}
   /api/v1/lighttick/account/github:
     get:
       operationId: readGitHubSettings
@@ -349,6 +377,27 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    LightTickManagedCourseArchiveWrite:
+      type: object
+      additionalProperties: false
+      required: [route_revision, repository_revision, consent]
+      properties:
+        route_revision: {type: integer, minimum: 1, maximum: 2147483647}
+        repository_revision: {type: integer, minimum: 1, maximum: 2147483647}
+        consent: {type: boolean, const: true}
+    LightTickManagedCourseArchiveEnvelope:
+      type: object
+      required: [code, message, requestId, data]
+      properties:
+        code: {type: string, enum: [OK]}
+        message: {type: string}
+        requestId: {type: string}
+        data:
+          type: object
+          additionalProperties: false
+          required: [archived]
+          properties:
+            archived: {type: boolean, const: true}
     LightTickGitHubSettings:
       type: object
       additionalProperties: false
@@ -387,6 +436,15 @@ components:
           - string
           - 'null'
           format: date-time
+        managed_repository:
+          type: object
+          description: Server-managed default Gitee archive readiness, with no shared repository address or credential.
+          additionalProperties: false
+          required: [provider, configured, revision]
+          properties:
+            provider: {type: string, enum: [gitee]}
+            configured: {type: boolean}
+            revision: {type: integer, minimum: 0, maximum: 2147483647}
         storage:
           type: string
           enum:

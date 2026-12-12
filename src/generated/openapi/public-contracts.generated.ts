@@ -66177,6 +66177,32 @@ export const LightTickGitHubSettingsSchema = {
       ],
       "format": "date-time"
     },
+    "managed_repository": {
+      "type": "object",
+      "description": "Server-managed default Gitee archive readiness, with no shared repository address or credential.",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "configured",
+        "revision"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gitee"
+          ]
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      }
+    },
     "storage": {
       "type": "string",
       "enum": [
@@ -66193,6 +66219,11 @@ export type LightTickGitHubSettings = {
   "branch": string | null;
   "configured": boolean;
   "updated_at": string | null;
+  "managed_repository"?: {
+  "provider": "gitee";
+  "configured": boolean;
+  "revision": number;
+};
   "storage": "account_encrypted";
 };
 
@@ -66521,6 +66552,32 @@ export const LightTickGitHubSettingsEnvelopeSchema = {
           ],
           "format": "date-time"
         },
+        "managed_repository": {
+          "type": "object",
+          "description": "Server-managed default Gitee archive readiness, with no shared repository address or credential.",
+          "additionalProperties": false,
+          "required": [
+            "provider",
+            "configured",
+            "revision"
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "gitee"
+              ]
+            },
+            "configured": {
+              "type": "boolean"
+            },
+            "revision": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          }
+        },
         "storage": {
           "type": "string",
           "enum": [
@@ -66545,6 +66602,11 @@ export type LightTickGitHubSettingsEnvelope = {
   "branch": string | null;
   "configured": boolean;
   "updated_at": string | null;
+  "managed_repository"?: {
+  "provider": "gitee";
+  "configured": boolean;
+  "revision": number;
+};
   "storage": "account_encrypted";
 };
   "requestId": string;
@@ -66648,6 +66710,84 @@ export type LightTickGitHubTestEnvelope = {
   "updated_at": string;
 };
   "requestId": string;
+};
+
+export const LightTickManagedCourseArchiveWriteSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "route_revision",
+    "repository_revision",
+    "consent"
+  ],
+  "properties": {
+    "route_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "repository_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "consent": {
+      "type": "boolean",
+      "const": true
+    }
+  }
+} as const;
+
+export type LightTickManagedCourseArchiveWrite = {
+  "route_revision": number;
+  "repository_revision": number;
+  "consent": boolean;
+};
+
+export const LightTickManagedCourseArchiveEnvelopeSchema = {
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "requestId",
+    "data"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "OK"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "requestId": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "archived"
+      ],
+      "properties": {
+        "archived": {
+          "type": "boolean",
+          "const": true
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickManagedCourseArchiveEnvelope = {
+  "code": "OK";
+  "message": string;
+  "requestId": string;
+  "data": {
+  "archived": boolean;
+};
 };
 
 export const LightTickPersonalModelSettingsSchema = {
@@ -67162,6 +67302,195 @@ export type LightTickPersonalModelTestEnvelope = {
   "error_code": string | null;
   "created_at": string;
   "updated_at": string;
+};
+  "requestId": string;
+};
+
+export const LightTickManagedRepositoryWriteSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_revision",
+    "repository",
+    "branch",
+    "token"
+  ],
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483646
+    },
+    "repository": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    },
+    "token": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+} as const;
+
+export type LightTickManagedRepositoryWrite = {
+  "base_revision": number;
+  "repository": string | null;
+  "branch": string | null;
+  "token": string | unknown;
+};
+
+export const LightTickManagedRepositorySummarySchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "revision",
+    "repository",
+    "branch",
+    "configured",
+    "updated_at"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "repository": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    },
+    "branch": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 160
+    },
+    "configured": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+} as const;
+
+export type LightTickManagedRepositorySummary = {
+  "revision": number;
+  "repository": string | null;
+  "branch": string | null;
+  "configured": boolean;
+  "updated_at": string | unknown;
+};
+
+export const LightTickManagedRepositoryEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "message",
+    "data",
+    "requestId"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "OK"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revision",
+        "repository",
+        "branch",
+        "configured",
+        "updated_at"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 160
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "requestId": {
+      "type": "string"
+    }
+  }
+} as const;
+
+export type LightTickManagedRepositoryEnvelope = {
+  "code": "OK";
+  "message": string;
+  "data": {
+  "revision": number;
+  "repository": string | null;
+  "branch": string | null;
+  "configured": boolean;
+  "updated_at": string | unknown;
 };
   "requestId": string;
 };
@@ -208660,6 +208989,11 @@ export const GeneratedPublicContractNames = [
   "LightTickLocalReceipt",
   "LightTickLocalReceiptEnvelope",
   "LightTickLocalReflection",
+  "LightTickManagedCourseArchiveEnvelope",
+  "LightTickManagedCourseArchiveWrite",
+  "LightTickManagedRepositoryEnvelope",
+  "LightTickManagedRepositorySummary",
+  "LightTickManagedRepositoryWrite",
   "LightTickManualAction",
   "LightTickManualConfirm",
   "LightTickManualDraft",

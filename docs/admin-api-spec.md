@@ -2,6 +2,17 @@
 
 > LightTick 公开文档由既有 Web 进程从 Docker 已包含的 `static/lighttick-public/` 目录提供。发布前安装产品负责人确认的 `privacy.html`、`terms.html` 和带正式联系方式的 `support.html`，并从匿名浏览器检查内容。这三个文件由同一发布镜像或既有 dev 槽挂载提供。未安装正文时使用 503 表示不可用。若已存在正式托管页，可通过同一版本化 `admin.delivery_config.legal` 填写 HTTPS 地址。
 
+## LightTick 默认 Gitee 内容仓库
+
+在管理平台选择 LightTick，打开 **LightTick 默认内容仓库（Gitee）**。使用已初始化的 Gitee 私有仓库和可提交的分支。Gitee 私人令牌需要仓库权限 `projects`，可在 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) 生成。
+
+- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回仓库、分支、当前修订、更新时间和配置状态。
+- `PUT` 接收 `base_revision, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。相同目标可传 `token: null` 沿用。仓库、分支与 Token 均传 null 可停用。
+- 保存时读取固定 Gitee API，验证仓库为私有且目标分支可读。平台 Token 使用服务端 AES-GCM 加密，保存在独立 KV 配置记录中，响应及审计不包含令牌，配置变更不会迁移课程。
+- 当前供普通用户显式确认后存档课程 Markdown。Zook 继续保存课程业务数据。仓库成员在 Gitee 的访问范围按该仓库权限管理。
+
+唯一管理端合同为 `api-contracts/openapi/common/lighttick-managed-repository-admin.yaml`。
+
 # Admin API Spec
 
 PostgreSQL 连接等待超过 5 秒，或处理请求的事务连接被关闭时，Admin 接口可返回 `503 SYS_DATABASE_UNAVAILABLE`。重试写操作时沿用原接口的幂等标识。
