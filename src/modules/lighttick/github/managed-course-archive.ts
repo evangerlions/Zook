@@ -1,20 +1,21 @@
+import { ManagedContentArchive } from "./managed-content-archive.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LearningRouteService } from "../learning/learning-route.service.ts";
-import { digest, fail, integer, keys } from "../learning/native-learning.validation.ts";
+import { fail, integer, keys } from "../learning/native-learning.validation.ts";
 import type { GitHubService } from "./github.service.ts";
-import type { ManagedGiteeSettings } from "./managed-gitee-settings.ts";
+import type { ManagedRepositorySettings } from "./managed-repository-settings.ts";
 
 const maxMarkdownBytes = 1024 * 1024;
 
 export async function archiveCourseInManagedRepository(
   owner: LightTickOwner, id: string, body: Record<string, unknown>,
-  settings: ManagedGiteeSettings, personal: GitHubService, routes: LearningRouteService,
+  settings: ManagedRepositorySettings, personal: GitHubService, routes: LearningRouteService,
   authorize: () => Promise<void>,
 ) {
   keys(body, ["route_revision", "repository_revision", "consent"]);
   const routeRevision = integer(body.route_revision, 1, 2147483647);
   const repositoryRevision = integer(body.repository_revision, 1, 2147483647);
-  if (body.consent !== true) fail(422, "请先确认将课程存档到平台 Gitee 仓库。");
+  if (body.consent !== true) fail(422, "请先确认将课程存档到平台内容仓库。");
 
   const assertDefault = async () => {
     await authorize();
@@ -22,7 +23,6 @@ export async function archiveCourseInManagedRepository(
       fail(409, "账号的仓库选择已变化，请刷新后重试。");
   };
   await assertDefault();
-  const target = await settings.target(repositoryRevision);
   const markdown = await routes.repo.transaction(owner, async () => {
     await routes.access(owner);
     const route = await routes.require(owner, id);
@@ -57,8 +57,7 @@ export async function archiveCourseInManagedRepository(
     return parts.join("\n\n") + "\n";
   });
 
-  const path = `lighttick/courses/${digest([owner, id]).slice(0, 32)}/${digest(markdown)}.md`;
-  await settings.client.archive(target, path, markdown, async () => {
+  await new ManagedContentArchive(routes.repo, settings).archiveSnapshot(owner, repositoryRevision, markdown, async () => {
     await assertDefault();
     await routes.access(owner);
     if ((await routes.require(owner, id)).revision !== routeRevision ||

@@ -257,14 +257,14 @@
     "YaoheziMeDataSchema"
   ],
   "sha256": "615e139ba8571ccc02e37ca1d91cccc43504cb88dfd1fa1ef24f9e584a2482c7",
-  "admin_api_spec_sha256": "c041b06a53392165b8dce0b030e8eeea58b0b45778667bc654a71cb4217c27ec",
+  "admin_api_spec_sha256": "0dd173770ec8b8aa44e7293dad9e505aed646afd464bcbde53035f374ef6a0f4",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
   "admin_baseline_integration": "Rebased with origin/main aa8885c6: retain OrangeWrite credit grant API documentation from main alongside Grow documentation; non-LightTick schema payload hashes unchanged.",
   "reviewed_lighttick_prefix": {
-    "bytes": 2376,
-    "sha256": "fd54c990dbe946cceea8d81fa48d65a5a83388320404e6a8d1ad25e3c2c72398",
+    "bytes": 3066,
+    "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
     "remaining_document_sha256": "18978b2d3456bce1df30eeecf87e555d2b39336f2c830106775be901e1405445"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",

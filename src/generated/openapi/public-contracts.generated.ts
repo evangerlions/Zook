@@ -66179,7 +66179,7 @@ export const LightTickGitHubSettingsSchema = {
     },
     "managed_repository": {
       "type": "object",
-      "description": "Server-managed default Gitee archive readiness, with no shared repository address or credential.",
+      "description": "Server-managed default archive, with no shared repository address or credential.",
       "additionalProperties": false,
       "required": [
         "provider",
@@ -66190,8 +66190,13 @@ export const LightTickGitHubSettingsSchema = {
         "provider": {
           "type": "string",
           "enum": [
-            "gitee"
+            "gitee",
+            "github"
           ]
+        },
+        "automatic": {
+          "type": "boolean",
+          "description": "New published course and lesson versions enter the encrypted archive queue for accounts using default storage when this destination is configured."
         },
         "configured": {
           "type": "boolean"
@@ -66220,7 +66225,8 @@ export type LightTickGitHubSettings = {
   "configured": boolean;
   "updated_at": string | null;
   "managed_repository"?: {
-  "provider": "gitee";
+  "provider": "gitee" | "github";
+  "automatic"?: boolean;
   "configured": boolean;
   "revision": number;
 };
@@ -66554,7 +66560,7 @@ export const LightTickGitHubSettingsEnvelopeSchema = {
         },
         "managed_repository": {
           "type": "object",
-          "description": "Server-managed default Gitee archive readiness, with no shared repository address or credential.",
+          "description": "Server-managed default archive, with no shared repository address or credential.",
           "additionalProperties": false,
           "required": [
             "provider",
@@ -66565,8 +66571,13 @@ export const LightTickGitHubSettingsEnvelopeSchema = {
             "provider": {
               "type": "string",
               "enum": [
-                "gitee"
+                "gitee",
+                "github"
               ]
+            },
+            "automatic": {
+              "type": "boolean",
+              "description": "New published course and lesson versions enter the encrypted archive queue for accounts using default storage when this destination is configured."
             },
             "configured": {
               "type": "boolean"
@@ -66603,7 +66614,8 @@ export type LightTickGitHubSettingsEnvelope = {
   "configured": boolean;
   "updated_at": string | null;
   "managed_repository"?: {
-  "provider": "gitee";
+  "provider": "gitee" | "github";
+  "automatic"?: boolean;
   "configured": boolean;
   "revision": number;
 };
@@ -67321,6 +67333,14 @@ export const LightTickManagedRepositoryWriteSchema = {
       "minimum": 0,
       "maximum": 2147483646
     },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "gitee",
+        "github"
+      ],
+      "default": "gitee"
+    },
     "repository": {
       "type": [
         "string",
@@ -67353,6 +67373,7 @@ export const LightTickManagedRepositoryWriteSchema = {
 
 export type LightTickManagedRepositoryWrite = {
   "base_revision": number;
+  "provider"?: "gitee" | "github";
   "repository": string | null;
   "branch": string | null;
   "token": string | unknown;
@@ -67363,6 +67384,7 @@ export const LightTickManagedRepositorySummarySchema = {
   "additionalProperties": false,
   "required": [
     "revision",
+    "provider",
     "repository",
     "branch",
     "configured",
@@ -67372,6 +67394,13 @@ export const LightTickManagedRepositorySummarySchema = {
     "revision": {
       "type": "integer",
       "minimum": 0
+    },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "gitee",
+        "github"
+      ]
     },
     "repository": {
       "type": [
@@ -67406,6 +67435,7 @@ export const LightTickManagedRepositorySummarySchema = {
 
 export type LightTickManagedRepositorySummary = {
   "revision": number;
+  "provider": "gitee" | "github";
   "repository": string | null;
   "branch": string | null;
   "configured": boolean;
@@ -67436,6 +67466,7 @@ export const LightTickManagedRepositoryEnvelopeSchema = {
       "additionalProperties": false,
       "required": [
         "revision",
+        "provider",
         "repository",
         "branch",
         "configured",
@@ -67445,6 +67476,13 @@ export const LightTickManagedRepositoryEnvelopeSchema = {
         "revision": {
           "type": "integer",
           "minimum": 0
+        },
+        "provider": {
+          "type": "string",
+          "enum": [
+            "gitee",
+            "github"
+          ]
         },
         "repository": {
           "type": [
@@ -67487,6 +67525,7 @@ export type LightTickManagedRepositoryEnvelope = {
   "message": string;
   "data": {
   "revision": number;
+  "provider": "gitee" | "github";
   "repository": string | null;
   "branch": string | null;
   "configured": boolean;

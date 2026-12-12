@@ -28,6 +28,22 @@ const HOUSEKEEPING_INTERVAL_MS = 60 * 1000;
 const QUEUE_DRAIN_INTERVAL_MS = 1000;
 let tickRunning = false;
 let drainRunning = false;
+let archiveRunning = false;
+
+async function runManagedArchives(): Promise<void> {
+  const lighttick = runtime.services.lighttickRuntime;
+  if (archiveRunning || !lighttick.managedContentArchive) return;
+  archiveRunning = true;
+  try {
+    if (await lighttick.scopePolicy.current() === "full") await lighttick.managedContentArchive.runBatch();
+  } catch {
+    runtime.logger.error("LightTick managed repository tick failed", {
+      jobName: "lighttick.repository.archive", jobId: "scheduler", statusCode: 500,
+    });
+  } finally {
+    archiveRunning = false;
+  }
+}
 
 /**
  * 队列消费和清理杂务是两种节奏。
@@ -151,8 +167,10 @@ runtime.logger.info("worker started", {
 });
 
 void runTick();
+void runManagedArchives();
 setInterval(() => {
   void runTick();
+  void runManagedArchives();
 }, HOUSEKEEPING_INTERVAL_MS);
 // 队列消费单独用短周期驱动：任务入队后应当尽快开跑，而不是等下一次清理 tick。
 setInterval(() => {

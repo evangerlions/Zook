@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {Pool} from "pg";
@@ -15,6 +16,16 @@ test("PostgreSQL route CAS, atomic lesson publication, reconnect and deletion pr
   await runPostgresMigrations({connectionString:dsn,log:()=>{}});
   const pool=new Pool({connectionString:dsn,max:6}),repo=new PostgresLightTickRepository(pool),owner={appId:"lighttick" as const,userId:"course-route-pg-"+process.pid},id="plan-course-pg";
   const native=new NativeLearningService(repo,true),routes=new LearningRouteService(native);
+  const destination = "synthetic-course-archive";
+  native.managedPublication = async (account, kind, source) => {
+    await repo.managedArchives.save({
+      ...account, id: randomUUID(), source: kind + ":" + source, destination, payload: "encrypted fixture",
+      key: { encrypted: true, keyId: "fixture", algorithm: "fixture", nonceBase64: "", ciphertextBase64: "fixture" },
+    });
+  };
+  const claim = (store: PostgresLightTickRepository) => store.managedArchives.claim(
+    destination, new Date().toISOString(), randomUUID(), new Date(Date.now() + 60_000).toISOString(), 5,
+  );
   try{
     await routes.save(owner,id,{base_revision:0,...routeFixture()},"route-pg-create");
     const outcomes=await Promise.allSettled([routes.publish(owner,id,{base_revision:1},"route-pg-publish-one"),routes.publish(owner,id,{base_revision:1},"route-pg-publish-two")]);
@@ -32,7 +43,16 @@ test("PostgreSQL route CAS, atomic lesson publication, reconnect and deletion pr
     assert.equal((await routeProgress(reconnect,owner,id)).stages[0].percent,100);
     assert.deepEqual(await new LearningRouteService(reconnect).publishLesson(owner,id,1,body,"route-pg-lesson-original"),result);
     assert.equal((await new LearningRouteService(reconnect).read(owner,id,1)).document.lessons.length,2);
+    const claims = (await Promise.all([claim(repo), claim(reconnect.repository as PostgresLightTickRepository)])).flat();
+    assert.equal(claims.length, 2, "a failed nested lesson publication and duplicate retry add no archive");
+    assert.equal(new Set(claims.map(row => row.id)).size, 2, "multiple workers must not claim the same row");
+    assert.ok(claims.every(row => row.userId === owner.userId && row.payload === "encrypted fixture"));
+    await repo.managedArchives.delivered(claims[0]);
+    await repo.managedArchives.defer(claims[1], new Date(0).toISOString());
+    assert.deepEqual((await claim(repo)).map(row => row.id), [claims[1].id]);
     await repo.deleteOwnerData(owner);assert.equal(await repo.learningRoutes.getLearningRoute(owner,id),undefined);
+    const removed = await pool.query("SELECT 1 FROM zook_lighttick_managed_archives WHERE app_id=$1 AND user_id=$2", [owner.appId, owner.userId]);
+    assert.equal(removed.rowCount, 0, "account deletion erases wrapped keys and jobs");
   }finally{await repo.deleteOwnerData(owner);await pool.end();}
 });
 test("PostgreSQL formal route migration verifies counts, history digests and relationships with unknown publication time retained",async()=>{
