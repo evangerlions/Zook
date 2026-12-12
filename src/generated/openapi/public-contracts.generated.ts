@@ -1,6 +1,2623 @@
 // AUTO-GENERATED FILE. DO NOT EDIT.
 // Generated from api-contracts/openapi for Zook public API boundaries.
 
+export const LightTickHouseholdEnvelopeSchema = {
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "data"
+  ],
+  "properties": {
+    "code": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdEnvelope = {
+  "code": string;
+  "message": string;
+  "data": {
+};
+};
+
+export const LightTickHouseholdDecimalSchema = {
+  "type": "string",
+  "pattern": "^-?\\d+(\\.\\d+)?$"
+} as const;
+
+export type LightTickHouseholdDecimal = string;
+
+export const LightTickHouseholdNullableDecimalSchema = {
+  "type": [
+    "string",
+    "null"
+  ],
+  "pattern": "^-?\\d+(\\.\\d+)?$"
+} as const;
+
+export type LightTickHouseholdNullableDecimal = string | null;
+
+export const LightTickHouseholdCommandSchema = {
+  "type": "object",
+  "required": [
+    "base_revision",
+    "kind",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "base_revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kind": {
+      "enum": [
+        "account",
+        "balance",
+        "goal",
+        "allocation",
+        "obligation",
+        "transfer",
+        "report"
+      ]
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "account"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "kind": {
+                "enum": [
+                  "asset",
+                  "liability",
+                  "investment"
+                ]
+              },
+              "investment_account_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "balance"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "account_id",
+              "date",
+              "balance"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "balance": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "available": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "available_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "goal"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "name",
+              "amount",
+              "due_date"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "allocation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "account_id",
+              "goal_id",
+              "amount"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "goal_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "obligation"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "name",
+              "amount",
+              "due_date",
+              "direction",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "due_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "direction": {
+                "enum": [
+                  "incoming",
+                  "outgoing"
+                ]
+              },
+              "status": {
+                "enum": [
+                  "planned",
+                  "confirmed",
+                  "settled"
+                ]
+              },
+              "goal_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "transfer"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "from_account_id",
+              "to_account_id",
+              "amount",
+              "fee",
+              "date",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "from_account_id": {
+                "type": "string"
+              },
+              "to_account_id": {
+                "type": "string"
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "fee": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "settled"
+                ]
+              },
+              "debit_observation_id": {
+                "type": "string"
+              },
+              "destination_observation_id": {
+                "type": "string"
+              },
+              "settled_on": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "report"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "month"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}$"
+              },
+              "flows_confirmed": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickHouseholdCommand = (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+) & (
+{
+  "base_revision": number;
+  "kind": "account" | "balance" | "goal" | "allocation" | "obligation" | "transfer" | "report";
+  "data": {
+};
+}
+);
+
+export const LightTickHouseholdReceiptSchema = {
+  "type": "object",
+  "required": [
+    "revision",
+    "id"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "id": {
+      "type": "string"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdReceipt = {
+  "revision": number;
+  "id": string;
+};
+
+export const LightTickHouseholdAccountSchema = {
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "kind",
+    "balance",
+    "available",
+    "available_on",
+    "date",
+    "stale",
+    "holdings"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "asset",
+        "liability",
+        "investment"
+      ]
+    },
+    "investment_account_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "balance": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "available": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "available_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "stale": {
+      "type": "boolean"
+    },
+    "valuation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "valuation_verified": {
+      "type": "boolean"
+    },
+    "trading_cash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "observation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "holdings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "instrument_id",
+          "name",
+          "market_value"
+        ],
+        "properties": {
+          "instrument_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "stock",
+              "etf",
+              "fund"
+            ]
+          },
+          "market_value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickHouseholdAccount = {
+  "id": string;
+  "name": string;
+  "kind": "asset" | "liability" | "investment";
+  "investment_account_id"?: string | null;
+  "balance": string | null;
+  "available": string | null;
+  "available_on": string | null;
+  "date": string | null;
+  "stale": boolean;
+  "valuation_id"?: string | null;
+  "valuation_verified"?: boolean;
+  "trading_cash"?: string | null;
+  "observation_id"?: string | null;
+  "holdings": (
+{
+  "instrument_id": string;
+  "name": string;
+  "kind"?: "stock" | "etf" | "fund";
+  "market_value": string | null;
+}
+)[];
+};
+
+export const LightTickHouseholdViewSchema = {
+  "type": "object",
+  "required": [
+    "revision",
+    "date",
+    "accounts",
+    "goals",
+    "allocations",
+    "obligations",
+    "transfers",
+    "reports",
+    "report_preview",
+    "overview"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "balance",
+          "available",
+          "available_on",
+          "date",
+          "stale",
+          "holdings"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "asset",
+              "liability",
+              "investment"
+            ]
+          },
+          "investment_account_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "balance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "available": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "available_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "valuation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "valuation_verified": {
+            "type": "boolean"
+          },
+          "trading_cash": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "observation_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holdings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "instrument_id",
+                "name",
+                "market_value"
+              ],
+              "properties": {
+                "instrument_id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "stock",
+                    "etf",
+                    "fund"
+                  ]
+                },
+                "market_value": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "pattern": "^-?\\d+(\\.\\d+)?$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amount",
+          "due_date",
+          "reserved",
+          "covered",
+          "expected",
+          "gap"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "reserved": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "covered": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "expected": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "gap": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        }
+      }
+    },
+    "allocations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "goal_id",
+          "amount"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "goal_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          }
+        }
+      }
+    },
+    "obligations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "amount",
+          "due_date",
+          "direction",
+          "status",
+          "goal_id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "direction": {
+            "enum": [
+              "incoming",
+              "outgoing"
+            ]
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "confirmed",
+              "settled"
+            ]
+          },
+          "goal_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "settled_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "transfers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "from_account_id",
+          "to_account_id",
+          "amount",
+          "fee",
+          "date",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "from_account_id": {
+            "type": "string"
+          },
+          "to_account_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "fee": {
+            "type": "string",
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "settled"
+            ]
+          },
+          "debit_observation_id": {
+            "type": "string"
+          },
+          "destination_observation_id": {
+            "type": "string"
+          },
+          "settled_on": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      }
+    },
+    "reports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "month",
+          "date",
+          "complete",
+          "opening_net_assets",
+          "closing_net_assets",
+          "net_change",
+          "net_investment_flow",
+          "investment_profit"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}$"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "opening_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "opening_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "source_id"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "source_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "closing_sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "account_id",
+                "source_id"
+              ],
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "source_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "opening_net_assets": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "closing_net_assets": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "net_change": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "net_investment_flow": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "investment_profit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$"
+          },
+          "scope_changed": {
+            "type": "boolean"
+          },
+          "flows_confirmed": {
+            "type": "boolean"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "report_preview": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "month",
+            "date",
+            "complete",
+            "opening_net_assets",
+            "closing_net_assets",
+            "net_change",
+            "net_investment_flow",
+            "investment_profit"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "month": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "opening_date": {
+              "type": "string",
+              "format": "date"
+            },
+            "opening_sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "account_id",
+                  "source_id"
+                ],
+                "properties": {
+                  "account_id": {
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "closing_sources": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "account_id",
+                  "source_id"
+                ],
+                "properties": {
+                  "account_id": {
+                    "type": "string"
+                  },
+                  "source_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
+            "opening_net_assets": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "closing_net_assets": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "net_change": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "net_investment_flow": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "investment_profit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "scope_changed": {
+              "type": "boolean"
+            },
+            "flows_confirmed": {
+              "type": "boolean"
+            },
+            "complete": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "decision_id",
+          "decision_revision",
+          "preview_id",
+          "scenario",
+          "comparison",
+          "created_at"
+        ],
+        "properties": {
+          "decision_id": {
+            "type": "string"
+          },
+          "decision_revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "preview_id": {
+            "type": "string"
+          },
+          "scenario": {
+            "type": "object",
+            "required": [
+              "account_id",
+              "instrument_id",
+              "action",
+              "amount",
+              "fee",
+              "funding",
+              "cash_floor",
+              "weight_ceiling",
+              "shock_percent",
+              "check_on"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "account_id": {
+                "type": "string"
+              },
+              "instrument_id": {
+                "type": "string"
+              },
+              "action": {
+                "enum": [
+                  "hold",
+                  "buy",
+                  "add",
+                  "reduce",
+                  "sell",
+                  "redeem"
+                ]
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "fee": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "funding": {
+                "enum": [
+                  "household",
+                  "broker"
+                ]
+              },
+              "cash_floor": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "weight_ceiling": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "shock_percent": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "check_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "available_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              }
+            }
+          },
+          "comparison": {
+            "type": "object",
+            "required": [
+              "preview_id",
+              "date",
+              "source",
+              "action",
+              "amount",
+              "fee",
+              "before",
+              "after",
+              "cash_gap",
+              "over_weight",
+              "issues"
+            ],
+            "properties": {
+              "preview_id": {
+                "type": "string"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "source": {
+                "type": "object",
+                "required": [
+                  "account_id",
+                  "instrument_id",
+                  "valuation_id"
+                ],
+                "properties": {
+                  "account_id": {
+                    "type": "string"
+                  },
+                  "instrument_id": {
+                    "type": "string"
+                  },
+                  "valuation_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "valuation_date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              },
+              "action": {
+                "enum": [
+                  "hold",
+                  "buy",
+                  "add",
+                  "reduce",
+                  "sell",
+                  "redeem"
+                ]
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "fee": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "before": {
+                "type": "object",
+                "required": [
+                  "holding_value",
+                  "portfolio_value",
+                  "weight",
+                  "household_cash",
+                  "stress_loss"
+                ],
+                "properties": {
+                  "holding_value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "portfolio_value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "weight": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "household_cash": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "stress_loss": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  }
+                }
+              },
+              "after": {
+                "type": "object",
+                "required": [
+                  "holding_value",
+                  "portfolio_value",
+                  "weight",
+                  "household_cash",
+                  "stress_loss"
+                ],
+                "properties": {
+                  "holding_value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "portfolio_value": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "weight": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "household_cash": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  },
+                  "stress_loss": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d+(\\.\\d+)?$"
+                  }
+                }
+              },
+              "cash_gap": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$"
+              },
+              "over_weight": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "overview": {
+      "type": "object",
+      "required": [
+        "assets",
+        "liabilities",
+        "net_assets",
+        "available",
+        "complete",
+        "in_transit"
+      ],
+      "properties": {
+        "assets": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "liabilities": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "net_assets": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "available": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "in_transit": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "complete": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickHouseholdView = {
+  "revision": number;
+  "date": string;
+  "accounts": (
+{
+  "id": string;
+  "name": string;
+  "kind": "asset" | "liability" | "investment";
+  "investment_account_id"?: string | null;
+  "balance": string | null;
+  "available": string | null;
+  "available_on": string | null;
+  "date": string | null;
+  "stale": boolean;
+  "valuation_id"?: string | null;
+  "valuation_verified"?: boolean;
+  "trading_cash"?: string | null;
+  "observation_id"?: string | null;
+  "holdings": (
+{
+  "instrument_id": string;
+  "name": string;
+  "kind"?: "stock" | "etf" | "fund";
+  "market_value": string | null;
+}
+)[];
+}
+)[];
+  "goals": (
+{
+  "id": string;
+  "name": string;
+  "due_date": string;
+  "amount": string;
+  "reserved": string;
+  "covered": string;
+  "expected": string;
+  "gap": string;
+}
+)[];
+  "allocations": (
+{
+  "account_id": string;
+  "goal_id": string;
+  "amount": string;
+}
+)[];
+  "obligations": (
+{
+  "id": string;
+  "name": string;
+  "amount": string;
+  "due_date": string;
+  "direction": "incoming" | "outgoing";
+  "status": "planned" | "confirmed" | "settled";
+  "goal_id": string | null;
+  "settled_on"?: string;
+}
+)[];
+  "transfers": (
+{
+  "id": string;
+  "from_account_id": string;
+  "to_account_id": string;
+  "amount": string;
+  "fee": string;
+  "date": string;
+  "status": "pending" | "settled";
+  "debit_observation_id"?: string;
+  "destination_observation_id"?: string;
+  "settled_on"?: string;
+}
+)[];
+  "reports": (
+{
+  "id"?: string;
+  "month": string;
+  "date": string;
+  "opening_date"?: string;
+  "opening_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "closing_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "opening_net_assets": string | null;
+  "closing_net_assets": string | null;
+  "net_change": string | null;
+  "net_investment_flow": string | null;
+  "investment_profit": string | null;
+  "scope_changed"?: boolean;
+  "flows_confirmed"?: boolean;
+  "complete": boolean;
+}
+)[];
+  "report_preview": (
+{
+  "id"?: string;
+  "month": string;
+  "date": string;
+  "opening_date"?: string;
+  "opening_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "closing_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "opening_net_assets": string | null;
+  "closing_net_assets": string | null;
+  "net_change": string | null;
+  "net_investment_flow": string | null;
+  "investment_profit": string | null;
+  "scope_changed"?: boolean;
+  "flows_confirmed"?: boolean;
+  "complete": boolean;
+}
+) | unknown;
+  "decisions"?: (
+{
+  "decision_id": string;
+  "decision_revision": number;
+  "preview_id": string;
+  "scenario": {
+  "account_id": string;
+  "instrument_id": string;
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "funding": "household" | "broker";
+  "cash_floor": string;
+  "weight_ceiling": string | null;
+  "shock_percent": string;
+  "check_on": string;
+  "available_on"?: string | null;
+};
+  "comparison": {
+  "preview_id": string;
+  "date": string;
+  "source": {
+  "account_id": string;
+  "instrument_id": string;
+  "valuation_id": string | null;
+  "valuation_date"?: string | null;
+};
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "before": {
+  "holding_value": string | null;
+  "portfolio_value": string | null;
+  "weight": string | null;
+  "household_cash": string | null;
+  "stress_loss": string | null;
+};
+  "after": {
+  "holding_value": string | null;
+  "portfolio_value": string | null;
+  "weight": string | null;
+  "household_cash": string | null;
+  "stress_loss": string | null;
+};
+  "cash_gap": string | null;
+  "over_weight": boolean | null;
+  "issues": string[];
+};
+  "created_at": string;
+}
+)[];
+  "overview": {
+  "assets": string | null;
+  "liabilities": string | null;
+  "net_assets": string | null;
+  "available": string | null;
+  "in_transit": string;
+  "complete": boolean;
+};
+};
+
+export const LightTickHouseholdReportSchema = {
+  "type": "object",
+  "required": [
+    "month",
+    "date",
+    "complete",
+    "opening_net_assets",
+    "closing_net_assets",
+    "net_change",
+    "net_investment_flow",
+    "investment_profit"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "opening_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "opening_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "source_id"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "closing_sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "account_id",
+          "source_id"
+        ],
+        "properties": {
+          "account_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "opening_net_assets": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "closing_net_assets": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "net_change": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "net_investment_flow": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "investment_profit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "scope_changed": {
+      "type": "boolean"
+    },
+    "flows_confirmed": {
+      "type": "boolean"
+    },
+    "complete": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdReport = {
+  "id"?: string;
+  "month": string;
+  "date": string;
+  "opening_date"?: string;
+  "opening_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "closing_sources"?: (
+{
+  "account_id": string;
+  "source_id": string | null;
+}
+)[];
+  "opening_net_assets": string | null;
+  "closing_net_assets": string | null;
+  "net_change": string | null;
+  "net_investment_flow": string | null;
+  "investment_profit": string | null;
+  "scope_changed"?: boolean;
+  "flows_confirmed"?: boolean;
+  "complete": boolean;
+};
+
+export const LightTickHouseholdScenarioInputSchema = {
+  "type": "object",
+  "required": [
+    "account_id",
+    "instrument_id",
+    "action",
+    "amount",
+    "fee",
+    "funding",
+    "cash_floor",
+    "weight_ceiling",
+    "shock_percent",
+    "check_on"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "account_id": {
+      "type": "string"
+    },
+    "instrument_id": {
+      "type": "string"
+    },
+    "action": {
+      "enum": [
+        "hold",
+        "buy",
+        "add",
+        "reduce",
+        "sell",
+        "redeem"
+      ]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "fee": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "funding": {
+      "enum": [
+        "household",
+        "broker"
+      ]
+    },
+    "cash_floor": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "weight_ceiling": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "shock_percent": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "check_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "available_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdScenarioInput = {
+  "account_id": string;
+  "instrument_id": string;
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "funding": "household" | "broker";
+  "cash_floor": string;
+  "weight_ceiling": string | null;
+  "shock_percent": string;
+  "check_on": string;
+  "available_on"?: string | null;
+};
+
+export const LightTickHouseholdScenarioMetricsSchema = {
+  "type": "object",
+  "required": [
+    "holding_value",
+    "portfolio_value",
+    "weight",
+    "household_cash",
+    "stress_loss"
+  ],
+  "properties": {
+    "holding_value": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "portfolio_value": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "weight": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "household_cash": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "stress_loss": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdScenarioMetrics = {
+  "holding_value": string | null;
+  "portfolio_value": string | null;
+  "weight": string | null;
+  "household_cash": string | null;
+  "stress_loss": string | null;
+};
+
+export const LightTickHouseholdScenarioSchema = {
+  "type": "object",
+  "required": [
+    "preview_id",
+    "date",
+    "source",
+    "action",
+    "amount",
+    "fee",
+    "before",
+    "after",
+    "cash_gap",
+    "over_weight",
+    "issues"
+  ],
+  "properties": {
+    "preview_id": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "account_id",
+        "instrument_id",
+        "valuation_id"
+      ],
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "instrument_id": {
+          "type": "string"
+        },
+        "valuation_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valuation_date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "action": {
+      "enum": [
+        "hold",
+        "buy",
+        "add",
+        "reduce",
+        "sell",
+        "redeem"
+      ]
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "fee": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "before": {
+      "type": "object",
+      "required": [
+        "holding_value",
+        "portfolio_value",
+        "weight",
+        "household_cash",
+        "stress_loss"
+      ],
+      "properties": {
+        "holding_value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "portfolio_value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "weight": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "household_cash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "stress_loss": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        }
+      }
+    },
+    "after": {
+      "type": "object",
+      "required": [
+        "holding_value",
+        "portfolio_value",
+        "weight",
+        "household_cash",
+        "stress_loss"
+      ],
+      "properties": {
+        "holding_value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "portfolio_value": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "weight": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "household_cash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "stress_loss": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        }
+      }
+    },
+    "cash_gap": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^-?\\d+(\\.\\d+)?$"
+    },
+    "over_weight": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+} as const;
+
+export type LightTickHouseholdScenario = {
+  "preview_id": string;
+  "date": string;
+  "source": {
+  "account_id": string;
+  "instrument_id": string;
+  "valuation_id": string | null;
+  "valuation_date"?: string | null;
+};
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "before": {
+  "holding_value": string | null;
+  "portfolio_value": string | null;
+  "weight": string | null;
+  "household_cash": string | null;
+  "stress_loss": string | null;
+};
+  "after": {
+  "holding_value": string | null;
+  "portfolio_value": string | null;
+  "weight": string | null;
+  "household_cash": string | null;
+  "stress_loss": string | null;
+};
+  "cash_gap": string | null;
+  "over_weight": boolean | null;
+  "issues": string[];
+};
+
+export const LightTickHouseholdDecisionWriteSchema = {
+  "type": "object",
+  "required": [
+    "preview_id",
+    "scenario",
+    "reason"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "preview_id": {
+      "type": "string"
+    },
+    "scenario": {
+      "type": "object",
+      "required": [
+        "account_id",
+        "instrument_id",
+        "action",
+        "amount",
+        "fee",
+        "funding",
+        "cash_floor",
+        "weight_ceiling",
+        "shock_percent",
+        "check_on"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "instrument_id": {
+          "type": "string"
+        },
+        "action": {
+          "enum": [
+            "hold",
+            "buy",
+            "add",
+            "reduce",
+            "sell",
+            "redeem"
+          ]
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "fee": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "funding": {
+          "enum": [
+            "household",
+            "broker"
+          ]
+        },
+        "cash_floor": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "weight_ceiling": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "shock_percent": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$"
+        },
+        "check_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "available_on": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        }
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "counterevidence": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "review_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdDecisionWrite = {
+  "preview_id": string;
+  "scenario": {
+  "account_id": string;
+  "instrument_id": string;
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "funding": "household" | "broker";
+  "cash_floor": string;
+  "weight_ceiling": string | null;
+  "shock_percent": string;
+  "check_on": string;
+  "available_on"?: string | null;
+};
+  "reason": string;
+  "counterevidence"?: string;
+  "review_on"?: string | null;
+};
+
+export const LightTickHouseholdAnalysisWriteSchema = {
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "consent",
+        "goal_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "goal"
+        },
+        "consent": {
+          "const": true
+        },
+        "goal_id": {
+          "type": "string"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "consent",
+        "month"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "report"
+        },
+        "consent": {
+          "const": true
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "flows_confirmed": {
+          "type": "boolean",
+          "description": "Confirms the investment flows have been checked for this live preview."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "consent",
+        "month",
+        "report_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "report"
+        },
+        "consent": {
+          "const": true
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "report_id": {
+          "type": "string",
+          "description": "Selects an immutable saved report from the given month."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "consent",
+        "scenario",
+        "preview_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "investment"
+        },
+        "consent": {
+          "const": true
+        },
+        "scenario": {
+          "type": "object",
+          "required": [
+            "account_id",
+            "instrument_id",
+            "action",
+            "amount",
+            "fee",
+            "funding",
+            "cash_floor",
+            "weight_ceiling",
+            "shock_percent",
+            "check_on"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "account_id": {
+              "type": "string"
+            },
+            "instrument_id": {
+              "type": "string"
+            },
+            "action": {
+              "enum": [
+                "hold",
+                "buy",
+                "add",
+                "reduce",
+                "sell",
+                "redeem"
+              ]
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "fee": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "funding": {
+              "enum": [
+                "household",
+                "broker"
+              ]
+            },
+            "cash_floor": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "weight_ceiling": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "shock_percent": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?$"
+            },
+            "check_on": {
+              "type": "string",
+              "format": "date"
+            },
+            "available_on": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          }
+        },
+        "preview_id": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+} as const;
+
+export type LightTickHouseholdAnalysisWrite = {
+  "kind": unknown;
+  "consent": unknown;
+  "goal_id": string;
+} | {
+  "kind": unknown;
+  "consent": unknown;
+  "month": string;
+  "flows_confirmed"?: boolean;
+} | {
+  "kind": unknown;
+  "consent": unknown;
+  "month": string;
+  "report_id": string;
+} | {
+  "kind": unknown;
+  "consent": unknown;
+  "scenario": {
+  "account_id": string;
+  "instrument_id": string;
+  "action": "hold" | "buy" | "add" | "reduce" | "sell" | "redeem";
+  "amount": string;
+  "fee": string | null;
+  "funding": "household" | "broker";
+  "cash_floor": string;
+  "weight_ceiling": string | null;
+  "shock_percent": string;
+  "check_on": string;
+  "available_on"?: string | null;
+};
+  "preview_id": string;
+};
+
+export const LightTickHouseholdAnalysisSchema = {
+  "type": "object",
+  "required": [
+    "mode",
+    "points",
+    "reviewed_at"
+  ],
+  "properties": {
+    "mode": {
+      "enum": [
+        "rules",
+        "ai"
+      ]
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+} as const;
+
+export type LightTickHouseholdAnalysis = {
+  "mode": "rules" | "ai";
+  "points": (
+{
+  "code": string;
+  "message": string;
+}
+)[];
+  "reviewed_at": string;
+};
+
 export const FeishuMessageRequestSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -208728,6 +211345,20 @@ export const GeneratedPublicContractNames = [
   "LightTickGuestSessionData",
   "LightTickGuestSessionEnvelope",
   "LightTickGuestSessionRequest",
+  "LightTickHouseholdAccount",
+  "LightTickHouseholdAnalysis",
+  "LightTickHouseholdAnalysisWrite",
+  "LightTickHouseholdCommand",
+  "LightTickHouseholdDecimal",
+  "LightTickHouseholdDecisionWrite",
+  "LightTickHouseholdEnvelope",
+  "LightTickHouseholdNullableDecimal",
+  "LightTickHouseholdReceipt",
+  "LightTickHouseholdReport",
+  "LightTickHouseholdScenario",
+  "LightTickHouseholdScenarioInput",
+  "LightTickHouseholdScenarioMetrics",
+  "LightTickHouseholdView",
   "LightTickId",
   "LightTickInvestmentAccount",
   "LightTickInvestmentAccountEnvelope",

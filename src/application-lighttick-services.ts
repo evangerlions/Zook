@@ -119,6 +119,35 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   const personal=new PersonalModelService(input.repository,new AesGcmPayloadCryptoService(personalKeys),()=>personalKeys.ensure(),queue);
   const personalLlm=new PersonalModelDispatcher(personal,input.llmManager,undefined,undefined,undefined,input.database.llmObservabilityStore);
   input.runtime.personalModel=personal;input.runtime.personalModelDispatcher=personalLlm;
+  input.runtime.householdFinanceReview = async (owner, kind, codes) => {
+    const { LIGHTTICK_SCENE_PROMPTS } = await import("./modules/lighttick/ai/lighttick-ai-scenes.ts");
+    const route = await input.appAiRoutingConfigService.resolveLightTickScene("household_finance_review");
+    const system = LIGHTTICK_SCENE_PROMPTS.household_finance_review;
+    const user = JSON.stringify({ kind, codes });
+    const maxTokens = Math.min(160, route.maxOutputTokens);
+    const promptBudget = Buffer.byteLength(system + user) + 64;
+    const inputRate = route.costUsdPerMillionInputTokens;
+    const outputRate = route.costUsdPerMillionOutputTokens;
+    if (inputRate === undefined || outputRate === undefined || route.maxEstimatedCostUsd <= 0 ||
+      promptBudget + maxTokens > route.maxContextTokens ||
+      (promptBudget * inputRate + maxTokens * outputRate) / 1_000_000 > route.maxEstimatedCostUsd) return [];
+    const response = await input.llmManager.complete({
+      modelKey: route.modelAlias,
+      messages: [
+        { role: "system", content: system },
+        { role: "user", content: user },
+      ],
+      maxTokens,
+      temperature: 0,
+      usageOwner: owner,
+      signal: AbortSignal.timeout(Math.min(8000, route.timeoutMs)),
+      providerOptions: { response_format: { type: "json_object" }, enable_thinking: false },
+    });
+    if (response.text.length > 4_096 || (response.finishReason && response.finishReason !== "stop")) return [];
+    const value: unknown = JSON.parse(response.text);
+    if (!value || typeof value !== "object" || Object.keys(value).length !== 1 || !("ordered_codes" in value)) return [];
+    return Array.isArray(value.ordered_codes) ? value.ordered_codes : [];
+  };
   // AI 找文章：搜索上游凭证走既有密钥管理（secretRef），启停与限额走版本化运营配置，不进 env。
   input.runtime.readingDiscovery = new ReadingDiscoveryService(personalLlm,
     () => input.appAiRoutingConfigService.resolveLightTickScene("reading_discovery"),

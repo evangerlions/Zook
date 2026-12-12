@@ -2,6 +2,7 @@ import type { ArchiveEntry, ManagedArchiveStore } from "../modules/lighttick/git
 import { accountClock, type LearningContinuationRepository, type LearningContinuationRow } from "../modules/lighttick/learning/learning-continuation.types.ts";
 import { businessDateAt } from "../modules/lighttick/lighttick-today.service.ts";
 import type { LocalGeneration, LocalGenerationRepository } from "../modules/lighttick/personal-model/local-generation.types.ts";
+import { InMemoryLightTickHouseholdFinanceStore } from "./in-memory-lighttick-household-finance-store.ts";
 import { InMemoryFormRecordsStore } from "./in-memory-form-records-store.ts";
 import {InMemoryResearchAIStore} from "./in-memory-research-ai-store.ts";
 import { InMemoryGitHubStore } from "./in-memory-github-store.ts";
@@ -82,6 +83,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     save: async row => { this.continuationRows.set(rowKey({ ...row, id: row.taskId }), clone(row)); },
   };
   readonly researchAI=new InMemoryResearchAIStore();
+  readonly householdFinance = new InMemoryLightTickHouseholdFinanceStore();
   readonly formRecords=new InMemoryFormRecordsStore();
   readonly github=new InMemoryGitHubStore();
   readonly personalModels=new InMemoryPersonalModelStore();
@@ -244,7 +246,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     },
   };
   private async runTransaction<T>(operation: () => Promise<T>): Promise<T> {
-    const snapshot = clone({ managedArchiveRows: [...this.managedArchiveRows], continuationRows: [...this.continuationRows], formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
+    const snapshot = clone({ managedArchiveRows: [...this.managedArchiveRows], continuationRows: [...this.continuationRows], householdFinance:this.householdFinance.snapshot(), formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
       tasks: [...this.tasks], taskSteps: [...this.taskSteps], reflections: [...this.reflections], reviews: [...this.reviews], proposals: [...this.proposals], aiRuns: [...this.aiRuns],
       localGenerationRows: [...this.localGenerationRows], operations: [...this.operations], devices: [...this.devices], guestIdentities: [...this.guestIdentities],
       weeklyPlanningBudgets: [...this.weeklyPlanningBudgets],
@@ -255,6 +257,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     catch (error) {
       this.managedArchiveRows = new Map(snapshot.managedArchiveRows);
       this.continuationRows = new Map(snapshot.continuationRows);
+      this.householdFinance.restore(snapshot.householdFinance);
       this.formRecords.restore(snapshot.formRecords);
       this.researchAI.restore(snapshot.researchAI);
       this.github.restore(snapshot.github);
@@ -667,6 +670,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
       if (row.appId === owner.appId && row.userId === owner.userId) this.continuationRows.delete(key);
     this.nativeLearning.deleteOwner(owner);
     this.researchAI.deleteOwner(owner);
+    this.householdFinance.deleteOwner(owner);
     this.formRecords.deleteOwner(owner);
     this.github.deleteOwner(owner);
     this.personalModels.deleteOwner(owner);

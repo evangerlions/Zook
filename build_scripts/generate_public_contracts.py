@@ -10,6 +10,12 @@ import yaml
 
 
 SPECS: dict[str, list[str]] = {
+    "lighttick/household-finance.yaml": [
+        "LightTickHouseholdEnvelope", "LightTickHouseholdDecimal", "LightTickHouseholdNullableDecimal",
+        "LightTickHouseholdCommand", "LightTickHouseholdReceipt", "LightTickHouseholdAccount", "LightTickHouseholdView", "LightTickHouseholdReport",
+        "LightTickHouseholdScenarioInput", "LightTickHouseholdScenarioMetrics", "LightTickHouseholdScenario",
+        "LightTickHouseholdDecisionWrite", "LightTickHouseholdAnalysisWrite", "LightTickHouseholdAnalysis",
+    ],
     "common/feishu-integration.yaml": ['FeishuMessageRequest', 'FeishuExpenseRequest', 'FeishuWriteReceipt', 'FeishuExpenseRecord', 'FeishuExpensePage', 'FeishuCategory', 'FeishuLedgerField', 'FeishuReceiptEnvelope', 'FeishuRecordEnvelope', 'FeishuPageEnvelope', 'FeishuSchemaEnvelope', 'FeishuCategoriesEnvelope'],
     "ainovel/ai.yaml": ["AiNovelToolUsageRequest", "AiNovelWebSearchInput", "AiNovelWebSearchResult", "AiNovelWebSearchOutcome"],
     "lighttick/investment-buckets.yaml": ['LightTickInvestmentBucketDefinition', 'LightTickInvestmentBucketAllocation', 'LightTickInvestmentBucketWrite', 'LightTickInvestmentBucketSnapshot', 'LightTickInvestmentBucketVersion', 'LightTickInvestmentBucketHolding', 'LightTickInvestmentBucketMetric', 'LightTickInvestmentBucketView', 'LightTickInvestmentBucketSnapshotEnvelope', 'LightTickInvestmentBucketViewEnvelope'],

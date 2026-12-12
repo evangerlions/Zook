@@ -1,5 +1,5 @@
 import type { LightTickOwner } from "../../../modules/lighttick/lighttick.types.ts";
-import type { PortfolioRepository, PortfolioWork, PortfolioFact, SavedPortfolio, PortfolioSummary } from "../../../modules/lighttick/investments/portfolio/portfolio.types.ts";
+import type { PortfolioRepository, PortfolioWork, PortfolioFact, SavedPortfolio, PortfolioSummary, SavedValuation } from "../../../modules/lighttick/investments/portfolio/portfolio.types.ts";
 import { decimalInput } from "../../../modules/lighttick/investments/decimal.ts";
 import { fail } from "../../../modules/lighttick/learning/native-learning.validation.ts";
 type Query = (sql: string, args?: unknown[]) => Promise<{
@@ -27,6 +27,14 @@ export class PostgresPortfolioStore implements PortfolioRepository {
     async recoverable(now: string, limit: number): Promise<PortfolioWork[]> { return (await this.query(`SELECT payload FROM zook_lighttick_portfolio_work WHERE status='queued' OR (status='running' AND lease_until<=$1::timestamptz) ORDER BY created_at,id COLLATE "C" LIMIT $2`, [now, limit])).rows.map(r => r.payload); }
     async saved(o: LightTickOwner, account: string): Promise<SavedPortfolio[]> { const bytes = Number((await this.query('SELECT COALESCE(sum(octet_length(payload::text)),0)::text AS n FROM zook_lighttick_portfolio_saved WHERE app_id=$1 AND user_id=$2 AND account_id=$3', [o.appId, o.userId, account])).rows[0].n); if (bytes > 8 * 1024 * 1024)
         fail(413, "Portfolio saved report collection exceeds 8 MiB."); return (await this.query('SELECT payload FROM zook_lighttick_portfolio_saved WHERE app_id=$1 AND user_id=$2 AND account_id=$3 ORDER BY id COLLATE "C" LIMIT 501', [o.appId, o.userId, account])).rows.map(r => r.payload); }
+    async latestSavedValuationAt(o: LightTickOwner, account: string, date: string): Promise<SavedValuation | undefined> {
+        const result = await this.query(`SELECT payload FROM zook_lighttick_portfolio_saved
+            WHERE app_id=$1 AND user_id=$2 AND account_id=$3 AND kind='valuation'
+              AND payload->'output'->>'kind'='valuation' AND (payload->'output'->>'date') COLLATE "C" <= $4
+            ORDER BY (payload->'output'->>'date') COLLATE "C" DESC, created_at DESC, id COLLATE "C" DESC
+            LIMIT 1`, [o.appId, o.userId, account, date]);
+        return result.rows[0]?.payload;
+    }
     async publish(o: LightTickOwner, s: SavedPortfolio) { const r = await this.query('INSERT INTO zook_lighttick_portfolio_saved(app_id,user_id,id,account_id,work_id,kind,created_at,payload) VALUES($1,$2,$3,$4,$5,$6,$7::timestamptz,$8::jsonb) ON CONFLICT DO NOTHING RETURNING id', [o.appId, o.userId, s.id, s.account_id, s.work_id, s.kind, s.created_at, JSON.stringify(s)]); if (!r.rows.length)
         fail(409, "Portfolio preview already adopted."); }
     async baselineReport(o: LightTickOwner, account: string) { return (await this.query("SELECT payload->'output'->'ledger_report' AS report FROM zook_lighttick_portfolio_saved WHERE app_id=$1 AND user_id=$2 AND account_id=$3 AND kind='baseline' ORDER BY (payload->'output'->'ledger_report'->>'account_revision')::integer DESC LIMIT 1", [o.appId, o.userId, account])).rows[0]?.report ?? null; }

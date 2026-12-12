@@ -1048,3 +1048,7 @@ The learning worker supports private, consented work-report reviews anchored to 
 The goal workspace persists owner-scoped milestone definitions in the existing goal aggregate and returns the resulting progress. Metric changes and the corresponding execution event and sync change commit in one version-checked write.
 
 The course library reads owner modules and filters collections and lessons before pagination. Study notes use the existing PostgreSQL table with owner-scoped search, versioned updates and durable receipts. Owner deletion includes modules, study notes and AI evidence.
+
+### LightTick 家庭理财
+
+家用 CNY 台账以本人工作区保存账户、历史观测、目标预留、待收付、内部划转及月报。证券账户通过已保存估值引用原投资领域。单标的情景按本人输入计算仓位、现金底线及到账影响，确认的决定写入原投资日志。AI 可对匿名计算发现排序，规则结果支持独立读取。写入使用 `full` 范围和所有者事务，读取与导出按当前本人身份授权。详见 [家庭理财 API](../README_API.md#lighttick-家庭理财)。

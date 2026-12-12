@@ -16,7 +16,7 @@ export const LIGHTTICK_OWNED_TABLES = [
   "market_bars", "market_snapshots", "market_work",
   "investment_events", "investment_ledger_work",
   "investment_openings", "investment_baselines", "investment_accounts", "investment_instruments",
-  "form_records",
+  "form_records", "household_finance",
   "knowledge_versions",
   "knowledge",
   "local_generations",
