@@ -88391,6 +88391,26 @@ export const LightTickTimelineItemSchema = {
     "snippet": {
       "type": "string",
       "maxLength": 400
+    },
+    "event": {
+      "type": "string",
+      "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+      "enum": [
+        "generated",
+        "confirmed",
+        "modified",
+        "undone",
+        "applied"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+      "enum": [
+        "user",
+        "ai",
+        "system"
+      ]
     }
   }
 } as const;
@@ -88403,6 +88423,8 @@ export type LightTickTimelineItem = {
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 };
 
 export const LightTickTimelineEnvelopeDataSchema = {
@@ -88460,6 +88482,26 @@ export const LightTickTimelineEnvelopeDataSchema = {
           "snippet": {
             "type": "string",
             "maxLength": 400
+          },
+          "event": {
+            "type": "string",
+            "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+            "enum": [
+              "generated",
+              "confirmed",
+              "modified",
+              "undone",
+              "applied"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+            "enum": [
+              "user",
+              "ai",
+              "system"
+            ]
           }
         }
       },
@@ -88482,6 +88524,8 @@ export type LightTickTimelineEnvelopeData = {
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 }
 )[];
   "next_cursor"?: string;
@@ -88561,6 +88605,26 @@ export const LightTickTimelineEnvelopeSchema = {
               "snippet": {
                 "type": "string",
                 "maxLength": 400
+              },
+              "event": {
+                "type": "string",
+                "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "modified",
+                  "undone",
+                  "applied"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+                "enum": [
+                  "user",
+                  "ai",
+                  "system"
+                ]
               }
             }
           },
@@ -88591,6 +88655,8 @@ export type LightTickTimelineEnvelope = {
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 }
 )[];
   "next_cursor"?: string;

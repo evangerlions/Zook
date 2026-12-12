@@ -3736,3 +3736,9 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /household-finance/analysis` 需明确 `consent: true`。目标传 `goal_id`。月报传 `month`，可按 `report_id` 选择已保存版本，或用 `flows_confirmed` 解释当前预览的核对口径。投资传原 `scenario` 和页上 `preview_id`，来源变化时返回 `409`。服务先计算可核对的 `points`，再按 `mode: rules / ai` 和 `reviewed_at` 返回。受控的 `household_finance_review` 只向模型发送问题类别及匿名发现代码，模型只调整已有要点的顺序。场景须为路由配置 `costUsdPerMillionInputTokens` 和 `costUsdPerMillionOutputTokens` 两个保守费率。缺费率、超过上限或模型故障时保留规则结果，上海业务日每个用户最多尝试六次模型排序。
 
 `GET /household-finance/export` 导出本人的家庭账本、历史观测及保存报告，既有证券账本在原导出范围。家庭账本随现有 LightTick 本人删除流程清理。唯一合同为 `api-contracts/openapi/lighttick/household-finance.yaml`。
+
+## LightTick 提案撤销与时间线事件（G7/G8）
+
+`POST /api/v1/lighttick/change-proposals/{proposalId}/undo` 撤销已接受提案造成的排期变更，恢复接受前的排期，语义与 Web 调整撤销命令一致。请求带 `Idempotency-Key`，请求体为 `LightTickVersionedCommandRequest`（含 `base_version`）。仅当接受在 24 小时内、受影响任务均未开始（v1 边界：撤销只对"任务未开始"开放）、提案所依据的规划条件未变化时允许撤销；任一条件不满足返回 `409`，带客户端可直接展示的原因并引导生成反向提案。提案不存在返回 `404`。成功撤销写入 `undone` 时间线事件并归属 `user`，足迹账本同时保留原变更与撤销记录。同键重放返回原结果，不二次撤销。
+
+`LightTickTimelineItem` 新增可选 `event`（`generated`、`confirmed`、`modified`、`undone`、`applied`）与 `actor`（`user`、`ai`、`system`）。缺省 `event` 视为普通状态快照，缺省 `actor` 按 `system` 显示，与旧条目兼容；字段随时间线读取返回。

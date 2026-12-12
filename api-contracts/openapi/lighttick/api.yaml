@@ -4334,6 +4334,41 @@ paths:
           $ref: '#/components/responses/LightTickOk'
         '404':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/change-proposals/{proposalId}/undo:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    - $ref: '#/components/parameters/IdempotencyKey'
+    post:
+      operationId: undoLightTickChangeProposal
+      tags:
+      - lighttick-ai
+      - lighttick-plans
+      summary: Undo an applied proposal and restore the original schedule
+      description: >
+        Reverts the schedule changes made when this proposal was accepted, with the same
+        semantics as the web adjust-undo command. Allowed only within 24 hours of the
+        acceptance, while none of the affected tasks has started, and while the planning
+        conditions that drove the proposal are unchanged. When any of these checks fails,
+        the response is 409 with a reason the client can show directly, and the client
+        offers generating a reverse proposal instead. A successful undo records an
+        undone timeline event attributed to the user, so the footprint ledger keeps both
+        the applied change and its reversal. Repeating the same Idempotency-Key returns
+        the original result without reverting twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickVersionedCommandRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/LightTickOk'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+          description: The undo window has expired, an affected task already started,
+            the planning conditions changed, or this proposal was already undone.
   /api/v1/lighttick/sync/push:
     post:
       operationId: pushLightTickSyncOperations
@@ -24289,6 +24324,21 @@ components:
         snippet:
           type: string
           maxLength: 400
+        event:
+          type: string
+          description: >
+            Event-level accounting of how this entry changed: content was generated,
+            a user confirmed it, it was modified, an applied change was undone, or a
+            suggestion was applied. Optional for backward compatibility; readers treat
+            a missing value as an ordinary snapshot of the current state.
+          enum: [generated, confirmed, modified, undone, applied]
+        actor:
+          type: string
+          description: >
+            Who caused this event: a user decision, an AI generation, or system
+            maintenance. Optional for backward compatibility; readers display missing
+            values as system, matching entries written before this field existed.
+          enum: [user, ai, system]
     LightTickTimelineEnvelopeData:
       type: object
       additionalProperties: false
