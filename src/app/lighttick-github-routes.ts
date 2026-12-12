@@ -1,7 +1,7 @@
 import { archiveCourseInManagedRepository } from "../modules/lighttick/github/managed-course-archive.ts";
 import { LearningRouteService } from "../modules/lighttick/learning/learning-route.service.ts";
 import type { NativeLearningService } from "../modules/lighttick/learning/native-learning.service.ts";
-import type { ManagedGiteeSettings } from "../modules/lighttick/github/managed-gitee-settings.ts";
+import type { ManagedRepositorySettings } from "../modules/lighttick/github/managed-repository-settings.ts";
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type { HttpRequest } from "../shared/types.ts";
 import { GitHubService } from "../modules/lighttick/github/github.service.ts";
@@ -10,7 +10,7 @@ import {
   fail,
 } from "../modules/lighttick/learning/native-learning.validation.ts";
 export async function handleGitHubRequest(
-  runtime: { github?: GitHubService; managedRepository?: ManagedGiteeSettings; nativeLearning?: NativeLearningService },
+  runtime: { github?: GitHubService; managedRepository?: ManagedRepositorySettings; nativeLearning?: NativeLearningService },
   o: LightTickOwner,
   r: HttpRequest,
   authorize: () => Promise<void>,
@@ -36,7 +36,8 @@ export async function handleGitHubRequest(
     return {
       ...summary,
       ...(managed && { managed_repository: {
-        provider: "gitee",
+        provider: managed.provider,
+        automatic: true,
         configured: managed.configured,
         revision: managed.revision,
       } }),

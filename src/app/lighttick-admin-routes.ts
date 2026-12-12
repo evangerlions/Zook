@@ -10,7 +10,7 @@ import type { BackendRouteContext } from "./backend-route-context.ts";
 
 export async function tryHandleLightTickAdminRoutes(context: BackendRouteContext, enabled: boolean,
   runtime: LightTickRuntime | undefined, request: HttpRequest): Promise<HttpResponse<unknown> | undefined> {
-  const managed = await handleManagedRepositoryAdmin(context, runtime, enabled, request);
+  const managed = await handleManagedRepositoryAdmin(context, runtime, request);
   if (managed) return managed;
   const market=await handleMarketAdmin(context,runtime,enabled,request);if(market)return market;
   const migration=/^\/api\/v1\/admin\/apps\/lighttick\/learning-migrations\/([a-zA-Z0-9_-]+)\/(preflight|freeze|import|verify|activate|abort)$/.exec(request.path);

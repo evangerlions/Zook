@@ -3,13 +3,15 @@ import { AesGcmPayloadCryptoService, type AesGcmJsonEnvelope } from "../../../se
 import { digest, fail, integer, keys } from "../learning/native-learning.validation.ts";
 import { githubFields } from "./github.client.ts";
 import { GitHubKeyResolver } from "./github.crypto.ts";
-import { ManagedGiteeClient, type GiteeTarget } from "./managed-gitee.client.ts";
+import { ManagedRepositoryClient, type ManagedRepositoryProvider, type ManagedRepositoryTarget } from "./managed-repository.client.ts";
 
 const scope = "lighttick-managed-content-repository";
+// Keep the existing KV key so deployed Gitee credentials remain available.
 const recordKey = "gitee";
-const initial = { revision: 0, repository: null, branch: null, configured: false, updated_at: null };
+const initial: Summary = { provider: "gitee", revision: 0, repository: null, branch: null, configured: false, updated_at: null };
 
 interface Summary {
+  provider: ManagedRepositoryProvider;
   revision: number;
   repository: string | null;
   branch: string | null;
@@ -23,13 +25,13 @@ interface Setting {
   receipts: { key: string; hash: string; result: Summary }[];
 }
 
-export class ManagedGiteeSettings {
+export class ManagedRepositorySettings {
   private readonly keys: GitHubKeyResolver;
   private readonly crypto: AesGcmPayloadCryptoService;
 
   constructor(
     private readonly kv: KVManager,
-    readonly client = new ManagedGiteeClient(),
+    readonly client = new ManagedRepositoryClient(),
     private readonly clock = () => new Date(),
   ) {
     this.keys = new GitHubKeyResolver(kv);
@@ -42,28 +44,38 @@ export class ManagedGiteeSettings {
   }
 
   async summary(): Promise<Summary> {
-    return (await this.load()).setting?.summary ?? initial;
+    const { setting } = await this.load();
+    return setting ? { ...initial, ...setting.summary } : initial;
   }
 
-  private async decrypt(setting: Setting): Promise<GiteeTarget> {
-    if (!setting.secret) fail(409, "平台 Gitee 仓库尚未配置。");
+  private async decrypt(setting: Setting): Promise<ManagedRepositoryTarget> {
+    if (!setting.secret) fail(409, "平台内容仓库尚未配置。");
     const { plaintext } = await this.crypto.decryptJsonEnvelope({ ...setting.secret });
-    const { repository, branch, token, revision, purpose } = JSON.parse(plaintext.toString("utf8"));
-    if (purpose !== scope || repository !== setting.summary.repository ||
+    const { provider = "gitee", repository, branch, token, revision, purpose } = JSON.parse(plaintext.toString("utf8"));
+    if (purpose !== scope || provider !== (setting.summary.provider ?? "gitee") || repository !== setting.summary.repository ||
         branch !== setting.summary.branch || revision !== setting.summary.revision || typeof token !== "string")
-      fail(503, "平台 Gitee 仓库凭据不可用。");
-    return { repository, branch, token };
+      fail(503, "平台内容仓库凭据不可用。");
+    return { provider, repository, branch, token };
   }
 
   async target(revision: number) {
     const { setting } = await this.load();
     if (!setting?.summary.configured || setting.summary.revision !== revision)
-      fail(409, "平台 Gitee 仓库配置已变化，请刷新后重试。");
+      fail(409, "平台内容仓库配置已变化，请刷新后重试。");
     return this.decrypt(setting);
   }
 
+  async wrapArchiveKey(id: string, key: Buffer) {
+    return this.crypto.encryptJsonEnvelope(
+      Buffer.from(JSON.stringify({ purpose: "lighttick-content-archive", id, key: key.toString("base64") })),
+      await this.keys.ensure(),
+    );
+  }
+
   async update(body: Record<string, unknown>, key: string, authorize: () => Promise<void>) {
-    keys(body, ["base_revision", "repository", "branch", "token"]);
+    keys(body, ["base_revision", "provider", "repository", "branch", "token"]);
+    const provider = body.provider === undefined ? "gitee" : body.provider;
+    if (provider !== "gitee" && provider !== "github") fail(422, "请选择 Gitee 或 GitHub。");
     const base = integer(body.base_revision, 0, 2147483646);
     if (!/^[A-Za-z0-9_-]{16,128}$/.test(key)) fail(422, "缺少有效的配置请求标识。");
     const { raw, setting } = await this.load();
@@ -72,29 +84,30 @@ export class ManagedGiteeSettings {
     const receipt = setting?.receipts.find(item => item.key === keyHash);
     if (receipt) {
       if (receipt.hash !== hash) fail(409, "同一配置请求的内容已变化。");
-      return receipt.result;
+      return { ...initial, ...receipt.result };
     }
     if ((setting?.summary.revision ?? 0) !== base)
       fail(409, "仓库配置已变化，请重新核对。");
 
     const revision = base + 1;
     const updated_at = this.clock().toISOString();
-    let summary: Summary = { ...initial, revision, updated_at };
+    let summary: Summary = { ...initial, provider, revision, updated_at };
     let secret: AesGcmJsonEnvelope | null = null;
     if (body.repository !== null || body.branch !== null || body.token !== null) {
-      const { repository, branch, token: provided } = githubFields(body, "gitee");
+      const { repository, branch, token: provided } = githubFields(body, provider);
       let token = provided;
       if (token === null) {
-        if (!setting?.summary.configured || setting.summary.repository !== repository || setting.summary.branch !== branch)
-          fail(422, "首次配置或更换仓库与分支时，请填写 Gitee 私人令牌。");
+        if (!setting?.summary.configured || (setting.summary.provider ?? "gitee") !== provider ||
+            setting.summary.repository !== repository || setting.summary.branch !== branch)
+          fail(422, "首次配置或更换仓库与分支时，请填写对应平台的访问令牌。");
         token = (await this.decrypt(setting)).token;
       }
-      const target = { repository, branch, token };
+      const target: ManagedRepositoryTarget = { provider, repository, branch, token };
       await this.client.check(target);
       secret = await this.crypto.encryptJsonEnvelope(
         Buffer.from(JSON.stringify({ ...target, revision, purpose: scope })), await this.keys.ensure(),
       );
-      summary = { revision, repository, branch, configured: true, updated_at };
+      summary = { provider, revision, repository, branch, configured: true, updated_at };
     }
 
     await authorize();

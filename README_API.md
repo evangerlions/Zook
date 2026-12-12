@@ -3292,7 +3292,7 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 
 Canonical `/api/v1/lighttick/account/github`：普通 LightTick membership/owner 授权，所有响应 `Cache-Control: no-store`。唯一合同 `api-contracts/openapi/lighttick/github-settings.yaml`。
 
-- `GET` 返回修订、`mode: default|custom`、`repository`、`branch`、`configured`、更新时间和 `storage: account_encrypted`，不返回 Token 或密文。default 使用 LightTick 云端内容及平台默认存档目的地。可选 `managed_repository` 仅返回 `provider: gitee`、配置状态和平台修订，不返回平台仓库地址或凭据。
+- `GET` 返回修订、`mode: default|custom`、`repository`、`branch`、`configured`、更新时间和 `storage: account_encrypted`，不返回 Token 或密文。default 使用 LightTick 云端内容及平台默认存档目的地。可选 `managed_repository` 返回 `provider: gitee|github`、配置状态、平台修订和 `automatic`。共享仓库地址与凭据只由管理端维护。
 - `PUT` 接收 `base_revision, mode, repository, branch, token` 和原 `Idempotency-Key`。custom 仓库为 `owner/name`，分支为命名 Git ref；Token 非空字符串表示替换，显式 null 沿用该 owner/基线的已存 Token；首次配置必须提供。default 的三个配置字段均为 null，并清除个人密文。
 - custom 保存前在事务外对固定 `api.github.com` 做一次只读分支检查，15 秒总期限；不跟随跳转，响应上限 1 MiB，不初始化/写入仓库。提交重新校验 membership/CAS。失败不保存，不回传供应商正文；原请求已接受时直接重放，不重复网络检查。
 - `GET /receipts/{requestKey}` 返回同一设置原请求的接受结果；若之后发生其他修改，需另 GET 当前修订。原 key/body 不匹配返回 409。
@@ -3303,9 +3303,11 @@ Token 只通过服务端独立私有 KV 主密钥和 AES-GCM 保存，绑定 own
 
 成功只证明仓库/分支可读取，不证明 Contents 写权限；检查协议参考 [GitHub Get a reference](https://docs.github.com/en/rest/git/refs#get-a-reference)。本切片只恢复设置与连接能力，尚未将课程读取/发布连接到 GitHub；保存或清除设置都不会迁移、上传或删除既有 Zook 内容。完整内容存储迁移仍按行为账本待验收。
 
-### LightTick 平台 Gitee 课程存档
+### LightTick 平台课程存档
 
-`POST /api/v1/lighttick/account/github/managed-course-archives/{routeId}` 接收 `route_revision`、`repository_revision` 和 `consent: true`。面向使用默认仓库方式的正式账号，校验 LightTick 完整运行范围、账号状态和本人课程阅读权限。服务端按指定修订读取已发布大纲与课节，合成不超过 1 MiB 的 Markdown。平台 Gitee 私有仓库必须已配置，写入前重新检查配置、课程与账号。稳定课程和内容摘要路径使相同内容重试复用同一文件。成功只返回 `{ archived: true }`。保存 LightTick 课程与主动发起 Git 存档是独立操作。
+管理员已配置平台私有仓库时，使用默认存储的正式账号发布新课程大纲或课节会自动排队写入加密副本。LightTick 继续提供课程读取和学习进度。草稿、私人笔记和答题记录不进入仓库。更换仓库后，新发布的版本使用新目标，原版本与待处理条目保留其原目标。
+
+`POST /api/v1/lighttick/account/github/managed-course-archives/{routeId}` 保留给兼容客户端显式存档，接收 `route_revision`、`repository_revision` 和 `consent: true`。服务端核对正式账号、默认仓库设置、阅读权限与课程修订，生成不超过 1 MiB 的课程 Markdown 并加密写入平台仓库。相同内容与目标的重试使用同一文件。成功返回 `{ archived: true }`。
 
 ### LightTick 研究 AI、资料导读与报告
 

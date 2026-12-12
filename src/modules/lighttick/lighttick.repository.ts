@@ -37,6 +37,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getStorageUsage?(owner: LightTickOwner): Promise<import("./learning/native-learning.types.ts").StorageUsage>;
   readonly researchAI: import("./investments/research-ai/research-ai.types.ts").ResearchAIRepository;
   readonly formRecords: import("./form-records/form-records.types.ts").FormRecordsRepository;
+  readonly managedArchives: import("./github/managed-content-archive.ts").ManagedArchiveStore;
   readonly github: import("./github/github.types.ts").GitHubRepository;
   readonly personalModels: import("./personal-model/personal-model.types.ts").PersonalModelRepository;
   readonly investments: import("./investments/investment.types.ts").InvestmentRepository;

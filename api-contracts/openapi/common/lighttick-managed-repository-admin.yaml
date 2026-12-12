@@ -2,7 +2,7 @@ openapi: 3.1.1
 info:
   title: LightTick Managed Content Repository Admin
   version: 0.1.0
-  description: Administrator configuration for the default private Gitee course archive.
+  description: Administrator configuration for the default private Gitee or GitHub course archive.
   license: {name: Proprietary, url: https://docs.zook.dev/legal/api-license}
 servers:
 - url: https://api.zook.dev
@@ -10,7 +10,7 @@ security:
 - adminSession: []
 tags:
 - name: admin-lighttick-managed-repository
-  description: Managed Gitee archive configuration.
+  description: Managed course archive configuration.
 paths:
   /api/v1/admin/apps/lighttick/managed-repository:
     get:
@@ -27,8 +27,8 @@ paths:
         '503': {$ref: '#/components/responses/Error'}
     put:
       operationId: updateLightTickManagedRepository
-      summary: Configure or disable the default Gitee archive
-      description: Requires lighttick.managed_repository.write sensitive authorization. Saving checks repository privacy and branch readability. A null token retains the existing token for the same repository and branch. Three null fields disable the target.
+      summary: Configure or disable the default course archive
+      description: Requires lighttick.managed_repository.write sensitive authorization. Saving checks repository privacy and branch readability. Omitting provider selects Gitee for older clients. A null token retains the existing token for the same provider, repository and branch. Three null resource fields disable the target. Configuration is available while LightTick is off.
       tags: [admin-lighttick-managed-repository]
       parameters:
       - name: Idempotency-Key
@@ -73,6 +73,7 @@ components:
       required: [base_revision, repository, branch, token]
       properties:
         base_revision: {type: integer, minimum: 0, maximum: 2147483646}
+        provider: {type: string, enum: [gitee, github], default: gitee}
         repository: {type: [string, "null"], maxLength: 160}
         branch: {type: [string, "null"], maxLength: 160}
         token:
@@ -82,9 +83,10 @@ components:
     LightTickManagedRepositorySummary:
       type: object
       additionalProperties: false
-      required: [revision, repository, branch, configured, updated_at]
+      required: [revision, provider, repository, branch, configured, updated_at]
       properties:
         revision: {type: integer, minimum: 0}
+        provider: {type: string, enum: [gitee, github]}
         repository: {type: [string, "null"], maxLength: 160}
         branch: {type: [string, "null"], maxLength: 160}
         configured: {type: boolean}

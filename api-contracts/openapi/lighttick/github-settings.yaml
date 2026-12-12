@@ -19,8 +19,8 @@ paths:
   /api/v1/lighttick/account/github/managed-course-archives/{routeId}:
     post:
       operationId: archiveLightTickCourseToManagedRepository
-      summary: Archive a published course to the default private Gitee repository
-      description: Requires explicit consent and the current course and repository revisions. The server archives only the owner's published course as Markdown. Repeating a request for identical content reuses the same file. The shared location and credentials are not returned.
+      summary: Archive a published course to the default private Gitee or GitHub repository
+      description: Requires explicit consent and the current course and repository revisions. The server archives an encrypted Markdown snapshot of only the owner's published course. New course and lesson publications use automatic archival when configured. Repeating a request for identical content reuses the same file. The shared location and credentials are not returned.
       tags: [lighttick-github-settings]
       parameters:
       - name: routeId
@@ -40,9 +40,9 @@ paths:
               schema: {$ref: '#/components/schemas/LightTickManagedCourseArchiveEnvelope'}
         '403': {description: Account or course access unavailable.}
         '404': {description: Course not found.}
-        '409': {description: Course, repository or settings changed.}
+        '409': {description: 'Course, repository or settings changed.'}
         '413': {description: Course Markdown exceeds the archive size limit.}
-        '422': {description: Invalid request or Gitee rejected the archive.}
+        '422': {description: Invalid request or repository provider rejected the archive.}
         '503': {description: Archiving is temporarily unavailable.}
   /api/v1/lighttick/account/github:
     get:
@@ -438,11 +438,12 @@ components:
           format: date-time
         managed_repository:
           type: object
-          description: Server-managed default Gitee archive readiness, with no shared repository address or credential.
+          description: Server-managed default archive, with no shared repository address or credential.
           additionalProperties: false
           required: [provider, configured, revision]
           properties:
-            provider: {type: string, enum: [gitee]}
+            provider: {type: string, enum: [gitee, github]}
+            automatic: {type: boolean, description: New published course and lesson versions enter the encrypted archive queue for accounts using default storage when this destination is configured.}
             configured: {type: boolean}
             revision: {type: integer, minimum: 0, maximum: 2147483647}
         storage:

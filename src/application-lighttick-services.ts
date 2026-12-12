@@ -14,7 +14,8 @@ import {ScreeningRunner} from "./modules/lighttick/investments/screening/screen.
 import {ResearchAIService} from "./modules/lighttick/investments/research-ai/research-ai.service.ts";
 import {ResearchAIRunner} from "./modules/lighttick/investments/research-ai/research-ai.runner.ts";
 import {GitHubService} from "./modules/lighttick/github/github.service.ts";
-import { ManagedGiteeSettings } from "./modules/lighttick/github/managed-gitee-settings.ts";
+import { ManagedContentArchive } from "./modules/lighttick/github/managed-content-archive.ts";
+import { ManagedRepositorySettings } from "./modules/lighttick/github/managed-repository-settings.ts";
 import {GitHubKeyResolver} from "./modules/lighttick/github/github.crypto.ts";
 import {GitHubTestRunner} from "./modules/lighttick/github/github-test.runner.ts";
 import {PersonalModelService} from "./modules/lighttick/personal-model/personal-model.service.ts";
@@ -104,7 +105,16 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   const githubKeys=new GitHubKeyResolver(input.kvManager);
   const github=new GitHubService(input.repository,new AesGcmPayloadCryptoService(githubKeys),()=>githubKeys.ensure(),queue);
   input.runtime.github=github;
-  input.runtime.managedRepository = new ManagedGiteeSettings(input.kvManager);
+  const managedRepository = new ManagedRepositorySettings(input.kvManager);
+  input.runtime.managedRepository = managedRepository;
+  if (input.lighttickEnabled && input.runtime.nativeLearning.enabled) {
+    const archives = new ManagedContentArchive(input.repository, managedRepository, authorizeOwner);
+    input.runtime.managedContentArchive = archives;
+    input.runtime.nativeLearning.managedPublication = async (owner, kind, source, content) => {
+      if (!await input.runtime.guestIdentity?.getActive(owner.userId))
+        await archives.enqueue(owner, kind, source, content);
+    };
+  }
   const personalKeys=new PersonalModelKeyResolver(input.kvManager);
   const personal=new PersonalModelService(input.repository,new AesGcmPayloadCryptoService(personalKeys),()=>personalKeys.ensure(),queue);
   const personalLlm=new PersonalModelDispatcher(personal,input.llmManager,undefined,undefined,undefined,input.database.llmObservabilityStore);

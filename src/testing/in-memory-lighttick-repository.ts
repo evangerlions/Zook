@@ -1,3 +1,4 @@
+import type { ArchiveEntry, ManagedArchiveStore } from "../modules/lighttick/github/managed-content-archive.ts";
 import { accountClock, type LearningContinuationRepository, type LearningContinuationRow } from "../modules/lighttick/learning/learning-continuation.types.ts";
 import { businessDateAt } from "../modules/lighttick/lighttick-today.service.ts";
 import type { LocalGeneration, LocalGenerationRepository } from "../modules/lighttick/personal-model/local-generation.types.ts";
@@ -36,6 +37,38 @@ const ownerKey = (owner: LightTickOwner) => `${owner.appId}:${owner.userId}`;
 const rowKey = (row: LightTickOwner & { id: string }) => `${ownerKey(row)}:${row.id}`;
 
 export class InMemoryLightTickRepository implements LightTickRepository {
+  private managedArchiveRows = new Map<string, ArchiveEntry & {
+    due?: string; lease?: string; leaseUntil?: string; attempts: number;
+  }>();
+  readonly managedArchives: ManagedArchiveStore = {
+    save: async entry => {
+      const existing = [...this.managedArchiveRows.values()].find(row => ownerKey(row) === ownerKey(entry)
+        && row.destination === entry.destination && row.source === entry.source);
+      if (existing) return clone(existing);
+      this.managedArchiveRows.set(rowKey(entry), clone({ ...entry, attempts: 0 }));
+      return clone(entry);
+    },
+    claim: async (destination, now, lease, leaseUntil, limit) => {
+      const rows = [...this.managedArchiveRows.values()].filter(row =>
+        row.destination === destination && row.payload !== null && (row.due ?? "") <= now && (row.leaseUntil ?? "") <= now);
+      return rows.slice(0, limit).map(row => {
+        row.lease = lease;
+        row.leaseUntil = leaseUntil;
+        row.attempts++;
+        return { appId: row.appId, userId: row.userId, id: row.id, destination, payload: row.payload!,
+          lease, attempts: row.attempts };
+      });
+    },
+    delivered: async entry => {
+      const row = this.managedArchiveRows.get(rowKey(entry));
+      if (row) this.managedArchiveRows.set(rowKey(entry), { ...row, payload: null, lease: undefined, leaseUntil: undefined });
+    },
+    defer: async (entry, due) => {
+      const row = this.managedArchiveRows.get(rowKey(entry));
+      if (row?.lease === entry.lease)
+        this.managedArchiveRows.set(rowKey(entry), { ...row, due, lease: undefined, leaseUntil: undefined });
+    },
+  };
   private continuationRows = new Map<string, LearningContinuationRow>();
   readonly learningContinuations: LearningContinuationRepository = {
     get: async (owner, taskId) => clone(this.continuationRows.get(rowKey({ ...owner, id: taskId }))),
@@ -211,7 +244,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     },
   };
   private async runTransaction<T>(operation: () => Promise<T>): Promise<T> {
-    const snapshot = clone({ continuationRows: [...this.continuationRows], formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
+    const snapshot = clone({ managedArchiveRows: [...this.managedArchiveRows], continuationRows: [...this.continuationRows], formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
       tasks: [...this.tasks], taskSteps: [...this.taskSteps], reflections: [...this.reflections], reviews: [...this.reviews], proposals: [...this.proposals], aiRuns: [...this.aiRuns],
       localGenerationRows: [...this.localGenerationRows], operations: [...this.operations], devices: [...this.devices], guestIdentities: [...this.guestIdentities],
       weeklyPlanningBudgets: [...this.weeklyPlanningBudgets],
@@ -220,6 +253,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
       changes: this.changes, sequence: this.sequence, planningAvailabilityByOwner: [...this.planningAvailabilityByOwner], stageOutcomeRows: [...this.stageOutcomeRows], plannedRestByOwner: [...this.plannedRestByOwner] });
     try { return await operation(); }
     catch (error) {
+      this.managedArchiveRows = new Map(snapshot.managedArchiveRows);
       this.continuationRows = new Map(snapshot.continuationRows);
       this.formRecords.restore(snapshot.formRecords);
       this.researchAI.restore(snapshot.researchAI);
@@ -627,6 +661,8 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     this.devices.set(key, { ...row, active: false, deletedAt, updatedAt: deletedAt }); return true;
   }
   async deleteOwnerData(owner: LightTickOwner) {
+    for (const [key, row] of this.managedArchiveRows)
+      if (ownerKey(row) === ownerKey(owner)) this.managedArchiveRows.delete(key);
     for (const [key, row] of this.continuationRows)
       if (row.appId === owner.appId && row.userId === owner.userId) this.continuationRows.delete(key);
     this.nativeLearning.deleteOwner(owner);

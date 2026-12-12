@@ -2,14 +2,15 @@
 
 > LightTick 公开文档由既有 Web 进程从 Docker 已包含的 `static/lighttick-public/` 目录提供。发布前安装产品负责人确认的 `privacy.html`、`terms.html` 和带正式联系方式的 `support.html`，并从匿名浏览器检查内容。这三个文件由同一发布镜像或既有 dev 槽挂载提供。未安装正文时使用 503 表示不可用。若已存在正式托管页，可通过同一版本化 `admin.delivery_config.legal` 填写 HTTPS 地址。
 
-## LightTick 默认 Gitee 内容仓库
+## LightTick 默认内容仓库
 
-在管理平台选择 LightTick，打开 **LightTick 默认内容仓库（Gitee）**。使用已初始化的 Gitee 私有仓库和可提交的分支。Gitee 私人令牌需要仓库权限 `projects`，可在 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) 生成。
+在管理平台切换到 LightTick，打开 **LightTick Ops → LightTick 默认内容仓库**。选择 Gitee 或 GitHub，填写已初始化的私有仓库、允许提交的分支及访问令牌。LightTick 停用时也可以预先配置。Gitee 令牌需授予仓库权限 `projects`，GitHub 细粒度令牌需仅授权选定仓库并授予 `Contents: Read and write`。 [Gitee 私人令牌](https://gitee.com/profile/personal_access_tokens) · [GitHub 细粒度令牌](https://github.com/settings/personal-access-tokens/new)
 
-- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回仓库、分支、当前修订、更新时间和配置状态。
-- `PUT` 接收 `base_revision, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。相同目标可传 `token: null` 沿用。仓库、分支与 Token 均传 null 可停用。
-- 保存时读取固定 Gitee API，验证仓库为私有且目标分支可读。平台 Token 使用服务端 AES-GCM 加密，保存在独立 KV 配置记录中，响应及审计不包含令牌，配置变更不会迁移课程。
-- 当前供普通用户显式确认后存档课程 Markdown。Zook 继续保存课程业务数据。仓库成员在 Gitee 的访问范围按该仓库权限管理。
+- `GET /api/v1/admin/apps/lighttick/managed-repository` 返回平台、仓库、分支、当前修订、更新时间和配置状态。
+- `PUT` 接收 `base_revision, provider, repository, branch, token` 与原 `Idempotency-Key`，要求 `lighttick.managed_repository.write` 二次授权。填写 `owner/repository` 和分支名。`provider` 省略时默认 Gitee，以兼容旧请求。同一平台、仓库与分支可传 `token: null` 沿用。仓库、分支与令牌均传 null 可停用。
+- 保存时通过固定 API 验证仓库为私有且目标分支可读。写入还要求令牌和分支规则允许提交。平台令牌使用服务端 AES-GCM 加密，保存至既有 KV 配置记录中。响应及审计不包含令牌值。
+- 使用默认存储的正式账号发布新大纲或课节后，后台自动向目标仓库写入加密副本。任务和发布事务同时提交，远端失败可重试。轮换令牌可继续同一目标的待处理任务，切换仓库或分支只影响随后发布的内容。历史内容留在原位置。
+- 仓库仅接收随机文件名与加密内容。每个副本的密钥由 Zook 加密保存，删除账号时删除其密钥和待处理任务。课程主数据和日常读取继续由 LightTick 提供。
 
 唯一管理端合同为 `api-contracts/openapi/common/lighttick-managed-repository-admin.yaml`。
 

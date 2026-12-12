@@ -9,6 +9,7 @@ export const LIGHTTICK_OWNED_TABLES = [
   "screen_work", "screen_versions", "screen_definitions",
   "research_ai",
   "investment_material_versions", "investment_materials",
+  "managed_archives",
   "github_tests", "github_settings",
   "model_tests", "personal_model",
   "investment_research_versions", "investment_research",
