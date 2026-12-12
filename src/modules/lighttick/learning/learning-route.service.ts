@@ -94,6 +94,9 @@ export class LearningRouteService {
       const next = { ...r, refinement: undefined, publishedVersion: version, revision: r.revision + 1,
         status: r.status === "paused" ? "paused" as const : "active" as const, updatedAt: now };
       await this.repo.learningRoutes.saveLearningRoute(next, r.revision);
+      await this.native.managedPublication?.(owner, "course", id + ":" + version, {
+        id, version, brief: r.brief, document: r.document,
+      });
       return this.data(next);
     }, authorize);
     // Runs after the publish transaction commits, in its own transaction: a

@@ -31,6 +31,7 @@ import type { LightTickAnalyticsService } from "./lighttick-analytics.ts";
 export interface LightTickRuntime {
   scopePolicy: LightTickScopePolicy;
   resolveAiScene?: import("./personal-model/local-generation-rules.ts").ResolveLocalScene;
+  householdFinanceReview?: (owner: LightTickOwner, kind: "goal" | "report" | "investment", codes: string[]) => Promise<string[]>;
  portfolio?:import("./investments/portfolio/portfolio.service.ts").PortfolioService;
  strategies?:import("./investments/strategies/strategy.service.ts").StrategyService;
  observations?:import("./investments/observations/observation.work-service.ts").ObservationWorkService;
@@ -38,6 +39,8 @@ export interface LightTickRuntime {
  researchAI?:import("./investments/research-ai/research-ai.service.ts").ResearchAIService;
  readingDiscovery?:import("./reading/reading-discovery.service.ts").ReadingDiscoveryService;
  readingTranslation?:import("./reading/reading-translation.service.ts").ReadingTranslationService;
+  managedContentArchive?: import("./github/managed-content-archive.ts").ManagedContentArchive;
+  managedRepository?: import("./github/managed-repository-settings.ts").ManagedRepositorySettings;
  github?:import("./github/github.service.ts").GitHubService;
  personalModel?:import("./personal-model/personal-model.service.ts").PersonalModelService;
  personalModelDispatcher?:import("./personal-model/personal-model.dispatcher.ts").PersonalModelDispatcher;

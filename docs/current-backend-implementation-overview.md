@@ -14,6 +14,10 @@ JWKS 本地验证 ID token 的 PS256/RS256 签名、issuer、audience、nonce �
 的 `ainovel.auth.huawei.client-secret` 管理。代码/测试完成不代表部署已生效。
 接入协议见 [README_API](../README_API.md#orangewrite-华为账号登录与绑定)。
 
+## LightTick 默认课程仓库
+
+管理端可选择 Gitee 或 GitHub 私有仓库作为默认课程存档目标。新发布的课程大纲、课节版本与待存档任务原子提交。现有 worker 对目标仓库进行异步写入并重试，LightTick 保留业务读取。仓库文件是加密副本，迁移 161 将待处理任务和密钥记录纳入账号清理。参见 [管理端配置](admin-api-spec.md#lighttick-默认内容仓库)。
+
 ## LightTick 文章阅读辅助
 
 文章库的中英文内容可复用阅读导读队列生成中文总结与分析。英文段落翻译通过已收录文章的正文版本和字符区间定位来源，沿用阅读导读模型路由及个人模型设置。找文章支持网站域名范围，合并可用的搜索上游、默认出版方更新和主题精选，实时报告检索及 AI 筛选阶段。热门推荐由出版方近期文章和人工选入的常读文章组成。接口见 [阅读域](../README_API.md)。
@@ -1044,3 +1048,7 @@ The learning worker supports private, consented work-report reviews anchored to 
 The goal workspace persists owner-scoped milestone definitions in the existing goal aggregate and returns the resulting progress. Metric changes and the corresponding execution event and sync change commit in one version-checked write.
 
 The course library reads owner modules and filters collections and lessons before pagination. Study notes use the existing PostgreSQL table with owner-scoped search, versioned updates and durable receipts. Owner deletion includes modules, study notes and AI evidence.
+
+### LightTick 家庭理财
+
+家用 CNY 台账以本人工作区保存账户、历史观测、目标预留、待收付、内部划转及月报。证券账户通过已保存估值引用原投资领域。单标的情景按本人输入计算仓位、现金底线及到账影响，确认的决定写入原投资日志。AI 可对匿名计算发现排序，规则结果支持独立读取。写入使用 `full` 范围和所有者事务，读取与导出按当前本人身份授权。详见 [家庭理财 API](../README_API.md#lighttick-家庭理财)。

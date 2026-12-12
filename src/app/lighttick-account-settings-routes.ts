@@ -1,4 +1,6 @@
 import { handleFormRecordsRequest } from "./lighttick-form-records-routes.ts";
+import type { NativeLearningService } from "../modules/lighttick/learning/native-learning.service.ts";
+import type { ManagedRepositorySettings } from "../modules/lighttick/github/managed-repository-settings.ts";
 import type { LightTickRepository } from "../modules/lighttick/lighttick.repository.ts";
 import {handlePortfolio} from "./lighttick-portfolio-routes.ts";
 import type {PortfolioService} from "../modules/lighttick/investments/portfolio/portfolio.service.ts";
@@ -26,6 +28,8 @@ export async function handleAccountSettingsRequest(
     researchAI?: ResearchAIService;
     personalModel?: PersonalModelService;
     github?: GitHubService;
+    managedRepository?: ManagedRepositorySettings;
+    nativeLearning?: NativeLearningService;
   },
   owner: LightTickOwner,
   request: HttpRequest,

@@ -28,7 +28,7 @@
     },
     {
       "path": "test/fixtures/lighttick/other-app-contract-baseline.json",
-      "sha256": "bbff166c029de32ad26855b677d91b3d29dab4fde8e7721c5de07a1b075e9c50"
+      "sha256": "89a4a0c1e134fffe202a04e022d0f5d7b72f20c8b98daabe2f0de08a37af0cef"
     },
     {
       "path": "test/fixtures/lighttick/screening-golden.json",

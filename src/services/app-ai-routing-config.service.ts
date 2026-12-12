@@ -10,7 +10,8 @@ export const LIGHTTICK_APP_ID = "lighttick";
 export const LIGHTTICK_AI_ROUTING_CONFIG_KEY = "lighttick.ai_routing";
 
 type LightTickSceneOverride = { modelAlias: string; timeoutMs: number; maxContextTokens: number;
-  maxOutputTokens: number; maxEstimatedCostUsd: number; fallback: string };
+  maxOutputTokens: number; maxEstimatedCostUsd: number; fallback: string;
+  costUsdPerMillionInputTokens?: number; costUsdPerMillionOutputTokens?: number };
 type LightTickAiRoutingConfig = { scenes: Record<LightTickAiSceneName, LightTickSceneOverride> };
 
 export class AppAiRoutingConfigService {
@@ -100,6 +101,12 @@ export class AppAiRoutingConfigService {
         scene.maxEstimatedCostUsd > LIGHTTICK_AI_SCENES[name].maxEstimatedCostUsd ||
         !["template", "facts_only", "none"].includes(scene.fallback))
         throw new ApplicationError(400, "REQ_INVALID_BODY", `Invalid LightTick AI routing scene: ${name}.`);
+      if (name === "household_finance_review") {
+        const rates = [scene.costUsdPerMillionInputTokens, scene.costUsdPerMillionOutputTokens];
+        if (rates.some(rate => rate !== undefined) &&
+          !rates.every(rate => typeof rate === "number" && Number.isFinite(rate) && rate >= 0))
+          throw new ApplicationError(400, "REQ_INVALID_BODY", "Household model pricing requires both nonnegative USD rates.");
+      }
     }
     return parsed as LightTickAiRoutingConfig;
   }

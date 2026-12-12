@@ -1,0 +1,537 @@
+openapi: 3.1.0
+info:
+  title: LightTick household finance
+  version: 1.0.0
+  license:
+    name: Proprietary
+    url: https://docs.zook.dev/legal/api-license
+servers:
+  - url: https://api.zook.dev
+security:
+  - bearerAuth: []
+tags:
+  - name: lighttick-household-finance
+    description: Owner-scoped CNY balances, goals, and investment comparisons.
+paths:
+  /api/v1/lighttick/household-finance:
+    get:
+      operationId: getLightTickHouseholdFinance
+      summary: Read household finance
+      tags: [lighttick-household-finance]
+      parameters:
+        - name: date
+          in: query
+          schema: { type: string, format: date }
+        - name: month
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}$' }
+        - name: flows_confirmed
+          in: query
+          description: Explicitly attest to reviewed investment-period cash flows for the selected report preview.
+          schema: { type: string, enum: ['0', '1'] }
+      responses:
+        '200':
+          description: Household view and optional month preview. Values may be partial; see completeness and source dates.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LightTickHouseholdEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/LightTickHouseholdView' }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '422': { $ref: './api.yaml#/components/responses/LightTickError' }
+  /api/v1/lighttick/household-finance/commands:
+    post:
+      operationId: submitLightTickHouseholdCommand
+      summary: Submit an owner command
+      tags: [lighttick-household-finance]
+      parameters: [{ $ref: '#/components/parameters/HouseholdIdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LightTickHouseholdCommand' }
+      responses:
+        '200':
+          description: Minimal command receipt. Replaying an identical command returns the original receipt.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LightTickHouseholdEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/LightTickHouseholdReceipt' }
+        '400': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '404': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '409': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '413': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '422': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '503': { $ref: './api.yaml#/components/responses/LightTickError' }
+  /api/v1/lighttick/household-finance/export:
+    get:
+      operationId: exportLightTickHouseholdFinance
+      summary: Export owner household finance records
+      tags: [lighttick-household-finance]
+      responses:
+        '200':
+          description: Owner workspace records with observation history, excluding request metadata.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LightTickHouseholdEnvelope' }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+  /api/v1/lighttick/household-finance/investment-preview:
+    post:
+      operationId: previewLightTickHouseholdInvestment
+      summary: Compare an owner-provided investment scenario
+      tags: [lighttick-household-finance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LightTickHouseholdScenarioInput' }
+      responses:
+        '200':
+          description: Conditional, read-only comparison with a frozen input digest.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LightTickHouseholdEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/LightTickHouseholdScenario' }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '404': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '422': { $ref: './api.yaml#/components/responses/LightTickError' }
+  /api/v1/lighttick/household-finance/investment-decisions:
+    post:
+      operationId: saveLightTickHouseholdInvestmentDecision
+      summary: Save an explicitly reviewed decision to the investment journal
+      tags: [lighttick-household-finance]
+      parameters: [{ $ref: '#/components/parameters/HouseholdIdempotencyKey' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LightTickHouseholdDecisionWrite' }
+      responses:
+        '200':
+          description: Existing investment journal decision identifier and adopted household preview digest.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LightTickHouseholdEnvelope'
+                  - properties:
+                      data:
+                        type: object
+                        required: [decision_id, preview_id]
+                        properties:
+                          decision_id: { type: string }
+                          preview_id: { type: string }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '409': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '422': { $ref: './api.yaml#/components/responses/LightTickError' }
+  /api/v1/lighttick/household-finance/analysis:
+    post:
+      operationId: analyzeLightTickHouseholdFinance
+      summary: Review verified household findings on request
+      tags: [lighttick-household-finance]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LightTickHouseholdAnalysisWrite' }
+      responses:
+        '200':
+          description: Published findings show whether the deterministic or model-assisted order was used.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/LightTickHouseholdEnvelope'
+                  - properties:
+                      data: { $ref: '#/components/schemas/LightTickHouseholdAnalysis' }
+        '403': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '404': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '409': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '413': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '422': { $ref: './api.yaml#/components/responses/LightTickError' }
+        '503': { $ref: './api.yaml#/components/responses/LightTickError' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  parameters:
+    HouseholdIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  schemas:
+    LightTickHouseholdEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        data: { type: object }
+    LightTickHouseholdDecimal:
+      type: string
+      pattern: '^-?\d+(\.\d+)?$'
+    LightTickHouseholdNullableDecimal:
+      type: [string, 'null']
+      pattern: '^-?\d+(\.\d+)?$'
+    LightTickHouseholdCommand:
+      type: object
+      required: [base_revision, kind, data]
+      additionalProperties: false
+      properties:
+        base_revision: { type: integer, minimum: 0 }
+        kind: { enum: [account, balance, goal, allocation, obligation, transfer, report] }
+        data:
+          type: object
+      allOf:
+        - if: { properties: { kind: { const: account } } }
+          then:
+            properties:
+              data:
+                required: [name, kind]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  name: { type: string, minLength: 1, maxLength: 100 }
+                  kind: { enum: [asset, liability, investment] }
+                  investment_account_id: { type: [string, 'null'] }
+        - if: { properties: { kind: { const: balance } } }
+          then:
+            properties:
+              data:
+                required: [account_id, date, balance]
+                additionalProperties: false
+                properties:
+                  account_id: { type: string }
+                  date: { type: string, format: date }
+                  balance: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+                  available: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+                  available_on: { type: [string, 'null'], format: date }
+        - if: { properties: { kind: { const: goal } } }
+          then:
+            properties:
+              data:
+                required: [name, amount, due_date]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  name: { type: string, minLength: 1, maxLength: 100 }
+                  amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+                  due_date: { type: string, format: date }
+        - if: { properties: { kind: { const: allocation } } }
+          then:
+            properties:
+              data:
+                required: [account_id, goal_id, amount]
+                additionalProperties: false
+                properties:
+                  account_id: { type: string }
+                  goal_id: { type: string }
+                  amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        - if: { properties: { kind: { const: obligation } } }
+          then:
+            properties:
+              data:
+                required: [name, amount, due_date, direction, status]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  name: { type: string, minLength: 1, maxLength: 100 }
+                  amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+                  due_date: { type: string, format: date }
+                  direction: { enum: [incoming, outgoing] }
+                  status: { enum: [planned, confirmed, settled] }
+                  goal_id: { type: [string, 'null'] }
+        - if: { properties: { kind: { const: transfer } } }
+          then:
+            properties:
+              data:
+                required: [from_account_id, to_account_id, amount, fee, date, status]
+                additionalProperties: false
+                properties:
+                  id: { type: string }
+                  from_account_id: { type: string }
+                  to_account_id: { type: string }
+                  amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+                  fee: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+                  date: { type: string, format: date }
+                  status: { enum: [pending, settled] }
+                  debit_observation_id: { type: string }
+                  destination_observation_id: { type: string }
+                  settled_on: { type: string, format: date }
+        - if: { properties: { kind: { const: report } } }
+          then:
+            properties:
+              data:
+                required: [month]
+                additionalProperties: false
+                properties:
+                  month: { type: string, pattern: '^\d{4}-\d{2}$' }
+                  flows_confirmed: { type: boolean }
+    LightTickHouseholdReceipt:
+      type: object
+      required: [revision, id]
+      properties:
+        revision: { type: integer, minimum: 1 }
+        id: { type: string }
+    LightTickHouseholdAccount:
+      type: object
+      required: [id, name, kind, balance, available, available_on, date, stale, holdings]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind: { enum: [asset, liability, investment] }
+        investment_account_id: { type: [string, 'null'] }
+        balance: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        available: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        available_on: { type: [string, 'null'], format: date }
+        date: { type: [string, 'null'], format: date }
+        stale: { type: boolean }
+        valuation_id: { type: [string, 'null'] }
+        valuation_verified: { type: boolean }
+        trading_cash: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        observation_id: { type: [string, 'null'] }
+        holdings:
+          type: array
+          items:
+            type: object
+            required: [instrument_id, name, market_value]
+            properties:
+              instrument_id: { type: string }
+              name: { type: string }
+              kind: { enum: [stock, etf, fund] }
+              market_value: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+    LightTickHouseholdView:
+      type: object
+      required: [revision, date, accounts, goals, allocations, obligations, transfers, reports, report_preview, overview]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        date: { type: string, format: date }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickHouseholdAccount' }
+        goals:
+          type: array
+          items:
+            type: object
+            required: [id, name, amount, due_date, reserved, covered, expected, gap]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              due_date: { type: string, format: date }
+              amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              reserved: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              covered: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              expected: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              gap: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        allocations:
+          type: array
+          items:
+            type: object
+            required: [account_id, goal_id, amount]
+            properties:
+              account_id: { type: string }
+              goal_id: { type: string }
+              amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        obligations:
+          type: array
+          items:
+            type: object
+            required: [id, name, amount, due_date, direction, status, goal_id]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              due_date: { type: string, format: date }
+              direction: { enum: [incoming, outgoing] }
+              status: { enum: [planned, confirmed, settled] }
+              goal_id: { type: [string, 'null'] }
+              settled_on: { type: string, format: date }
+        transfers:
+          type: array
+          items:
+            type: object
+            required: [id, from_account_id, to_account_id, amount, fee, date, status]
+            properties:
+              id: { type: string }
+              from_account_id: { type: string }
+              to_account_id: { type: string }
+              amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              fee: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+              date: { type: string, format: date }
+              status: { enum: [pending, settled] }
+              debit_observation_id: { type: string }
+              destination_observation_id: { type: string }
+              settled_on: { type: string, format: date }
+        reports:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickHouseholdReport' }
+        report_preview:
+          anyOf:
+            - $ref: '#/components/schemas/LightTickHouseholdReport'
+            - { type: 'null' }
+        decisions:
+          type: array
+          items:
+            type: object
+            required: [decision_id, decision_revision, preview_id, scenario, comparison, created_at]
+            properties:
+              decision_id: { type: string }
+              decision_revision: { type: integer, minimum: 1 }
+              preview_id: { type: string }
+              scenario: { $ref: '#/components/schemas/LightTickHouseholdScenarioInput' }
+              comparison: { $ref: '#/components/schemas/LightTickHouseholdScenario' }
+              created_at: { type: string, format: date-time }
+        overview:
+          type: object
+          required: [assets, liabilities, net_assets, available, complete, in_transit]
+          properties:
+            assets: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+            liabilities: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+            net_assets: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+            available: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+            in_transit: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+            complete: { type: boolean }
+    LightTickHouseholdReport:
+      type: object
+      required: [month, date, complete, opening_net_assets, closing_net_assets, net_change, net_investment_flow, investment_profit]
+      properties:
+        id: { type: string }
+        month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        date: { type: string, format: date }
+        opening_date: { type: string, format: date }
+        opening_sources: &householdReportSources
+          type: array
+          items:
+            type: object
+            required: [account_id, source_id]
+            properties:
+              account_id: { type: string }
+              source_id: { type: [string, 'null'] }
+        closing_sources: *householdReportSources
+        opening_net_assets: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        closing_net_assets: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        net_change: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        net_investment_flow: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        investment_profit: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        scope_changed: { type: boolean }
+        flows_confirmed: { type: boolean }
+        complete: { type: boolean }
+    LightTickHouseholdScenarioInput:
+      type: object
+      required: [account_id, instrument_id, action, amount, fee, funding, cash_floor, weight_ceiling, shock_percent, check_on]
+      additionalProperties: false
+      properties:
+        account_id: { type: string }
+        instrument_id: { type: string }
+        action: { enum: [hold, buy, add, reduce, sell, redeem] }
+        amount:
+          $ref: '#/components/schemas/LightTickHouseholdDecimal'
+          description: Total spending including fee for purchases, or gross proceeds before fees for sales.
+        fee: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        funding: { enum: [household, broker] }
+        cash_floor: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        weight_ceiling: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        shock_percent: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        check_on: { type: string, format: date }
+        available_on: { type: [string, 'null'], format: date }
+    LightTickHouseholdScenarioMetrics:
+      type: object
+      required: [holding_value, portfolio_value, weight, household_cash, stress_loss]
+      properties:
+        holding_value: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        portfolio_value: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        weight: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        household_cash: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        stress_loss: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+    LightTickHouseholdScenario:
+      type: object
+      required: [preview_id, date, source, action, amount, fee, before, after, cash_gap, over_weight, issues]
+      properties:
+        preview_id: { type: string }
+        date: { type: string, format: date }
+        source:
+          type: object
+          required: [account_id, instrument_id, valuation_id]
+          properties:
+            account_id: { type: string }
+            instrument_id: { type: string }
+            valuation_id: { type: [string, 'null'] }
+            valuation_date: { type: [string, 'null'], format: date }
+        action: { enum: [hold, buy, add, reduce, sell, redeem] }
+        amount: { $ref: '#/components/schemas/LightTickHouseholdDecimal' }
+        fee: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        before: { $ref: '#/components/schemas/LightTickHouseholdScenarioMetrics' }
+        after: { $ref: '#/components/schemas/LightTickHouseholdScenarioMetrics' }
+        cash_gap: { $ref: '#/components/schemas/LightTickHouseholdNullableDecimal' }
+        over_weight: { type: [boolean, 'null'] }
+        issues: { type: array, items: { type: string } }
+    LightTickHouseholdDecisionWrite:
+      type: object
+      required: [preview_id, scenario, reason]
+      additionalProperties: false
+      properties:
+        preview_id: { type: string }
+        scenario: { $ref: '#/components/schemas/LightTickHouseholdScenarioInput' }
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+        counterevidence: { type: string, maxLength: 2000 }
+        review_on: { type: [string, 'null'], format: date }
+    LightTickHouseholdAnalysisWrite:
+      oneOf:
+        - type: object
+          required: [kind, consent, goal_id]
+          additionalProperties: false
+          properties:
+            kind: { const: goal }
+            consent: { const: true }
+            goal_id: { type: string }
+        - type: object
+          required: [kind, consent, month]
+          additionalProperties: false
+          properties:
+            kind: { const: report }
+            consent: { const: true }
+            month: { type: string, pattern: '^\d{4}-\d{2}$' }
+            flows_confirmed:
+              type: boolean
+              description: Confirms the investment flows have been checked for this live preview.
+        - type: object
+          required: [kind, consent, month, report_id]
+          additionalProperties: false
+          properties:
+            kind: { const: report }
+            consent: { const: true }
+            month: { type: string, pattern: '^\d{4}-\d{2}$' }
+            report_id:
+              type: string
+              description: Selects an immutable saved report from the given month.
+        - type: object
+          required: [kind, consent, scenario, preview_id]
+          additionalProperties: false
+          properties:
+            kind: { const: investment }
+            consent: { const: true }
+            scenario: { $ref: '#/components/schemas/LightTickHouseholdScenarioInput' }
+            preview_id: { type: string }
+    LightTickHouseholdAnalysis:
+      type: object
+      required: [mode, points, reviewed_at]
+      properties:
+        mode: { enum: [rules, ai] }
+        points:
+          type: array
+          items:
+            type: object
+            required: [code, message]
+            properties:
+              code: { type: string }
+              message: { type: string }
+        reviewed_at: { type: string, format: date-time }

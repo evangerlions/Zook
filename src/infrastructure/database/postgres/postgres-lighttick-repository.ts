@@ -2,8 +2,10 @@ import { PostgresLightTickLearningContinuationStore } from "./postgres-lighttick
 import { PostgresLightTickLocalGenerationStore } from "./postgres-lighttick-local-generation-store.ts";
 import { PostgresLightTickAccountUpgradeStore } from "./postgres-lighttick-account-upgrade-store.ts";
 import type { StudyNote, NoteKind, StudyNoteListResult } from "../../../modules/lighttick/lighttick-study-notes.service.ts";
+import { PostgresLightTickHouseholdFinanceStore } from "./postgres-lighttick-household-finance-store.ts";
 import { PostgresFormRecordsStore } from "./postgres-form-records-store.ts";
 import {PostgresResearchAIStore} from "./postgres-research-ai-store.ts";
+import { PostgresLightTickManagedArchiveStore } from "./postgres-lighttick-managed-archive-store.ts";
 import { PostgresGitHubStore } from "./postgres-github-store.ts";
 import {PostgresPersonalModelStore} from "./postgres-personal-model-store.ts";
 import {PostgresInvestmentStore} from "./postgres-investment-store.ts";
@@ -54,7 +56,9 @@ export class PostgresLightTickRepository implements LightTickRepository {
   readonly learningContinuations = new PostgresLightTickLearningContinuationStore((sql, args) => this.query(sql, args));
   readonly localGenerations = new PostgresLightTickLocalGenerationStore((sql, args) => this.query(sql, args));
   readonly researchAI=new PostgresResearchAIStore((sql,args)=>this.query(sql,args));
+  readonly householdFinance = new PostgresLightTickHouseholdFinanceStore((sql, args) => this.query(sql, args));
   readonly formRecords=new PostgresFormRecordsStore((sql,args)=>this.query(sql,args));
+  readonly managedArchives = new PostgresLightTickManagedArchiveStore((sql, args) => this.query(sql, args));
   readonly github=new PostgresGitHubStore((sql,args)=>this.query(sql,args));
   readonly personalModels=new PostgresPersonalModelStore((sql,args)=>this.query(sql,args));
   readonly investments=new PostgresInvestmentStore((sql,args)=>this.query(sql,args));

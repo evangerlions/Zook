@@ -3292,7 +3292,7 @@ AI run/course work creation freezes `{mode,revision}` in internal input. The ord
 
 Canonical `/api/v1/lighttick/account/github`：普通 LightTick membership/owner 授权，所有响应 `Cache-Control: no-store`。唯一合同 `api-contracts/openapi/lighttick/github-settings.yaml`。
 
-- `GET` 返回修订、`mode: default|custom`、`repository`、`branch`、`configured`、更新时间和 `storage: account_encrypted`，不返回 Token 或密文。default 使用 Zook 原生内容；不会读取旧环境变量仓库或旧用户凭据。
+- `GET` 返回修订、`mode: default|custom`、`repository`、`branch`、`configured`、更新时间和 `storage: account_encrypted`，不返回 Token 或密文。default 使用 LightTick 云端内容及平台默认存档目的地。可选 `managed_repository` 返回 `provider: gitee|github`、配置状态、平台修订和 `automatic`。共享仓库地址与凭据只由管理端维护。
 - `PUT` 接收 `base_revision, mode, repository, branch, token` 和原 `Idempotency-Key`。custom 仓库为 `owner/name`，分支为命名 Git ref；Token 非空字符串表示替换，显式 null 沿用该 owner/基线的已存 Token；首次配置必须提供。default 的三个配置字段均为 null，并清除个人密文。
 - custom 保存前在事务外对固定 `api.github.com` 做一次只读分支检查，15 秒总期限；不跟随跳转，响应上限 1 MiB，不初始化/写入仓库。提交重新校验 membership/CAS。失败不保存，不回传供应商正文；原请求已接受时直接重放，不重复网络检查。
 - `GET /receipts/{requestKey}` 返回同一设置原请求的接受结果；若之后发生其他修改，需另 GET 当前修订。原 key/body 不匹配返回 409。
@@ -3302,6 +3302,12 @@ Canonical `/api/v1/lighttick/account/github`：普通 LightTick membership/owner
 Token 只通过服务端独立私有 KV 主密钥和 AES-GCM 保存，绑定 owner/修订/仓库/分支，临时测试另绑定 ID；不进入普通回执、任务 payload、浏览器存储或本人数据导出。留空沿用时仍冻结基线，不能自动采用另一个设备的新 Token。浏览器保留非秘密草稿、基线、原 key 和加盐正文摘要，刷新后可通过回执恢复；缺少原 Token 时重输并核对摘要，不能新建请求代替重试。
 
 成功只证明仓库/分支可读取，不证明 Contents 写权限；检查协议参考 [GitHub Get a reference](https://docs.github.com/en/rest/git/refs#get-a-reference)。本切片只恢复设置与连接能力，尚未将课程读取/发布连接到 GitHub；保存或清除设置都不会迁移、上传或删除既有 Zook 内容。完整内容存储迁移仍按行为账本待验收。
+
+### LightTick 平台课程存档
+
+管理员已配置平台私有仓库时，使用默认存储的正式账号发布新课程大纲或课节会自动排队写入加密副本。LightTick 继续提供课程读取和学习进度。草稿、私人笔记和答题记录不进入仓库。更换仓库后，新发布的版本使用新目标，原版本与待处理条目保留其原目标。
+
+`POST /api/v1/lighttick/account/github/managed-course-archives/{routeId}` 保留给兼容客户端显式存档，接收 `route_revision`、`repository_revision` 和 `consent: true`。服务端核对正式账号、默认仓库设置、阅读权限与课程修订，生成不超过 1 MiB 的课程 Markdown 并加密写入平台仓库。相同内容与目标的重试使用同一文件。成功返回 `{ archived: true }`。
 
 ### LightTick 研究 AI、资料导读与报告
 
@@ -3704,3 +3710,29 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /api/v1/lighttick/plans/{planId}/reschedule/preview` 接收 `base_plan_version` 和 `moves`。每项指定 `task_id`、`base_version`、`target_date`。预览校验计划范围、休息日、可安排日、阶段截止和容量，返回所选行动的原日期、新日期与 `preview_revision`。预览无任务写入。
 
 `POST /api/v1/lighttick/plans/{planId}/reschedule/confirm` 带同一组选项、`preview_revision` 和 `Idempotency-Key`。服务端再次检查后在同一事务更新指定任务，保留任务 ID，写入既有任务及同步事件。同键同请求返回原回执。版本或约束变化时重新预览。接口响应使用 `Cache-Control: no-store`。
+
+## LightTick 家庭理财
+
+`/api/v1/lighttick/household-finance` 使用注册用户的 LightTick 身份。资源仅本人可访问，响应使用 `Cache-Control: no-store`。`core` 保留读取和导出，`full` 支持提交命令、情景及分析。币种为人民币，业务日使用上海时区。金额为精确十进制字符串，未知值返回 `null` 或明确的缺项标识。
+
+`GET /household-finance` 可传 `date` 查看该日账面口径，可传 `month`（`YYYY-MM`）计算月报预览。当本人核对完该期证券资金流后，可带 `flows_confirmed=1` 预览投资收益金额。账户包含余额、来源日期、可用金额、可用日与估值覆盖。关联证券账户仅采用本人原账户中已保存的估值。近期缺口和月报按已核对范围计算。
+
+`POST /household-finance/commands` 提交 `base_revision`、`kind` 和 `data`。所有命令带 `Idempotency-Key`，返回 `revision` 与变更 `id`。同键同输入重放原回执，版本或输入不同返回 `409`。
+
+| `kind` | `data` |
+| --- | --- |
+| `account` | `name`、`kind: asset / liability / investment`，可带已有 `id` 或 `investment_account_id`。 |
+| `balance` | `account_id`、`date`、`balance`，可带 `available` 和 `available_on`。同一日期的新观测成为该日的最新来源。 |
+| `goal` | `name`、`amount`、`due_date`，更新时带已有 `id`。 |
+| `allocation` | `account_id`、`goal_id`、`amount`。零金额释放已有预留。 |
+| `obligation` | `name`、`amount`、`due_date`、`direction: incoming / outgoing`、`status: planned / confirmed / settled`，可带 `id` 和 `goal_id`。 |
+| `transfer` | `from_account_id`、`to_account_id`、`amount`、`fee`、`date`、`status: pending / settled`，更新时可带 `id`。已核对在途可引用 `debit_observation_id` 与 `destination_observation_id`，实际到账可带 `settled_on`。 |
+| `report` | `month`，可选择 `flows_confirmed`。文档保留各自采用的盘点时点及来源。 |
+
+`POST /household-finance/investment-preview` 使用选中的家庭账户 ID、已有标的、拟议动作、假设金额、费用、资金范围、现金底线、可选权重上限、自设跌幅和最迟用钱日。买入或加仓的金额包含费用，减仓、卖出或赎回的金额为扣费前毛额。`available_on` 表示情景中的可转回日期，同日时序未知则按未确认覆盖处理。返回当前和模拟的证券持仓市值、仓位、家庭现金、压力损失以及 `preview_id`。证券仓位分母为所选账户内的持仓市值。模拟请求不会产生实际成交。
+
+`POST /household-finance/investment-decisions` 带原 `scenario`、`preview_id`、本人 `reason`、可选 `counterevidence` 与 `review_on`，并提交 `Idempotency-Key`。服务器重算和比对后写入已有证券决策日志，并保存同一时点的家庭比较结果，返回 `decision_id` 和 `preview_id`。`GET /household-finance` 在 `decisions` 返回这些结果。持仓和结算继续由投资账本确认。
+
+`POST /household-finance/analysis` 需明确 `consent: true`。目标传 `goal_id`。月报传 `month`，可按 `report_id` 选择已保存版本，或用 `flows_confirmed` 解释当前预览的核对口径。投资传原 `scenario` 和页上 `preview_id`，来源变化时返回 `409`。服务先计算可核对的 `points`，再按 `mode: rules / ai` 和 `reviewed_at` 返回。受控的 `household_finance_review` 只向模型发送问题类别及匿名发现代码，模型只调整已有要点的顺序。场景须为路由配置 `costUsdPerMillionInputTokens` 和 `costUsdPerMillionOutputTokens` 两个保守费率。缺费率、超过上限或模型故障时保留规则结果，上海业务日每个用户最多尝试六次模型排序。
+
+`GET /household-finance/export` 导出本人的家庭账本、历史观测及保存报告，既有证券账本在原导出范围。家庭账本随现有 LightTick 本人删除流程清理。唯一合同为 `api-contracts/openapi/lighttick/household-finance.yaml`。

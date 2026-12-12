@@ -180,6 +180,7 @@ export interface PortfolioRepository {
     saveWork(w: PortfolioWork, base: number): Promise<void>;
     recoverable(now: string, limit: number): Promise<PortfolioWork[]>;
     saved(o: LightTickOwner, account: string): Promise<SavedPortfolio[]>;
+    latestSavedValuationAt(o: LightTickOwner, account: string, date: string): Promise<SavedValuation | undefined>;
     publish(o: LightTickOwner, s: SavedPortfolio): Promise<void>;
     baselineReport(o: LightTickOwner, account: string): Promise<LedgerReport | null>;
 }

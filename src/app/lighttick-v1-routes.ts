@@ -2,6 +2,7 @@ import { handleConfirmedPlanReschedule } from "./lighttick-confirmed-plan-resche
 import {
   bodyOf, idempotencyKeyOf, idempotent, numberOf, recordFact, response, stringOf,
 } from "./lighttick-v1-http.ts";
+import { handleHouseholdFinanceRequest } from "./lighttick-household-finance-routes.ts";
 import { handleInvestmentBucketRequest } from "./lighttick-investment-bucket-routes.ts";
 import { handleInvestmentJournalRequest } from "./lighttick-investment-journal-routes.ts";
 import { assertGuestRouteAllowed } from "./lighttick-guest-route-policy.ts";
@@ -42,6 +43,7 @@ import { handlePlanningExecutionReadRequest } from "./lighttick-planning-executi
 import { handleBillingRequest } from "./lighttick-billing-handler.ts";
 import { planSubjectData } from "../modules/lighttick/planning/subject-plan-projection.ts";
 import { subjectIdForPlan } from "../modules/lighttick/planning/goal-subjects.ts";
+import { handleHouseholdAnalysisRequest } from "./lighttick-household-analysis-routes.ts";
 const PREFIX = "/api/v1/lighttick/";
 type Json = Record<string, unknown>;
 function reviewCadenceOf(value: unknown): { layers: ("day" | "week" | "month")[] } | undefined {
@@ -113,11 +115,23 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
     const membership=await context.database.findAppUser(owner.appId,owner.userId),user=await context.database.findUserById(owner.userId);
     if(membership?.status!=="ACTIVE"||user?.status!=="ACTIVE")throw new ApplicationError(403,"AUTH_ACCESS_DENIED","Account access is unavailable.");
   };
+  const householdAnalysis = await handleHouseholdAnalysisRequest(runtime, owner, request, assertActive);
+  if (householdAnalysis !== undefined) {
+    const result = response(context, request, householdAnalysis);
+    result.headers = { ...result.headers, "Cache-Control": "no-store" };
+    return result;
+  }
   const localGeneration = await handleLocalGenerationRequest(context, runtime, owner, request, async () => {
     await context.authenticateProductRequest(request, LIGHTTICK_APP_ID);
     await assertActive();
   });
   if (localGeneration) return localGeneration;
+  const householdFinance = handleHouseholdFinanceRequest(runtime.repository, owner, request, assertActive);
+  if (householdFinance !== undefined) {
+    const result = response(context, request, await householdFinance);
+    result.headers = { ...result.headers, "Cache-Control": "no-store" };
+    return result;
+  }
   const modelResult=await handleAccountSettingsRequest(runtime,owner,request,assertActive);if(modelResult!==undefined){const result=response(context,request,modelResult);result.headers={...result.headers,"Cache-Control":"no-store"};return result;}
   const researchResult=await handleResearchRequest(runtime.repository,owner,request,assertActive);if(researchResult!==undefined){const result=response(context,request,researchResult);result.headers={...result.headers,"Cache-Control":"no-store"};return result;}
   const marketResult=await handleMarketRequest(runtime,owner,request,assertActive);if(marketResult!==undefined){const result=response(context,request,marketResult);result.headers={...result.headers,"Cache-Control":"no-store"};return result;}
