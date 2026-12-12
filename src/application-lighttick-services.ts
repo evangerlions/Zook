@@ -35,6 +35,7 @@ import { LightTickPlanningService } from "./modules/lighttick/planning/planning.
 import { LearningRouteService } from "./modules/lighttick/learning/learning-route.service.ts";
 import { LearningWorkService } from "./modules/lighttick/learning/learning-work.service.ts";
 import { LearningWorkRunner } from "./modules/lighttick/learning/learning-work.runner.ts";
+import { CourseReferenceSearch } from "./modules/lighttick/learning/course-reference-search.ts";
 import { fetchLearningSource } from "./modules/lighttick/learning/learning-sources.ts";
 import { ReadingDiscoveryService, READING_DISCOVERY_CONFIG_KEY, defaultReadingDiscoveryConfig, parseReadingDiscoveryConfig } from "./modules/lighttick/reading/reading-discovery.service.ts";
 import { ReadingTranslationService } from "./modules/lighttick/reading/reading-translation.service.ts";
@@ -119,18 +120,18 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   const personal=new PersonalModelService(input.repository,new AesGcmPayloadCryptoService(personalKeys),()=>personalKeys.ensure(),queue);
   const personalLlm=new PersonalModelDispatcher(personal,input.llmManager,undefined,undefined,undefined,input.database.llmObservabilityStore);
   input.runtime.personalModel=personal;input.runtime.personalModelDispatcher=personalLlm;
-  // AI 找文章：搜索上游凭证走既有密钥管理（secretRef），启停与限额走版本化运营配置，不进 env。
+  // 阅读发现与课程参考共用既有搜索配置及凭证。
+  const resolveSearchAccess = async () => {
+    const raw = await input.appConfigService.getValue("lighttick", READING_DISCOVERY_CONFIG_KEY);
+    const config = raw ? parseReadingDiscoveryConfig(JSON.parse(raw)) : defaultReadingDiscoveryConfig;
+    if (!config.enabled) return undefined;
+    try {
+      const key = await input.secretReferenceResolver.resolveString(config.secretRef);
+      return key.trim() ? { config, key } : undefined;
+    } catch { return undefined; }
+  };
   input.runtime.readingDiscovery = new ReadingDiscoveryService(personalLlm,
-    () => input.appAiRoutingConfigService.resolveLightTickScene("reading_discovery"),
-    async () => {
-      const raw = await input.appConfigService.getValue("lighttick", READING_DISCOVERY_CONFIG_KEY);
-      const config = raw ? parseReadingDiscoveryConfig(JSON.parse(raw)) : defaultReadingDiscoveryConfig;
-      if (!config.enabled) return undefined;
-      try {
-        const key = await input.secretReferenceResolver.resolveString(config.secretRef);
-        return key.trim() ? { config, key } : undefined;
-      } catch { return undefined; }
-    });
+    () => input.appAiRoutingConfigService.resolveLightTickScene("reading_discovery"), resolveSearchAccess);
   input.runtime.readingTranslation = new ReadingTranslationService(input.repository, personalLlm,
     () => input.appAiRoutingConfigService.resolveLightTickScene("reading_guide"), authorizeOwner);
   const portfolio=new PortfolioService(input.repository,queue);input.runtime.portfolio=portfolio;
@@ -146,6 +147,7 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
   const work=new LearningWorkService(
     new LearningRouteService(input.runtime.nativeLearning), queue, () => input.runtime.planningEnabled,
     () => input.runtime.planningEnabled && process.env.LIGHTTICK_MANUAL_PLANNING_ENABLED !== "0",
+    new CourseReferenceSearch(resolveSearchAccess),
   );
   input.runtime.learningWork=work;
   input.runtime.resolveAiScene = scene => input.appAiRoutingConfigService.resolveLightTickScene(scene);

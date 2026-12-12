@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../../shared/errors.ts";
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
 import { LESSON_REPAIR_LIMIT } from "../learning/learning-work-generation.ts";
+import { courseBrief } from "../learning/learning-route.validation.ts";
 import { digest, identity, keys, object } from "../learning/native-learning.validation.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LocalGenerationBusiness } from "./local-generation-business.ts";
@@ -67,10 +68,22 @@ export class LocalGenerationService {
     }
     const id = this.attemptId(owner, key);
     const prepareHash = digest(body);
-    await this.repository.transaction(owner, async () => {
+    const lookup = await this.repository.transaction(owner, async () => {
       await this.authorize();
       for (const row of await this.store.pending(owner)) await this.expire(owner, row);
+      const work = this.runtime.learningWork;
+      if (scene !== "learning_route" || !work?.courseReferences || input.base_revision !== 0 ||
+          input.source_case !== undefined || input.tutor_topic !== undefined || await this.store.get(owner, id)) return;
+      await this.runtime.scopePolicy.assertFull();
+      await work.routes.access(owner);
+      keys(input, ["kind", "route_id", "base_revision", "brief"]);
+      const routeId = work.routes.routeId(input.route_id);
+      if (await this.repository.learningRoutes.getLearningRoute(owner, routeId)) return;
+      if ((await this.store.pending(owner)).length >= 2) return;
+      return { search: work.courseReferences, title: courseBrief(input.brief, true).title };
     });
+    // Search outside the owner transaction. The subsequent transaction revalidates the request and freezes its sources.
+    const courseReferenceSearch = await lookup?.search.find(lookup.title);
     const result = await this.repository.transaction(owner, async () => {
       await this.authorize();
       const previous = await this.store.get(owner, id);
@@ -86,7 +99,8 @@ export class LocalGenerationService {
         throw new ApplicationError(429, "LIGHTTICK_GENERATION_BUSY", "当前账号还有生成尝试，请先完成或取消。");
       }
       const expiresAt = new Date(this.clock().getTime() + leaseMs).toISOString();
-      const work = await this.business.prepare(owner, { scene, planning_session_id, input }, settings, { id, expiresAt });
+      const work = await this.business.prepare(owner, { scene, planning_session_id, input }, settings,
+        { id, expiresAt, courseReferenceSearch });
       const messages = work.prepared.request.messages.map(message => {
         if ((message.role !== "system" && message.role !== "user") || typeof message.content !== "string") {
           throw new ApplicationError(503, "LIGHTTICK_GENERATION_RULES_UNAVAILABLE", "场景消息格式暂不支持浏览器生成。");

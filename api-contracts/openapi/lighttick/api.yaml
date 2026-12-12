@@ -20098,6 +20098,32 @@ components:
           $ref: '#/components/schemas/LightTickNativeLearningCourseBrief'
         document:
           $ref: '#/components/schemas/LightTickNativeLearningCourseDocument'
+        course_references:
+          type: object
+          description: Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.
+          additionalProperties: false
+          required: [status, sources]
+          properties:
+            status:
+              type: string
+              enum: [used, not_used, no_matches, unavailable]
+              description: Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search.
+            sources:
+              type: array
+              maxItems: 4
+              items:
+                type: object
+                additionalProperties: false
+                required: [title, url]
+                properties:
+                  title:
+                    type: string
+                    minLength: 1
+                    maxLength: 240
+                  url:
+                    type: string
+                    format: uri
+                    maxLength: 2048
         prompt_version: &id007
           type: string
           maxLength: 40

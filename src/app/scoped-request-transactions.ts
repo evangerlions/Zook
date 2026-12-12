@@ -5,6 +5,7 @@ import { isAdminAiNovelUsageRequest } from "./admin-ai-novel-usage-routes.ts";
 import { isAiNovelCreditBalanceRequest } from "./ai-novel-credits-routes.ts";
 import { isAiNovelInferenceRequest } from "./ai-novel-routes.ts";
 import { isAiNovelWebSearchRequest } from "./ai-novel-web-search-routes.ts";
+import { isLightTickLocalGenerationPrepareRequest } from "./lighttick-local-generation-routes.ts";
 import { isLightTickReadingDiscoveryRequest, isLightTickReadingTranslationRequest } from "./lighttick-reading-routes.ts";
 
 /** These handlers rely on their existing database operations to own transaction boundaries. */
@@ -15,6 +16,7 @@ export function usesScopedRequestTransactions(request: Pick<HttpRequest, "method
     || isAdminAiNovelCreditRequest(request)
     || isAdminAiNovelUsageRequest(request)
     || isAdminAiNovelSearchTestRequest(request)
+    || isLightTickLocalGenerationPrepareRequest(request)
     || isLightTickReadingDiscoveryRequest(request)
     || isLightTickReadingTranslationRequest(request);
 }

@@ -15,6 +15,7 @@ import { tutorFollowupPrerequisite, tutorFollowupPrerequisiteCurrent } from "./t
 import { prepareScheduleSuggestion } from "./learning-schedule-suggestion.ts";
 import type { LearningAuthority } from "./native-learning.types.ts";
 import { TutorObservations } from "./tutor-observations.ts";
+import type { CourseReferenceSearch, CourseReferenceSearchResult } from "./course-reference-search.ts";
 export const LEARNING_WORK_JOB = "lighttick.learning.work";
 /**
  * 每日工作量预算：生产口径固定 20 次。
@@ -26,7 +27,8 @@ const learningDailyJobs = Number(process.env.LIGHTTICK_LEARNING_DAILY_JOBS ?? ""
 export const LEARNING_WORK_LIMITS = { dailyJobs: learningDailyJobs, dailyEstimatedMicros: 20000000, concurrentPerOwner: 2, attempts: 3, leaseMs: 45000 } as const;
 export class LearningWorkService {
   constructor(readonly routes: LearningRouteService, readonly queue: JobQueue, readonly tutorEnabled = () => true,
-    readonly scheduleSuggestionsEnabled = () => false) {}
+    readonly scheduleSuggestionsEnabled = () => false,
+    readonly courseReferences?: Pick<CourseReferenceSearch, "find">) {}
   get native(){return this.routes.native;}
   get store(){return this.native.repository.learningRoutes.work;}
   routeRefinementEnabled() { return this.tutorEnabled(); }
@@ -34,7 +36,7 @@ export class LearningWorkService {
     ...(w.kind === "lesson_draft" && Number.isInteger(w.input.number) && { lesson_number: w.input.number }),
     ...(w.kind === "lesson_draft" && w.input.tutor_topic === STRUCTURED_THINKING_FOLLOWUP && { tutor_topic: STRUCTURED_THINKING_FOLLOWUP }),
     attempt:w.attempt,error_code:w.errorCode,error_message:w.errorMessage??null,output:w.output,output_digest:w.output?digest(w.output):null,adopted:w.adopted??null,progress:w.progress??null,created_at:w.createdAt,updated_at:w.updatedAt};}
-  async create(owner:LightTickOwner,b:Record<string,unknown>,key:string,authorize?:()=>Promise<void>, browser?: {id: string; expiresAt: string}){
+  async create(owner:LightTickOwner,b:Record<string,unknown>,key:string,authorize?:()=>Promise<void>, browser?: {id: string; expiresAt: string; courseReferenceSearch?: CourseReferenceSearchResult}){
     keys(b,["kind","route_id","base_revision","brief","sources","source_job_id","number","file_name","content","tutor_topic","schedule","feedback","observation_source","text","source_case"]);
     const kind=b.kind as LearningWorkKind;
     // brief intake 不属于任何课程：合同要求 route_id 形如 plan-，这里落一个只占位的虚拟 id，不指向真实课程。
@@ -164,7 +166,9 @@ export class LearningWorkService {
       }
       const work:LearningWork={...owner,id,routeId,revision:1,kind,status:browser?'running':'queued',epoch:a.epoch,baseRouteRevision:base,input,output:null,
         attempt:browser?1:0,fence:browser?.id??null,leaseUntil:browser?.expiresAt??null,reservedMicros:reserve,
-        ...(browser?{browserGenerationId:browser.id}:{}),errorCode:null,createdAt:now,updatedAt:now};
+        ...(browser?{browserGenerationId:browser.id}:{}),
+        ...(browser?.courseReferenceSearch ? {courseReferenceSearch: browser.courseReferenceSearch} : {}),
+        errorCode:null,createdAt:now,updatedAt:now};
       await this.store.save(work,0);return this.data(work);
     },authorize);
     if (!browser) await this.dispatch(owner,result.id);

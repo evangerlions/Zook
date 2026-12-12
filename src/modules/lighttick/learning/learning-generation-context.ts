@@ -1,10 +1,16 @@
 import { LightTickNativeLearningCourseDocumentSchema } from "../../../generated/openapi/public-contracts.generated.ts";
-import type { CourseBrief } from "./learning-route.types.ts";
+import type { CourseReferenceSearchResult } from "./course-reference-search.ts";
+import type { CourseBrief, CourseDocument } from "./learning-route.types.ts";
 import { courseDocument, courseLessonCount } from "./learning-route.validation.ts";
 import { fail } from "./native-learning.validation.ts";
 
 const minSuggestedLessons = 2;
 const maxSuggestedLessons = 24;
+const courseUrl = /https?:\/\/[^\s<>\\)\]"，。；]+/gi;
+
+function courseUrls(value: CourseBrief | CourseDocument) {
+  return Array.from(JSON.stringify(value).matchAll(courseUrl), ([url]) => url!.replace(/[.,!?;:]+$/u, ""));
+}
 
 function needsLessonCountSuggestion(brief: CourseBrief): boolean {
   return brief.pacing === "self_paced" && brief.lesson_count === undefined;
@@ -45,4 +51,28 @@ export function courseDraftResult(input: CourseBrief, raw: Record<string, unknow
     brief = { ...brief, lesson_count: raw.lessons.length };
   }
   return { brief, document: courseDocument(raw, brief) };
+}
+
+export function courseReferenceSelection(search: CourseReferenceSearchResult | undefined, numbers: unknown,
+  brief: CourseBrief, document: CourseDocument) {
+  if (!search && numbers === undefined) return;
+  if (search) {
+    const supplied = new Set(courseUrls(brief));
+    for (const url of courseUrls(document)) {
+      if (!supplied.has(url)) fail(422, "Course outline links must come from the confirmed brief. Select search results by number.");
+    }
+  }
+  const candidates = search?.candidates ?? [];
+  if (numbers !== undefined &&
+      (!candidates.length || !Array.isArray(numbers) || numbers.length > candidates.length ||
+        new Set(numbers).size !== numbers.length ||
+        numbers.some(number => !Number.isInteger(number) || number < 1 || number > candidates.length)))
+    fail(422, "Course references must select supplied candidates.");
+  if (!search) return;
+  const sources = (Array.isArray(numbers) ? numbers : []).map(number => {
+    const { title, url } = candidates[number - 1]!;
+    return { title, url };
+  });
+  const status = search.status === "available" ? (sources.length ? "used" : "not_used") : search.status;
+  return { status, sources };
 }

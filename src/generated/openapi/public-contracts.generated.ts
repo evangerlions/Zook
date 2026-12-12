@@ -120062,6 +120062,51 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                               }
                             }
                           },
+                          "course_references": {
+                            "type": "object",
+                            "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                            "additionalProperties": false,
+                            "required": [
+                              "status",
+                              "sources"
+                            ],
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "used",
+                                  "not_used",
+                                  "no_matches",
+                                  "unavailable"
+                                ],
+                                "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                              },
+                              "sources": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "title",
+                                    "url"
+                                  ],
+                                  "properties": {
+                                    "title": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 240
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri",
+                                      "maxLength": 2048
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
                           "prompt_version": {
                             "type": "string",
                             "maxLength": 40,
@@ -121569,6 +121614,15 @@ export type LightTickTutorTurnsEnvelope = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -124983,6 +125037,51 @@ export const LightTickNativeLearningRouteDraftOutputSchema = {
         }
       }
     },
+    "course_references": {
+      "type": "object",
+      "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "sources"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "used",
+            "not_used",
+            "no_matches",
+            "unavailable"
+          ],
+          "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "url"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048
+              }
+            }
+          }
+        }
+      }
+    },
     "prompt_version": {
       "type": "string",
       "maxLength": 40,
@@ -125036,6 +125135,15 @@ export type LightTickNativeLearningRouteDraftOutput = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -126017,6 +126125,51 @@ export const LightTickNativeLearningWorkSchema = {
                           "minimum": 1,
                           "maximum": 363
                         }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "course_references": {
+              "type": "object",
+              "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "sources"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "used",
+                    "not_used",
+                    "no_matches",
+                    "unavailable"
+                  ],
+                  "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                },
+                "sources": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "title",
+                      "url"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 2048
                       }
                     }
                   }
@@ -127467,6 +127620,15 @@ export type LightTickNativeLearningWork = {
 }
 )[];
 };
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
+}
+)[];
+};
   "prompt_version": string;
   "scene_key": string;
   "provider": string;
@@ -127981,6 +128143,51 @@ export const LightTickNativeLearningWorkPageSchema = {
                                 "minimum": 1,
                                 "maximum": 363
                               }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "course_references": {
+                    "type": "object",
+                    "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "sources"
+                    ],
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "used",
+                          "not_used",
+                          "no_matches",
+                          "unavailable"
+                        ],
+                        "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                      },
+                      "sources": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "title",
+                            "url"
+                          ],
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 240
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri",
+                              "maxLength": 2048
                             }
                           }
                         }
@@ -129442,6 +129649,15 @@ export type LightTickNativeLearningWorkPage = {
 }
 )[];
 };
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
+}
+)[];
+};
   "prompt_version": string;
   "scene_key": string;
   "provider": string;
@@ -130473,6 +130689,51 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                               "minimum": 1,
                               "maximum": 363
                             }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "course_references": {
+                  "type": "object",
+                  "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "sources"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "used",
+                        "not_used",
+                        "no_matches",
+                        "unavailable"
+                      ],
+                      "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                    },
+                    "sources": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "title",
+                          "url"
+                        ],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048
                           }
                         }
                       }
@@ -131931,6 +132192,15 @@ export type LightTickNativeLearningWorkEnvelope = {
 }
 )[];
 };
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
+}
+)[];
+};
   "prompt_version": string;
   "scene_key": string;
   "provider": string;
@@ -132420,6 +132690,51 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                     "minimum": 1,
                                     "maximum": 363
                                   }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "course_references": {
+                        "type": "object",
+                        "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "sources"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "used",
+                              "not_used",
+                              "no_matches",
+                              "unavailable"
+                            ],
+                            "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                          },
+                          "sources": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "title",
+                                "url"
+                              ],
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 240
+                                },
+                                "url": {
+                                  "type": "string",
+                                  "format": "uri",
+                                  "maxLength": 2048
                                 }
                               }
                             }
@@ -133886,6 +134201,15 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
