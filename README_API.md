@@ -3313,13 +3313,15 @@ Token 只通过服务端独立私有 KV 主密钥和 AES-GCM 保存，绑定 own
 
 唯一合同 `api-contracts/openapi/lighttick/research-ai.yaml`。普通注册 LightTick owner，canonical `/api/v1/lighttick/investments/research-ai`；不要求资产账户，不进入通用 sync/push 或旧 pull。
 
-- `POST`：`research_id, base_revision, kind: analysis|guide|report, consent: true, model_mode, model_revision`，以及原 `Idempotency-Key`。显式核对保存档案、引用资料/行情和模型设置后提交；服务端冻结标的、研究、行情快照、模型选择和场景/提示版本，并持久化接受回执。模型或研究修订不匹配返回 409，不自动采用当前修订。
+- `POST`：`research_id, base_revision, kind: analysis|guide|report|evidence_review, consent: true, model_mode, model_revision`，以及原 `Idempotency-Key`。显式核对保存档案、引用资料/行情和模型设置后提交；服务端冻结标的、研究、行情快照、模型选择和场景/提示版本，并持久化接受回执。模型或研究修订不匹配返回 409，不自动采用当前修订。
 - `GET ?research_id=...&cursor=...&limit=20`（1–50）、`GET /{id}`：读取持久任务、冻结输入及待审输出，分页绑定 owner/研究和目录修订。游标失效返回 409，客户端只重建云端列表，保留本机输入和原请求。
 - `POST /{id}/cancel`、`POST /{id}/adopt`：`base_revision`＋原 key，CAS/持久回执。采用将结果确认为独立分析成果，不更改研究正文、证据、账户、行动或交易；需来源/模型仍匹配。重试同一创建请求返回相同任务最新状态；不重建请求。
 
 场景 `lighttick.research.v1`、提示 `research-ai-v1`、逻辑模型 `novel-structured`；个人模式复用既有 PersonalModelDispatcher，密钥仅在服务端使用，不进入任务或回执。冻结输入上限 18000 字节，输出 2500 token/12000 字符，30 秒执行期限/60 秒租约、总执行尝试最多三次（含首次，崩溃恢复也计入），单 owner 一个未决任务、UTC 日最多 8 个、最多保留 200 个。调用/计算在 owner 事务外，完成重新检查权限、输入、模型、租约和 fence。提供商失败、非法引用、超时或截断不会生成模板或改用其他个人模型；平台路由沿用既有逻辑模型策略。
 
 输出包括正文、冻结来源引用、局限、实际 provider/model 和提示版本。未核对资料不自动抓取，来源文字按不可信数据处理，未知引用/新 URL 拒绝。真实质量另验，不将合成响应当作投资判断。崩溃窗口恢复可能重新请求提供商，但不会重复产生分析成果；不宣称提供商计费 exactly-once。
+
+`evidence_review` 使用 `stock-evidence-v1`，仅接受具有引用来源的股票档案。以任务创建时间为资料截止时刻，核对来源可获知时间，从完整日线快照冻结最近收盘、指标、供应商、缺项及摘要。模型输入限定标的和已批准的资料/行情事实，研究档案中的账户与组合字段留在 Zook。输出包含 `evidence_review.supporting`、`contrary`、`missing` 和 `review_triggers`。每条支持或反对观点附带同一任务的冻结来源 ID。资料只能支持提出待核对问题时，可以返回空证据栏。任务查看和采用继续复用现有流程。
 
 本人授权导出只增加已明确采用的 `research.ai_artifacts`，无成果时保持旧导出结构；包含冻结输入/输出和来源身份，不包含模型密钥、队列租约或 fence。账号/整 App 删除覆盖任务表。旧客户端其他接口形状保持；新页面处理三方版本与原请求，不自动覆盖或重基线。
 

@@ -67080,7 +67080,8 @@ export const LightTickInvestmentResearchAIRequestSchema = {
       "enum": [
         "analysis",
         "guide",
-        "report"
+        "report",
+        "evidence_review"
       ]
     },
     "consent": {
@@ -67104,7 +67105,7 @@ export const LightTickInvestmentResearchAIRequestSchema = {
 export type LightTickInvestmentResearchAIRequest = {
   "research_id": string;
   "base_revision": number;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "consent": unknown;
   "model_mode": "platform" | "personal";
   "model_revision": number;
@@ -67163,7 +67164,8 @@ export const LightTickInvestmentResearchAIWorkSchema = {
       "enum": [
         "analysis",
         "guide",
-        "report"
+        "report",
+        "evidence_review"
       ]
     },
     "input": {
@@ -67311,6 +67313,95 @@ export const LightTickInvestmentResearchAIWorkSchema = {
             "type": "object"
           }
         },
+        "market_evidence": {
+          "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "revision",
+              "supplier",
+              "input_digest",
+              "available_at",
+              "price_basis",
+              "last_close",
+              "calendar_status",
+              "missing_sessions",
+              "ma20",
+              "volume_ratio_5"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "supplier": {
+                "type": "string",
+                "enum": [
+                  "csv",
+                  "tushare",
+                  "eastmoney",
+                  "tencent"
+                ]
+              },
+              "input_digest": {
+                "type": "string"
+              },
+              "available_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "price_basis": {
+                "const": "unadjusted"
+              },
+              "last_close": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "date",
+                  "price"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "price": {
+                    "type": "string"
+                  }
+                }
+              },
+              "calendar_status": {
+                "type": "string"
+              },
+              "missing_sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "ma20": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "volume_ratio_5": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
         "model": {
           "type": "object",
           "required": [
@@ -67348,7 +67439,10 @@ export const LightTickInvestmentResearchAIWorkSchema = {
               "const": "lighttick.research.v1"
             },
             "prompt_version": {
-              "const": "research-ai-v1"
+              "enum": [
+                "research-ai-v1",
+                "stock-evidence-v1"
+              ]
             },
             "model_alias": {
               "const": "novel-structured"
@@ -67411,10 +67505,95 @@ export const LightTickInvestmentResearchAIWorkSchema = {
         },
         "citations": {
           "type": "array",
-          "minItems": 1,
           "maxItems": 40,
           "items": {
             "type": "string"
+          }
+        },
+        "evidence_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supporting",
+            "contrary",
+            "missing",
+            "review_triggers"
+          ],
+          "properties": {
+            "supporting": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claim",
+                  "source_ids"
+                ],
+                "properties": {
+                  "claim": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "source_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "contrary": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claim",
+                  "source_ids"
+                ],
+                "properties": {
+                  "claim": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "source_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "missing": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            },
+            "review_triggers": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            }
           }
         },
         "limitations": {
@@ -67454,7 +67633,7 @@ export type LightTickInvestmentResearchAIWork = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -67482,6 +67661,24 @@ export type LightTickInvestmentResearchAIWork = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -67489,7 +67686,7 @@ export type LightTickInvestmentResearchAIWork = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -67553,7 +67750,8 @@ export const LightTickInvestmentResearchAIPageSchema = {
             "enum": [
               "analysis",
               "guide",
-              "report"
+              "report",
+              "evidence_review"
             ]
           },
           "input": {
@@ -67701,6 +67899,95 @@ export const LightTickInvestmentResearchAIPageSchema = {
                   "type": "object"
                 }
               },
+              "market_evidence": {
+                "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "supplier",
+                    "input_digest",
+                    "available_at",
+                    "price_basis",
+                    "last_close",
+                    "calendar_status",
+                    "missing_sessions",
+                    "ma20",
+                    "volume_ratio_5"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "supplier": {
+                      "type": "string",
+                      "enum": [
+                        "csv",
+                        "tushare",
+                        "eastmoney",
+                        "tencent"
+                      ]
+                    },
+                    "input_digest": {
+                      "type": "string"
+                    },
+                    "available_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "price_basis": {
+                      "const": "unadjusted"
+                    },
+                    "last_close": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "date",
+                        "price"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "price": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "calendar_status": {
+                      "type": "string"
+                    },
+                    "missing_sessions": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "ma20": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "volume_ratio_5": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
               "model": {
                 "type": "object",
                 "required": [
@@ -67738,7 +68025,10 @@ export const LightTickInvestmentResearchAIPageSchema = {
                     "const": "lighttick.research.v1"
                   },
                   "prompt_version": {
-                    "const": "research-ai-v1"
+                    "enum": [
+                      "research-ai-v1",
+                      "stock-evidence-v1"
+                    ]
                   },
                   "model_alias": {
                     "const": "novel-structured"
@@ -67801,10 +68091,95 @@ export const LightTickInvestmentResearchAIPageSchema = {
               },
               "citations": {
                 "type": "array",
-                "minItems": 1,
                 "maxItems": 40,
                 "items": {
                   "type": "string"
+                }
+              },
+              "evidence_review": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "supporting",
+                  "contrary",
+                  "missing",
+                  "review_triggers"
+                ],
+                "properties": {
+                  "supporting": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "claim",
+                        "source_ids"
+                      ],
+                      "properties": {
+                        "claim": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "source_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "contrary": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "claim",
+                        "source_ids"
+                      ],
+                      "properties": {
+                        "claim": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "source_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "missing": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    }
+                  },
+                  "review_triggers": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    }
+                  }
                 }
               },
               "limitations": {
@@ -67855,7 +68230,7 @@ export type LightTickInvestmentResearchAIPage = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -67883,6 +68258,24 @@ export type LightTickInvestmentResearchAIPage = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -67890,7 +68283,7 @@ export type LightTickInvestmentResearchAIPage = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -67964,7 +68357,8 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
           "enum": [
             "analysis",
             "guide",
-            "report"
+            "report",
+            "evidence_review"
           ]
         },
         "input": {
@@ -68112,6 +68506,95 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
                 "type": "object"
               }
             },
+            "market_evidence": {
+              "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "revision",
+                  "supplier",
+                  "input_digest",
+                  "available_at",
+                  "price_basis",
+                  "last_close",
+                  "calendar_status",
+                  "missing_sessions",
+                  "ma20",
+                  "volume_ratio_5"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "supplier": {
+                    "type": "string",
+                    "enum": [
+                      "csv",
+                      "tushare",
+                      "eastmoney",
+                      "tencent"
+                    ]
+                  },
+                  "input_digest": {
+                    "type": "string"
+                  },
+                  "available_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "price_basis": {
+                    "const": "unadjusted"
+                  },
+                  "last_close": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "date",
+                      "price"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "price": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "calendar_status": {
+                    "type": "string"
+                  },
+                  "missing_sessions": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "ma20": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "volume_ratio_5": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
             "model": {
               "type": "object",
               "required": [
@@ -68149,7 +68632,10 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
                   "const": "lighttick.research.v1"
                 },
                 "prompt_version": {
-                  "const": "research-ai-v1"
+                  "enum": [
+                    "research-ai-v1",
+                    "stock-evidence-v1"
+                  ]
                 },
                 "model_alias": {
                   "const": "novel-structured"
@@ -68212,10 +68698,95 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
             },
             "citations": {
               "type": "array",
-              "minItems": 1,
               "maxItems": 40,
               "items": {
                 "type": "string"
+              }
+            },
+            "evidence_review": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "supporting",
+                "contrary",
+                "missing",
+                "review_triggers"
+              ],
+              "properties": {
+                "supporting": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "claim",
+                      "source_ids"
+                    ],
+                    "properties": {
+                      "claim": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "source_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "contrary": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "claim",
+                      "source_ids"
+                    ],
+                    "properties": {
+                      "claim": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "source_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "missing": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "review_triggers": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                }
               }
             },
             "limitations": {
@@ -68261,7 +68832,7 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -68289,6 +68860,24 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -68296,7 +68885,7 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -68379,7 +68968,8 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                 "enum": [
                   "analysis",
                   "guide",
-                  "report"
+                  "report",
+                  "evidence_review"
                 ]
               },
               "input": {
@@ -68527,6 +69117,95 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                       "type": "object"
                     }
                   },
+                  "market_evidence": {
+                    "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "revision",
+                        "supplier",
+                        "input_digest",
+                        "available_at",
+                        "price_basis",
+                        "last_close",
+                        "calendar_status",
+                        "missing_sessions",
+                        "ma20",
+                        "volume_ratio_5"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "supplier": {
+                          "type": "string",
+                          "enum": [
+                            "csv",
+                            "tushare",
+                            "eastmoney",
+                            "tencent"
+                          ]
+                        },
+                        "input_digest": {
+                          "type": "string"
+                        },
+                        "available_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "price_basis": {
+                          "const": "unadjusted"
+                        },
+                        "last_close": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "date",
+                            "price"
+                          ],
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "price": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "calendar_status": {
+                          "type": "string"
+                        },
+                        "missing_sessions": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "ma20": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "volume_ratio_5": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
                   "model": {
                     "type": "object",
                     "required": [
@@ -68564,7 +69243,10 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                         "const": "lighttick.research.v1"
                       },
                       "prompt_version": {
-                        "const": "research-ai-v1"
+                        "enum": [
+                          "research-ai-v1",
+                          "stock-evidence-v1"
+                        ]
                       },
                       "model_alias": {
                         "const": "novel-structured"
@@ -68627,10 +69309,95 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                   },
                   "citations": {
                     "type": "array",
-                    "minItems": 1,
                     "maxItems": 40,
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "evidence_review": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "supporting",
+                      "contrary",
+                      "missing",
+                      "review_triggers"
+                    ],
+                    "properties": {
+                      "supporting": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "claim",
+                            "source_ids"
+                          ],
+                          "properties": {
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "source_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 3,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "contrary": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "claim",
+                            "source_ids"
+                          ],
+                          "properties": {
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "source_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 3,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "missing": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        }
+                      },
+                      "review_triggers": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        }
+                      }
                     }
                   },
                   "limitations": {
@@ -68687,7 +69454,7 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -68715,6 +69482,24 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -68722,7 +69507,7 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
