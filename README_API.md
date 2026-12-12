@@ -3710,3 +3710,29 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /api/v1/lighttick/plans/{planId}/reschedule/preview` 接收 `base_plan_version` 和 `moves`。每项指定 `task_id`、`base_version`、`target_date`。预览校验计划范围、休息日、可安排日、阶段截止和容量，返回所选行动的原日期、新日期与 `preview_revision`。预览无任务写入。
 
 `POST /api/v1/lighttick/plans/{planId}/reschedule/confirm` 带同一组选项、`preview_revision` 和 `Idempotency-Key`。服务端再次检查后在同一事务更新指定任务，保留任务 ID，写入既有任务及同步事件。同键同请求返回原回执。版本或约束变化时重新预览。接口响应使用 `Cache-Control: no-store`。
+
+## LightTick 家庭理财
+
+`/api/v1/lighttick/household-finance` 使用注册用户的 LightTick 身份。资源仅本人可访问，响应使用 `Cache-Control: no-store`。`core` 保留读取和导出，`full` 支持提交命令、情景及分析。币种为人民币，业务日使用上海时区。金额为精确十进制字符串，未知值返回 `null` 或明确的缺项标识。
+
+`GET /household-finance` 可传 `date` 查看该日账面口径，可传 `month`（`YYYY-MM`）计算月报预览。当本人核对完该期证券资金流后，可带 `flows_confirmed=1` 预览投资收益金额。账户包含余额、来源日期、可用金额、可用日与估值覆盖。关联证券账户仅采用本人原账户中已保存的估值。近期缺口和月报按已核对范围计算。
+
+`POST /household-finance/commands` 提交 `base_revision`、`kind` 和 `data`。所有命令带 `Idempotency-Key`，返回 `revision` 与变更 `id`。同键同输入重放原回执，版本或输入不同返回 `409`。
+
+| `kind` | `data` |
+| --- | --- |
+| `account` | `name`、`kind: asset / liability / investment`，可带已有 `id` 或 `investment_account_id`。 |
+| `balance` | `account_id`、`date`、`balance`，可带 `available` 和 `available_on`。同一日期的新观测成为该日的最新来源。 |
+| `goal` | `name`、`amount`、`due_date`，更新时带已有 `id`。 |
+| `allocation` | `account_id`、`goal_id`、`amount`。零金额释放已有预留。 |
+| `obligation` | `name`、`amount`、`due_date`、`direction: incoming / outgoing`、`status: planned / confirmed / settled`，可带 `id` 和 `goal_id`。 |
+| `transfer` | `from_account_id`、`to_account_id`、`amount`、`fee`、`date`、`status: pending / settled`，更新时可带 `id`。已核对在途可引用 `debit_observation_id` 与 `destination_observation_id`，实际到账可带 `settled_on`。 |
+| `report` | `month`，可选择 `flows_confirmed`。文档保留各自采用的盘点时点及来源。 |
+
+`POST /household-finance/investment-preview` 使用选中的家庭账户 ID、已有标的、拟议动作、假设金额、费用、资金范围、现金底线、可选权重上限、自设跌幅和最迟用钱日。买入或加仓的金额包含费用，减仓、卖出或赎回的金额为扣费前毛额。`available_on` 表示情景中的可转回日期，同日时序未知则按未确认覆盖处理。返回当前和模拟的证券持仓市值、仓位、家庭现金、压力损失以及 `preview_id`。证券仓位分母为所选账户内的持仓市值。模拟请求不会产生实际成交。
+
+`POST /household-finance/investment-decisions` 带原 `scenario`、`preview_id`、本人 `reason`、可选 `counterevidence` 与 `review_on`，并提交 `Idempotency-Key`。服务器重算和比对后写入已有证券决策日志，并保存同一时点的家庭比较结果，返回 `decision_id` 和 `preview_id`。`GET /household-finance` 在 `decisions` 返回这些结果。持仓和结算继续由投资账本确认。
+
+`POST /household-finance/analysis` 需明确 `consent: true`。目标传 `goal_id`。月报传 `month`，可按 `report_id` 选择已保存版本，或用 `flows_confirmed` 解释当前预览的核对口径。投资传原 `scenario` 和页上 `preview_id`，来源变化时返回 `409`。服务先计算可核对的 `points`，再按 `mode: rules / ai` 和 `reviewed_at` 返回。受控的 `household_finance_review` 只向模型发送问题类别及匿名发现代码，模型只调整已有要点的顺序。场景须为路由配置 `costUsdPerMillionInputTokens` 和 `costUsdPerMillionOutputTokens` 两个保守费率。缺费率、超过上限或模型故障时保留规则结果，上海业务日每个用户最多尝试六次模型排序。
+
+`GET /household-finance/export` 导出本人的家庭账本、历史观测及保存报告，既有证券账本在原导出范围。家庭账本随现有 LightTick 本人删除流程清理。唯一合同为 `api-contracts/openapi/lighttick/household-finance.yaml`。

@@ -1,7 +1,7 @@
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type { PortfolioRepository, PortfolioFact, PortfolioWork, SavedPortfolio } from "../modules/lighttick/investments/portfolio/portfolio.types.ts";
 import { fail } from "../modules/lighttick/learning/native-learning.validation.ts";
-import { portfolioSummary } from "../modules/lighttick/investments/portfolio/portfolio.types.ts";
+import { latestSavedValuation, portfolioSummary } from "../modules/lighttick/investments/portfolio/portfolio.types.ts";
 const key = (o: LightTickOwner, id: string) => JSON.stringify([o.appId, o.userId, id]), prefix = (o: LightTickOwner) => JSON.stringify([o.appId, o.userId]).slice(0, -1) + ",";
 export class InMemoryPortfolioStore implements PortfolioRepository {
     private entries = new Map<string, PortfolioFact[]>();
@@ -21,6 +21,13 @@ export class InMemoryPortfolioStore implements PortfolioRepository {
         fail(409, "Portfolio work changed."); this.runs.set(k, structuredClone(w)); }
     async recoverable(now: string, limit: number) { return structuredClone([...this.runs.values()].filter(w => w.status === "queued" || w.status === "running" && w.lease_until! <= now).sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)).slice(0, limit)); }
     async saved(o: LightTickOwner, account: string) { return structuredClone([...this.reports].filter(([k]) => k.startsWith(prefix(o))).map(([, v]) => v).filter(v => v.account_id === account).sort((a, b) => a.id.localeCompare(b.id)).slice(0, 501)); }
+    async latestSavedValuationAt(o: LightTickOwner, account: string, date: string) {
+        const ownerPrefix = prefix(o);
+        const candidates = [...this.reports].flatMap(([key, report]) =>
+            key.startsWith(ownerPrefix) && report.account_id === account &&
+            report.output.kind === "valuation" && report.output.date <= date ? [report] : []);
+        return structuredClone(latestSavedValuation(candidates));
+    }
     async publish(o: LightTickOwner, s: SavedPortfolio) { const k = key(o, s.id); if (this.reports.has(k))
         fail(409, "Portfolio preview already adopted."); this.reports.set(k, structuredClone(s)); }
     async baselineReport(o: LightTickOwner, account: string) { return (await this.saved(o, account)).flatMap(s => s.output.kind === "baseline" ? [s.output.ledger_report] : []).sort((a, b) => b.account_revision - a.account_revision)[0] ?? null; }

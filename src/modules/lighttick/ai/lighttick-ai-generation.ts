@@ -12,7 +12,7 @@ type PreparedAiGeneration = Awaited<ReturnType<typeof prepareAiGeneration>>;
 
 export async function prepareAiGeneration(repository: LightTickRepository, owner: LightTickOwner,
   sceneName: LightTickAiSceneName, input: Record<string, unknown>, scene: { modelAlias: string; maxOutputTokens: number }, clock: () => Date) {
-  if (sceneName === "next_week_advice" || sceneName === "annual_plan_draft")
+  if (sceneName === "next_week_advice" || sceneName === "annual_plan_draft" || sceneName === "household_finance_review")
     throw new ApplicationError(400, "REQ_FIELD_INVALID", "Use the reviewed planning evidence for this scene.");
   const { model_selection: _modelSelection, browser_generation_id: _browserAttempt, ...intent } = input;
   const context = sceneName === "coach_chat"

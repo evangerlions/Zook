@@ -2,6 +2,9 @@ import { LIGHTTICK_PROMPT_VERSION } from "./lighttick-ai-prompts.ts";
 export { LIGHTTICK_SYSTEM_PROMPT, LIGHTTICK_SCENE_PROMPTS } from "./lighttick-ai-prompts.ts";
 
 export const LIGHTTICK_AI_SCENES = {
+  household_finance_review: { key: "lighttick.household_finance_review.v1", kind: "review", promptVersion: LIGHTTICK_PROMPT_VERSION,
+    schemaVersion: "1.0.0", modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 8_000,
+    maxContextTokens: 1_000, maxOutputTokens: 160, maxEstimatedCostUsd: 0.01, fallback: "facts_only" },
   learning_schedule: { key: "lighttick.learning_schedule.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
     modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 12_000,
     maxOutputTokens: 1_400, maxEstimatedCostUsd: 0.10, fallback: "none" },
