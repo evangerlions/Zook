@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { InMemoryLightTickRepository } from "../../src/testing/in-memory-lighttick-repository.ts";
 import { InMemoryJobQueue } from "../../src/infrastructure/queue/bullmq/in-memory-queue.ts";
+import type { CourseReferenceSearch } from "../../src/modules/lighttick/learning/course-reference-search.ts";
+import type { LightTickOwner } from "../../src/modules/lighttick/lighttick.types.ts";
 import { NativeLearningService } from "../../src/modules/lighttick/learning/native-learning.service.ts";
 import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
 import { LearningWorkService, LEARNING_WORK_LIMITS } from "../../src/modules/lighttick/learning/learning-work.service.ts";
@@ -11,9 +14,11 @@ import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-r
 import { digest } from "../../src/modules/lighttick/learning/native-learning.validation.ts";
 import { routeFixture } from "../support/learning-route-fixture.ts";
 const owner={appId:'lighttick' as const,userId:'learning-work-synthetic'},routeId='plan-learning-worker';
-function setup(complete?: (input:any)=>Promise<any>){
-  let now=new Date('2026-11-04T08:00:00Z');const repo=new InMemoryLightTickRepository(),queue=new InMemoryJobQueue();
-  const native=new NativeLearningService(repo,true,()=>now),routes=new LearningRouteService(native),work=new LearningWorkService(routes,queue);
+function setup(complete?: (input:any)=>Promise<any>, courseReferences?: Pick<CourseReferenceSearch, "find">,
+  repo = new InMemoryLightTickRepository()){
+  let now=new Date('2026-11-04T08:00:00Z');const queue=new InMemoryJobQueue();
+  const native=new NativeLearningService(repo,true,()=>now),routes=new LearningRouteService(native);
+  const work=new LearningWorkService(routes,queue,undefined,undefined,courseReferences);
   const llm={complete:complete??(async()=>({text:JSON.stringify(routeFixture().document),provider:'synthetic',providerModel:'fixture'}))} as any;
   const runner=new LearningWorkRunner(work,llm,{readFile:async()=>{throw Error('Unavailable owner file');},fetchUrl:async()=>{throw Error('Unexpected external fetch');}});
   return {repo,queue,native,routes,work,runner,llm,advance:(ms:number)=>{now=new Date(now.getTime()+ms);}};
@@ -43,6 +48,68 @@ test('existing worker dispatches durable work, restores missing queue delivery, 
   await assert.rejects(f.work.adopt(owner,created.id,{...b,base_revision:done.revision+1},'work-adopt-again'),{statusCode:409});
   await assert.rejects(f.work.read({...owner,userId:'other-owner'},created.id),{statusCode:404});
 });
+test("queued course generation uses public references with the confirmed learning conditions", async () => {
+  const transactionOwner = new AsyncLocalStorage<LightTickOwner>();
+  const repo = new class extends InMemoryLightTickRepository {
+    override transaction<T>(owner: LightTickOwner, operation: () => Promise<T>) {
+      return super.transaction(owner, () => transactionOwner.run(owner, operation));
+    }
+  }();
+  const fixture = routeFixture();
+  const brief = { ...fixture.brief, title: "Practical Statistics", level: "I can summarize survey data",
+    goal: "Explain confidence intervals to my team in a short presentation" };
+  const candidate = { title: "Introductory Statistics Syllabus", url: "https://college.edu/courses/statistics",
+    summary: "The syllabus covers distributions, confidence intervals, and a final project." };
+  const f = setup(async input => {
+    const message = input.messages.find((message: { role: string }) => message.role === "user");
+    const prompt = JSON.parse(message.content.split("\nINPUT_JSON=")[1]);
+    assert.deepEqual(prompt.brief, brief);
+    assert.deepEqual(prompt.course_reference_candidates, [{ number: 1, title: candidate.title, summary: candidate.summary }]);
+    assert.match(message.content, /prerequisites, progression, and assessment/);
+    assert.match(message.content, /"lesson_count":2.*"max_lesson_minutes":20/);
+    return { text: JSON.stringify({ ...fixture.document, reference_numbers: [1] }), provider: "synthetic", providerModel: "fixture" };
+  }, {
+    async find(title, signal) {
+      assert.equal(transactionOwner.getStore(), undefined);
+      assert.equal(title, brief.title);
+      assert.ok(signal instanceof AbortSignal);
+      return { status: "available", candidates: [candidate] };
+    },
+  }, repo);
+  const created = await f.work.create(owner, { ...request(), brief }, "work-course-references-create");
+  assert.equal(created.status, "queued");
+  const worker = new LightTickWorker(new LightTickAiRunner(f.repo, f.llm), undefined, f.runner);
+  await f.queue.processDueJobs(job => worker.process(job));
+  const done = await f.work.read(owner, created.id);
+  assert.equal(done.status, "succeeded");
+  const references = { status: "used", sources: [{ title: candidate.title, url: candidate.url }] };
+  assert.deepEqual(done.output?.course_references, references);
+  assert.equal(await f.repo.learningRoutes.getLearningRoute(owner, routeId), undefined);
+
+  await f.work.adopt(owner, created.id, {
+    base_revision: done.revision, base_route_revision: 0, expected_digest: done.output_digest,
+  }, "work-course-references-adopt");
+  const adopted = await f.work.read(owner, created.id);
+  assert.deepEqual(adopted.output?.course_references, references);
+  assert.equal(adopted.output_digest, done.output_digest);
+  assert.deepEqual(adopted.adopted?.brief, brief);
+});
+
+test("queued course generation can finish without claiming references when search is unavailable", async () => {
+  const f = setup(async input => {
+    const message = input.messages.find((message: { role: string }) => message.role === "user");
+    const prompt = JSON.parse(message.content.split("\nINPUT_JSON=")[1]);
+    assert.equal(prompt.course_reference_candidates, undefined);
+    return { text: JSON.stringify(routeFixture().document), provider: "synthetic", providerModel: "fixture" };
+  }, { find: async () => ({ status: "unavailable", candidates: [] }) });
+
+  const created = await f.work.create(owner, request(), "work-course-references-unavailable");
+  await f.runner.execute(owner, created.id);
+  const result = await f.work.read(owner, created.id);
+  assert.equal(result.status, "succeeded");
+  assert.deepEqual(result.output?.course_references, { status: "unavailable", sources: [] });
+});
+
 test('cancelled or superseded lease cannot persist a late model result after restart',async()=>{
   for(const cancel of [true,false]){
     const started=signal(),release=signal();let calls=0;

@@ -1,4 +1,4 @@
-import { LIGHTTICK_PROMPT_VERSION } from "./lighttick-ai-prompts.ts";
+import { LEARNING_ROUTE_PROMPT_VERSION, LIGHTTICK_PROMPT_VERSION } from "./lighttick-ai-prompts.ts";
 export { LIGHTTICK_SYSTEM_PROMPT, LIGHTTICK_SCENE_PROMPTS } from "./lighttick-ai-prompts.ts";
 
 export const LIGHTTICK_AI_SCENES = {
@@ -11,7 +11,7 @@ export const LIGHTTICK_AI_SCENES = {
   learning_tutor: { key: "lighttick.learning_tutor.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
     modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 20_000, maxContextTokens: 12_000,
     maxOutputTokens: 700, maxEstimatedCostUsd: 0.03, fallback: "none" },
-  learning_route: { key: "lighttick.learning_route.v1", kind: "course", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
+  learning_route: { key: "lighttick.learning_route.v1", kind: "course", promptVersion: LEARNING_ROUTE_PROMPT_VERSION, schemaVersion: "1.0.0",
     modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 90_000, maxContextTokens: 24_000,
     maxOutputTokens: 8_000, maxEstimatedCostUsd: 0.25, fallback: "none" },
   // 目标先行（批次 3）：brief → 2–5 条 Bloom 双维标注的可观察目标草案，逐项确认后才生成大纲。

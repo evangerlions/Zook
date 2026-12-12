@@ -7,6 +7,10 @@ import { getHeader } from "../shared/utils.ts";
 import type { BackendRouteContext } from "./backend-route-context.ts";
 import { bodyOf, idempotencyKeyOf, response, stringOf } from "./lighttick-v1-http.ts";
 
+export function isLightTickLocalGenerationPrepareRequest(request: Pick<HttpRequest, "method" | "path">) {
+  return request.method === "POST" && request.path === "/api/v1/lighttick/ai/local-generations";
+}
+
 export async function handleLocalGenerationRequest(context: BackendRouteContext, runtime: LightTickRuntime, owner: LightTickOwner,
   request: HttpRequest, authorize: () => Promise<void>): Promise<HttpResponse<unknown> | undefined> {
   const scene = /^\/api\/v1\/lighttick\/ai\/scenes\/([a-z_]+)\/contract$/.exec(request.path);
@@ -29,7 +33,7 @@ export async function handleLocalGenerationRequest(context: BackendRouteContext,
   else if (attempt?.[1] && attempt[2] === "result" && request.method === "POST")
     data = await service.submit(owner, attempt[1], idempotencyKeyOf(request), bodyOf(request));
   else if (attempt?.[1] && attempt[2] === "cancel" && request.method === "POST") data = await service.cancel(owner, attempt[1]);
-  else if (attempt && !attempt[1] && request.method === "POST")
+  else if (isLightTickLocalGenerationPrepareRequest(request))
     data = await service.prepare(owner, idempotencyKeyOf(request), bodyOf(request));
   else throw new ApplicationError(405, "REQ_METHOD_NOT_ALLOWED", "不支持该生成操作。");
   const result = response(context, request, data);
