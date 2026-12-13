@@ -17,7 +17,7 @@ export interface InvitationStatus {
   redeemedNewUserPoints?: number;
   redeemedInviterPoints?: number;
   promptDismissed: boolean;
-  earnedMilestones: number[];
+  paidPointsByTaskCount: Partial<Record<number, number>>;
 }
 
 export interface RedemptionRecord {

@@ -47,9 +47,10 @@ export class AiNovelInvitationService {
       redeemCooldownSeconds: config.redeemCooldownSeconds,
       completedTasks: status.completedTasks,
       earnedPoints: status.earnedPoints,
-      milestones: config.milestones.map(milestone => ({
-        ...milestone, earned: status.earnedMilestones.includes(milestone.tasks),
-      })),
+      milestones: config.milestones.map(({ tasks, points }) => {
+        const paid = status.paidPointsByTaskCount[tasks];
+        return { tasks, points: paid ?? points, earned: paid !== undefined };
+      }),
       newUserPoints: config.newUserPoints,
       inviterRedeemPoints: config.inviterRedeemPoints,
       inviterChapterPoints: config.inviterChapterPoints,

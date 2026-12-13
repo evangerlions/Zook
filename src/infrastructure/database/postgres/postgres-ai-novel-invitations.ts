@@ -51,7 +51,7 @@ export class PostgresAiNovelInvitationStore implements InvitationStore {
     return this.transaction(async client => {
       if (canShare) await this.ensureCode(client, environment, userId);
       const result = await client.query<{
-        code: string | null; tasks: number; prompt_dismissed: boolean; redeemed: boolean; earned: string; milestones: number[]; starter_points?: string; invite_points?: string;
+        code: string | null; tasks: number; prompt_dismissed: boolean; redeemed: boolean; earned: string; paid_points: Partial<Record<number, number>>; starter_points?: string; invite_points?: string;
       }>(`
         SELECT CASE WHEN $3 THEN codes.code END AS code,
           COALESCE(codes.tasks, 0) AS tasks, COALESCE(codes.prompt_dismissed, false) AS prompt_dismissed,
@@ -60,8 +60,8 @@ export class PostgresAiNovelInvitationStore implements InvitationStore {
           (SELECT points FROM zook_ai_novel_invite_grants WHERE environment=$1 AND id=redemption.id::text||':invite') AS invite_points,
           COALESCE((SELECT sum(points) FROM zook_ai_novel_invite_grants
             WHERE environment=$1 AND recipient=$2 AND kind NOT IN ('starter','promotion') AND delivered_at IS NOT NULL), 0) AS earned,
-          ARRAY(SELECT milestone FROM zook_ai_novel_invite_grants
-            WHERE environment=$1 AND recipient=$2 AND kind='milestone' AND delivered_at IS NOT NULL) AS milestones
+          COALESCE((SELECT jsonb_object_agg(milestone, points) FROM zook_ai_novel_invite_grants
+            WHERE environment=$1 AND recipient=$2 AND kind='milestone' AND delivered_at IS NOT NULL), '{}'::jsonb) AS paid_points
         FROM (SELECT $1::text AS environment, $2::text AS user_id) account
         LEFT JOIN zook_ai_novel_invite_codes codes ON codes.environment=account.environment AND codes.user_id=account.user_id
         LEFT JOIN zook_ai_novel_invite_redemptions redemption ON redemption.environment=account.environment AND redemption.invitee=account.user_id`,
@@ -69,7 +69,7 @@ export class PostgresAiNovelInvitationStore implements InvitationStore {
       const row = result.rows[0];
       return { code: row.code, completedTasks: row.tasks, promptDismissed: row.prompt_dismissed,
         redeemed: row.redeemed, redeemedNewUserPoints: row.starter_points == null ? undefined : Number(row.starter_points),
-        redeemedInviterPoints: row.invite_points == null ? undefined : Number(row.invite_points), earnedPoints: Number(row.earned), earnedMilestones: row.milestones };
+        redeemedInviterPoints: row.invite_points == null ? undefined : Number(row.invite_points), earnedPoints: Number(row.earned), paidPointsByTaskCount: row.paid_points };
     });
   }
 

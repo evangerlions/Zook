@@ -924,7 +924,7 @@ Search credits use the existing account transaction, periodic-first/gift-second 
 
 Use the existing ai_novel versioned `admin.delivery_config` for invitation rules. Merge an `invitations` field into the existing JSON and retain the other fields. The feature defaults off. To enable it, set `invitations.enabled` and an `eligibleFrom` timestamp for new OrangeWrite accounts. The starting reward values are 200 points for each person at redemption and 400 for the inviter at the first successful chapter generation. Optional overrides are `newUserPoints`, `inviterRedeemPoints`, `inviterChapterPoints`, `redeemCooldownSeconds` (default 5), and `milestones`.
 
-Default `milestones` entries use `{ "tasks": 5, "points": 200 }` as their shape. The remaining pairs are 10/400, 20/800, 30/1,200, 50/2,000, and 100/4,000. Tasks accumulate over the lifetime of the program. Saved rewards keep their original amounts and can be retried from the invitation status endpoint if credit settlement was interrupted.
+Default `milestones` entries use `{ "tasks": 5, "points": 500 }` as their shape. The remaining pairs are 10/1,000, 20/3,000, 30/5,000, 50/15,000, and 100/50,000. The six defaults total 74,500 points. Status returns the amount actually paid for each delivered tier and the configured amount for unearned tiers. Keep task thresholds stable when repricing, as they identify grants. Tasks accumulate over the lifetime of the program. Saved rewards keep their original amounts and can be retried from the invitation status endpoint if credit settlement was interrupted.
 
 ### OrangeWrite invitation management
 

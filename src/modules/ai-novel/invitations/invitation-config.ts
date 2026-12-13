@@ -18,7 +18,7 @@ const defaults: InvitationConfig = {
   newUserPoints: 200,
   inviterRedeemPoints: 200,
   inviterChapterPoints: 400,
-  milestones: [[5, 200], [10, 400], [20, 800], [30, 1200], [50, 2000], [100, 4000]].map(([tasks, points]) => ({ tasks, points })),
+  milestones: [[5, 500], [10, 1000], [20, 3000], [30, 5000], [50, 15000], [100, 50000]].map(([tasks, points]) => ({ tasks, points })),
 };
 
 function invalid(): never {

@@ -68,8 +68,11 @@ test("invitation APIs, concurrent redemptions and one-time chapter milestones", 
     const invitees = await Promise.all([participant(), participant(), participant(undefined, "CN")]);
     const cooldownTester = await participant();
     assert.deepEqual((await request(inviter, "GET")).body.data, { enabled: false });
-    await runtime.services.appConfigService.setValue("ai_novel", "admin.delivery_config",
-      JSON.stringify({ invitations: { enabled: true, eligibleFrom: "2026-01-01T00:00:00Z", redeemCooldownSeconds: 1 } }));
+    const campaign = { enabled: true, eligibleFrom: "2026-01-01T00:00:00Z", redeemCooldownSeconds: 1 };
+    const configure = (milestones?: { tasks: number; points: number }[]) =>
+      runtime.services.appConfigService.setValue("ai_novel", "admin.delivery_config",
+        JSON.stringify({ invitations: { ...campaign, milestones } }));
+    await configure();
     await bind(inviter, "email", "inviter@example.test");
     await bind(invitees[1], "email", "friend-two@example.test");
     await bind(invitees[2], "email", "friend-cn@example.test");
@@ -150,10 +153,27 @@ test("invitation APIs, concurrent redemptions and one-time chapter milestones", 
     assert.equal(final.enabled, true);
     if (!final.enabled) return;
     assert.equal(final.completedTasks, 5);
-    assert.equal(final.earnedPoints, 1600);
-    assert.deepEqual(final.milestones?.filter(tier => tier.earned), [{ tasks: 5, points: 200, earned: true }]);
-    assert.equal((await runtime.services.aiNovelLlmService.creditsFlow.credits.balance(inviter.id)).giftPoints, 1600);
+    assert.equal(final.earnedPoints, 1900);
+    assert.deepEqual(final.milestones, [
+      { tasks: 5, points: 500, earned: true },
+      { tasks: 10, points: 1000, earned: false },
+      { tasks: 20, points: 3000, earned: false },
+      { tasks: 30, points: 5000, earned: false },
+      { tasks: 50, points: 15000, earned: false },
+      { tasks: 100, points: 50000, earned: false },
+    ]);
+    assert.equal((await runtime.services.aiNovelLlmService.creditsFlow.credits.balance(inviter.id)).giftPoints, 1900);
     assert.equal((await runtime.services.aiNovelLlmService.creditsFlow.credits.balance(invitees[0].id)).giftPoints, 200);
+    // Repricing a tier must not change an award already paid to this inviter.
+    await configure([{ tasks: 5, points: 800 }, { tasks: 10, points: 1500 }]);
+    const refreshed = (await request(inviter, "GET")).body.data;
+    assert.deepEqual(refreshed.milestones, [
+      { tasks: 5, points: 500, earned: true },
+      { tasks: 10, points: 1500, earned: false },
+    ]);
+    assert.equal(refreshed.earnedPoints, 1900);
+    assert.equal((await request(invitees[0], "GET")).body.data.milestones[0].points, 800);
+    await configure();
     const root = "/api/v1/admin/apps/ai_novel/invitations";
     const admin = async (method: "GET" | "POST", suffix = "", body?: object, query?: Record<string,string>) =>
       runtime.app.handle({ method, path: root + suffix, headers: {cookie: login.headers!["Set-Cookie"]!}, body, query });
