@@ -11,6 +11,7 @@ const signalInputs = {
   sql: ["sql"],
   llm: ["llm"],
   moderation: ["llm"],
+  compaction: ["llm"],
   feedback: ["feedback"],
   opsAccess: ["sql"],
 };
@@ -38,7 +39,7 @@ export class Monitor {
     const signals = calculateSignals(this.latest, this.policy, now);
     this.signals = signals;
     for (const [signal, status] of Object.entries(signals)) {
-      if (!updateBusiness && ["llm", "moderation", "feedback"].includes(signal)) continue;
+      if (!updateBusiness && ["llm", "moderation", "compaction", "feedback"].includes(signal)) continue;
       const previous = this.streaks.get(signal);
       const count = previous?.status === status ? previous.count + 1 : 1;
       this.streaks.set(signal, { status, count });

@@ -150,6 +150,8 @@ export async function preparePlanningGeneration(
     : `PLAN_CONSTRAINTS: Existing tasks remain active; do not duplicate them. total estimated_minutes at most ${context.available_minutes!.value}; scheduled_for must be from ${context.period_start!.value} through ${context.period_end!.value}.`;
   const stageScope = input.roadmap_stage ? "\nFocus on the selected roadmap stage, using its stated outcome criteria. Do not invent stage completion." : "";
   const subjectScope = input.goal_subject ? "\nPlan only for the selected subject and honor its stated weekly effort limit when present." : "";
+  const agreementScope = Array.isArray(input.carried_agreements) && input.carried_agreements.length
+    ? "\nHonor carried_agreements as the person's own confirmed cross-week agreements: keep every planned action consistent with each statement, and do not restate an agreement as a new goal or invent extra limits from it." : "";
   const calendarScope = calendar && !routine ? "\nSet scheduled_for on each task to a YYYY-MM-DD date selected from planning_calendar.allowed_dates." : "";
   const frameworkScope = frameworkLimits && horizon
     ? `\nPlan the roadmap over planning_horizon and give dated, non-overlapping stages. The first stage must contain the entire execution window. Include one monthly_focus row per date in this order: ${horizonFocusDates(horizon).join(", ")}. Generate executable tasks only in the execution window. Give each task its local date, steps, and an observable completion criterion.`
@@ -177,7 +179,7 @@ export async function preparePlanningGeneration(
     input.action_brief_materials = actionBriefMaterials;
   }
   const scenePrompt = routine ? MODE_GUIDANCE.routine : LIGHTTICK_SCENE_PROMPTS[name];
-  const prefix = `${scenePrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${calendarScope}${frameworkScope}${horizonScope}${modes}${reviewScope}${briefScope}${example ? CASE_GENERATION_GUIDANCE : ""}\nINPUT_JSON=`;
+  const prefix = `${scenePrompt}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\n${constraints}${stageScope}${subjectScope}${agreementScope}${calendarScope}${frameworkScope}${horizonScope}${modes}${reviewScope}${briefScope}${example ? CASE_GENERATION_GUIDANCE : ""}\nINPUT_JSON=`;
   const tooLarge = () => Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + prefix + JSON.stringify(input)) > scene.maxContextTokens;
   while (tooLarge() && input.conversation?.length) input.conversation.shift();
   if (frameworkLimits || originalPlan || modes || context.materials || actionBriefMaterials) {

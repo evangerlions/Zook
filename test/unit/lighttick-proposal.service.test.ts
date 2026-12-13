@@ -3,6 +3,7 @@ import test from "node:test";
 import { LightTickGoalService } from "../../src/modules/lighttick/lighttick-goal.service.ts";
 import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan.service.ts";
 import { LightTickProposalService } from "../../src/modules/lighttick/lighttick-proposal.service.ts";
+import { LightTickTaskService } from "../../src/modules/lighttick/lighttick-task.service.ts";
 import { InMemoryLightTickRepository } from "../../src/testing/in-memory-lighttick-repository.ts";
 
 const owner = { appId: "lighttick", userId: "alice" } as const;
@@ -70,3 +71,30 @@ test("partial acceptance applies only selected diffs and permits a validated edi
   assert.equal(accepted.tasks.find(task => task.id === cancel!.id)?.status, "pending");
   assert.deepEqual((accepted.plan.proposal.accepted_diff as any[]).map(item => item.task_id), [keep!.id]);
 });
+
+for (const state of ["started", "changed", "expired", "unsupported"] as const) {
+  test(`proposal undo is unavailable when ${state} and keeps the current action intact`, async () => {
+    const { repository, active } = await setup();
+    let instant = now;
+    const service = new LightTickProposalService(repository, () => instant);
+    const [task] = active.tasks;
+    const proposal = await repository.saveProposal({ ...owner, id: "estimate-proposal", planId: active.plan.id,
+      basePlanVersion: active.plan.version, status: "pending", reason: "Reduce one example",
+      diff: [{ action: "update_task", task_id: task.id, estimated_minutes: 10,
+        ...(state === "unsupported" ? { title: "Altered title" } : {}) }], impact: {},
+      expiresAt: "2026-08-21T00:00:00Z", version: 1, createdAt: now.toISOString(), updatedAt: now.toISOString() });
+    const accepted = await service.accept(owner, proposal.id, 1);
+    const applied = accepted.tasks.find(item => item.id === task.id)!;
+    if (state === "started") {
+      await new LightTickTaskService(repository, clock).command(owner, task.id, applied.version, { action: "start" });
+    } else if (state === "changed") {
+      await repository.saveWeeklyPlanningBudget(owner, { version: 1, weekly_available_minutes: 200, plan_percent: 80 });
+    } else if (state === "expired") {
+      instant = new Date(now.valueOf() + 24 * 60 * 60 * 1000);
+    }
+    assert.equal((await service.undoAvailability(owner, accepted.proposal))?.state, state);
+    await assert.rejects(service.undo(owner, proposal.id, accepted.proposal.version), { statusCode: 409 });
+    assert.equal((await repository.getTask(owner, task.id))?.estimatedMinutes, 10);
+    assert.equal((await repository.getProposal(owner, proposal.id))?.version, accepted.proposal.version);
+  });
+}

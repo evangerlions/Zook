@@ -1,7 +1,7 @@
 import type { LightTickOwner } from "./lighttick.types.ts";
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import { ApplicationError } from "../../shared/errors.ts";
-import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
+import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor, TimelineFilter } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
 
 export type LightTickSearchScope = 'record' | 'goal' | 'task' | 'article' | 'course';
 
@@ -19,6 +19,7 @@ export interface LightTickSearchResult {
 export interface LightTickTimelineQuery {
   limit?: number;
   cursor?: string;
+  filter?: string;
 }
 
 export interface LightTickTimelinePage {
@@ -27,7 +28,9 @@ export interface LightTickTimelinePage {
 }
 
 const VALID_SCOPES: ReadonlySet<LightTickSearchScope> = new Set(['record', 'goal', 'task', 'article', 'course']);
-const SCopes = ['record', 'goal', 'task', 'article', 'course'] as const;
+const timelineKinds = ['record', 'goal', 'task', 'proposal'] as const;
+const filters: readonly TimelineFilter[] = ['all', 'ai', 'mine'];
+const isFilter = (value: unknown): value is TimelineFilter => filters.some(filter => filter === value);
 
 export class LightTickSearchService {
   constructor(private readonly repository: LightTickRepository) {}
@@ -78,18 +81,23 @@ export class LightTickSearchService {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'limit must be 1-100.');
 
+    const filter = query.filter ?? 'all';
+    if (!isFilter(filter)) throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'filter must be all, ai, or mine.');
     let cursor: TimelineCursor | undefined;
     if (query.cursor !== undefined && query.cursor !== '') {
       cursor = decodeCursor(query.cursor);
+      if ((cursor.filter ?? 'all') !== filter)
+        throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'Use a cursor from the same footprint filter.');
     }
 
-    const rows = await this.repository.listTimeline(owner, limit + 1, cursor);
+    const rows = filter === 'all' ? await this.repository.listTimeline(owner, limit + 1, cursor)
+      : await this.repository.listTimeline(owner, limit + 1, cursor, filter);
     const page = rows.slice(0, limit);
     const items = page.map(({ cursor_occurred_at: _cursor, ...item }) => item);
     const hasMore = rows.length > limit;
     const last = page.at(-1);
     const next_cursor = hasMore && last
-      ? encodeCursor({ occurred_at: last.cursor_occurred_at, kind: last.kind, id: last.id })
+      ? encodeCursor({ occurred_at: last.cursor_occurred_at, kind: last.kind, id: last.id, ...(filter === 'all' ? {} : { filter }) })
       : undefined;
     return { items, next_cursor };
   }
@@ -106,11 +114,13 @@ export function decodeCursor(value: string): TimelineCursor {
       typeof parsed !== 'object' || parsed === null ||
       typeof parsed.occurred_at !== 'string' || !Number.isFinite(Date.parse(parsed.occurred_at)) ||
       typeof parsed.id !== 'string' || !parsed.id ||
-      !SCopes.includes(parsed.kind as typeof SCopes[number])
+      !timelineKinds.includes(parsed.kind as typeof timelineKinds[number]) ||
+      (parsed.filter !== undefined && !isFilter(parsed.filter))
     ) {
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');
     }
-    return { occurred_at: parsed.occurred_at, kind: parsed.kind as TimelineCursor['kind'], id: parsed.id };
+    return { occurred_at: parsed.occurred_at, kind: parsed.kind as TimelineCursor['kind'], id: parsed.id,
+      ...(parsed.filter ? { filter: parsed.filter } : {}) };
   } catch (error) {
     if (error instanceof ApplicationError) throw error;
     throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');

@@ -17,7 +17,7 @@ const shanghai = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
 });
 const critical = new Set(["service"]);
-const knownSignals = new Set(["service", "sql", "llm", "moderation", "feedback", "opsAccess"]);
+const knownSignals = new Set(["service", "sql", "llm", "moderation", "compaction", "feedback", "opsAccess"]);
 export const deliveryChannels = incident => incident.severity === "critical" ? ["lark", "email"] : ["lark"];
 
 export class Incidents {

@@ -1,3 +1,4 @@
+import { CompactionCounters } from "./modules/ops/compaction-counters.ts";
 import { createIdentityAuthRuntime } from "./modules/auth/identity/identity-auth-runtime.ts";
 import { createFeishuServices } from "./application-feishu-services.ts";
 import { createWebSearchService } from "./modules/ai-novel/search/search-factory.ts";
@@ -395,6 +396,7 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     aiNovelConversationRecordService,
     createWebSearchService({ appConfigService, secrets: secretReferenceResolver, kv: kvManager, credits: aiNovelCreditsService,
       safety: contentSafetyService, safetyConfig: commonContentSafetyConfigService, logger }),
+    new CompactionCounters(kvManager, logger),
   );
   const storageService = new StorageService(database);
   const persistentFileStore = new PersistentFileStore(options.fileStorageRoot);

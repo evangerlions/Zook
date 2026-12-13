@@ -4282,7 +4282,11 @@ paths:
               $ref: '#/components/schemas/LightTickProposalAcceptRequest'
       responses:
         '200':
-          $ref: '#/components/responses/LightTickOk'
+          description: Applied proposal and eligibility for a subsequent undo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickChangeProposalEnvelope'
         '404':
           $ref: '#/components/responses/LightTickError'
         '409':
@@ -4334,6 +4338,49 @@ paths:
           $ref: '#/components/responses/LightTickOk'
         '404':
           $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/change-proposals/{proposalId}/undo:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    - $ref: '#/components/parameters/IdempotencyKey'
+    post:
+      operationId: undoLightTickChangeProposal
+      tags:
+      - lighttick-ai
+      - lighttick-plans
+      summary: Undo an applied proposal and restore the original schedule or estimate
+      description: >
+        Reverts the changes this proposal made when it was accepted. A scheduling
+        adjustment (defer_task) rolls back from the acceptance snapshot to the original
+        schedule; an eligible single-action estimate change restores the previous
+        estimate. Allowed only within 24 hours of the acceptance, while none of the
+        affected tasks has started, and while the planning conditions that drove the
+        proposal are unchanged. When any of these checks fails, the response is 409 with
+        a reason the client can show directly, and the client offers generating a
+        reverse proposal instead. A successful undo records an undone timeline event
+        attributed to the user, so the footprint ledger keeps both the applied change
+        and its reversal. Repeating the same Idempotency-Key returns the original result
+        without reverting twice.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickVersionedCommandRequest'
+      responses:
+        '200':
+          description: The applied proposal with its saved undo receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickChangeProposalEnvelope'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
+          $ref: '#/components/responses/LightTickError'
+          description: The undo window has expired, an affected task already started,
+            the planning conditions changed, or this proposal was already undone.
   /api/v1/lighttick/sync/push:
     post:
       operationId: pushLightTickSyncOperations
@@ -5549,7 +5596,7 @@ paths:
     get:
       operationId: listLightTickTimeline
       summary: Owner activity timeline
-      description: Owner-only reverse-chronological aggregation of records, goals and tasks. Lesson tasks require current Zook reading authority before pagination. When timestamps tie, records precede goals and goals precede tasks, with descending ID within each kind.
+      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter apply before pagination. Stable event IDs distinguish multiple decisions on the same proposal.
       tags:
       - lighttick-search
       parameters:
@@ -5564,11 +5611,19 @@ paths:
       - in: query
         name: cursor
         required: false
-        description: Opaque base64url cursor returned from a previous response.
+        description: Opaque base64url cursor returned from a previous response with the same filter.
         schema:
           type: string
           minLength: 1
           maxLength: 512
+      - in: query
+        name: filter
+        required: false
+        description: All snapshots and events, attributable AI events, or the owner's confirmations, modifications and reversals.
+        schema:
+          type: string
+          enum: [all, ai, mine]
+          default: all
       responses:
         '200':
           description: Timeline page with optional next cursor.
@@ -7337,6 +7392,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/LightTickNextWeekAdviceWindow'
+    LightTickAgreementList:
+      description: Owner-scoped agreement entries with readable revision history
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LightTickAgreementListEnvelope'
+    LightTickAgreementResult:
+      description: Confirmed, corrected or retracted agreement revision
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LightTickAgreementResultEnvelope'
     LightTickOk:
       description: Successful LightTick response
       content:
@@ -10445,6 +10512,32 @@ components:
           description: Require a dated, executable brief on each action. References must match reviewed material lines. A self-contained option requires no external material.
         source_case:
           $ref: '#/components/schemas/LightTickCaseReference'
+        excluded_agreement_ids:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          description: Advisory cross-cycle agreements this person removes from this draft. Budget conditions cannot be excluded here; they change only through reviewed condition commands.
+          items:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{8,128}$
+        agreement_refs:
+          type: array
+          maxItems: 16
+          description: Optional revision pins. A pin that is corrected, retracted, expired or no longer backed by its source fails with an explicit error instead of silently planning around it.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - revision
+            properties:
+              id:
+                type: string
+                pattern: ^[a-zA-Z0-9_-]{8,128}$
+              revision:
+                type: integer
+                minimum: 1
+                maximum: 2147483647
     LightTickPlanningConfirmRequest:
       type: object
       additionalProperties: false
@@ -13790,12 +13883,16 @@ components:
       additionalProperties: false
     LightTickProposalStatus:
       type: string
+      description: >
+        Lifecycle of a change proposal. `undone` marks an accepted proposal whose
+        schedule change was reverted within the undo window; history is preserved.
       enum:
       - pending
       - accepted
       - rejected
       - expired
       - superseded
+      - undone
     LightTickChangeProposalData:
       type: object
       required:
@@ -13835,6 +13932,17 @@ components:
           $ref: '#/components/schemas/LightTickTimestamp'
         updated_at:
           $ref: '#/components/schemas/LightTickTimestamp'
+        applied_plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        undo:
+          type: object
+          additionalProperties: false
+          required: [state]
+          properties:
+            state: { type: string, enum: [available, unsupported, expired, started, changed, undone] }
+            applied_plan_id: { $ref: '#/components/schemas/LightTickId' }
+            expires_at: { $ref: '#/components/schemas/LightTickTimestamp' }
+            undone_at: { $ref: '#/components/schemas/LightTickTimestamp' }
     LightTickPlanDiffItem:
       type: object
       required:
@@ -17718,6 +17826,59 @@ components:
         confirmed_at:
           type: string
           format: date-time
+        source:
+          $ref: '#/components/schemas/LightTickReviewAgreementSource'
+    LightTickReviewAgreementSource:
+      type: object
+      additionalProperties: false
+      required: [kind, id, version]
+      properties:
+        kind: { type: string, enum: [weekly_review, reflection] }
+        id: { $ref: '#/components/schemas/LightTickId' }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+    LightTickReviewAgreement:
+      type: object
+      additionalProperties: false
+      required: [id, version, source, scope, starts_on, ends_on, statement, active, confirmed_at]
+      properties:
+        id: { $ref: '#/components/schemas/LightTickId' }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
+        scope: { type: string, enum: [temporary, ongoing] }
+        starts_on: { type: string, format: date }
+        ends_on: { type: ['string', 'null'], format: date }
+        statement: { type: string, minLength: 1, maxLength: 160 }
+        active: { type: boolean }
+        confirmed_at: { type: string, format: date-time }
+    LightTickReviewAgreementCommand:
+      type: object
+      additionalProperties: false
+      required: [id, version, goal_version, scope, starts_on, ends_on, statement, active]
+      properties:
+        id: { type: string, pattern: '^[a-zA-Z0-9_-]{8,128}$' }
+        version: { type: integer, minimum: 0 }
+        goal_version: { $ref: '#/components/schemas/LightTickVersion' }
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
+        scope: { type: string, enum: [temporary, ongoing] }
+        starts_on: { type: string, format: date }
+        ends_on: { type: ['string', 'null'], format: date }
+        statement: { type: string, minLength: 1, maxLength: 160 }
+        active: { type: boolean }
+    LightTickReviewAgreementEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        requestId: { type: string }
+        data:
+          type: object
+          additionalProperties: false
+          required: [goal, agreement]
+          properties:
+            goal: { $ref: '#/components/schemas/LightTickContinuationGoal' }
+            agreement: { $ref: '#/components/schemas/LightTickReviewAgreement' }
     LightTickConditionReviewMove:
       type: object
       additionalProperties: false
@@ -17868,6 +18029,298 @@ components:
         task_count: { type: integer, minimum: 1 }
         starts_on: { type: string, format: date }
         ends_on: { type: string, format: date }
+    LightTickAgreementSourceKind:
+      type: string
+      enum:
+      - next_week_advice
+      - reflection
+      - condition
+    LightTickAgreementRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - revision
+      - sequence
+      - source_kind
+      - source_ref_id
+      - source_ref_version
+      - statement
+      - scope
+      - starts_on
+      - ends_on
+      - carry_forward
+      - active
+      - corrects_revision
+      - ai_interpretation
+      - reason
+      - confirmed_at
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{8,128}$
+        revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        source_kind:
+          $ref: '#/components/schemas/LightTickAgreementSourceKind'
+        source_ref_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        source_ref_version:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: The owner's confirmed wording. This is what planning inherits.
+        scope:
+          type: string
+          enum:
+          - ongoing
+          - temporary
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        carry_forward:
+          type: boolean
+          description: The owner separately confirms whether future planning may inherit this agreement.
+        active:
+          type: boolean
+          description: False marks a retracted revision. History stays readable.
+        corrects_revision:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          description: Set on correction revisions to link back to the corrected revision.
+        ai_interpretation:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 1000
+          - type: 'null'
+          description: Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        confirmed_at:
+          type: string
+          format: date-time
+    LightTickAgreementEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - current_revision
+      - revisions
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{8,128}$
+        current_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        revisions:
+          type: array
+          minItems: 1
+          maxItems: 512
+          description: Full revision chain in order. Corrections and retractions stay readable.
+          items:
+            $ref: '#/components/schemas/LightTickAgreementRevision'
+        window_status:
+          type: string
+          enum:
+          - carried
+          - not_carried
+          - expired
+          - upcoming
+          - retracted
+          - source_revoked
+          description: Resolved against the requested window; omitted when no window was requested. source_revoked means the reviewed source no longer backs this entry.
+    LightTickAgreementCommand:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - base_version
+      - source_kind
+      - source_ref_id
+      - source_ref_version
+      - statement
+      - scope
+      - starts_on
+      - ends_on
+      - carry_forward
+      - reason
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]{8,128}$
+        base_version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        source_kind:
+          $ref: '#/components/schemas/LightTickAgreementSourceKind'
+        source_ref_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        source_ref_version:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        scope:
+          type: string
+          enum:
+          - ongoing
+          - temporary
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        carry_forward:
+          type: boolean
+        ai_interpretation:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 1000
+          - type: 'null'
+        ai_interpretation_authorized:
+          type: boolean
+          description: Must be true to store an AI interpretation. Omit the interpretation entirely to store only facts and the confirmed statement.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    LightTickAgreementCorrectionCommand:
+      type: object
+      additionalProperties: false
+      required:
+      - base_version
+      - base_revision
+      - statement
+      - scope
+      - starts_on
+      - ends_on
+      - carry_forward
+      - reason
+      properties:
+        base_version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        scope:
+          type: string
+          enum:
+          - ongoing
+          - temporary
+          description: Must match the existing agreement; a temporary agreement cannot silently become ongoing.
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        carry_forward:
+          type: boolean
+        ai_interpretation:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 1000
+          - type: 'null'
+          description: Omit to keep the previous interpretation, or send null to clear it.
+        ai_interpretation_authorized:
+          type: boolean
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    LightTickAgreementRetractionCommand:
+      type: object
+      additionalProperties: false
+      required:
+      - base_version
+      - base_revision
+      - reason
+      properties:
+        base_version:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        base_revision:
+          type: integer
+          minimum: 1
+          maximum: 2147483647
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    LightTickAgreementListEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - goal_id
+      - agreements
+      properties:
+        goal_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+        agreements:
+          type: array
+          maxItems: 512
+          items:
+            $ref: '#/components/schemas/LightTickAgreementEntry'
+    LightTickAgreementResultEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - goal
+      - agreement
+      properties:
+        goal:
+          $ref: '#/components/schemas/LightTickContinuationGoal'
+        agreement:
+          $ref: '#/components/schemas/LightTickAgreementRevision'
     LightTickConditionCommand:
       type: object
       additionalProperties: false
@@ -17918,6 +18371,7 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
     LightTickConditionsLog:
       type: object
       additionalProperties: false
@@ -18124,6 +18578,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LightTickDailyLimit'
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        applicable_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
     LightTickConditionResult:
       type: object
       additionalProperties: false
@@ -19265,6 +19725,16 @@ components:
           maxItems: 364
           items:
             $ref: '#/components/schemas/LightTickNativeLearningCourseLessonSpec'
+        scoped_out:
+          type: array
+          maxItems: 5
+          description: Outcome-first scoping (F5). Whole outcome statements dropped because the
+            schedule capacity cannot fit them — the scope narrows honestly instead of squeezing
+            lesson titles or observable goals.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 400
     LightTickNativeLearningRoute:
       type: object
       additionalProperties: false
@@ -19847,6 +20317,29 @@ components:
         - kind
         - route_id
         - base_revision
+        - brief
+        properties:
+          kind:
+            type: string
+            enum:
+            - outcomes_draft
+          route_id:
+            type: string
+            pattern: ^plan-[a-zA-Z0-9-]+$
+            maxLength: 75
+          base_revision:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+          brief:
+            $ref: '#/components/schemas/LightTickNativeLearningCourseBrief'
+            description: Outcome-first drafting (batch 3). With self_paced pacing, lesson_count may be omitted exactly as for route_draft.
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        - route_id
+        - base_revision
         anyOf:
         - required:
           - feedback
@@ -20414,6 +20907,99 @@ components:
         message: { type: string }
         data: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
         requestId: { type: string }
+    LightTickCourseOutcome:
+      type: object
+      additionalProperties: false
+      required: [statement, bloom_process, bloom_knowledge]
+      properties:
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: One observable result the learner can demonstrate after the course.
+        bloom_process: { type: string, enum: [remember, understand, apply, analyze, evaluate, create] }
+        bloom_knowledge: { type: string, enum: [factual, conceptual, procedural, metacognitive] }
+    LightTickCourseOutcomeQuestion:
+      type: object
+      additionalProperties: false
+      required: [n, question, outcome, answered, decision, result]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        question: { type: string, description: The PendingAiQuestion-style prompt the learner answers one at a time. }
+        outcome: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+        answered: { type: boolean }
+        decision: { type: [string, 'null'], enum: [adopt, edit, drop, null] }
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickCourseOutcome'
+          - type: 'null'
+    LightTickCourseOutcomeAnswer:
+      type: object
+      additionalProperties: false
+      required: [n, decision, statement, at]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        decision: { type: string, enum: [adopt, edit, drop] }
+        statement: { type: string, maxLength: 400 }
+        at: { type: string, format: date-time }
+    LightTickCourseOutcomesSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [base_revision, audience, prerequisites, outcomes]
+      properties:
+        base_revision: { type: integer, minimum: 0, maximum: 2147483647 }
+        audience: { type: string, maxLength: 500 }
+        prerequisites: { type: string, maxLength: 1000 }
+        outcomes:
+          type: array
+          minItems: 2
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+    LightTickCourseOutcomeAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [n, decision]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        decision: { type: string, enum: [adopt, edit, drop] }
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: Required only for decision=edit; the revised outcome statement.
+    LightTickCourseOutcomes:
+      type: object
+      additionalProperties: false
+      required: [status, revision, audience, prerequisites, outcomes, questions, transcript, confirmed_at, updated_at]
+      properties:
+        status: { type: string, enum: [absent, draft, confirmed] }
+        revision: { type: integer, minimum: 0, maximum: 2147483647 }
+        audience: { type: string, maxLength: 500 }
+        prerequisites: { type: string, maxLength: 1000 }
+        outcomes:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+        questions:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcomeQuestion' }
+        transcript:
+          type: array
+          maxItems: 5
+          description: Replayable record of every confirmation answer, in question order.
+          items: { $ref: '#/components/schemas/LightTickCourseOutcomeAnswer' }
+        confirmed_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    LightTickCourseOutcomesEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickCourseOutcomes' }
+        requestId: { type: string }
     LightTickNativeLearningWork:
       type: object
       additionalProperties: false
@@ -20453,6 +21039,7 @@ components:
           - file_ingest
           - report_review
           - brief_intake
+          - outcomes_draft
           - tutor_turn
           - schedule_draft
         status:
@@ -21742,6 +22329,11 @@ components:
         period_end:
           type: string
           format: date
+        excluded_agreement_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/LightTickId' }
         source:
           type: object
           additionalProperties: false
@@ -21921,6 +22513,12 @@ components:
           type: array
           maxItems: 24
           items: { $ref: '#/components/schemas/LightTickNextWeekFact' }
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        excluded_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
         availability:
           $ref: '#/components/schemas/LightTickNextWeekAvailability'
           description: Snapshot captured when this run was requested. Omitted by legacy runs.
@@ -21972,6 +22570,21 @@ components:
         period_end: { type: string, format: date }
         next_period_start: { type: string, format: date }
         next_period_end: { type: string, format: date }
+        goal_version: { $ref: '#/components/schemas/LightTickVersion' }
+        can_edit_agreements: { type: boolean }
+        agreement_starts_on: { type: string, format: date }
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        applicable_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
+        conditions:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickConfirmedCondition' }
+        applicable_condition_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
         availability:
           $ref: '#/components/schemas/LightTickNextWeekAvailability'
           description: Current owned capacity and calendar for the dates in this response, available before generation.
@@ -24270,7 +24883,7 @@ components:
           format: date-time
         kind:
           type: string
-          enum: [record, goal, task, article, course]
+          enum: [record, goal, task, article, course, proposal]
         id:
           type: string
           minLength: 1
@@ -24289,6 +24902,23 @@ components:
         snippet:
           type: string
           maxLength: 400
+        resource_id:
+          $ref: '#/components/schemas/LightTickId'
+        event:
+          type: string
+          description: >
+            Event-level accounting of how this entry changed: content was generated,
+            a user confirmed it, it was modified, an applied change was undone, or a
+            suggestion was applied. Optional for backward compatibility; readers treat
+            a missing value as an ordinary snapshot of the current state.
+          enum: [generated, confirmed, modified, undone, applied]
+        actor:
+          type: string
+          description: >
+            Who caused this event: a user decision, an AI generation, or system
+            maintenance. Optional for backward compatibility; readers display missing
+            values as system, matching entries written before this field existed.
+          enum: [user, ai, system]
     LightTickTimelineEnvelopeData:
       type: object
       additionalProperties: false
@@ -24805,6 +25435,7 @@ components:
           - file_ingest
           - report_review
           - brief_intake
+          - outcomes_draft
           - tutor_turn
           - schedule_draft
         title:

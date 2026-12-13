@@ -86,6 +86,8 @@ export class PostgresLightTickRepository implements LightTickRepository {
   getLessonIssueReport=this.nativeLearning.getLessonIssueReport.bind(this.nativeLearning);
   updateLessonIssueReportStatus=this.nativeLearning.updateLessonIssueReportStatus.bind(this.nativeLearning);
   countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
+  getCourseOutcomes=this.nativeLearning.getCourseOutcomes.bind(this.nativeLearning);
+  saveCourseOutcomes=(...args:Parameters<PostgresNativeLearningStore["saveCourseOutcomes"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveCourseOutcomes(...args));
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=(...args:Parameters<PostgresNativeLearningStore["saveNativePrivateState"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveNativePrivateState(...args));
@@ -341,6 +343,16 @@ export class PostgresLightTickRepository implements LightTickRepository {
       WHERE ${conditions.join(" AND ")} ORDER BY e.occurred_at ASC, e.id ASC`, params);
     return result.rows.map(mapRow<import("../../../modules/lighttick/lighttick.types.ts").LightTickExecutionEventRow>);
   }
+  async saveExecutionEvents(rows: import("../../../modules/lighttick/lighttick.types.ts").LightTickExecutionEventRow[]): Promise<void> {
+    if (!rows.length) return;
+    if (!this.transactions.active) return this.transaction(rows[0]!, () => this.saveExecutionEvents(rows));
+    for (const event of rows) {
+      await this.query(`INSERT INTO zook_lighttick_execution_events
+        (id,app_id,user_id,aggregate_type,aggregate_id,event_type,aggregate_version,payload,occurred_at,created_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10)`, [event.id,event.appId,event.userId,event.aggregateType,
+        event.aggregateId,event.eventType,event.aggregateVersion,JSON.stringify(event.payload),event.occurredAt,event.createdAt]);
+    }
+  }
   async appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow> {
     if (!this.transactions.active) return this.transaction(row, () => this.appendInsightAudit(row));
     const result = await this.query(`INSERT INTO zook_lighttick_insight_audits
@@ -505,15 +517,15 @@ export class PostgresLightTickRepository implements LightTickRepository {
   }
   async listProposals(owner: LightTickOwner, planId?: string): Promise<LightTickChangeProposalRow[]> {
     const result = await this.query(`SELECT * FROM zook_lighttick_change_proposals WHERE app_id=$1 AND user_id=$2
-      ${planId ? "AND plan_id=$3" : ""} ORDER BY updated_at DESC`,
+      ${planId ? "AND (plan_id=$3 OR (status='accepted' AND impact->>'applied_plan_id'=$3))" : ""} ORDER BY updated_at DESC`,
     planId ? [owner.appId, owner.userId, planId] : [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickChangeProposalRow>);
   }
   async saveProposal(row: LightTickChangeProposalRow, expectedVersion?: number): Promise<LightTickChangeProposalRow> {
     if (!this.transactions.active) return this.transaction(row, () => this.saveProposal(row, expectedVersion));
     if (expectedVersion !== undefined) {
-      const result = await this.query(`UPDATE zook_lighttick_change_proposals SET status=$1,decided_at=$2,version=version+1,updated_at=NOW()
-        WHERE app_id=$3 AND user_id=$4 AND id=$5 AND version=$6 RETURNING *`, [row.status,row.decidedAt ?? null,row.appId,row.userId,row.id,expectedVersion]);
+      const result = await this.query(`UPDATE zook_lighttick_change_proposals SET status=$1,decided_at=$2,version=version+1,updated_at=NOW(),impact=$7::jsonb
+        WHERE app_id=$3 AND user_id=$4 AND id=$5 AND version=$6 RETURNING *`, [row.status,row.decidedAt ?? null,row.appId,row.userId,row.id,expectedVersion,JSON.stringify(row.impact)]);
       if (!result.rows[0]) versionConflict(row.id);
       return mapRow<LightTickChangeProposalRow>(result.rows[0]);
     }
@@ -582,7 +594,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   searchTasks=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchTasks(owner,q,limit);
   searchArticles=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchArticles(owner,q,limit);
   searchCourses=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchCourses(owner,q,limit);
-  listTimeline=(owner:LightTickOwner,limit:number,cursor?:Parameters<PostgresSearchStore["listTimeline"]>[2])=>this.searchStore().listTimeline(owner,limit,cursor);
+  listTimeline=(...args: Parameters<PostgresSearchStore["listTimeline"]>) => this.searchStore().listTimeline(...args);
   async saveBehaviorApplication(owner:LightTickOwner,app:import("../../../modules/lighttick/lighttick-behavior.service.ts").BehaviorApplication):Promise<void> {
     await this.query(`INSERT INTO zook_lighttick_behavior_applications(app_id,user_id,id,date,module_id,concept,scenario,effectiveness,created_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[owner.appId,owner.userId,app.id,app.date,app.module_id,app.concept,app.scenario,app.effectiveness,app.created_at]);

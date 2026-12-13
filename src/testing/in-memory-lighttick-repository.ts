@@ -125,6 +125,8 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   getLessonIssueReport=this.nativeLearning.getLessonIssueReport.bind(this.nativeLearning);
   updateLessonIssueReportStatus=this.nativeLearning.updateLessonIssueReportStatus.bind(this.nativeLearning);
   countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
+  getCourseOutcomes=this.nativeLearning.getCourseOutcomes.bind(this.nativeLearning);
+  saveCourseOutcomes=this.nativeLearning.saveCourseOutcomes.bind(this.nativeLearning);
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=this.nativeLearning.saveNativePrivateState.bind(this.nativeLearning);
@@ -631,7 +633,8 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   }
   async getProposal(owner: LightTickOwner, id: string) { return clone(this.proposals.get(`${ownerKey(owner)}:${id}`)); }
   async listProposals(owner: LightTickOwner, planId?: string) {
-    return clone([...this.proposals.values()].filter(row => ownerKey(row) === ownerKey(owner) && (!planId || row.planId === planId))
+    return clone([...this.proposals.values()].filter(row => ownerKey(row) === ownerKey(owner) &&
+      (!planId || row.planId === planId || (row.status === "accepted" && row.impact.applied_plan_id === planId)))
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
   }
   async saveProposal(row: LightTickChangeProposalRow, expectedVersion?: number) {
@@ -705,6 +708,9 @@ export class InMemoryLightTickRepository implements LightTickRepository {
       (!from || row.occurredAt >= from) && (!to || row.occurredAt < to) &&
       (goalId === undefined || (row.aggregateType === "task" &&
         this.tasks.get(rowKey({ ...owner, id: row.aggregateId }))?.goalId === goalId))));
+  }
+  async saveExecutionEvents(rows: LightTickExecutionEventRow[]): Promise<void> {
+    this.events.push(...clone(rows));
   }
   async appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow> {
     this.insightAudits.push(clone(row)); return clone(row);

@@ -40,7 +40,7 @@ export function readChecks(snapshot) {
   return checkNames.map(([id, label]) => {
     const sample = checks[id] ?? {};
     const hasAlert = signals[id] === 'down' ||
-      (id === 'llm' && signals.moderation === 'down');
+      (id === 'llm' && (signals.moderation === 'down' || signals.compaction === 'down'));
     const status = sample.status === 'ok' && hasAlert
       ? 'degraded'
       : sample.status ?? 'waiting';
@@ -66,6 +66,7 @@ function checkDetails(id, sample) {
   }
   if (id === 'llm' && data) {
     return [
+      ...(data.compaction ? [`Compaction · ${data.compaction.keywordMasked} masked · ${data.compaction.hardTrim} trimmed · ${data.compaction.failed} failed / 15m`] : []),
       ...[['Business', data.business], ['Moderation', data.moderation]]
         .filter(([, counts]) => counts)
         .map(([label, counts]) =>
@@ -97,6 +98,7 @@ export function signalName(signal) {
     feedback: 'Feedback',
     llm: 'LLM calls',
     moderation: 'Moderation',
+    compaction: 'Chat compaction',
     opsAccess: 'Operations API',
   })[signal] ?? signal;
 }

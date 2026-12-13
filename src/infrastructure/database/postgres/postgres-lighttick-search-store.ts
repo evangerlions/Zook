@@ -14,14 +14,23 @@ export interface LightTickSearchHit {
   updated_at: string;
 }
 
+const TIMELINE_KINDS = ['record', 'goal', 'task', 'proposal'] as const;
+export type TimelineKind = typeof TIMELINE_KINDS[number];
+type TimelineEvent = 'generated' | 'confirmed' | 'modified' | 'undone' | 'applied';
+type TimelineActor = 'user' | 'ai' | 'system';
+export type TimelineFilter = 'all' | 'ai' | 'mine';
+
 export interface LightTickTimelineItem {
   occurred_at: string;
-  kind: 'record' | 'goal' | 'task';
+  kind: TimelineKind;
   id: string;
   title: string;
   goal_id?: string;
   status?: string;
   snippet?: string;
+  resource_id?: string;
+  event?: TimelineEvent;
+  actor?: TimelineActor;
 }
 
 export interface LightTickTimelineRow extends LightTickTimelineItem {
@@ -30,11 +39,12 @@ export interface LightTickTimelineRow extends LightTickTimelineItem {
 
 export interface TimelineCursor {
   occurred_at: string;
-  kind: 'record' | 'goal' | 'task';
+  kind: TimelineKind;
   id: string;
+  filter?: TimelineFilter;
 }
 
-const KIND_ORDER: Record<LightTickTimelineItem['kind'], number> = { record: 0, goal: 1, task: 2 };
+const KIND_ORDER: Record<TimelineKind, number> = { record: 0, goal: 1, task: 2, proposal: 3 };
 
 const readableTask = `(
   lesson_source IS NULL OR lesson_source = 'null'::jsonb
@@ -166,18 +176,19 @@ export class PostgresSearchStore {
     }));
   }
 
-  async listTimeline(owner: LightTickOwner, limit: number, cursor?: TimelineCursor): Promise<LightTickTimelineRow[]> {
+  async listTimeline(owner: LightTickOwner, limit: number, cursor?: TimelineCursor, filter: TimelineFilter = 'all'): Promise<LightTickTimelineRow[]> {
     const values: unknown[] = [owner.appId, owner.userId];
-    const cursorClause = cursor
-      ? (() => {
-          values.push(cursor.occurred_at, KIND_ORDER[cursor.kind], cursor.id);
-          return `WHERE occurred_at < $3::timestamptz OR (
+    const conditions: string[] = [];
+    if (cursor) {
+      values.push(cursor.occurred_at, KIND_ORDER[cursor.kind], cursor.id);
+      conditions.push(`(occurred_at < $3::timestamptz OR (
             occurred_at = $3::timestamptz AND (
               kind_rank > $4::int OR (kind_rank = $4::int AND id COLLATE "C" < $5::text COLLATE "C")
             )
-          )`;
-        })()
-      : '';
+          ))`);
+    }
+    if (filter === 'ai') conditions.push("actor='ai'");
+    if (filter === 'mine') conditions.push("actor='user' AND event IN ('confirmed', 'modified', 'undone')");
     // pg converts timestamps to millisecond Dates. Keyset comparisons need the full database precision.
     const sql = `
       WITH combined AS (
@@ -190,7 +201,8 @@ export class PostgresSearchStore {
           NULL::text AS status,
           CASE WHEN length(payload->>'raw_text') > 200
                THEN substr(payload->>'raw_text', 1, 200) || '…'
-               ELSE payload->>'raw_text' END AS snippet
+               ELSE payload->>'raw_text' END AS snippet,
+          NULL::text AS resource_id, NULL::text AS event, NULL::text AS actor
         FROM zook_lighttick_records
         WHERE app_id=$1 AND user_id=$2 AND (payload->>'archived_at') IS NULL
         UNION ALL
@@ -203,7 +215,8 @@ export class PostgresSearchStore {
           status,
           CASE WHEN length(COALESCE(description,'')) > 200
                THEN substr(description, 1, 200) || '…'
-               ELSE description END AS snippet
+               ELSE description END AS snippet,
+          NULL::text, NULL::text, NULL::text
         FROM zook_lighttick_goals
         WHERE app_id=$1 AND user_id=$2 AND status NOT IN ('archived')
         UNION ALL
@@ -216,21 +229,61 @@ export class PostgresSearchStore {
           status,
           CASE WHEN length(COALESCE(notes,'')) > 200
                THEN substr(notes, 1, 200) || '…'
-               ELSE notes END AS snippet
+               ELSE notes END AS snippet,
+          NULL::text, NULL::text, NULL::text
         FROM zook_lighttick_tasks
         WHERE app_id=$1 AND user_id=$2 AND ${readableTask}
+        UNION ALL
+        SELECT transition.occurred_at, 3, p.id || ':' || transition.rank,
+               transition.title, source_plan.goal_id, NULL::text, NULL::text, p.id, transition.event, transition.actor
+        FROM zook_lighttick_change_proposals p
+        JOIN zook_lighttick_plan_cycles source_plan ON
+          source_plan.id=p.plan_id AND source_plan.app_id=p.app_id AND source_plan.user_id=p.user_id
+        LEFT JOIN zook_lighttick_plan_cycles applied ON
+          applied.id=p.impact->>'applied_plan_id' AND applied.app_id=p.app_id AND applied.user_id=p.user_id
+          AND applied.source='proposal:' || p.id
+        LEFT JOIN zook_lighttick_execution_events undone ON
+          undone.aggregate_id=applied.id AND undone.app_id=p.app_id AND undone.user_id=p.user_id
+          AND undone.aggregate_type='plan' AND undone.event_type='plan_proposal_undone'
+        CROSS JOIN LATERAL (VALUES
+          (p.created_at, '1', 'generated', CASE WHEN p.impact ? 'ai_run_id' THEN 'ai' ELSE 'system' END, '生成调整提案'),
+          (CASE WHEN p.status='accepted' THEN p.decided_at END, '2', 'confirmed', 'user', '确认调整提案'),
+          (CASE WHEN applied.id IS NOT NULL THEN p.decided_at END, '3', 'applied', 'system', '应用计划调整'),
+          (undone.occurred_at, '4', 'undone', 'user', '撤销计划调整')
+        ) AS transition(occurred_at, rank, event, actor, title)
+        WHERE p.app_id=$1 AND p.user_id=$2 AND source_plan.source <> 'learning_schedule'
+          AND transition.occurred_at IS NOT NULL
+        UNION ALL
+        SELECT e.occurred_at, 1, e.id,
+          CASE e.event_type
+            WHEN 'review_agreement_confirmed' THEN '确认跨期约定'
+            WHEN 'review_agreement_withdrawn' THEN '撤回跨期约定'
+            WHEN 'goal_condition_confirmed' THEN '确认每日时间上限'
+            ELSE '撤回每日时间上限'
+          END,
+          g.id, NULL::text, NULL::text, g.id,
+          CASE
+            WHEN e.event_type IN ('review_agreement_withdrawn', 'goal_condition_invalidated') THEN 'undone'
+            WHEN COALESCE(e.payload->>'agreement_version', e.payload->>'condition_version') = '1' THEN 'confirmed'
+            ELSE 'modified'
+          END, 'user'
+        FROM zook_lighttick_execution_events e
+        JOIN zook_lighttick_goals g ON g.id=e.aggregate_id AND g.app_id=e.app_id AND g.user_id=e.user_id
+        WHERE e.app_id=$1 AND e.user_id=$2 AND e.aggregate_type='goal'
+          AND e.event_type IN ('review_agreement_confirmed', 'review_agreement_withdrawn', 'goal_condition_confirmed', 'goal_condition_invalidated')
+          AND g.status <> 'archived'
       )
       SELECT occurred_at, to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_occurred_at,
-             kind_rank, id, title, goal_id, status, snippet
+             kind_rank, id, title, goal_id, status, snippet, resource_id, event, actor
       FROM combined
-      ${cursorClause}
+      ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''}
       ORDER BY occurred_at DESC, kind_rank ASC, id COLLATE "C" DESC
       LIMIT $${values.length + 1}
     `;
     values.push(limit);
     const result = await this.query(sql, values);
     return result.rows.map(r => {
-      const kind = (['record', 'goal', 'task'] as const)[Number(r.kind_rank)];
+      const kind = TIMELINE_KINDS[Number(r.kind_rank)];
       return {
         occurred_at: toIso(r.occurred_at),
         cursor_occurred_at: String(r.cursor_occurred_at),
@@ -240,6 +293,7 @@ export class PostgresSearchStore {
         goal_id: r.goal_id ? String(r.goal_id) : undefined,
         status: r.status ? String(r.status) : undefined,
         snippet: r.snippet ? String(r.snippet).slice(0, 400) : undefined,
+        ...(r.event ? { event: r.event as TimelineEvent, actor: r.actor as TimelineActor, resource_id: String(r.resource_id) } : {}),
       };
     });
   }

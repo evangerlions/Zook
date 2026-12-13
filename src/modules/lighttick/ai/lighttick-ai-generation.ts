@@ -60,6 +60,9 @@ export function prepareNextWeekGeneration(context: NextWeekContext,
         ...(credit ? { occupied_date: credit.date, occupied_minutes: credit.minutes } : {}) };
     }),
     ...(context.source ? { selected_reflection_excerpt: context.source.excerpt } : {}),
+    ...(context.agreements?.length ? { confirmed_agreements: context.agreements.map(
+      ({ statement, starts_on, ends_on }) => ({ statement, starts_on, ends_on }),
+    ) } : {}),
   };
   const userPrompt = `${LIGHTTICK_SCENE_PROMPTS.next_week_advice}\nOUTPUT_JSON_SCHEMA=${JSON.stringify(NEXT_WEEK_ADVICE_SCHEMA)}\n` +
     `INPUT_JSON=${JSON.stringify(approved)}`;

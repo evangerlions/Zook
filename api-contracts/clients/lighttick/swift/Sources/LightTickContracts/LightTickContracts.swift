@@ -447,6 +447,7 @@ public struct LightTickConfirmedCondition: Codable, Equatable, Sendable, Identif
     public var active: Bool
     public var reason: String
     public var confirmed_at: String
+    public var source: LightTickReviewAgreementSource?
     private enum CodingKeys: String, CodingKey {
         case id
         case revision
@@ -458,6 +459,7 @@ public struct LightTickConfirmedCondition: Codable, Equatable, Sendable, Identif
         case active
         case reason
         case confirmed_at
+        case source
     }
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
@@ -471,6 +473,7 @@ public struct LightTickConfirmedCondition: Codable, Equatable, Sendable, Identif
         try values.encode(active, forKey: .active)
         try values.encode(reason, forKey: .reason)
         try values.encode(confirmed_at, forKey: .confirmed_at)
+        try values.encodeIfPresent(source, forKey: .source)
     }
 }
 public struct LightTickDailyLimit: Codable, Equatable, Sendable {
@@ -585,6 +588,8 @@ public struct LightTickContinuationContext: Codable, Equatable, Sendable {
     public var plans: [LightTickContinuationPlan]
     public var conditions: [LightTickConfirmedCondition]
     public var daily_limits: [LightTickDailyLimit]
+    public var agreements: [LightTickReviewAgreement]?
+    public var applicable_agreement_ids: [String]?
 }
 public struct LightTickManualAction: Codable, Equatable, Sendable, Identifiable {
     public var id: String
@@ -972,6 +977,45 @@ public struct LightTickActionPlan: Codable, Equatable, Sendable, Identifiable {
         try values.encodeIfPresent(practice_origin, forKey: .practice_origin)
         try values.encodeIfPresent(practice_source, forKey: .practice_source)
         try values.encodeIfPresent(practice_feedback, forKey: .practice_feedback)
+    }
+}
+public struct LightTickReviewAgreementSource: Codable, Equatable, Sendable, Identifiable {
+    public var kind: String
+    public var id: String
+    public var version: Int
+}
+public struct LightTickReviewAgreement: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var version: Int
+    public var source: LightTickReviewAgreementSource
+    public var scope: String
+    public var starts_on: String
+    public var ends_on: String?
+    public var statement: String
+    public var active: Bool
+    public var confirmed_at: String
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case version
+        case source
+        case scope
+        case starts_on
+        case ends_on
+        case statement
+        case active
+        case confirmed_at
+    }
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(version, forKey: .version)
+        try values.encode(source, forKey: .source)
+        try values.encode(scope, forKey: .scope)
+        try values.encode(starts_on, forKey: .starts_on)
+        try values.encode(ends_on, forKey: .ends_on)
+        try values.encode(statement, forKey: .statement)
+        try values.encode(active, forKey: .active)
+        try values.encode(confirmed_at, forKey: .confirmed_at)
     }
 }
 public struct LightTickTaskWaitingForInput: Codable, Equatable, Sendable {

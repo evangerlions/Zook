@@ -8,6 +8,7 @@ import { LearningRouteService } from "./learning-route.service.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
 import { chapterContinuity } from "./lesson-continuity.ts";
 import { courseBrief, courseLessonCount, routeFeedback, routeRefinementObservation } from "./learning-route.validation.ts";
+import { resolvedOutcomes } from "./course-outcomes.ts";
 import { identity, integer, text, keys, digest, fail } from "./native-learning.validation.ts";
 import { sourceInputs } from "./learning-sources.ts";
 import { STRUCTURED_THINKING_FOLLOWUP, tutorMaterial } from "./tutor-material.ts";
@@ -43,6 +44,7 @@ export class LearningWorkService {
       route_draft: ["brief", "tutor_topic", "source_case"], route_refine: ["brief", "feedback", "observation_source"],
       lesson_draft: ["sources", "source_job_id", "number", "tutor_topic"], collect_sources: ["sources"],
       file_ingest: ["file_name", "content"], schedule_draft: ["schedule"], brief_intake: ["text"],
+      outcomes_draft: ["brief"],
     };
     if (!Object.hasOwn(fields, kind)) fail(422, "Unsupported learning work kind.");
     keys(b, ["kind", "route_id", "base_revision", ...fields[kind]]);
@@ -66,7 +68,7 @@ export class LearningWorkService {
         selection=await captureModel(this.native.repository,owner);
         const personalGeneration=selection.mode==='personal';
         const recent=recentAll.filter(r=>r.input.model_selection?.mode!=='personal');
-        reserve=personalGeneration?0:['route_draft','route_refine'].includes(kind)?750000:kind==='lesson_draft'?450000:kind==='brief_intake'?30000:kind==='schedule_draft'?250000:0;
+        reserve=personalGeneration?0:['route_draft','route_refine'].includes(kind)?750000:kind==='lesson_draft'?450000:kind==='brief_intake'?30000:kind==='outcomes_draft'?50000:kind==='schedule_draft'?250000:0;
         if(!personalGeneration&&(recent.length>=LEARNING_WORK_LIMITS.dailyJobs||recent.reduce((n,r)=>n+r.reservedMicros,0)+reserve>LEARNING_WORK_LIMITS.dailyEstimatedMicros))fail(429,"Daily learning work budget is exhausted.");
       }
       const input:Record<string,any>=browser ? {} : {model_selection:selection};
@@ -93,10 +95,23 @@ export class LearningWorkService {
       }else if(kind==='brief_intake'){
         // 一句愿望即可：只保留文本，不冻结课程、不挂来源。
         input.text=text(b.text,4000,true);
+      }else if(kind==='outcomes_draft'){
+        // 目标先行（批次 3）：从 brief 草拟 2–5 条可观察目标，逐项确认后才生成大纲。
+        input.brief=courseBrief(b.brief ?? route?.brief, true);
       }else if(isRouteDraft(kind)){
         const previous = route?.publishedVersion && await this.native.repository.learningRoutes.getLearningRouteVersion(owner, routeId, route.publishedVersion);
         const allowSuggestedLessonCount = kind === "route_draft" && base === 0 && !tutor;
         input.brief = courseBrief(b.brief ?? (kind === "route_refine" && previous ? previous.brief : route?.brief), allowSuggestedLessonCount);
+        // 批次 3（AINovel 借鉴）：未确认目标不生成大纲。目标草案一旦存在，
+        // 必须逐项确认完（confirmed）才能生成大纲；确认结果（改后/删余）冻结进
+        // input.outcomes 作为 learning_route 的输入（F5：课数由目标范围决定）。
+        if (kind === "route_draft") {
+          const outcomes = await this.native.repository.getCourseOutcomes(owner, routeId);
+          if (outcomes) {
+            if (outcomes.status !== "confirmed") fail(409, "Confirm the course outcomes before generating the outline.");
+            input.outcomes = { audience: outcomes.audience, prerequisites: outcomes.prerequisites, outcomes: resolvedOutcomes(outcomes) };
+          }
+        }
         input.frozen = previous ? (await this.native.repository.learningRoutes.listRouteLessonLinks(owner,routeId))
           .map(link => previous.document.lessons[link.number - 1]) : [];
         if (kind === "route_refine") {
@@ -258,6 +273,7 @@ export class LearningWorkService {
         row.kind === "route_refine" ? { version: row.input.base_version, observation: row.input.observation_source } : undefined);
       else if(row.kind==='lesson_draft')result=await this.routes.publishLesson(owner,row.routeId,row.input.number,{base_revision:b.base_route_revision,base_lesson_revision:0,lesson_id:'lesson-'+digest([owner.userId,id]).slice(0,40),content:row.output.content,references:row.output.references,source_url:'',...(row.output.design===undefined?{}:{design:row.output.design})},internal,authorize,row.input.tutor_topic);
       else if(row.kind==='brief_intake')result={brief_partial:row.output.brief_partial,missing_fields:row.output.missing_fields};
+      else if(row.kind==='outcomes_draft')fail(409,'The outcomes draft is stored on the course; answer its questions instead of adopting.');
       else fail(422,"Collected sources require review in a generation request; they do not publish a course.");
       await this.store.save({...row,revision:row.revision+1,adopted:result,updatedAt:this.native.clock().toISOString()},row.revision);
       return {work_id:id,kind:row.kind,result};
@@ -293,6 +309,7 @@ export class LearningWorkService {
     const kindLabels: Record<string, string> = {
       route_draft: "课程大纲生成",
       route_refine: "课程大纲优化",
+      outcomes_draft: "学习目标草案",
       lesson_draft: "课节内容生成",
       brief_intake: "需求整理",
       collect_sources: "资料收集",

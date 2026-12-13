@@ -1,3 +1,4 @@
+import { maskCompactionKeywords } from "./mask-compaction-keywords.ts";
 import type { JevContentSafetyClient } from "./jev-content-safety-client.ts";
 import { ContentSafetyCounters } from "./content-safety-counters.ts";
 import { toDateKey } from "../shared/utils.ts";
@@ -65,7 +66,7 @@ export class ContentSafetyService {
     }, jevClient);
   }
 
-  async assertUserInputAllowed(command: ContentSafetyCheckCommand): Promise<ContentSafetyCheckResult> {
+  async assertUserInputAllowed(command: ContentSafetyCheckCommand, onMaskedHistory?: (text: string) => void): Promise<ContentSafetyCheckResult> {
     const text = command.text.trim();
     if (!text) {
       return { allowed: true, layer: "empty" };
@@ -85,6 +86,7 @@ export class ContentSafetyService {
 
     const keywordDecision = this.checkKeywords(text, config.keyword.rules, config.keyword.enabled);
     if (keywordDecision.blocked) {
+      const masked = onMaskedHistory && maskCompactionKeywords(text, config.keyword.rules);
       this.logDecision("warn", "content safety rejected user input", command, config, "keyword", {
         decision: "block",
         category: keywordDecision.category,
@@ -94,10 +96,23 @@ export class ContentSafetyService {
         method: "keyword",
         decision: "block",
         text,
-        blockedText: text,
+        blockedText: masked?.excerpt ?? text,
         category: keywordDecision.category,
         keywordId: keywordDecision.keywordId,
       });
+      if (masked && onMaskedHistory) {
+        this.logger?.error("chat_compaction.keyword_masked", {
+          appId: command.appId,
+          uid: command.userId,
+          did: command.did,
+          requestId: command.requestId,
+          sceneKey: command.taskType,
+          keywordId: keywordDecision.keywordId,
+          count: masked.count,
+        });
+        onMaskedHistory(masked.text);
+        return this.assertUserInputAllowed({ ...command, text: masked.text });
+      }
       this.throwSensitive("keyword", keywordDecision.category, undefined, keywordDecision.keywordId);
     }
 

@@ -1,3 +1,4 @@
+import { CompactionCounters } from "../modules/ops/compaction-counters.ts";
 import type { WebSearchService } from "../modules/ai-novel/search/web-search.service.ts";
 import { AiNovelCreditAdminService } from "../services/ai-novel-credit-admin.service.ts";
 import { assertSleepGuestRequest } from "../modules/frogsleep/guest/guest-access.ts";
@@ -265,6 +266,7 @@ export class BackendRouteContext {
     return body.clientType === "app" ? "app" : "web";
   }
 
+  public compactionSummary() { return new CompactionCounters(this.kvManager).summary(); }
   public getOpsHealthStore() { return this.database.getOpsHealthStore(); }
 
   public requireValidPublicContract<T>(

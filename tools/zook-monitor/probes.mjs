@@ -97,6 +97,7 @@ export function calculateSignals(readings, policy, now) {
     opsAccess: ["http_401", "http_403", "monitor_profile_required"].includes(sql.reason) ? "down"
       : sql.status === "ok" || sql.status === "down" ? "ok" : "unknown",
     llm: unhealthyLlm(llm?.data?.business),
+    compaction: !llm?.data?.compaction ? "unknown" : llm.data.compaction.failed >= 2 ? "down" : "ok",
     moderation: unhealthyLlm(llm?.data?.moderation),
   };
 }
