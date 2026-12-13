@@ -694,11 +694,15 @@ data class LightTickLearningPrivateState(
     val position: Int,
     val updated_at: String,
     val questions: List<LightTickLearningAnswer>,
+    val completion_revision: Int? = null,
+    val completion_undo_supported: Boolean? = null,
 )
 data class LightTickLearningPrivateOperation(
     val id: String,
     val status: String,
     val error: String,
+    val completion_revision: Int? = null,
+    val completion_undo_expires_at: String? = null,
 )
 data class LightTickLearningPrivateData(
     val enabled: Boolean,
@@ -713,6 +717,8 @@ data class LightTickLearningPrivateCommand(
     val notes: String,
     val answers: List<LightTickLearningAnswer>,
     val position: Int,
+    val completion_key: String? = null,
+    val completion_base_revision: Int? = null,
 )
 data class LightTickGoalRoadmapOutcome(
     val state: String,

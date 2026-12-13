@@ -84,6 +84,9 @@ test("M8 real PG: fixed-source scheduling, business-day Today, atomic combined c
     const saved = await tasks.command(owner, task.id, task.version, { action: "complete", learningCompletion: { contentVersion: cv, baseRevision: 0 } });
     assert.equal(saved.status, "completed");
     assert.equal((await repo.getNativePrivateState(owner, lessonId, cv))?.completed, true);
+    assert.equal(await learning.mayUndoLessonCompletion(owner, lessonId, cv), false);
+    assert.equal(await tasks.completionUndoExpiry(owner, saved), undefined);
+    await assert.rejects(tasks.command(owner, saved.id, saved.version, { action: "undo-complete" }), { statusCode: 409 });
 
     // rollback: a fresh learn task whose lesson completion fails must not stay completed
     const created3 = await manual.create(owner, "m8-pg-create-04", { ...draft(cv, { id: "learn-4", title: "Learn next day", scheduled_for: "2026-11-17" }), goal_id: created.goal_id });

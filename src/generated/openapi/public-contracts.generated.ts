@@ -119731,6 +119731,9 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
               ]
             }
           }
+        },
+        "completion_undo_supported": {
+          "type": "boolean"
         }
       }
     },
@@ -119796,6 +119799,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
 };
+  "completion_undo_supported"?: boolean;
 };
   "requestId"?: string;
 };
@@ -120072,6 +120076,10 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
             }
           }
         },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "learning": {
           "type": "object",
           "additionalProperties": false,
@@ -120146,6 +120154,7 @@ export type LightTickLearningScheduleCompletionEnvelope = {
   "purpose": "learn" | "review" | "apply";
 };
 };
+  "completion_undo_expires_at"?: string;
   "learning": {
   "completed": boolean;
   "completion_revision": number;
@@ -121465,6 +121474,20 @@ export const LightTickNativeLearningHistorySchema = {
               "updated_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "completion_undo_supported": {
+                "type": "boolean",
+                "description": "Whether a new standalone completion can currently offer undo."
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completion_undo_key": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "description": "The key accepted by standalone lesson completion undo."
               }
             }
           },
@@ -121511,6 +121534,9 @@ export type LightTickNativeLearningHistory = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "created_at": string;
 }
@@ -121682,6 +121708,20 @@ export const LightTickNativeLearningHistoryEnvelopeSchema = {
                   "updated_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "completion_undo_supported": {
+                    "type": "boolean",
+                    "description": "Whether a new standalone completion can currently offer undo."
+                  },
+                  "completion_undo_expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "completion_undo_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "description": "The key accepted by standalone lesson completion undo."
                   }
                 }
               },
@@ -121736,6 +121776,9 @@ export type LightTickNativeLearningHistoryEnvelope = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "created_at": string;
 }
@@ -122405,6 +122448,20 @@ export const LightTickNativeLearningPrivateSchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "completion_undo_supported": {
+      "type": "boolean",
+      "description": "Whether a new standalone completion can currently offer undo."
+    },
+    "completion_undo_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completion_undo_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "description": "The key accepted by standalone lesson completion undo."
     }
   }
 } as const;
@@ -122429,6 +122486,9 @@ export type LightTickNativeLearningPrivate = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
 
 export const LightTickNativeLearningPrivateEnvelopeSchema = {
@@ -122552,6 +122612,20 @@ export const LightTickNativeLearningPrivateEnvelopeSchema = {
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "completion_undo_supported": {
+          "type": "boolean",
+          "description": "Whether a new standalone completion can currently offer undo."
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completion_undo_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "The key accepted by standalone lesson completion undo."
         }
       }
     },
@@ -122584,6 +122658,9 @@ export type LightTickNativeLearningPrivateEnvelope = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "requestId": string;
 };
@@ -122704,6 +122781,36 @@ export const LightTickNativeLearningPrivateWriteSchema = {
           "const": "complete"
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content_version",
+        "base_revision",
+        "action",
+        "completion_key"
+      ],
+      "properties": {
+        "content_version": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "base_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "action": {
+          "type": "string",
+          "const": "undo_complete"
+        },
+        "completion_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        }
+      }
     }
   ]
 } as const;
@@ -122730,6 +122837,11 @@ export type LightTickNativeLearningPrivateWrite = {
   "content_version": string;
   "base_revision": number;
   "action": string;
+} | {
+  "content_version": string;
+  "base_revision": number;
+  "action": string;
+  "completion_key": string;
 };
 
 export const LightTickNativeLearningPublicationSchema = {
@@ -156833,6 +156945,13 @@ export const LightTickLearningPrivateEnvelopeSchema = {
                       }
                     }
                   }
+                },
+                "completion_revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "completion_undo_supported": {
+                  "type": "boolean"
                 }
               }
             },
@@ -156869,6 +156988,14 @@ export const LightTickLearningPrivateEnvelopeSchema = {
               "error": {
                 "type": "string",
                 "maxLength": 500
+              },
+              "completion_revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
               }
             }
           }
@@ -156912,6 +157039,8 @@ export type LightTickLearningPrivateEnvelope = {
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 ) | unknown;
   "operations": (
@@ -156919,6 +157048,8 @@ export type LightTickLearningPrivateEnvelope = {
   "id": string;
   "status": "pending" | "applied" | "conflict" | "unavailable";
   "error": string;
+  "completion_revision"?: number;
+  "completion_undo_expires_at"?: string;
 }
 )[];
 };
@@ -156955,7 +157086,8 @@ export const LightTickLearningPrivateCommandSchema = {
       "enum": [
         "save",
         "complete",
-        "position"
+        "position",
+        "undo_complete"
       ]
     },
     "notes": {
@@ -156994,6 +157126,15 @@ export const LightTickLearningPrivateCommandSchema = {
       "type": "integer",
       "minimum": 0,
       "maximum": 100000
+    },
+    "completion_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 80
+    },
+    "completion_base_revision": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 } as const;
@@ -157002,7 +157143,7 @@ export type LightTickLearningPrivateCommand = {
   "id": string;
   "content_version": string;
   "revision": number;
-  "action": "save" | "complete" | "position";
+  "action": "save" | "complete" | "position" | "undo_complete";
   "notes": string;
   "answers": (
 {
@@ -157012,6 +157153,8 @@ export type LightTickLearningPrivateCommand = {
 }
 )[];
   "position": number;
+  "completion_key"?: string;
+  "completion_base_revision"?: number;
 };
 
 export const LightTickLearningLibraryEnvelopeSchema = {
@@ -158587,6 +158730,13 @@ export const LightTickGrowBridgeRequestSchema = {
                     }
                   }
                 }
+              },
+              "completion_revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completion_undo_supported": {
+                "type": "boolean"
               }
             }
           }
@@ -160222,6 +160372,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -160386,6 +160538,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -160550,6 +160704,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -160714,6 +160870,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -160878,6 +161036,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -161042,6 +161202,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -161206,6 +161368,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -161370,6 +161534,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -161534,6 +161700,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -172303,6 +172471,13 @@ export const LightTickFirstActionDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -172865,6 +173040,8 @@ export type LightTickFirstActionData = {
 };
   "three_day_preview": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -173061,6 +173238,13 @@ export const LightTickFirstActionEnvelopeSchema = {
               "updated_at"
             ],
             "properties": {
+              "completion_undo_supported": {
+                "type": "boolean"
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
               "task_prerequisite": {
                 "type": "object",
                 "additionalProperties": false,
@@ -173630,6 +173814,8 @@ export type LightTickFirstActionEnvelope = {
 };
   "three_day_preview": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -190860,6 +191046,13 @@ export const LightTickPlanDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -191464,6 +191657,8 @@ export type LightTickPlanData = {
 };
   "tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -191611,6 +191806,13 @@ export const LightTickTaskDataSchema = {
     "updated_at"
   ],
   "properties": {
+    "completion_undo_supported": {
+      "type": "boolean"
+    },
+    "completion_undo_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "task_prerequisite": {
       "type": "object",
       "additionalProperties": false,
@@ -192136,6 +192338,8 @@ export const LightTickTaskDataSchema = {
 } as const;
 
 export type LightTickTaskData = {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -193309,6 +193513,13 @@ export const LightTickTaskProgressDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -193847,6 +194058,13 @@ export const LightTickTaskProgressDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -194375,6 +194593,8 @@ export const LightTickTaskProgressDataSchema = {
 
 export type LightTickTaskProgressData = {
   "task": {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -194477,6 +194697,8 @@ export type LightTickTaskProgressData = {
 };
 };
   "remaining_task"?: {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -194903,6 +195125,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -195445,6 +195674,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -195994,6 +196230,13 @@ export const LightTickTodayDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -196534,6 +196777,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -197075,6 +197325,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -197626,6 +197883,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -198168,6 +198432,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -198710,6 +198981,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -199317,6 +199595,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -199870,6 +200155,8 @@ export type LightTickTodayData = {
   "planning_day_unavailable"?: boolean;
   "prerequisite_ready_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -199974,6 +200261,8 @@ export type LightTickTodayData = {
 )[];
   "prerequisite_waiting_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200079,6 +200368,8 @@ export type LightTickTodayData = {
   "business_date": string;
   "timezone": string;
   "primary_task"?: {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200182,6 +200473,8 @@ export type LightTickTodayData = {
 };
   "tasks": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200286,6 +200579,8 @@ export type LightTickTodayData = {
 )[];
   "completed_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200392,6 +200687,8 @@ export type LightTickTodayData = {
   "unknown_remaining_task_count"?: number;
   "waiting_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200496,6 +200793,8 @@ export type LightTickTodayData = {
 )[];
   "missed_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200600,6 +200899,8 @@ export type LightTickTodayData = {
 )[];
   "continuation_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200719,6 +201020,8 @@ export type LightTickTodayData = {
 )[];
   "learning_needs_adjustment"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;

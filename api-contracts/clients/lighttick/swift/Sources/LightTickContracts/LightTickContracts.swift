@@ -1230,6 +1230,8 @@ public struct LightTickLearningPrivateState: Codable, Equatable, Sendable, Ident
     public var position: Int
     public var updated_at: String
     public var questions: [LightTickLearningAnswer]
+    public var completion_revision: Int?
+    public var completion_undo_supported: Bool?
     private enum CodingKeys: String, CodingKey {
         case id
         case content_version
@@ -1242,6 +1244,8 @@ public struct LightTickLearningPrivateState: Codable, Equatable, Sendable, Ident
         case position
         case updated_at
         case questions
+        case completion_revision
+        case completion_undo_supported
     }
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
@@ -1256,12 +1260,16 @@ public struct LightTickLearningPrivateState: Codable, Equatable, Sendable, Ident
         try values.encode(position, forKey: .position)
         try values.encode(updated_at, forKey: .updated_at)
         try values.encode(questions, forKey: .questions)
+        try values.encodeIfPresent(completion_revision, forKey: .completion_revision)
+        try values.encodeIfPresent(completion_undo_supported, forKey: .completion_undo_supported)
     }
 }
 public struct LightTickLearningPrivateOperation: Codable, Equatable, Sendable, Identifiable {
     public var id: String
     public var status: String
     public var error: String
+    public var completion_revision: Int?
+    public var completion_undo_expires_at: String?
 }
 public struct LightTickLearningPrivateData: Codable, Equatable, Sendable {
     public var enabled: Bool
@@ -1287,6 +1295,8 @@ public struct LightTickLearningPrivateCommand: Codable, Equatable, Sendable, Ide
     public var notes: String
     public var answers: [LightTickLearningAnswer]
     public var position: Int
+    public var completion_key: String?
+    public var completion_base_revision: Int?
 }
 public struct LightTickGoalRoadmapOutcome: Codable, Equatable, Sendable {
     public var state: String

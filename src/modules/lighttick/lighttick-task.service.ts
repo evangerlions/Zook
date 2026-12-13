@@ -14,10 +14,23 @@ import { randomId } from "../../shared/utils.ts";
 import { taskAwaitingExternalInput, taskExecutionProgressData, taskRemainingEstimate } from "./lighttick-task-progress.ts";
 import { cumulativeTaskMinutes, runTaskProgressCommand, taskPlanningDate, type TaskProgressCommand } from "./lighttick-task-progress-command.ts";
 
+export const COMPLETION_UNDO_WINDOW_MS = 30_000;
+export interface PairedLessonCompletion {
+  lessonId: string;
+  contentVersion: string;
+  completionRevision: number;
+  completionKey: string;
+}
+type CompletionPreimage = Pick<LightTickTaskRow, "status" | "notes" | "completedAt" | "actualMinutes" | "commitmentSatisfied"> & {
+  lesson?: PairedLessonCompletion;
+};
+
 export type LightTickTaskCommand =
   | { action: "start" }
+  | { action: "undo-complete"; undoLesson?: LightTickTaskService["undoLessonCompletion"] }
   | { action: "complete"; actualMinutes?: number; actualMinutesIncremental?: boolean; difficulty?: "low" | "medium" | "high"; notes?: string;
-      learningCompletion?: { contentVersion: string; baseRevision: number } }
+      learningCompletion?: { contentVersion: string; baseRevision: number };
+      scheduledCompletion?: { lesson: PairedLessonCompletion | null; reversible: boolean } }
   | { action: "skip"; reason: "blocked" | "not_relevant" | "too_hard" | "no_time" | "other"; notes?: string }
   | { action: "reschedule"; date: string; source?: "learning_continuation" }
   | { action: "defer"; scheduledFor: string; notes?: string }
@@ -29,7 +42,9 @@ export class LightTickTaskService {
    * the authoritative private-learning command inside the SAME owner transaction.
    * Wired by the runtime; absent when learning writes are unavailable.
    */
-  completeLesson?: (owner: LightTickOwner, lessonId: string, contentVersion: string, baseRevision: number, key: string) => Promise<unknown>;
+  completeLesson?: (owner: LightTickOwner, lessonId: string, contentVersion: string, baseRevision: number, key: string, taskId: string) => Promise<unknown>;
+  canUndoLessonCompletion?: (owner: LightTickOwner, lessonId: string, contentVersion: string) => Promise<boolean>;
+  undoLessonCompletion?: (owner: LightTickOwner, taskId: string, lesson: PairedLessonCompletion) => Promise<unknown>;
   constructor(private readonly repository: LightTickRepository, private readonly clock = () => new Date()) {}
 
   async progress(owner: LightTickOwner, taskId: string, baseVersion: number, command: TaskProgressCommand) {
@@ -53,13 +68,18 @@ export class LightTickTaskService {
     const current = await this.repository.getTask(owner, taskId);
     const activeGoal = current && await this.assertGoalAllowsExecution(owner, current);
     if (!current) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Task was not found.");
+    if (command.action === "undo-complete") {
+      if (current.lessonSource && !command.undoLesson)
+        throw new ApplicationError(409, "LIGHTTICK_STATE_TRANSITION_INVALID", "Undo scheduled completion from its learning arrangement.");
+      return this.undoCompletion(owner, current, baseVersion, activeGoal, command.undoLesson ?? this.undoLessonCompletion);
+    }
     if (current.prerequisiteTaskId && (command.action === "start" || command.action === "complete")) {
       if (baseVersion !== current.version) throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "Task version is stale.");
       await assertTaskPrerequisiteSatisfied(this.repository, owner, current);
     }
     if (taskAwaitingExternalInput(current) && command.action !== "cancel" && command.action !== "skip")
       throw new ApplicationError(409, "LIGHTTICK_STATE_TRANSITION_INVALID", "Resume the task before executing it.");
-    const target: Record<Exclude<LightTickTaskCommand["action"], "reschedule">, LightTickTaskStatus> = {
+    const target: Record<Exclude<LightTickTaskCommand["action"], "reschedule" | "undo-complete">, LightTickTaskStatus> = {
       start: "in_progress", complete: "completed", skip: "skipped", defer: "deferred", cancel: "cancelled",
     };
     const now = this.clock();
@@ -176,6 +196,26 @@ export class LightTickTaskService {
       payload.learning_completion = { lesson_id: lt.lesson_id, content_version: lt.content_version,
         plan_id: lt.plan_id, lesson_no: lt.lesson_no };
     }
+    if (command.action === "complete") {
+      const combined = current.learningTarget;
+      const learning = command.learningCompletion;
+      const pairedLesson = learning && combined ? {
+        lessonId: combined.lesson_id, contentVersion: combined.content_version,
+        completionRevision: learning.baseRevision + 1, completionKey: `combined-${taskId}-${baseVersion}`,
+      } : command.scheduledCompletion?.lesson ?? undefined;
+      const reversible = !current.lessonSource && !learning ||
+        !!command.scheduledCompletion?.reversible ||
+        !!(pairedLesson && learning && await this.canUndoLessonCompletion?.(owner, pairedLesson.lessonId, pairedLesson.contentVersion));
+      if (reversible) {
+        const before: CompletionPreimage = {
+          status: current.status, notes: current.notes, completedAt: current.completedAt,
+          actualMinutes: current.actualMinutes, commitmentSatisfied: current.commitmentSatisfied,
+          lesson: pairedLesson,
+        };
+        payload.completion_preimage = before;
+      }
+    }
+    const eventId = randomId("lighttick_event");
     const goal = command.action === "complete" ? await this.repository.getGoal(owner, current.goalId) : undefined;
     const pausedAt = goal?.pauseMetadata?.pausedAt ? Date.parse(goal.pauseMetadata.pausedAt) : Number.NaN;
     const recoveryAt = goal?.recoveryStartedAt ? Date.parse(goal.recoveryStartedAt) : Number.NaN;
@@ -183,11 +223,11 @@ export class LightTickTaskService {
       Number.isFinite(pausedAt) && Date.parse(timestamp) - pausedAt >= 3 * 86_400_000 &&
       Number.isFinite(recoveryAt) && Date.parse(timestamp) - recoveryAt <= 7 * 86_400_000;
     const saved = await this.repository.saveTask(next, {
-      event: { ...owner, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: taskId,
+      event: { ...owner, id: eventId, aggregateType: "task", aggregateId: taskId,
         eventType: `task_${command.action}`, aggregateVersion: baseVersion + 1, payload, occurredAt: timestamp, createdAt: timestamp },
       additionalEvents: effectiveReturn ? [{ ...owner, id: randomId("lighttick_event"), aggregateType: "goal",
         aggregateId: current.goalId, eventType: "effective_return", aggregateVersion: goal!.version,
-        payload: { task_id: taskId, interruption_days: Math.floor((Date.parse(timestamp) - pausedAt) / 86_400_000) },
+        payload: { task_id: taskId, completion_event_id: eventId, interruption_days: Math.floor((Date.parse(timestamp) - pausedAt) / 86_400_000) },
         occurredAt: timestamp, createdAt: timestamp }] : undefined,
       change: { ...owner, entityType: "task", entityId: taskId, entityVersion: baseVersion + 1,
         operation: "upsert", snapshot: { id: taskId, status, scheduled_for: next.scheduledFor,
@@ -200,9 +240,65 @@ export class LightTickTaskService {
     if (command.action === "complete" && command.learningCompletion !== undefined) {
       const lt = current.learningTarget!;
       await this.completeLesson!(owner, lt.lesson_id, lt.content_version, command.learningCompletion.baseRevision,
-        `combined-${taskId}-${baseVersion}`);
+        `combined-${taskId}-${baseVersion}`, taskId);
     }
     return saved;
+  }
+
+  async completionUndoExpiry(owner: LightTickOwner, task: LightTickTaskRow) {
+    if (task.status !== "completed") return;
+    const event = await this.repository.getTaskExecutionEvent(owner, task.id, task.version);
+    if (event?.eventType === "task_complete" && event.payload.completion_preimage)
+      return new Date(Date.parse(event.occurredAt) + COMPLETION_UNDO_WINDOW_MS).toISOString();
+  }
+
+  private async undoCompletion(owner: LightTickOwner, current: LightTickTaskRow, baseVersion: number,
+    goal: Awaited<ReturnType<LightTickRepository["getGoal"]>>, undoLesson: LightTickTaskService["undoLessonCompletion"]) {
+    const now = this.clock();
+    const unavailable = () => new ApplicationError(409, "LIGHTTICK_STATE_TRANSITION_INVALID",
+      "This completion can no longer be undone. Refresh the action to see its current state.");
+    if (current.version !== baseVersion || current.status !== "completed" || !goal) throw unavailable();
+    const plan = await this.repository.getPlan(owner, current.planId);
+    if (plan?.status !== "active") throw unavailable();
+    const event = await this.repository.getTaskExecutionEvent(owner, current.id, baseVersion);
+    const before = event?.payload.completion_preimage as CompletionPreimage | undefined;
+    const elapsed = now.getTime() - Date.parse(event?.occurredAt ?? "");
+    if (event?.eventType !== "task_complete" || !before || !(elapsed >= 0 && elapsed < COMPLETION_UNDO_WINDOW_MS))
+      throw unavailable();
+    const { lesson, ...fields } = before;
+    const timestamp = now.toISOString();
+    const restored = { ...current, notes: undefined, completedAt: undefined, actualMinutes: undefined,
+      commitmentSatisfied: undefined, ...fields, updatedAt: timestamp };
+    const tasks = await this.repository.listTasks(owner);
+    if (tasks.some(task => task.prerequisiteTaskId === current.id && ["in_progress", "completed"].includes(task.status)))
+      throw unavailable();
+    const timezone = (await this.repository.getProfile(owner))?.timezone ?? "UTC";
+    const replacing = new Set([current.id]);
+    const date = taskScheduledDate(restored, timezone);
+    if (current.lessonSource) {
+      const route = await this.repository.learningRoutes.getLearningRoute(owner, current.lessonSource.route_id);
+      if (route?.status !== "active" || !date) throw unavailable();
+      assertLearningCapacity(goal, plan.proposal.learning_budget as unknown as LearningScheduleBudget,
+        [{ scheduled_for: date, estimated_minutes: restored.estimatedMinutes }], tasks, timezone, replacing);
+    } else {
+      assertScheduledCapacity(await resolveGoalConditions(this.repository, owner, goal),
+        [{ ...restored, estimatedMinutes: taskRemainingEstimate(restored) ?? null }], tasks, replacing, timezone);
+    }
+    await assertWeeklyPlanningCapacity(this.repository, owner,
+      [{ ...restored, estimatedMinutes: taskRemainingEstimate(restored) ?? null }], { existing: tasks, replacing, timezone, now });
+    if (lesson) {
+      if (!undoLesson) throw unavailable();
+      await undoLesson(owner, current.id, lesson);
+    }
+    return this.repository.saveTask(restored, {
+      event: { ...owner, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: current.id,
+        eventType: "task_completion_undone", aggregateVersion: baseVersion + 1,
+        payload: { completion_event_id: event.id, status: restored.status }, occurredAt: timestamp, createdAt: timestamp },
+      change: { ...owner, entityType: "task", entityId: current.id, entityVersion: baseVersion + 1, operation: "upsert",
+        snapshot: { id: current.id, status: restored.status, version: baseVersion + 1,
+          scheduled_for: restored.scheduledFor, actual_duration_minutes: restored.actualMinutes ?? null,
+          completed_at: restored.completedAt ?? null, commitment_satisfied: restored.commitmentSatisfied ?? null }, changedAt: timestamp },
+    }, baseVersion);
   }
 
   async switchVariant(owner: LightTickOwner, taskId: string, baseVersion: number,

@@ -350,7 +350,7 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
     });
     return response(context, request, data);
   }
-  const taskMatch = request.path.match(/^\/api\/v1\/lighttick\/tasks\/([^/]+)\/(start|complete|skip|defer|cancel|reschedule)$/);
+  const taskMatch = request.path.match(/^\/api\/v1\/lighttick\/tasks\/([^/]+)\/(start|complete|undo-complete|skip|defer|cancel|reschedule)$/);
   if (taskMatch && request.method === "POST") {
     const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const action = taskMatch[2]!; const command: any = action === "complete"
       ? { action, actualMinutes: body.actual_duration_minutes, actualMinutesIncremental: body.actual_duration_incremental === true,
@@ -362,6 +362,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
       : action === "defer" ? { action, scheduledFor: `${stringOf(body.target_date, "target_date")}T12:00:00.000Z`, notes: body.reason_note }
       : action === "cancel" ? { action, notes: body.note }
       : { action };
+    if (action === "undo-complete" && Object.keys(body).some(key => key !== "base_version"))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "Use the completed task version for undo.");
     if (action === "complete" && body.actual_duration_incremental !== undefined && typeof body.actual_duration_incremental !== "boolean")
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "actual_duration_incremental is invalid.");
     const data = await idempotent(runtime, owner, request, "task", taskMatch[1]!, action, async () => {
@@ -374,7 +376,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
             evidence_count: feedback.evidenceCount, data_range: feedback.dataRange, confident: false };
         }
       }
-      return rendered;
+      const expiresAt = action === "complete" ? await runtime.tasks.completionUndoExpiry(owner, task) : undefined;
+      return { ...rendered, ...(expiresAt ? { completion_undo_expires_at: expiresAt } : {}) };
     });
     const event = ({ start: "lighttick_task_started", complete: "lighttick_task_completed", skip: "lighttick_task_skipped",
       defer: "lighttick_task_deferred" } as const)[action as "start" | "complete" | "skip" | "defer"];

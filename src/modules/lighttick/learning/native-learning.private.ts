@@ -2,6 +2,7 @@ import type { NativeLearningService } from "./native-learning.service.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type { NativePrivateState } from "./native-learning.types.ts";
 import { randomUUID } from "node:crypto";
+import { COMPLETION_UNDO_WINDOW_MS } from "../lighttick-task.service.ts";
 import {
   integer,
   keys,
@@ -49,6 +50,21 @@ export class NativePrivateLearning {
       return state;
     });
   }
+  async canUndoCompletion(owner: LightTickOwner, id: string, v: string) {
+    if (!this.learning.enabled || (await this.learning.publication(owner, id)).publication.contentVersion !== v) return false;
+    // Linked Action V2 workspaces can consume this completion independently.
+    return !(this.learning.completionSink && await this.learning.repository.learningRoutes.getRouteLessonLinkByLessonId(owner, id));
+  }
+  private async hasLaterCourseWork(owner: LightTickOwner, id: string, since: string, pairedTaskId?: string) {
+    const routes = this.learning.repository.learningRoutes;
+    const link = await routes.getRouteLessonLinkByLessonId(owner, id);
+    if (!link) return false;
+    const route = await routes.getLearningRoute(owner, link.routeId);
+    if (route?.status !== "active") return true;
+    const tasks = await this.learning.repository.listTasks(owner);
+    return tasks.some(task => task.id !== pairedTaskId && (task.lessonSource?.route_id === link.routeId ||
+      task.learningTarget?.plan_id === link.routeId) && (task.startedAt ?? task.completedAt ?? "") >= since);
+  }
   async privateCommand(
     owner: LightTickOwner,
     id: string,
@@ -56,10 +72,11 @@ export class NativePrivateLearning {
     key: string,
     authorize?: () => Promise<void>,
     compat = false,
+    pairedTaskId?: string,
   ) {
     const v = version(b.content_version),
       action = text(b.action, 20, true);
-    if (!["save", "complete", "position"].includes(action))
+    if (!["save", "complete", "position", "undo_complete"].includes(action))
       fail(422, "Unknown private learning action.");
     const fields = compat
       ? [
@@ -70,6 +87,7 @@ export class NativePrivateLearning {
           "notes",
           "answers",
           "position",
+          ...(action === "undo_complete" ? ["completion_key", "completion_base_revision"] : []),
         ]
       : [
           "content_version",
@@ -79,7 +97,9 @@ export class NativePrivateLearning {
             ? ["notes", "answers", "draft_version"]
             : action === "position"
               ? ["position"]
-              : []),
+              : action === "undo_complete"
+                ? ["completion_key"]
+                : []),
         ];
     keys(b, fields);
     const body = compat
@@ -91,8 +111,12 @@ export class NativePrivateLearning {
           notes: text(b.notes, 10000),
           answers: answers(b.answers),
           position: integer(b.position, 0, 100000),
+          ...(action === "undo_complete" ? {
+            completion_key: text(b.completion_key, 128, true),
+            completion_base_revision: integer(b.completion_base_revision, 1, 2147483647),
+          } : {}),
         }
-      : b;
+      : { ...b, ...(pairedTaskId ? { paired_task_id: pairedTaskId } : {}) };
     return this.learning.command(
       owner,
       key,
@@ -113,8 +137,8 @@ export class NativePrivateLearning {
               : action === "position"
                 ? "position"
                 : "completion",
-          base = integer(compat ? b.revision : b.base_revision, 0, 2147483647),
-          actual = compat
+          base = integer(compat ? (action === "undo_complete" ? b.completion_base_revision : b.revision) : b.base_revision, 0, 2147483647),
+          actual = compat && action !== "undo_complete"
             ? current.revision
             : component === "notes"
               ? current.notesRevision
@@ -123,6 +147,19 @@ export class NativePrivateLearning {
                 : current.completionRevision;
         if (base !== actual)
           fail(409, "Private state changed; keep the local and cloud copies.");
+        if (action === "undo_complete") {
+          const originalKey = text(b.completion_key, 128, true);
+          const original = await this.learning.repository.getOperation(owner, (compat ? "learning-compat:" : "learning:") + originalKey);
+          const receipt = original?.resultPayload as { content_version?: string; completion_revision?: number; completion_undo_expires_at?: string } | undefined;
+          const storedTask = (original?.requestPayload as { paired_task_id?: string } | undefined)?.paired_task_id;
+          const until = Date.parse(receipt?.completion_undo_expires_at ?? "");
+          if (original?.action !== "private:complete" || original.entityId !== id || receipt?.content_version !== v ||
+              storedTask !== pairedTaskId || !current.completed || receipt?.completion_revision !== actual ||
+              !(this.learning.clock().getTime() < until) || !(await this.canUndoCompletion(owner, id, v)) ||
+              await this.hasLaterCourseWork(owner, id, original.createdAt, pairedTaskId)) {
+            fail(409, "This lesson completion can no longer be undone. Refresh the lesson to see its current state.");
+          }
+        }
         if (
           !(await this.learning.repository.getNativePrivateState(owner, id, v))
         ) {
@@ -158,8 +195,8 @@ export class NativePrivateLearning {
           next.position = integer(b.position, 0, 100000);
           next.positionRevision++;
         } else {
-          next.completed = true;
-          next.completedAt = current.completedAt ?? now;
+          next.completed = action === "complete";
+          next.completedAt = next.completed ? (current.completedAt ?? now) : null;
           next.completionRevision++;
         }
         await this.learning.repository.saveNativePrivateState(
@@ -176,7 +213,13 @@ export class NativePrivateLearning {
           state: next,
           createdAt: now,
         });
-        return privateData(next);
+        const data = privateData(next);
+        if (action !== "complete" || current.completed || !(await this.canUndoCompletion(owner, id, v))) return data;
+        return {
+          ...data,
+          completion_undo_expires_at: new Date(Date.parse(now) + COMPLETION_UNDO_WINDOW_MS).toISOString(),
+          ...(!pairedTaskId ? { completion_undo_key: key } : {}),
+        };
       },
       authorize,
       compat,

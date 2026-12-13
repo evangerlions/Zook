@@ -292,15 +292,14 @@ export async function tryHandleNativeLearningRoutes(
           questions: publicationQuestions(x.publication),
           ...(tutor ? { tutor } : {}),
         };
-      } else if (privateMatch && r.method === "GET")
-        result = privateData(
-          await service.privateState(
-            owner,
-            privateMatch[1],
-            version(r.query?.content_version),
-          ),
-        );
-      else if (privateMatch && r.method === "POST")
+      } else if (privateMatch && r.method === "GET") {
+        const contentVersion = version(r.query?.content_version);
+        const state = await service.privateState(owner, privateMatch[1], contentVersion);
+        result = {
+          ...privateData(state),
+          completion_undo_supported: !state.completed && await service.mayUndoLessonCompletion(owner, privateMatch[1], contentVersion),
+        };
+      } else if (privateMatch && r.method === "POST")
         result = await service.privateCommand(
           owner,
           privateMatch[1],
