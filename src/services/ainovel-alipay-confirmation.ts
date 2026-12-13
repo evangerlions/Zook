@@ -62,6 +62,7 @@ async function settleOrder(database: ApplicationDatabase, options: AlipayOptions
   }
 
   // Old WAIT/CLOSED events cannot undo a successful payment.
+  if (order.status === "closed" && status === "WAIT_BUYER_PAY") return { order };
   if (order.status === "paid") return { order: await commitAlipayOrder(database, order, now) };
   const candidate = { ...order, providerTransactionId: trade };
   if (status === "WAIT_BUYER_PAY") {

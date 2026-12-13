@@ -25,6 +25,7 @@ export class AiNovelAlipayEnvironments {
     return service;
   }
   get available() { return this.service().available; }
+  async upgradeQuote(user: string) { return this.service().upgradeQuote(user); }
   async checkoutCatalog() { return this.service().checkoutCatalog(); }
   async create(user: string, region: string, input: AlipayCreateInput, requestId?: string) {
     return this.service().create(user, region, input, requestId);
