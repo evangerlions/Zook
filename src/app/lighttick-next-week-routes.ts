@@ -10,9 +10,10 @@ import { createLightTickAiRun } from "../modules/lighttick/ai/lighttick-ai-run-r
 import { buildLightTickPublicConfiguration } from "../modules/lighttick/lighttick-public-config.ts";
 import { ManualPlanningService } from "../modules/lighttick/manual/manual-planning.service.ts";
 import { boundedText, dateOnly, type ManualDraft } from "../modules/lighttick/manual/manual-planning.types.ts";
-import { assertDailyCapacity } from "../modules/lighttick/goal-context/confirmed-conditions.ts";
+import { assertDailyCapacity, conditionHistory, effectiveDailyLimits } from "../modules/lighttick/goal-context/confirmed-conditions.ts";
+import { agreementHistory, applicableReviewAgreements } from "../modules/lighttick/goal-context/review-agreements.ts";
 import {
-  assertNextWeekContextCurrent, loadNextWeekContext, nextWeekRange, readNextWeekAvailability,
+  assertNextWeekContextCurrent, loadNextWeekContext, nextWeekForReview, nextWeekRange, readNextWeekAvailability,
   type NextWeekAdvice, type NextWeekContext,
 } from "../modules/lighttick/next-week-advice.ts";
 import { NEXT_WEEK_EXCERPT_LIMIT, parseNextWeekOutcomeSource,
@@ -62,6 +63,8 @@ function adviceData(run: LightTickAiRunRow, stale = false) {
   const captured = domainContext(run);
   return {
     id: run.id, status: run.status, facts: captured.facts,
+    ...(captured.agreements?.length ? { agreements: captured.agreements } : {}),
+    ...(captured.excluded_agreement_ids?.length ? { excluded_agreement_ids: captured.excluded_agreement_ids } : {}),
     ...(captured.capacity ? { availability: captured.capacity.availability } : {}),
     ...(output ? { output: { decision: output.decision, summary: output.summary, tasks: output.tasks } } : {}),
     ...(output?.resolution ? { decision: output.resolution.decision, plan_id: output.resolution.plan_id } : {}),
@@ -186,16 +189,22 @@ export async function handleLightTickNextWeekAdvice(context: BackendRouteContext
   const now = clock();
   const timezone = (await runtime.repository.getProfile(owner))?.timezone ?? "UTC";
   const today = businessDateAt(now, timezone);
-  const next = nextWeekRange(now, timezone);
+  const upcoming = nextWeekRange(now, timezone);
   const body = request.method === "GET" ? request.query ?? {} : bodyOf(request);
-  if (request.method === "POST") requireFields(body, ["period_start", "period_end", "source", "outcome_source"]);
-  const dates = rangeOf(body.period_start, body.period_end, today, next.start);
+  if (request.method === "POST") requireFields(body, ["period_start", "period_end", "source", "outcome_source", "excluded_agreement_ids"]);
+  const dates = rangeOf(body.period_start, body.period_end, today, upcoming.start);
+  const next = nextWeekForReview(now, timezone, dates.period_end);
   const latest = () => runtime.repository.getLatestNextWeekAdvice(owner, goalId, dates.period_start, dates.period_end);
   let run: LightTickAiRunRow | undefined;
   let enabled = await getAvailability() && goal.status === "active";
   if (request.method === "POST") {
     const source = parseSource(body.source);
     const outcome_source = parseNextWeekOutcomeSource(body.outcome_source);
+    const excluded = body.excluded_agreement_ids ?? [];
+    if (!Array.isArray(excluded) || excluded.length > 5 || new Set(excluded).size !== excluded.length ||
+        excluded.some(id => typeof id !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(id))) {
+      return invalid("Review the selected agreements before requesting a draft.");
+    }
     const receipt = await idempotent(runtime, owner, request, kind, goalId, "generate", async () => {
       await assertActive();
       const current = await getGoal();
@@ -210,6 +219,8 @@ export async function handleLightTickNextWeekAdvice(context: BackendRouteContext
           return { id: inFlight.id };
         }
         if (["queued", "running"].includes(inFlight.status)) {
+          if (JSON.stringify([...excluded].sort()) !== JSON.stringify(captured.excluded_agreement_ids ?? []))
+            throw new ApplicationError(409, "LIGHTTICK_NEXT_WEEK_NOT_READY", "Wait for the current suggestion before changing agreements.");
           if (outcome_source || captured.outcome_source) {
             if (!sameOutcomeSource(outcome_source, captured.outcome_source) || source?.reflection_id !== captured.source?.reflection_id ||
                 source?.reflection_version !== captured.source?.reflection_version || source?.excerpt !== captured.source?.excerpt)
@@ -221,7 +232,8 @@ export async function handleLightTickNextWeekAdvice(context: BackendRouteContext
         }
       }
       const nextWeek = await loadNextWeekContext(runtime.repository, owner, goalId,
-        { ...dates, next_period_start: next.start, next_period_end: next.end, source, outcome_source }, clock());
+        { ...dates, next_period_start: next.start, next_period_end: next.end, source, outcome_source,
+          excluded_agreement_ids: excluded }, clock());
       if (inFlight?.status === "succeeded" && nextWeek.fingerprint === domainContext(inFlight).fingerprint)
         return { id: inFlight.id };
       const queued = await createLightTickAiRun(runtime.repository, owner, kind, kind, goalId,
@@ -241,21 +253,36 @@ export async function handleLightTickNextWeekAdvice(context: BackendRouteContext
     const currentGoal = await getGoal();
     if (!currentGoal) return notFound();
     const currentTimezone = (await runtime.repository.getProfile(owner))?.timezone ?? "UTC";
+    const agreements = agreementHistory(currentGoal);
+    const applicableAgreements = await applicableReviewAgreements(runtime.repository, owner, currentGoal, window.next_period_start, window.next_period_end);
+    const limits = effectiveDailyLimits(currentGoal, window.next_period_start, window.next_period_end);
+    const conditionKeys = new Set(limits.filter(limit => limit.minutes !== null)
+      .map(limit => `${limit.condition_id}:${limit.condition_version}`));
+    const conditions = conditionHistory(currentGoal);
+    const businessDate = businessDateAt(now, currentTimezone);
+    const reviewFields = {
+      goal_version: currentGoal.version, agreements, applicable_agreement_ids: applicableAgreements.map(item => item.id),
+      conditions, applicable_condition_ids: conditions.filter(item => conditionKeys.has(`${item.id}:${item.revision}`)).map(item => item.id),
+      agreement_starts_on: businessDate > window.next_period_start ? businessDate : window.next_period_start,
+      can_edit_agreements: currentGoal.status === "active" && businessDate <= window.next_period_end &&
+        process.env.LIGHTTICK_NATIVE_CONTINUATION_ENABLED !== "0",
+    };
     let stale = false;
     if (run && captured && !outputFor(run)?.resolution && (run.status === "succeeded" ||
         ((captured.outcome_source || captured.capacity) && ["queued", "running"].includes(run.status)))) {
       try {
         const current = await assertNextWeekContextCurrent(runtime.repository, owner, captured, now);
-        if (current.capacity) return { stale, availability: current.capacity.availability };
+        if (current.capacity) return { ...reviewFields, stale, availability: current.capacity.availability };
       } catch (error) {
         if (!(error instanceof ApplicationError) || error.statusCode >= 500) throw error;
         stale = true;
       }
     }
     const availability = await readNextWeekAvailability(runtime.repository, owner, currentGoal, { ...dates, ...window }, now, currentTimezone);
-    return { stale, availability };
+    return { ...reviewFields, stale, availability };
   });
-  return privateResponse({ enabled, ...dates, ...window, availability: review.availability,
-    ...(run ? { latest: adviceData(run, review.stale) } : {}),
+  const { stale, ...reviewFields } = review;
+  return privateResponse({ enabled, ...dates, ...window, ...reviewFields,
+    ...(run ? { latest: adviceData(run, stale) } : {}),
   }, request.method === "POST" && run?.status === "queued" ? 202 : 200);
 }

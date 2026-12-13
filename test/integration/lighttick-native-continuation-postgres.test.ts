@@ -66,6 +66,86 @@ test("N3 continuation and conditions use real PostgreSQL transactions and durabl
     return { owner, manual, plan, goals, taskService, reflect, confirm };
   };
   try {
+    await t.test("proposal undo restores one estimate transactionally and exposes separate footprint events", async () => {
+      const { owner, plan } = await setup("proposal-undo");
+      let time = new Date(now);
+      const nextClock = () => time;
+      const proposalService = () => new LightTickProposalService(client(), nextClock);
+      const task = (await repository.listTasks(owner, plan.id))[0]!;
+      const proposal = await repository.saveProposal({ ...owner, id: "estimate-proposal-" + randomUUID(), planId: plan.id,
+        basePlanVersion: plan.version, status: "pending", reason: "Reduce one example",
+        diff: [{ action: "update_task", task_id: task.id, estimated_minutes: 5 }], impact: { ai_run_id: "test-basis" },
+        expiresAt: "2026-11-02T00:00:00.000Z", version: 1, createdAt: now, updatedAt: now });
+      const accepted = await proposalService().accept(owner, proposal.id, proposal.version);
+      assert.equal(accepted.tasks[0].estimatedMinutes, 5);
+      assert.equal((await repository.listProposals(owner, accepted.plan.id))[0]?.id, proposal.id);
+      assert.equal((await proposalService().undoAvailability(owner, accepted.proposal))?.state, "available");
+      time = new Date("2026-10-31T04:01:00.000Z");
+      const results = await Promise.allSettled([0, 1].map(() => proposalService().undo(owner, proposal.id, accepted.proposal.version)));
+      assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+      assert.equal(results.filter(result => result.status === "rejected" && result.reason.statusCode === 409).length, 1);
+      const restored = await repository.getTask(owner, task.id);
+      assert.equal(restored?.planId, accepted.plan.id);
+      assert.equal(restored?.estimatedMinutes, task.estimatedMinutes);
+      assert.equal(restored?.scheduledFor, task.scheduledFor);
+      assert.equal(restored?.status, "pending");
+      assert.equal((await repository.getPlan(owner, accepted.plan.id))?.version, accepted.plan.version + 1);
+      const events = (await repository.listTimeline(owner, 80)).filter(row => row.resource_id === proposal.id);
+      assert.deepEqual(events.map(row => [row.event, row.actor]), [["undone", "user"], ["applied", "system"], ["confirmed", "user"], ["generated", "ai"]]);
+      assert.equal(new Set(events.map(row => row.id)).size, 4);
+      assert.deepEqual((await repository.listTimeline({ ...owner, userId: "unrelated-account" }, 80)).filter(row =>
+        row.resource_id === proposal.id), []);
+    });
+
+    await t.test("a racing task start and undo cannot both write the applied task version", async () => {
+      const { owner, plan } = await setup("proposal-start-race");
+      const task = (await repository.listTasks(owner, plan.id))[0]!;
+      const proposal = await repository.saveProposal({ ...owner, id: "estimate-race-" + randomUUID(), planId: plan.id,
+        basePlanVersion: plan.version, status: "pending", reason: "Shorter practice",
+        diff: [{ action: "update_task", task_id: task.id, estimated_minutes: 5 }], impact: {},
+        expiresAt: "2026-11-02T00:00:00.000Z", version: 1, createdAt: now, updatedAt: now });
+      const applied = await new LightTickProposalService(client(), clock).accept(owner, proposal.id, proposal.version);
+      const [started, withdrawn] = await Promise.allSettled([
+        new LightTickTaskService(client(), clock).command(owner, task.id, applied.tasks[0].version, { action: "start" }),
+        new LightTickProposalService(client(), clock).undo(owner, proposal.id, applied.proposal.version),
+      ]);
+      assert.notEqual(started.status, withdrawn.status);
+      const status = await repository.getTask(owner, task.id);
+      assert.equal(status?.status, started.status === "fulfilled" ? "in_progress" : "pending");
+      assert.equal(status?.estimatedMinutes, started.status === "fulfilled" ? 5 : task.estimatedMinutes);
+    });
+
+    await t.test("cross-period agreements preserve one revision per concurrent confirmation and replay", async () => {
+      const { owner, plan, reflect } = await setup("review-agreement");
+      const reflection = await reflect();
+      const first = {
+        id: "review-agreement", version: 0, goal_version: plan.goal_version, scope: "ongoing" as const,
+        source: { id: reflection.id, version: reflection.version, kind: "reflection" as const },
+        starts_on: "2026-11-01", ends_on: null, statement: "Start with one concrete example", active: true,
+      };
+      const create = (key: string) => new GoalConditionsService(client(), clock).confirmAgreement(owner, plan.goal_id, key, first);
+      const duplicates = await Promise.all([create("agreement-first"), create("agreement-first")]);
+      assert.deepEqual(duplicates[0], duplicates[1]);
+      const corrected = { ...first, version: 1, goal_version: duplicates[0].goal.version, statement: "Start with a single finding" };
+      const results = await Promise.allSettled(["a", "b"].map(suffix => new GoalConditionsService(client(), clock)
+        .confirmAgreement(owner, plan.goal_id, "agreement-correct-" + suffix, corrected)));
+      assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+      assert.equal(results.filter(result => result.status === "rejected" && result.reason.statusCode === 409).length, 1);
+      const service = new GoalConditionsService(client(), clock);
+      const current = await service.context(owner, plan.goal_id, "2026-11-01", "2026-11-07");
+      assert.deepEqual(current.agreements?.map(value => value.version), [1, 2]);
+      assert.deepEqual(current.applicable_agreement_ids, [first.id]);
+      const removed = await service.confirmAgreement(owner, plan.goal_id, "agreement-withdraw", {
+        ...corrected, goal_version: current.goal.version, version: 2, active: false,
+      });
+      assert.equal(removed.agreement.version, 3);
+      const future = await service.context(owner, plan.goal_id, "2026-11-08", "2026-11-14");
+      assert.deepEqual(future.applicable_agreement_ids, []);
+      assert.deepEqual(future.agreements?.map(value => value.version), [1, 2, 3]);
+      assert.deepEqual(future.tasks, current.tasks);
+      assert.deepEqual(await create("agreement-first"), duplicates[0]);
+    });
+
     await t.test("condition corrections, scoped temporary invalidation and original receipt survive reconnect", async () => {
       const { owner, plan, goals } = await setup("conditions");
       const service = new GoalConditionsService(repository, clock);

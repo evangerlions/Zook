@@ -517,15 +517,15 @@ export class PostgresLightTickRepository implements LightTickRepository {
   }
   async listProposals(owner: LightTickOwner, planId?: string): Promise<LightTickChangeProposalRow[]> {
     const result = await this.query(`SELECT * FROM zook_lighttick_change_proposals WHERE app_id=$1 AND user_id=$2
-      ${planId ? "AND plan_id=$3" : ""} ORDER BY updated_at DESC`,
+      ${planId ? "AND (plan_id=$3 OR (status='accepted' AND impact->>'applied_plan_id'=$3))" : ""} ORDER BY updated_at DESC`,
     planId ? [owner.appId, owner.userId, planId] : [owner.appId, owner.userId]);
     return result.rows.map(mapRow<LightTickChangeProposalRow>);
   }
   async saveProposal(row: LightTickChangeProposalRow, expectedVersion?: number): Promise<LightTickChangeProposalRow> {
     if (!this.transactions.active) return this.transaction(row, () => this.saveProposal(row, expectedVersion));
     if (expectedVersion !== undefined) {
-      const result = await this.query(`UPDATE zook_lighttick_change_proposals SET status=$1,decided_at=$2,version=version+1,updated_at=NOW()
-        WHERE app_id=$3 AND user_id=$4 AND id=$5 AND version=$6 RETURNING *`, [row.status,row.decidedAt ?? null,row.appId,row.userId,row.id,expectedVersion]);
+      const result = await this.query(`UPDATE zook_lighttick_change_proposals SET status=$1,decided_at=$2,version=version+1,updated_at=NOW(),impact=$7::jsonb
+        WHERE app_id=$3 AND user_id=$4 AND id=$5 AND version=$6 RETURNING *`, [row.status,row.decidedAt ?? null,row.appId,row.userId,row.id,expectedVersion,JSON.stringify(row.impact)]);
       if (!result.rows[0]) versionConflict(row.id);
       return mapRow<LightTickChangeProposalRow>(result.rows[0]);
     }

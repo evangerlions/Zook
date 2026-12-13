@@ -66,8 +66,11 @@ test("接受后的排期调整在 24 小时内可撤销：恢复原排期并保�
 
 test("白名单外的调整拒绝一键撤销，并指路反向提案", async () => {
   const { service, makeProposal, originalTask } = await setup();
-  const task = originalTask(0);
-  const proposal = await makeProposal("proposal_undo_mix", [{ action: "update_task", task_id: task.id, estimated_minutes: 15 }]);
+  // 单动作工时改动走撤销回执（见 lighttick-e2e 的 estimate undo）；混排期与其它改动的提案仍在白名单外。
+  const task = originalTask(0), other = originalTask(1);
+  const proposal = await makeProposal("proposal_undo_mix", [
+    { action: "defer_task", task_id: task.id, scheduled_for: "2026-08-26T09:00:00.000Z" },
+    { action: "update_task", task_id: other.id, estimated_minutes: 15 }]);
   const accepted = await service.accept(owner, proposal.id, 1);
   await assert.rejects(service.undo(owner, proposal.id, accepted.proposal.version),
     (error: any) => error.statusCode === 409 && /反向提案/.test(error.message) && /不支持一键撤销/.test(error.message));

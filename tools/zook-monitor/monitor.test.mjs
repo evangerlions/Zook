@@ -202,3 +202,14 @@ test("open incidents remain visible ahead of later resolved history", async t =>
   assert.equal(incidents.latest()[0].id, "old");
   assert.equal(incidents.latest().length, 30);
 });
+
+test("repeated compaction failures alert even with low LLM traffic; recoveries alone do not", async () => {
+  const {calculateSignals} = await import("./probes.mjs");
+  const signal = failed => calculateSignals({
+    process:{status:"ok"},appConfig:{status:"ok"},sql:{status:"ok"},
+    llm:{data:{compaction:{failed,hardTrim:12,keywordMasked:6}}},
+  },{},Date.now()).compaction;
+  assert.equal(signal(0),"ok");
+  assert.equal(signal(1),"ok");
+  assert.equal(signal(2),"down");
+});

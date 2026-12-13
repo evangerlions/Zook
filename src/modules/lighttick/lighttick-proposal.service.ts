@@ -9,6 +9,7 @@ import { aggregateExecutionFacts, evaluateFeedbackRules } from "./lighttick-exec
 import { ApplicationError } from "../../shared/errors.ts";
 import { randomId } from "../../shared/utils.ts";
 import { taskAwaitingExternalInput, taskRemainingEstimate } from "./lighttick-task-progress.ts";
+import { PROPOSAL_UNDO_RECEIPT, proposalUndoAvailability, recordEstimateUndo, undoAppliedEstimate } from "./planning/proposal-undo.ts";
 
 type ProposalDiff =
   | { action: "update_task"; task_id: string; title?: string; estimated_minutes?: number }
@@ -204,6 +205,10 @@ export class LightTickProposalService {
           occurredAt: timestamp, createdAt: timestamp }],
       });
       const tasks = await this.repository.listTasks(owner, plan.id); const updatedTasks: LightTickTaskRow[] = [];
+      const single = diffs.length === 1 && diffs[0]?.action === "update_task" &&
+        diffs[0].title === undefined && diffs[0].estimated_minutes !== undefined ? diffs[0] : undefined;
+      const { [PROPOSAL_UNDO_RECEIPT]: _, ...proposalImpact } = proposal.impact;
+      let undo;
       for (const task of tasks) {
         if (!["pending","in_progress"].includes(task.status) && !(task.status === "deferred" && diffs.some(d => d.task_id === task.id && d.action === "update_task"))) continue;
         const diff = diffs.find(item => item.task_id === task.id); let status = task.status; let scheduledFor = task.scheduledFor;
@@ -212,18 +217,45 @@ export class LightTickProposalService {
         if (diff?.action === "defer_task") { status = transitionTask(task.status as any, "deferred"); scheduledFor = new Date(diff.scheduled_for).toISOString(); }
         if (diff?.action === "update_task") { title = diff.title?.trim() || title; estimatedMinutes = diff.estimated_minutes ?? estimatedMinutes; }
         const next = { ...task, planId: savedPlan.id, status, scheduledFor, title, estimatedMinutes, updatedAt: timestamp };
-        updatedTasks.push(await this.repository.saveTask(next, {
+        const saved = await this.repository.saveTask(next, {
           event: { ...owner, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: task.id,
             eventType: "proposal_applied", aggregateVersion: task.version + 1,
             payload: { proposal_id: proposal.id, diff, event: "applied", actor: "user" },
             occurredAt: timestamp, createdAt: timestamp },
           change: { ...owner, entityType: "task", entityId: task.id, entityVersion: task.version + 1,
             operation: "upsert", snapshot: { plan_id: savedPlan.id, status }, changedAt: timestamp },
-        }, task.version));
+        }, task.version);
+        updatedTasks.push(saved);
+        if (goal?.status === "active" && single?.task_id === task.id) {
+          undo = await recordEstimateUndo(this.repository, owner, goal, savedPlan, task, saved, timestamp);
+        }
       }
       const accepted = await this.repository.saveProposal({ ...proposal,
-        status: transitionProposal("pending", "accepted"), decidedAt: timestamp, updatedAt: timestamp }, proposal.version);
+        status: transitionProposal("pending", "accepted"), decidedAt: timestamp, updatedAt: timestamp,
+        impact: { ...proposalImpact, applied_plan_id: savedPlan.id, ...(undo ? { [PROPOSAL_UNDO_RECEIPT]: undo } : {}) },
+      }, proposal.version);
       return { proposal: accepted, plan: savedPlan, tasks: updatedTasks };
+    });
+  }
+
+  async undoAvailability(owner: LightTickOwner, proposal: LightTickChangeProposalRow) {
+    // 两套撤销实现合并后共用一个入口：defer_task 排期调整按接受快照回退（G7），
+    // 其余形态走单动作工时回滚（undo_receipt）。可用性按提案形态分流，状态词保持同一组。
+    if (proposal.diff.some(diff => (diff as { action?: string } | null)?.action === "defer_task")) {
+      if (proposal.status === "undone") return { state: "undone" as const };
+      return proposal.status === "accepted" ? { state: "available" as const } : undefined;
+    }
+    return proposalUndoAvailability(this.repository, owner, proposal, this.clock());
+  }
+
+  async undo(owner: LightTickOwner, proposalId: string, baseVersion: number) {
+    return await this.repository.transaction(owner, async () => {
+      await this.repository.lockPlanningOwner(owner);
+      const proposal = await this.require(owner, proposalId);
+      if (proposal.version !== baseVersion) throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "Proposal version is stale.");
+      if (proposal.diff.some(diff => (diff as { action?: string } | null)?.action === "defer_task"))
+        return this.undoLocked(owner, proposalId, baseVersion);
+      return { proposal: await undoAppliedEstimate(this.repository, owner, proposal, this.clock()), tasks: [] as LightTickTaskRow[] };
     });
   }
 
@@ -252,12 +284,6 @@ export class LightTickProposalService {
    * 只回退本次提案改过的字段，计划谱系与事件账本全部保留。任一条件不满足给 409 + 可直接展示的原因，
    * 并指路「生成反向提案」。同幂等键重放在路由层复用结果，不会二次撤销。
    */
-  async undo(owner: LightTickOwner, proposalId: string, baseVersion: number) {
-    return await this.repository.transaction(owner, async () => {
-      await this.repository.lockPlanningOwner(owner);
-      return this.undoLocked(owner, proposalId, baseVersion);
-    });
-  }
   private async undoLocked(owner: LightTickOwner, proposalId: string, baseVersion: number) {
     const proposal = await this.require(owner, proposalId);
     if (proposal.status === "undone")

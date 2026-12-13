@@ -39,13 +39,15 @@ async function fixture() {
   const { app, queue, services: { lighttickRuntime: runtime, tokenService } } = await createApplication({ seed, lighttickEnabled: true });
   const repository = runtime.repository;
   runtime.planningEnabled = true;
-  runtime.today = new LightTickTodayService(repository, () => now);
+  let currentTime = now;
+  const clock = () => currentTime;
+  runtime.today = new LightTickTodayService(repository, clock);
   let seq = 0;
   async function call(path: string, method: HttpRequest["method"] = "GET", body?: HttpRequest["body"],
     { key, userId = owner.userId as string, query }: { key?: string; userId?: string; query?: HttpRequest["query"] } = {}) {
     const result = await app.handle({ path: "/api/v1/lighttick/" + path, method, body, query, headers: {
       authorization: "Bearer " + tokenService.issueAccessToken(userId, owner.appId),
-      "x-app-id": owner.appId, "idempotency-key": key ?? "next-week-evidence-test-" + (++seq),
+      "x-app-id": owner.appId, "x-lighttick-task-schema": "2", "idempotency-key": key ?? "next-week-evidence-test-" + (++seq),
     } });
     const { code, data } = result.body as { code: string; data: any };
     return { status: result.statusCode, code, data };
@@ -94,11 +96,13 @@ async function fixture() {
   async function execute(inspect: (request: LLMCompletionRequest) => unknown) {
     const runner = new LightTickAiRunner(repository, { complete: async request => ({
       provider: "stub", providerModel: "stub", modelKey: "stub", text: JSON.stringify(await inspect(request)),
-    }) }, () => now, undefined, undefined, async () => true);
+    }) }, clock, undefined, undefined, async () => true);
     runtime.worker = new LightTickWorker(runner);
     await queue.processDueJobs(job => runtime.worker!.process(job), new Date("2030-01-01"));
   }
-  return { addTask, call, createGoal, decide, execute, generate, goal, latest, outcome, repository };
+  return { addTask, call, createGoal, decide, execute, generate, goal, latest, outcome, repository,
+    setTime: (instant: string) => { currentTime = new Date(instant); },
+  };
 }
 
 function suggested(evidenceId: string, scheduled_for = "2026-12-01", estimated_minutes = 15) {
@@ -113,6 +117,129 @@ function adopt(evidenceId: string, scheduled?: string, estimate?: number) {
   const { title, scheduled_for, estimated_minutes, completion_criteria } = suggested(evidenceId, scheduled, estimate).tasks[0]!;
   return { decision: "apply", tasks: [{ id: "step-1", title, scheduled_for, estimated_minutes, completion_criteria }] };
 }
+
+test("a Monday make-up review can confirm an action for that same business day", async () => {
+  const { call, decide, execute, generate, goal, latest, outcome, setTime } = await fixture();
+  const selected = await outcome(numeric);
+  setTime("2026-11-29T16:01:00Z");
+  const preview = await latest();
+  assert.equal(preview.status, 200, JSON.stringify(preview));
+  assert.deepEqual([preview.data.next_period_start, preview.data.next_period_end], ["2026-11-30", "2026-12-06"]);
+  const queued = await generate({ evidence_id: selected.id });
+  assert.equal(queued.status, 202, JSON.stringify(queued));
+  await execute(() => suggested(selected.id, "2026-11-30"));
+  const ready = await latest();
+  assert.equal(ready.data.latest.status, "succeeded", JSON.stringify(ready));
+  const before = await call("today");
+  assert.ok(!before.data.tasks.some((task: { title: string }) => task.title === "Describe one sample finding"));
+  const confirmed = await decide(queued.data.latest.id, adopt(selected.id, "2026-11-30"));
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed));
+  const after = await call("today");
+  assert.equal(after.data.business_date, "2026-11-30");
+  const task = after.data.tasks.find((item: { plan_id: string }) => item.plan_id === confirmed.data.plan_id);
+  assert.equal(task?.goal_id, goal.id);
+  assert.equal(task?.title, "Describe one sample finding");
+  setTime("2026-12-06T16:01:00Z");
+  const historical = await latest();
+  assert.equal(historical.data.latest.plan_id, confirmed.data.plan_id);
+  assert.equal(historical.data.next_period_start, "2026-11-30");
+});
+
+test("temporary budgets expire and only the selected confirmed agreements enter the next cycle", async () => {
+  const { call, createGoal, decide, execute, generate, goal, latest, outcome, repository, setTime } = await fixture();
+  const selected = await outcome(numeric);
+  const other = await createGoal("Other goal");
+  const origin = { id: "review-for-agreements", kind: "reflection", version: 1 };
+  const reflection = { ...period, goal_id: goal.id, content: "PRIVATE_TEXT_DO_NOT_SEND", next_action: "", base_version: 0 };
+  assert.equal((await call("reflections/" + origin.id, "PUT", reflection)).status, 200);
+  const dateRange = { starts_on: "2026-11-30", ends_on: "2026-12-06" };
+  const getGoal = () => repository.getGoal(owner, goal.id).then(value => value!);
+  const save = async (input: Record<string, unknown>, key?: string) =>
+    call(goal.path + "/review-agreements", "POST", input, { key });
+  const ongoing = {
+    ...dateRange, id: "ongoing-agreement", version: 0, source: origin, scope: "ongoing",
+    ends_on: null, statement: "先写结论再排练", active: true, goal_version: (await getGoal()).version,
+  };
+  assert.equal((await call(other.path + "/review-agreements", "POST", {
+    ...ongoing, goal_version: (await repository.getGoal(owner, other.id))!.version,
+  })).status, 409);
+  assert.equal((await save(ongoing, "create-ongoing-agreement")).status, 200);
+  const replay = await save(ongoing, "create-ongoing-agreement");
+  assert.equal(replay.status, 200);
+  assert.equal(replay.data.agreement.version, 1);
+  assert.equal((await save({ ...ongoing, statement: "changed" }, "create-ongoing-agreement")).status, 409);
+  assert.equal((await save({ ...ongoing, id: "temporary-agreement", goal_version: (await getGoal()).version, scope: "temporary",
+    ends_on: dateRange.ends_on, statement: "这周减少排练" })).status, 200);
+  assert.equal((await call(goal.path + "/conditions", "POST", { ...dateRange, id: "temporary-budget", source: origin,
+    condition_version: 0, base_version: (await getGoal()).version, scope: "temporary", active: true,
+    daily_minutes: 20, reason: "PRIVATE_BUDGET_REASON" })).status, 200);
+
+  const first = await latest();
+  assert.deepEqual(first.data.applicable_agreement_ids, ["ongoing-agreement", "temporary-agreement"]);
+  assert.deepEqual(first.data.applicable_condition_ids, ["temporary-budget"]);
+  assert.equal((await call(other.path + "/next-week-advice", "GET", undefined, { query: period })).data.agreements.length, 0);
+  const queued = await generate({ evidence_id: selected.id }, {}, { excluded_agreement_ids: ["ongoing-agreement"] });
+  assert.equal(queued.status, 202, JSON.stringify(queued));
+  assert.deepEqual(queued.data.latest.agreements.map((item: { id: string }) => item.id), ["temporary-agreement"]);
+  await execute(request => {
+    const content = request.messages.at(-1)!.content!;
+    assert.ok(content.includes("这周减少排练"));
+    assert.ok(!content.includes("先写结论再排练") && !content.includes("PRIVATE_TEXT_DO_NOT_SEND") && !content.includes("PRIVATE_BUDGET_REASON"));
+    return suggested(selected.id, "2026-12-01", 15);
+  });
+  const applied = await decide(queued.data.latest.id, adopt(selected.id, "2026-12-01", 15));
+  assert.equal(applied.status, 200, JSON.stringify(applied));
+
+  setTime("2026-12-06T16:01:00Z");
+  const nextPeriod = { period_start: "2026-11-30", period_end: "2026-12-06" };
+  const later = () => call(goal.path + "/next-week-advice", "GET", undefined, { query: nextPeriod });
+  const second = await later();
+  assert.deepEqual(second.data.applicable_agreement_ids, ["ongoing-agreement"]);
+  assert.deepEqual(second.data.applicable_condition_ids, []);
+  const secondRun = await call(goal.path + "/next-week-advice", "POST", nextPeriod);
+  assert.equal(secondRun.status, 202, JSON.stringify(secondRun));
+  assert.equal(secondRun.data.latest.agreements[0].statement, ongoing.statement);
+  await execute(() => ({ decision: "keep", summary: "Keep the current week.", tasks: [] }));
+  const withdrawn = await save({ ...ongoing, active: false, version: 1, goal_version: (await getGoal()).version });
+  assert.equal(withdrawn.status, 200, JSON.stringify(withdrawn));
+  assert.equal(withdrawn.data.agreement.version, 2);
+  assert.equal((await decide(secondRun.data.latest.id, { decision: "keep" })).status, 409);
+  const after = await later();
+  assert.deepEqual(after.data.applicable_agreement_ids, []);
+  assert.equal(after.data.latest.stale, true);
+  const historical = await latest();
+  assert.equal(historical.data.latest.plan_id, applied.data.plan_id);
+  assert.equal(historical.data.latest.agreements[0].id, "temporary-agreement");
+  assert.equal(after.data.agreements.filter((item: { id: string }) => item.id === ongoing.id).length, 2);
+});
+
+test("a revised source invalidates a draft during generation without overwriting agreement history", async () => {
+  const { call, execute, goal, latest, repository } = await fixture();
+  const id = "revoked-review-source";
+  const original = { ...period, goal_id: goal.id, content: "One-time reflection", next_action: "", base_version: 0 };
+  assert.equal((await call("reflections/" + id, "PUT", original)).status, 200);
+  const agreementPath = goal.path + "/review-agreements";
+  const body = { id: "origin-revised-agreement", version: 0, goal_version: (await repository.getGoal(owner, goal.id))!.version,
+    source: { kind: "reflection", id, version: 1 }, scope: "ongoing", starts_on: "2026-11-30", ends_on: null,
+    statement: "Review the main finding first", active: true };
+  assert.equal((await call(agreementPath, "POST", body)).status, 200);
+  assert.equal((await call(goal.path + "/next-week-advice", "POST", period)).status, 202);
+  await execute(async () => {
+    assert.equal((await call("reflections/" + id, "PUT", { ...original, base_version: 1, content: "Corrected" })).status, 200);
+    return { decision: "keep", summary: "Keep existing tasks.", tasks: [] };
+  });
+  const stale = await latest();
+  assert.equal(stale.data.latest.status, "failed");
+  assert.deepEqual(stale.data.applicable_agreement_ids, []);
+  assert.equal(stale.data.agreements[0].source.version, 1);
+  const goalVersion = (await repository.getGoal(owner, goal.id))!.version;
+  const revision = { ...body, version: 1, goal_version: goalVersion };
+  assert.equal((await call(agreementPath, "POST", revision)).status, 409);
+  const corrected = await call(agreementPath, "POST", { ...revision, source: { ...body.source, version: 2 }, statement: "Rehearse with one example" });
+  assert.equal(corrected.status, 200, JSON.stringify(corrected));
+  assert.equal(corrected.data.agreement.version, 2);
+  assert.deepEqual((await latest()).data.applicable_agreement_ids, [body.id]);
+});
 
 test("weekly advice accepts only one explicit same-goal current outcome through the business date", async () => {
   const { call, createGoal, execute, generate, goal, latest, outcome, repository } = await fixture();

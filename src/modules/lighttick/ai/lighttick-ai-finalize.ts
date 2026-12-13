@@ -85,6 +85,8 @@ export class LightTickAiFinalizer {
       return saved.articleId;
     }
     if (["daily_review", "weekly_review", "monthly_review"].includes(sceneName)) {
+      // Weekly revisions can be the live source of a pending planning agreement.
+      if (sceneName === "weekly_review") await this.repository.lockPlanningOwner(owner);
       const review = (await this.repository.listReviews(owner)).find(item => item.id === run.resourceId);
       if (!review) return undefined;
       // A delayed run cannot erase an already decided review or reopen its actions.
