@@ -90,15 +90,29 @@ export class PostgresLightTickAccountUpgradeStore {
       ["zook_lighttick_change_proposals", "plan_id", "zook_lighttick_plan_cycles"],
     ] as const;
     for (const [childTable, foreignKey, parentTable, childIdColumn = "id"] of relations) {
+      // Stage outcomes are linked by roadmap_stage_id and legitimately have no milestone.
+      const milestonePresent = childTable === "zook_lighttick_outcome_evidence" && foreignKey === "milestone_id"
+        ? "AND child.milestone_id IS NOT NULL" : "";
       const mismatch = await this.transactions.query(`SELECT child.${childIdColumn} AS id FROM ${childTable} child
         LEFT JOIN ${parentTable} parent ON parent.id=child.${foreignKey}
-        WHERE child.app_id=$1 AND child.user_id=$2
+        WHERE child.app_id=$1 AND child.user_id=$2 ${milestonePresent}
           AND (parent.id IS NULL OR parent.app_id<>$1 OR parent.user_id NOT IN ($2,$3)) LIMIT 1`,
       [command.appId, command.guestUserId, command.targetUserId]);
       if (mismatch.rows[0])
         throw new ApplicationError(409, "LIGHTTICK_GUEST_UPGRADE_CONFLICT",
           "Guest data contains a relationship owned by another account.");
     }
+    const orphanedStage = await this.transactions.query(`SELECT child.id FROM zook_lighttick_outcome_evidence child
+      JOIN zook_lighttick_goals goal ON goal.id=child.goal_id AND goal.app_id=child.app_id AND goal.user_id IN ($2,$3)
+      WHERE child.app_id=$1 AND child.user_id=$2 AND child.roadmap_stage_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM jsonb_array_elements(
+            CASE WHEN jsonb_typeof(goal.constraints #> '{goal_stage_roadmap,stages}')='array'
+              THEN goal.constraints #> '{goal_stage_roadmap,stages}' ELSE '[]'::jsonb END
+          ) stage WHERE stage.value->>'id'=child.roadmap_stage_id
+        ) LIMIT 1`, [command.appId, command.guestUserId, command.targetUserId]);
+    if (orphanedStage.rows[0])
+      throw new ApplicationError(409, "LIGHTTICK_GUEST_UPGRADE_CONFLICT", "Guest outcome evidence references a missing stage.");
   }
 
   private async mergeUpgradeProfiles(command: LightTickAccountUpgradeCommand) {
