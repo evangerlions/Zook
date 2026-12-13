@@ -79482,6 +79482,11 @@ export const AlipayCreateRequestSchema = {
       ],
       "description": "Optional distribution-market attribution frozen with the order; it never changes payment authorization or price. Generic Android store builds may omit it. Web/Windows/direct Android accept only direct."
     },
+    "upgradeQuoteId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Omit for ordinary purchases. Use the quote ID as the idempotency key and submit its quoted product for the entire prepaid term. Stale quotes and concurrent upgrades return 409. Replay with the original key."
+    },
     "idempotencyKey": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{8,128}$"
@@ -79502,6 +79507,7 @@ export type AlipayCreateRequest = {
   "platform": "android" | "web" | "windows";
   "distribution": "china_android_store" | "direct_android" | "web" | "windows";
   "market"?: "xiaomi" | "vivo" | "oppo" | "huawei" | "honor" | "direct" | null;
+  "upgradeQuoteId"?: string;
   "idempotencyKey": string;
   "checkoutMode"?: "mobile_web" | "desktop_web";
 };

@@ -23,7 +23,7 @@ export class OfficialAlipayGateway implements AlipayGateway {
   async payment(order: AlipayOrder): Promise<AlipayPayment> {
     const sdk = await this.client();
     const bizContent = { out_trade_no: order.orderId, ...(order.sellerId ? { seller_id: order.sellerId } : {}),
-      total_amount: (order.amountMinor / 100).toFixed(2), subject: alipayProductName(order.productKey),
+      total_amount: (order.amountMinor / 100).toFixed(2), subject: order.upgrade ? "橘子写作 Plus → Pro 会员升级" : alipayProductName(order.productKey),
       time_expire: new Date(Date.parse(order.expiresAt) + 8 * 3600000).toISOString().slice(0, 19).replace("T", " "),
       product_code: order.platform === "android" ? "QUICK_MSECURITY_PAY" : "QUICK_WAP_WAY" };
     const callbacks = this.options.environment === "sandbox" ? {} : {
@@ -57,6 +57,16 @@ export class OfficialAlipayGateway implements AlipayGateway {
       // The SDK's exception can embed raw signed response data. Never propagate it to request logs.
       const invalidSignature = error instanceof Error && error.message.startsWith("验签失败");
       throw new ApplicationError(503, invalidSignature ? "BILLING_QUERY_SIGNATURE_INVALID" : "BILLING_PROVIDER_UNAVAILABLE", "Alipay verified query unavailable.");
+    }
+  }
+  async close(orderId: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    signal?.throwIfAborted();
+    try {
+      const sdk = await this.client();
+      signal?.throwIfAborted();
+      return await sdk.exec("alipay.trade.close", { bizContent: { out_trade_no: orderId } }, { validateSign: true });
+    } catch {
+      throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay order closure unavailable.");
     }
   }
   async verifyNotify(fields: Record<string, string>): Promise<boolean> {

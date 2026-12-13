@@ -13,7 +13,7 @@ export class PostgresAlipayOrders {
   async listRecovery(environment: string, merchant: string, seller: string, limit: number): Promise<AlipayOrder[]> {
     const result = await this.query(`SELECT o.record FROM zook_ai_novel_alipay_orders o
       WHERE o.environment = $1 AND o.record->>'merchantAppId' = $2 AND o.record->>'sellerId' = $3
-      AND (o.status = 'pending' OR (o.status = 'paid' AND NOT o.membership_applied AND o.record->>'accountDeletedAt' IS NULL
+      AND (o.status = 'pending' OR (o.status = 'paid' AND NOT o.membership_applied AND o.record->>'upgradeBlocked' IS DISTINCT FROM 'true' AND o.record->>'accountDeletedAt' IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM zook_ai_novel_billing_transactions t
           WHERE t.app_id = o.app_id AND t.user_id = o.user_id AND t.provider = 'alipay'

@@ -21,7 +21,8 @@ export function assertAlipayChannel(region: string, platform: string, distributi
 export function parseAlipayCreate(body: unknown): AlipayCreateInput {
   if (!body || typeof body !== "object" || Array.isArray(body)) invalid();
   const value = body as Record<string, unknown>;
-  if (Object.keys(value).some(key => !["productKey", "platform", "distribution", "idempotencyKey", "checkoutMode", "market"].includes(key)) ||
+  if (Object.keys(value).some(key => !["productKey", "platform", "distribution", "idempotencyKey", "checkoutMode", "market", "upgradeQuoteId"].includes(key)) ||
+    (value.upgradeQuoteId !== undefined && (typeof value.upgradeQuoteId !== "string" || !/^[a-f0-9]{64}$/.test(value.upgradeQuoteId))) ||
     typeof value.productKey !== "string" || !ALIPAY_PRODUCT_KEYS.includes(value.productKey as AlipayCreateInput["productKey"]) ||
     !["android", "web", "windows"].includes(String(value.platform)) ||
     !["china_android_store", "direct_android", "web", "windows"].includes(String(value.distribution)) ||

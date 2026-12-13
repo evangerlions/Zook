@@ -87,7 +87,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
   const target = reference ? await d.database.findAiNovelAlipayOrder(reference.id) : undefined;
   const targetPurchase: TargetPurchase | null = target && reference ? {
     reference, status: target.status,
-    entitlementStatus: target.status === "paid" ? revoked.has(target.orderId) ? "blocked" : target.membershipApplied ? "applied" : target.conflict || target.accountDeletedAt ? "blocked" : "pending"
+    entitlementStatus: target.status === "paid" ? revoked.has(target.orderId) ? "blocked" : target.membershipApplied ? "applied" : target.upgradeBlocked || target.conflict || target.accountDeletedAt ? "blocked" : "pending"
       : target.status === "pending" ? "pending" : "not_applicable",
   } : null;
   const result: MembershipSyncResult = { syncStatus: pendingOrderCount ? "pending" : "complete", targetPurchase,
@@ -95,11 +95,11 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
   d.logger.info("membership sync completed", { requestId: input.requestId, userId: input.userId, provider: "alipay", syncStatus: result.syncStatus, pendingOrderCount });
   return result;
 }
-function sameMerchant(order: AlipayOrder, options: AlipayOptions) {
+export function sameMerchant(order: AlipayOrder, options: AlipayOptions) {
   return order.environment === options.environment && order.merchantAppId === options.appId && order.sellerId === (options.sellerId?.trim() || "");
 }
 
 function needsConfirmation(order: AlipayOrder, revoked: Set<string>) {
   return order.status === "pending" || (order.status === "paid" && !order.membershipApplied &&
-    !order.accountDeletedAt && !revoked.has(order.orderId));
+    !order.upgradeBlocked && !order.accountDeletedAt && !revoked.has(order.orderId));
 }
