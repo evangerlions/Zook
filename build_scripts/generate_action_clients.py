@@ -13,7 +13,8 @@ NAMES=['LightTickManualTaskReference', 'LightTickConfirmedCondition', 'LightTick
        # 阶段序列与已确认成果（只读消费）。不含 GoalData：其 pause_metadata 是自由对象，
        # 原生不解释；阶段序列取自 roadmap 端点，不依赖它。也不含 UpdateRequest：原生不做阶段编辑。
        'LightTickGoalRoadmapOutcome','LightTickGoalRoadmapPlan','LightTickGoalRoadmapStage','LightTickGoalRoadmapData',
-       'LightTickStageArchiveItem','LightTickStageArchiveEvidenceCoverage','LightTickStageArchiveData']
+       'LightTickStageArchiveItem','LightTickStageArchiveEvidenceCoverage','LightTickStageEvidenceSource',
+       'LightTickStructuredStageEvidenceItem','LightTickStructuredStageEvidence','LightTickStageArchiveData']
 
 
 def wire_type(value,language,schemas=None):
@@ -30,7 +31,7 @@ def wire_type(value,language,schemas=None):
     if '$ref' in value:
         name=value['$ref'].rsplit('/',1)[1]
         target=(schemas or {}).get(name,{})
-        if target.get('type') in ('string','integer','boolean'):
+        if target.get('type') in ('string','integer','boolean','number'):
             result,_=wire_type(target,language,schemas)
         else:result=name
     elif kind=='array':
@@ -38,6 +39,7 @@ def wire_type(value,language,schemas=None):
         result=f'[{item}]' if language=='swift' else f'List<{item}>'
     elif kind=='string' or 'enum' in value and all(isinstance(v,str) for v in value['enum']):result='String'
     elif kind=='integer' or type(value.get('const')) is int:result='Int'
+    elif kind=='number':result='Double'
     elif kind=='boolean' or type(value.get('const')) is bool:result='Bool' if language=='swift' else 'Boolean'
     else:raise ValueError(f'Unsupported public wire model property: {value}')
     return result,nullable

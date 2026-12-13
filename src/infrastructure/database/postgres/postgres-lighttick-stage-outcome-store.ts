@@ -21,6 +21,7 @@ function stageEvidenceOf(row: Record<string, unknown>): StageOutcomeEvidenceHist
     metric: String(row.metric), version: Number(row.version), kind: row.kind, value: row.value,
     ...(typeof row.task_id === "string" ? { taskId: row.task_id, taskTitle: row.task_title } : {}),
     ...(typeof row.corrected_from === "string" ? { correctedFrom: row.corrected_from } : {}),
+    ...(row.structure ? { structure: row.structure } : {}),
     isCurrent: row.effective === true,
   } as StageOutcomeEvidenceHistory;
 }
@@ -51,11 +52,12 @@ export class PostgresLightTickStageOutcomeStore implements StageOutcomeEvidenceS
   async add(row: StageOutcomeEvidenceRow) {
     const { rows } = await this.query(`INSERT INTO zook_lighttick_outcome_evidence
       (id, app_id, user_id, goal_id, roadmap_stage_id, occurred_on, metric, kind, value, task_id, task_title, corrected_from,
-       source, confirmed, occurred_at, version, created_at, updated_at)
-      VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,$9::jsonb,$10,$11,$12,'user',true,$6::date::timestamp AT TIME ZONE 'UTC',$13,$14,$14)
+       source, confirmed, occurred_at, version, created_at, updated_at, structure)
+      VALUES ($1,$2,$3,$4,$5,$6::date,$7,$8,$9::jsonb,$10,$11,$12,'user',true,$6::date::timestamp AT TIME ZONE 'UTC',$13,$14,$14,$15::jsonb)
       ON CONFLICT DO NOTHING RETURNING id`,
     [row.id, row.appId, row.userId, row.goalId, row.stageId, row.occurredOn, row.metric, row.kind, JSON.stringify(row.value),
-      row.taskId ?? null, row.taskTitle ?? null, row.correctedFrom ?? null, row.version, row.recordedAt]);
+      row.taskId ?? null, row.taskTitle ?? null, row.correctedFrom ?? null, row.version, row.recordedAt,
+      row.structure ? JSON.stringify(row.structure) : null]);
     if (!rows[0]) versionConflict(row.id);
   }
 }

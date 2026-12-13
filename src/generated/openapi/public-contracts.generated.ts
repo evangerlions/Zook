@@ -186293,6 +186293,165 @@ export const LightTickStageArchiveDataSchema = {
         }
       }
     },
+    "structured_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "criterion_revision",
+        "goal_ended",
+        "outcome_confirmed",
+        "evidence_attached",
+        "pending_verification",
+        "attached_result_count",
+        "writable",
+        "items"
+      ],
+      "properties": {
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "goal_ended": {
+          "type": "boolean"
+        },
+        "outcome_confirmed": {
+          "type": "boolean"
+        },
+        "evidence_attached": {
+          "type": "boolean"
+        },
+        "pending_verification": {
+          "type": "boolean",
+          "description": "True until the owner confirms the criterion and an attached result source remains available."
+        },
+        "attached_result_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "writable": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "role",
+              "criterion_revision",
+              "criterion_text",
+              "metric",
+              "kind",
+              "summary",
+              "occurred_on",
+              "source",
+              "is_current"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "result"
+                ]
+              },
+              "criterion_revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "criterion_text": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "metric": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "status"
+                ]
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "numeric_value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "comparable_condition": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "occurred_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "record_id",
+                  "version",
+                  "available"
+                ],
+                "properties": {
+                  "record_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "record_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "excerpt": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              },
+              "corrected_from": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "is_current": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
     "evidence_coverage": {
       "type": "array",
       "items": {
@@ -186516,6 +186675,40 @@ export type LightTickStageArchiveData = {
   "note": string;
   "recorded_at": string;
 };
+  "structured_evidence"?: {
+  "criterion_revision": string;
+  "goal_ended": boolean;
+  "outcome_confirmed": boolean;
+  "evidence_attached": boolean;
+  "pending_verification": boolean;
+  "attached_result_count": number;
+  "writable": boolean;
+  "items": (
+{
+  "id": string;
+  "version": number;
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "metric": string;
+  "kind": "text" | "number" | "status";
+  "summary": string;
+  "numeric_value"?: number;
+  "unit"?: string;
+  "comparable_condition"?: string;
+  "occurred_on": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+  "available": boolean;
+  "record_date"?: string;
+  "excerpt"?: string;
+};
+  "corrected_from"?: string;
+  "is_current": boolean;
+}
+)[];
+};
   "evidence_coverage": (
 {
   "source": "lessons" | "records" | "form_records" | "outcomes";
@@ -186661,6 +186854,165 @@ export const LightTickStageArchiveEnvelopeSchema = {
             "recorded_at": {
               "type": "string",
               "format": "date-time"
+            }
+          }
+        },
+        "structured_evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "criterion_revision",
+            "goal_ended",
+            "outcome_confirmed",
+            "evidence_attached",
+            "pending_verification",
+            "attached_result_count",
+            "writable",
+            "items"
+          ],
+          "properties": {
+            "criterion_revision": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "goal_ended": {
+              "type": "boolean"
+            },
+            "outcome_confirmed": {
+              "type": "boolean"
+            },
+            "evidence_attached": {
+              "type": "boolean"
+            },
+            "pending_verification": {
+              "type": "boolean",
+              "description": "True until the owner confirms the criterion and an attached result source remains available."
+            },
+            "attached_result_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "writable": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "version",
+                  "role",
+                  "criterion_revision",
+                  "criterion_text",
+                  "metric",
+                  "kind",
+                  "summary",
+                  "occurred_on",
+                  "source",
+                  "is_current"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "baseline",
+                      "result"
+                    ]
+                  },
+                  "criterion_revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "criterion_text": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "metric": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "status"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "numeric_value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "comparable_condition": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "occurred_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "record_id",
+                      "version",
+                      "available"
+                    ],
+                    "properties": {
+                      "record_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "available": {
+                        "type": "boolean"
+                      },
+                      "record_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "excerpt": {
+                        "type": "string",
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  "corrected_from": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "is_current": {
+                    "type": "boolean"
+                  }
+                }
+              }
             }
           }
         },
@@ -186894,6 +187246,40 @@ export type LightTickStageArchiveEnvelope = {
   "state": "achieved" | "reopened";
   "note": string;
   "recorded_at": string;
+};
+  "structured_evidence"?: {
+  "criterion_revision": string;
+  "goal_ended": boolean;
+  "outcome_confirmed": boolean;
+  "evidence_attached": boolean;
+  "pending_verification": boolean;
+  "attached_result_count": number;
+  "writable": boolean;
+  "items": (
+{
+  "id": string;
+  "version": number;
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "metric": string;
+  "kind": "text" | "number" | "status";
+  "summary": string;
+  "numeric_value"?: number;
+  "unit"?: string;
+  "comparable_condition"?: string;
+  "occurred_on": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+  "available": boolean;
+  "record_date"?: string;
+  "excerpt"?: string;
+};
+  "corrected_from"?: string;
+  "is_current": boolean;
+}
+)[];
 };
   "evidence_coverage": (
 {
@@ -206799,6 +207185,53 @@ export const LightTickStageOutcomeEvidenceItemSchema = {
       "maxLength": 128,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
     },
+    "structured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "criterion_revision",
+        "criterion_text",
+        "source"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "result"
+          ]
+        },
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "criterion_text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record_id",
+            "version"
+          ],
+          "properties": {
+            "record_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
     "is_current": {
       "type": "boolean"
     }
@@ -206820,6 +207253,15 @@ export type LightTickStageOutcomeEvidenceItem = (
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -207037,6 +207479,53 @@ export const LightTickStageOutcomeEvidenceListSchema = {
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
           },
+          "structured": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "criterion_revision",
+              "criterion_text",
+              "source"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "result"
+                ]
+              },
+              "criterion_revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "criterion_text": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "record_id",
+                  "version"
+                ],
+                "properties": {
+                  "record_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          },
           "is_current": {
             "type": "boolean"
           }
@@ -207069,6 +207558,40 @@ export const LightTickStageOutcomeEvidenceListSchema = {
           }
         }
       }
+    },
+    "record_choices": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "version",
+          "record_date",
+          "excerpt"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "record_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
     }
   }
 } as const;
@@ -207091,6 +207614,15 @@ export type LightTickStageOutcomeEvidenceList = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -207119,6 +207651,14 @@ export type LightTickStageOutcomeEvidenceList = {
   "task_id": string;
   "title": string;
   "completed_on": string;
+}
+)[];
+  "record_choices"?: (
+{
+  "record_id": string;
+  "version": number;
+  "record_date": string;
+  "excerpt": string;
 }
 )[];
 };
@@ -207333,6 +207873,53 @@ export const LightTickStageOutcomeEvidenceListEnvelopeSchema = {
                 "maxLength": 128,
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
               },
+              "structured": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "criterion_revision",
+                  "criterion_text",
+                  "source"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "baseline",
+                      "result"
+                    ]
+                  },
+                  "criterion_revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "criterion_text": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "record_id",
+                      "version"
+                    ],
+                    "properties": {
+                      "record_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                }
+              },
               "is_current": {
                 "type": "boolean"
               }
@@ -207362,6 +207949,40 @@ export const LightTickStageOutcomeEvidenceListEnvelopeSchema = {
               "completed_on": {
                 "type": "string",
                 "format": "date"
+              }
+            }
+          }
+        },
+        "record_choices": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record_id",
+              "version",
+              "record_date",
+              "excerpt"
+            ],
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "record_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "excerpt": {
+                "type": "string",
+                "maxLength": 120
               }
             }
           }
@@ -207395,6 +208016,15 @@ export type LightTickStageOutcomeEvidenceListEnvelope = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -207423,6 +208053,14 @@ export type LightTickStageOutcomeEvidenceListEnvelope = {
   "task_id": string;
   "title": string;
   "completed_on": string;
+}
+)[];
+  "record_choices"?: (
+{
+  "record_id": string;
+  "version": number;
+  "record_date": string;
+  "excerpt": string;
 }
 )[];
 };
@@ -207661,6 +208299,53 @@ export const LightTickStageOutcomeEvidenceWriteEnvelopeSchema = {
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
             },
+            "structured": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "criterion_revision",
+                "criterion_text",
+                "source"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "baseline",
+                    "result"
+                  ]
+                },
+                "criterion_revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "criterion_text": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "record_id",
+                    "version"
+                  ],
+                  "properties": {
+                    "record_id": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            },
             "is_current": {
               "type": "boolean"
             }
@@ -207693,6 +208378,15 @@ export type LightTickStageOutcomeEvidenceWriteEnvelope = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -207871,6 +208565,48 @@ export const LightTickStageOutcomeEvidenceWriteRequestSchema = {
         }
       ]
     },
+    "structured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "criterion_revision",
+        "source"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "result"
+          ]
+        },
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record_id",
+            "version"
+          ],
+          "properties": {
+            "record_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
     "corrects": {
       "type": "object",
       "additionalProperties": false,
@@ -207903,6 +208639,14 @@ export type LightTickStageOutcomeEvidenceWriteRequest = (
   "value": {
 };
   "task_id"?: string | unknown;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "corrects"?: {
   "id": string;
   "version": number;

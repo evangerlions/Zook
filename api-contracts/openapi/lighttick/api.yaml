@@ -25733,6 +25733,146 @@ components:
         item_count:
           type: integer
           minimum: 0
+    LightTickStageEvidenceRecordRef:
+      type: object
+      additionalProperties: false
+      required: [record_id, version]
+      properties:
+        record_id:
+          $ref: '#/components/schemas/LightTickId'
+        version:
+          $ref: '#/components/schemas/LightTickVersion'
+    LightTickStageEvidenceRecordChoice:
+      type: object
+      additionalProperties: false
+      required: [record_id, version, record_date, excerpt]
+      properties:
+        record_id:
+          $ref: '#/components/schemas/LightTickId'
+        version:
+          $ref: '#/components/schemas/LightTickVersion'
+        record_date:
+          type: string
+          format: date
+        excerpt:
+          type: string
+          maxLength: 120
+    LightTickStageEvidenceSource:
+      type: object
+      additionalProperties: false
+      required: [record_id, version, available]
+      properties:
+        record_id:
+          $ref: '#/components/schemas/LightTickId'
+        version:
+          $ref: '#/components/schemas/LightTickVersion'
+        available:
+          type: boolean
+        record_date:
+          type: string
+          format: date
+        excerpt:
+          type: string
+          maxLength: 120
+    LightTickStageEvidenceWriteLink:
+      type: object
+      additionalProperties: false
+      required: [role, criterion_revision, source]
+      properties:
+        role:
+          type: string
+          enum: [baseline, result]
+        criterion_revision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        source:
+          $ref: '#/components/schemas/LightTickStageEvidenceRecordRef'
+    LightTickStageEvidenceRowLink:
+      type: object
+      additionalProperties: false
+      required: [role, criterion_revision, criterion_text, source]
+      properties:
+        role:
+          type: string
+          enum: [baseline, result]
+        criterion_revision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        criterion_text:
+          type: string
+          maxLength: 1000
+        source:
+          $ref: '#/components/schemas/LightTickStageEvidenceRecordRef'
+    LightTickStructuredStageEvidenceItem:
+      type: object
+      additionalProperties: false
+      required: [id, version, role, criterion_revision, criterion_text, metric, kind, summary, occurred_on, source, is_current]
+      properties:
+        id:
+          $ref: '#/components/schemas/LightTickId'
+        version:
+          $ref: '#/components/schemas/LightTickVersion'
+        role:
+          type: string
+          enum: [baseline, result]
+        criterion_revision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        criterion_text:
+          type: string
+          maxLength: 1000
+        metric:
+          type: string
+          maxLength: 160
+        kind:
+          type: string
+          enum: [text, number, status]
+        summary:
+          type: string
+          maxLength: 2000
+        numeric_value:
+          type: number
+        unit:
+          type: string
+          maxLength: 80
+        comparable_condition:
+          type: string
+          maxLength: 400
+        occurred_on:
+          type: string
+          format: date
+        source:
+          $ref: '#/components/schemas/LightTickStageEvidenceSource'
+        corrected_from:
+          $ref: '#/components/schemas/LightTickId'
+        is_current:
+          type: boolean
+    LightTickStructuredStageEvidence:
+      type: object
+      additionalProperties: false
+      required: [criterion_revision, goal_ended, outcome_confirmed, evidence_attached, pending_verification, attached_result_count, writable, items]
+      properties:
+        criterion_revision:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        goal_ended:
+          type: boolean
+        outcome_confirmed:
+          type: boolean
+        evidence_attached:
+          type: boolean
+        pending_verification:
+          type: boolean
+          description: True until the owner confirms the criterion and an attached result source remains available.
+        attached_result_count:
+          type: integer
+          minimum: 0
+        writable:
+          type: boolean
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/LightTickStructuredStageEvidenceItem'
     LightTickStageArchiveData:
       type: object
       additionalProperties: false
@@ -25779,6 +25919,8 @@ components:
             them is met.
         outcome:
           $ref: '#/components/schemas/LightTickGoalRoadmapOutcome'
+        structured_evidence:
+          $ref: '#/components/schemas/LightTickStructuredStageEvidence'
         evidence_coverage:
           type: array
           items:
@@ -26804,6 +26946,8 @@ components:
           type: string
         corrected_from:
           $ref: '#/components/schemas/LightTickId'
+        structured:
+          $ref: '#/components/schemas/LightTickStageEvidenceRowLink'
         is_current:
           type: boolean
     LightTickStageOutcomeEvidenceList:
@@ -26823,6 +26967,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LightTickStageOutcomeEvidenceTaskChoice'
+        record_choices:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/LightTickStageEvidenceRecordChoice'
     LightTickStageOutcomeEvidenceListEnvelope:
       type: object
       additionalProperties: false
@@ -26912,6 +27061,8 @@ components:
           oneOf:
           - $ref: '#/components/schemas/LightTickId'
           - type: 'null'
+        structured:
+          $ref: '#/components/schemas/LightTickStageEvidenceWriteLink'
         corrects:
           type: object
           additionalProperties: false

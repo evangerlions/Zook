@@ -1359,6 +1359,40 @@ public struct LightTickStageArchiveEvidenceCoverage: Codable, Equatable, Sendabl
     public var has_evidence: Bool
     public var item_count: Int
 }
+public struct LightTickStageEvidenceSource: Codable, Equatable, Sendable {
+    public var record_id: String
+    public var version: Int
+    public var available: Bool
+    public var record_date: String?
+    public var excerpt: String?
+}
+public struct LightTickStructuredStageEvidenceItem: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var version: Int
+    public var role: String
+    public var criterion_revision: String
+    public var criterion_text: String
+    public var metric: String
+    public var kind: String
+    public var summary: String
+    public var numeric_value: Double?
+    public var unit: String?
+    public var comparable_condition: String?
+    public var occurred_on: String
+    public var source: LightTickStageEvidenceSource
+    public var corrected_from: String?
+    public var is_current: Bool
+}
+public struct LightTickStructuredStageEvidence: Codable, Equatable, Sendable {
+    public var criterion_revision: String
+    public var goal_ended: Bool
+    public var outcome_confirmed: Bool
+    public var evidence_attached: Bool
+    public var pending_verification: Bool
+    public var attached_result_count: Int
+    public var writable: Bool
+    public var items: [LightTickStructuredStageEvidenceItem]
+}
 public struct LightTickStageArchiveData: Codable, Equatable, Sendable {
     public var goal_id: String
     public var stage_id: String
@@ -1367,6 +1401,7 @@ public struct LightTickStageArchiveData: Codable, Equatable, Sendable {
     public var ends_on: String?
     public var outcome_criteria: String
     public var outcome: LightTickGoalRoadmapOutcome?
+    public var structured_evidence: LightTickStructuredStageEvidence?
     public var evidence_coverage: [LightTickStageArchiveEvidenceCoverage]
     public var lessons: [LightTickStageArchiveItem]
     public var records: [LightTickStageArchiveItem]
@@ -1382,6 +1417,7 @@ public struct LightTickStageArchiveData: Codable, Equatable, Sendable {
         case ends_on
         case outcome_criteria
         case outcome
+        case structured_evidence
         case evidence_coverage
         case lessons
         case records
@@ -1399,6 +1435,7 @@ public struct LightTickStageArchiveData: Codable, Equatable, Sendable {
         try values.encode(ends_on, forKey: .ends_on)
         try values.encode(outcome_criteria, forKey: .outcome_criteria)
         try values.encodeIfPresent(outcome, forKey: .outcome)
+        try values.encodeIfPresent(structured_evidence, forKey: .structured_evidence)
         try values.encode(evidence_coverage, forKey: .evidence_coverage)
         try values.encode(lessons, forKey: .lessons)
         try values.encode(records, forKey: .records)

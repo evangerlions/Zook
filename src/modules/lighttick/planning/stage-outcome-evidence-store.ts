@@ -8,6 +8,14 @@ export type StageOutcomeValue =
   | { kind: "number"; value: { value: number; unit: string; comparable_condition?: string } }
   | { kind: "status"; value: { value: OutcomeStatus } };
 
+export interface StructuredStageEvidence {
+  role: "baseline" | "result";
+  criterionRevision: string;
+  criterionText: string;
+  recordId: string;
+  recordVersion: number;
+}
+
 export type StageOutcomeEvidenceRow = LightTickOwner & StageOutcomeValue & {
   id: string;
   goalId: string;
@@ -19,6 +27,7 @@ export type StageOutcomeEvidenceRow = LightTickOwner & StageOutcomeValue & {
   taskId?: string;
   taskTitle?: string;
   correctedFrom?: string;
+  structure?: StructuredStageEvidence;
 };
 
 export type StageOutcomeEvidenceHistory = StageOutcomeEvidenceRow & { isCurrent: boolean };

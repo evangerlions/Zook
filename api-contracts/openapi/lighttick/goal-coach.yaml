@@ -1663,6 +1663,17 @@ paths:
         schema:
           type: boolean
         description: With a stage ID, include completed task choices in the selected window.
+      - name: include_record_choices
+        in: query
+        schema:
+          type: boolean
+        description: With a stage ID, include up to 50 recent records with selectable saved versions.
+      - name: record_q
+        in: query
+        schema:
+          type: string
+          maxLength: 120
+        description: Search text for record choices when include_record_choices is enabled.
       responses:
         '200':
           description: Evidence history with current rows and optional completed task choices.
