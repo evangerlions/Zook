@@ -288,6 +288,7 @@ data class LightTickConfirmedCondition(
     val active: Boolean,
     val reason: String,
     val confirmed_at: String,
+    val source: LightTickReviewAgreementSource? = null,
 )
 data class LightTickDailyLimit(
     val date: String,
@@ -346,6 +347,8 @@ data class LightTickContinuationContext(
     val plans: List<LightTickContinuationPlan>,
     val conditions: List<LightTickConfirmedCondition>,
     val daily_limits: List<LightTickDailyLimit>,
+    val agreements: List<LightTickReviewAgreement>? = null,
+    val applicable_agreement_ids: List<String>? = null,
 )
 data class LightTickManualAction(
     val id: String,
@@ -550,6 +553,22 @@ data class LightTickActionPlan(
     val practice_origin: LightTickPracticeOrigin? = null,
     val practice_source: LightTickPracticeSource? = null,
     val practice_feedback: List<LightTickPracticeFeedback>? = null,
+)
+data class LightTickReviewAgreementSource(
+    val kind: String,
+    val id: String,
+    val version: Int,
+)
+data class LightTickReviewAgreement(
+    val id: String,
+    val version: Int,
+    val source: LightTickReviewAgreementSource,
+    val scope: String,
+    val starts_on: String,
+    val ends_on: String? = null,
+    val statement: String,
+    val active: Boolean,
+    val confirmed_at: String,
 )
 data class LightTickTaskWaitingForInput(
     val reason: String,

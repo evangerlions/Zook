@@ -909,6 +909,43 @@ paths:
           $ref: ./api.yaml#/components/responses/LightTickError
         '503':
           $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/goals/{goalId}/review-agreements:
+    parameters:
+    - $ref: ./api.yaml#/components/parameters/GoalId
+    - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+    post:
+      operationId: confirmLightTickReviewAgreement
+      tags:
+      - lighttick-goals
+      summary: Confirm, correct, or withdraw a goal's review agreement
+      description: Saves an explicitly confirmed statement for one goal. It never changes tasks or daily conditions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickReviewAgreementCommand
+      responses:
+        '200':
+          description: Saved revision with its current goal version.
+          content:
+            application/json:
+              schema:
+                $ref: ./api.yaml#/components/schemas/LightTickReviewAgreementEnvelope
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '403':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
   /api/v1/lighttick/planning-sessions/{session_id}/draft:
     patch:
       operationId: editLightTickPlanningDraft

@@ -17718,6 +17718,59 @@ components:
         confirmed_at:
           type: string
           format: date-time
+        source:
+          $ref: '#/components/schemas/LightTickReviewAgreementSource'
+    LightTickReviewAgreementSource:
+      type: object
+      additionalProperties: false
+      required: [kind, id, version]
+      properties:
+        kind: { type: string, enum: [weekly_review, reflection] }
+        id: { $ref: '#/components/schemas/LightTickId' }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+    LightTickReviewAgreement:
+      type: object
+      additionalProperties: false
+      required: [id, version, source, scope, starts_on, ends_on, statement, active, confirmed_at]
+      properties:
+        id: { $ref: '#/components/schemas/LightTickId' }
+        version: { $ref: '#/components/schemas/LightTickVersion' }
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
+        scope: { type: string, enum: [temporary, ongoing] }
+        starts_on: { type: string, format: date }
+        ends_on: { type: ['string', 'null'], format: date }
+        statement: { type: string, minLength: 1, maxLength: 160 }
+        active: { type: boolean }
+        confirmed_at: { type: string, format: date-time }
+    LightTickReviewAgreementCommand:
+      type: object
+      additionalProperties: false
+      required: [id, version, goal_version, scope, starts_on, ends_on, statement, active]
+      properties:
+        id: { type: string, pattern: '^[a-zA-Z0-9_-]{8,128}$' }
+        version: { type: integer, minimum: 0 }
+        goal_version: { $ref: '#/components/schemas/LightTickVersion' }
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
+        scope: { type: string, enum: [temporary, ongoing] }
+        starts_on: { type: string, format: date }
+        ends_on: { type: ['string', 'null'], format: date }
+        statement: { type: string, minLength: 1, maxLength: 160 }
+        active: { type: boolean }
+    LightTickReviewAgreementEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        requestId: { type: string }
+        data:
+          type: object
+          additionalProperties: false
+          required: [goal, agreement]
+          properties:
+            goal: { $ref: '#/components/schemas/LightTickContinuationGoal' }
+            agreement: { $ref: '#/components/schemas/LightTickReviewAgreement' }
     LightTickConditionReviewMove:
       type: object
       additionalProperties: false
@@ -17918,6 +17971,7 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+        source: { $ref: '#/components/schemas/LightTickReviewAgreementSource' }
     LightTickConditionsLog:
       type: object
       additionalProperties: false
@@ -18124,6 +18178,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/LightTickDailyLimit'
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        applicable_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
     LightTickConditionResult:
       type: object
       additionalProperties: false
@@ -21742,6 +21802,11 @@ components:
         period_end:
           type: string
           format: date
+        excluded_agreement_ids:
+          type: array
+          maxItems: 5
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/LightTickId' }
         source:
           type: object
           additionalProperties: false
@@ -21921,6 +21986,12 @@ components:
           type: array
           maxItems: 24
           items: { $ref: '#/components/schemas/LightTickNextWeekFact' }
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        excluded_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
         availability:
           $ref: '#/components/schemas/LightTickNextWeekAvailability'
           description: Snapshot captured when this run was requested. Omitted by legacy runs.
@@ -21972,6 +22043,21 @@ components:
         period_end: { type: string, format: date }
         next_period_start: { type: string, format: date }
         next_period_end: { type: string, format: date }
+        goal_version: { $ref: '#/components/schemas/LightTickVersion' }
+        can_edit_agreements: { type: boolean }
+        agreement_starts_on: { type: string, format: date }
+        agreements:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickReviewAgreement' }
+        applicable_agreement_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
+        conditions:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickConfirmedCondition' }
+        applicable_condition_ids:
+          type: array
+          items: { $ref: '#/components/schemas/LightTickId' }
         availability:
           $ref: '#/components/schemas/LightTickNextWeekAvailability'
           description: Current owned capacity and calendar for the dates in this response, available before generation.

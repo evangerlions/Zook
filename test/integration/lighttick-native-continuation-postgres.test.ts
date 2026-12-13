@@ -66,6 +66,37 @@ test("N3 continuation and conditions use real PostgreSQL transactions and durabl
     return { owner, manual, plan, goals, taskService, reflect, confirm };
   };
   try {
+    await t.test("cross-period agreements preserve one revision per concurrent confirmation and replay", async () => {
+      const { owner, plan, reflect } = await setup("review-agreement");
+      const reflection = await reflect();
+      const first = {
+        id: "review-agreement", version: 0, goal_version: plan.goal_version, scope: "ongoing" as const,
+        source: { id: reflection.id, version: reflection.version, kind: "reflection" as const },
+        starts_on: "2026-11-01", ends_on: null, statement: "Start with one concrete example", active: true,
+      };
+      const create = (key: string) => new GoalConditionsService(client(), clock).confirmAgreement(owner, plan.goal_id, key, first);
+      const duplicates = await Promise.all([create("agreement-first"), create("agreement-first")]);
+      assert.deepEqual(duplicates[0], duplicates[1]);
+      const corrected = { ...first, version: 1, goal_version: duplicates[0].goal.version, statement: "Start with a single finding" };
+      const results = await Promise.allSettled(["a", "b"].map(suffix => new GoalConditionsService(client(), clock)
+        .confirmAgreement(owner, plan.goal_id, "agreement-correct-" + suffix, corrected)));
+      assert.equal(results.filter(result => result.status === "fulfilled").length, 1);
+      assert.equal(results.filter(result => result.status === "rejected" && result.reason.statusCode === 409).length, 1);
+      const service = new GoalConditionsService(client(), clock);
+      const current = await service.context(owner, plan.goal_id, "2026-11-01", "2026-11-07");
+      assert.deepEqual(current.agreements?.map(value => value.version), [1, 2]);
+      assert.deepEqual(current.applicable_agreement_ids, [first.id]);
+      const removed = await service.confirmAgreement(owner, plan.goal_id, "agreement-withdraw", {
+        ...corrected, goal_version: current.goal.version, version: 2, active: false,
+      });
+      assert.equal(removed.agreement.version, 3);
+      const future = await service.context(owner, plan.goal_id, "2026-11-08", "2026-11-14");
+      assert.deepEqual(future.applicable_agreement_ids, []);
+      assert.deepEqual(future.agreements?.map(value => value.version), [1, 2, 3]);
+      assert.deepEqual(future.tasks, current.tasks);
+      assert.deepEqual(await create("agreement-first"), duplicates[0]);
+    });
+
     await t.test("condition corrections, scoped temporary invalidation and original receipt survive reconnect", async () => {
       const { owner, plan, goals } = await setup("conditions");
       const service = new GoalConditionsService(repository, clock);

@@ -61,7 +61,10 @@ export class LightTickDeepReviewService {
 
   async apply(owner: LightTickOwner, reviewId: string, action: DeepReviewAction,
     selectedIds: string[] = [], ignoreReason?: string): Promise<DeepReviewActionResult> {
-    return await this.repository.transaction(owner, () => this.applyDecision(owner, reviewId, action, selectedIds, ignoreReason));
+    return await this.repository.transaction(owner, async () => {
+      await this.repository.lockPlanningOwner(owner);
+      return this.applyDecision(owner, reviewId, action, selectedIds, ignoreReason);
+    });
   }
 
   private async applyDecision(owner: LightTickOwner, reviewId: string, action: DeepReviewAction,

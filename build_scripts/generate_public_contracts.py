@@ -228,6 +228,7 @@ SPECS: dict[str, list[str]] = {
         'LightTickNextWeekSuggestedTask',
         'LightTickNextWeekDecisionRequest',
         'LightTickConditionCommand',
+        'LightTickReviewAgreementCommand',
         "LightTickConditionReviewMove",
         "LightTickConditionReviewRequest",
         "LightTickConditionReviewApplyRequest",

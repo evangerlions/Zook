@@ -90318,6 +90318,34 @@ export const LightTickConfirmedConditionSchema = {
     "confirmed_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 } as const;
@@ -90333,6 +90361,11 @@ export type LightTickConfirmedCondition = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 
 export const LightTickDailyLimitSchema = {
@@ -91213,6 +91246,34 @@ export const LightTickContinuationContextSchema = {
           "confirmed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       }
@@ -91285,6 +91346,103 @@ export const LightTickContinuationContextSchema = {
             "type": "boolean"
           }
         }
+      }
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "applicable_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
       }
     }
   }
@@ -91387,6 +91545,11 @@ export type LightTickContinuationContext = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
   "daily_limits": (
@@ -91400,6 +91563,24 @@ export type LightTickContinuationContext = {
   "over_limit": boolean;
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
 };
 
 export const LightTickNextWeekAdviceRequestSchema = {
@@ -91417,6 +91598,17 @@ export const LightTickNextWeekAdviceRequestSchema = {
     "period_end": {
       "type": "string",
       "format": "date"
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
     },
     "source": {
       "type": "object",
@@ -91473,6 +91665,7 @@ export const LightTickNextWeekAdviceRequestSchema = {
 export type LightTickNextWeekAdviceRequest = {
   "period_start": string;
   "period_end": string;
+  "excluded_agreement_ids"?: string[];
   "source"?: {
   "reflection_id": string;
   "reflection_version": number;
@@ -91513,6 +91706,231 @@ export const LightTickNextWeekAdviceWindowSchema = {
     "next_period_end": {
       "type": "string",
       "format": "date"
+    },
+    "goal_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "can_edit_agreements": {
+      "type": "boolean"
+    },
+    "agreement_starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "applicable_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "sequence",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "daily_minutes",
+          "active",
+          "reason",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ongoing",
+              "temporary"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "applicable_condition_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
     },
     "availability": {
       "type": "object",
@@ -91876,6 +92294,103 @@ export const LightTickNextWeekAdviceWindowSchema = {
             }
           }
         },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "source",
+              "scope",
+              "starts_on",
+              "ends_on",
+              "statement",
+              "active",
+              "confirmed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "temporary",
+                  "ongoing"
+                ]
+              },
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "ends_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "statement": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "confirmed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "excluded_agreement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          }
+        },
         "availability": {
           "type": "object",
           "additionalProperties": false,
@@ -92158,6 +92673,47 @@ export type LightTickNextWeekAdviceWindow = {
   "period_end": string;
   "next_period_start": string;
   "next_period_end": string;
+  "goal_version"?: number;
+  "can_edit_agreements"?: boolean;
+  "agreement_starts_on"?: string;
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
+  "conditions"?: (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "daily_minutes": number | unknown;
+  "active": boolean;
+  "reason": string;
+  "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+}
+)[];
+  "applicable_condition_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -92213,6 +92769,24 @@ export type LightTickNextWeekAdviceWindow = {
 };
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "excluded_agreement_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -92460,6 +93034,103 @@ export const LightTickNextWeekAdviceRunSchema = {
             ]
           }
         }
+      }
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
       }
     },
     "availability": {
@@ -92762,6 +93433,24 @@ export type LightTickNextWeekAdviceRun = {
 };
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "excluded_agreement_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -93235,6 +93924,34 @@ export const LightTickConditionCommandSchema = {
       "type": "string",
       "minLength": 1,
       "maxLength": 1000
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 } as const;
@@ -93249,6 +93966,110 @@ export type LightTickConditionCommand = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+};
+
+export const LightTickReviewAgreementCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "goal_version",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "statement",
+    "active"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "goal_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "temporary",
+        "ongoing"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "active": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickReviewAgreementCommand = {
+  "id": string;
+  "version": number;
+  "goal_version": number;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
 };
 
 export const LightTickConditionReviewMoveSchema = {
@@ -93374,6 +94195,34 @@ export const LightTickConditionReviewRequestSchema = {
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -93427,6 +94276,11 @@ export type LightTickConditionReviewRequest = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moves": (
 {
@@ -93529,6 +94383,34 @@ export const LightTickConditionReviewApplyRequestSchema = {
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -93586,6 +94468,11 @@ export type LightTickConditionReviewApplyRequest = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moves": (
 {
@@ -94071,6 +94958,34 @@ export const LightTickConditionReviewApplyDataSchema = {
             "confirmed_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -94356,6 +95271,11 @@ export type LightTickConditionReviewApplyData = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moved_tasks": (
 {
@@ -94921,6 +95841,34 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                 "confirmed_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "version"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "weekly_review",
+                        "reflection"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
                 }
               }
             },
@@ -95214,6 +96162,11 @@ export type LightTickConditionReviewApplyEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moved_tasks": (
 {
@@ -95427,6 +96380,34 @@ export const LightTickConditionsLogSchema = {
           "confirmed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       }
@@ -95448,6 +96429,11 @@ export type LightTickConditionsLog = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -95590,6 +96576,34 @@ export const LightTickConditionResultSchema = {
         "confirmed_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "version"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "weekly_review",
+                "reflection"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     }
@@ -95618,6 +96632,11 @@ export type LightTickConditionResult = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 };
 
@@ -96172,6 +97191,34 @@ export const LightTickContinuationContextEnvelopeSchema = {
               "confirmed_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
               }
             }
           }
@@ -96244,6 +97291,103 @@ export const LightTickContinuationContextEnvelopeSchema = {
                 "type": "boolean"
               }
             }
+          }
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "source",
+              "scope",
+              "starts_on",
+              "ends_on",
+              "statement",
+              "active",
+              "confirmed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "temporary",
+                  "ongoing"
+                ]
+              },
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "ends_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "statement": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "confirmed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "applicable_agreement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
           }
         }
       }
@@ -96355,6 +97499,11 @@ export type LightTickContinuationContextEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
   "daily_limits": (
@@ -96368,6 +97517,24 @@ export type LightTickContinuationContextEnvelope = {
   "over_limit": boolean;
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
 };
   "requestId"?: string;
 };
@@ -96527,6 +97694,34 @@ export const LightTickConditionResultEnvelopeSchema = {
             "confirmed_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         }
@@ -96564,6 +97759,11 @@ export type LightTickConditionResultEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 };
   "requestId"?: string;
@@ -185954,6 +187154,34 @@ export const LightTickGoalDataSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186091,6 +187319,11 @@ export type LightTickGoalData = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186257,6 +187490,34 @@ export const LightTickGoalConstraintsSchema = {
               "confirmed_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
               }
             }
           }
@@ -186313,6 +187574,11 @@ export type LightTickGoalConstraints = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186484,6 +187750,34 @@ export const LightTickGoalCreateRequestSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186567,6 +187861,11 @@ export type LightTickGoalCreateRequest = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186747,6 +188046,34 @@ export const LightTickGoalUpdateRequestSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186831,6 +188158,11 @@ export type LightTickGoalUpdateRequest = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -211865,6 +213197,7 @@ export const GeneratedPublicContractNames = [
   "LightTickReviewActionState",
   "LightTickReviewActionView",
   "LightTickReviewActionsData",
+  "LightTickReviewAgreementCommand",
   "LightTickReviewData",
   "LightTickReviewExport",
   "LightTickReviewExportEnvelope",
