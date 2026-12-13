@@ -909,6 +909,150 @@ paths:
           $ref: ./api.yaml#/components/responses/LightTickError
         '503':
           $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/goals/{goalId}/agreements:
+    parameters:
+    - $ref: ./api.yaml#/components/parameters/GoalId
+    get:
+      operationId: listLightTickGoalAgreements
+      tags:
+      - lighttick-goals
+      summary: List confirmed cross-cycle agreements with readable history
+      description: Registered owner only. Each entry keeps its full revision chain, so corrections and retractions
+        stay readable. Pass a window to resolve window_status per entry. Temporary agreements expire with their
+        window, ongoing ones carry while the owner allows it, and a source that no longer backs the entry reports
+        source_revoked. AI interpretations are stored and labeled separately and are never carried into planning.
+      parameters:
+      - name: period_start
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: period_end
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          $ref: ./api.yaml#/components/responses/LightTickAgreementList
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+    post:
+      operationId: confirmLightTickGoalAgreement
+      tags:
+      - lighttick-goals
+      summary: Confirm a cross-cycle agreement from one reviewed source
+      description: Registered owner only. Stores the owner's confirmed wording with provenance, an explicit
+        applicable window and the carry-forward permission. Storing an AI interpretation requires its separate
+        authorization. Confirmed daily budgets are not agreements; they keep using reviewed condition commands.
+      parameters:
+      - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickAgreementCommand
+      responses:
+        '200':
+          $ref: ./api.yaml#/components/responses/LightTickAgreementResult
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/goals/{goalId}/agreements/{agreementId}/correction:
+    parameters:
+    - $ref: ./api.yaml#/components/parameters/GoalId
+    - name: agreementId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-zA-Z0-9_-]{8,128}$
+    post:
+      operationId: correctLightTickGoalAgreement
+      tags:
+      - lighttick-goals
+      summary: Correct an agreement into a new readable revision
+      description: Registered owner only. The correction links back through corrects_revision and the source stays
+        fixed. A temporary agreement cannot silently become ongoing. Retracted agreements cannot be corrected;
+        confirm a new agreement instead.
+      parameters:
+      - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickAgreementCorrectionCommand
+      responses:
+        '200':
+          $ref: ./api.yaml#/components/responses/LightTickAgreementResult
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/goals/{goalId}/agreements/{agreementId}/retraction:
+    parameters:
+    - $ref: ./api.yaml#/components/parameters/GoalId
+    - name: agreementId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: ^[a-zA-Z0-9_-]{8,128}$
+    post:
+      operationId: retractLightTickGoalAgreement
+      tags:
+      - lighttick-goals
+      summary: Retract an agreement while keeping its history readable
+      description: Registered owner only. Retraction retains the original wording and applicable window, stops
+        affecting future planning drafts, and keeps every confirmed revision readable along its source.
+      parameters:
+      - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickAgreementRetractionCommand
+      responses:
+        '200':
+          $ref: ./api.yaml#/components/responses/LightTickAgreementResult
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
   /api/v1/lighttick/planning-sessions/{session_id}/draft:
     patch:
       operationId: editLightTickPlanningDraft

@@ -23,6 +23,7 @@ import { handleKnowledgeGraphRequest, handleReflectionAssistRequest } from "./li
 import { handleGoalWorkspaceRequest, handleAiEvidenceRequest } from "./lighttick-workspace-evidence-routes.ts";
 import { handleStudyNotesRequest } from "./lighttick-study-routes.ts";
 import { handleContinuationRequest } from './lighttick-continuation-routes.ts';
+import { handleGoalAgreementRequest } from './lighttick-goal-agreement-routes.ts';
 import { handleReflectionRequest } from "./lighttick-reflection-routes.ts";
 import { LIGHTTICK_APP_ID } from "../modules/lighttick/lighttick-app.ts";
 import type { LightTickRuntime } from "../modules/lighttick/lighttick-runtime.ts";
@@ -153,6 +154,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if(knowledgeResult!==undefined)return response(context,request,knowledgeResult);
   const continuationResult=await handleContinuationRequest(runtime.repository,owner,request,assertActive,() => runtime.today.now());
   if(continuationResult!==undefined)return response(context,request,continuationResult);
+  const agreementResult=await handleGoalAgreementRequest(runtime.repository,owner,request,assertActive,() => runtime.today.now());
+  if(agreementResult!==undefined)return response(context,request,agreementResult);
   const nextWeekAdvice = await handleLightTickNextWeekAdvice(context, runtime, owner, request, assertActive);
   if (nextWeekAdvice) return nextWeekAdvice;
   const manualResult=await handleManualRequest(runtime.repository,owner,request,assertActive);

@@ -958,6 +958,10 @@ Node 参考实现 HPKE 资源版本钥、离线恢复 vault、HTTPS/nonce/30 秒
 
 接口与关闭恢复见 README_API，固定合同由 api-contracts 生成供双端消费；无新表迁移。真实 PG 专项命令：`LIGHTTICK_TEST_DATABASE_URL=postgresql://... node --experimental-transform-types --test test/integration/lighttick-native-continuation-postgres.test.ts`（仅可丢弃数据库，独立 schema）。双端本机 UI 验证不代表真机、真实通知 provider、dev/online 或商店发布完成。
 
+#### LightTick G3 跨期约定（2026-12-13）
+
+目标 constraints 中新增版本化 `confirmed_coach_agreements` 审计：本人确认的跨期经验条目带来源（下周建议/复盘/条件）、适用窗（持续/临时）、更正链（`corrects_revision`）与撤回（保留原文与窗口，仅影响未来草案，历史可读）。本人逐条确认是否允许未来沿用；AI 解读需单独授权、单独标识，永不进入规划上下文。来源失效（复盘被删改、条件被失效）在读取时判 `source_revoked` 并停止沿用。规划草稿生成自动继承合格约定（`carried_agreements`），支持 `excluded_agreement_ids` 逐条勾除与 `agreement_refs` 版本钉住——被更正/撤回/过期/来源失效的引用显式 409/422，不静默绕过。已确认预算仍走条件命令，通用目标 PATCH 不得伪造或删除该审计域。合同与 README_API 同步，无新表迁移；`test/unit/lighttick-goal-agreements.test.ts` 覆盖跨两业务周继承、临时到期、撤回历史可读、来源撤权、目标隔离与幂等重放。
+
 #### 原生可选规划增强 N4
 PlanningSession 新增同一 AI 草案逐项编辑（PATCH draft），保留会话/计划版本、已确认总投入与当前每日容量校验；显式确认再校验持久提案。开关关闭仍支持已有会话读取和已接受请求回执恢复，不重新调度生成。原生手动链与网页 C05 可选增强独立，网页复用 canonical manual-plans，不新增第二份计划主数据。工程回归不代替真实 provider 或上线外部门禁。
 ### 药盒子原生 M2 本地退出补充（2026-10-31）

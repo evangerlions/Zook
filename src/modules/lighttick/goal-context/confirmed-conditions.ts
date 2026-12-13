@@ -134,7 +134,7 @@ export function assertDailyCapacity(goal: LightTickGoalRow,start: string,end: st
 }
 /** Public goal PATCH cannot manufacture or erase confirmed audit history. */
 export function assertManagedGoalFieldsUnchanged(previous: Record<string,unknown>,next: Record<string,unknown>) {
-  for(const key of [namespace,'closure_outcome'])
+  for(const key of [namespace,'confirmed_coach_agreements','closure_outcome'])
     if(!isDeepStrictEqual(previous[key],next[key]))
       invalid('Managed goal history must use its reviewed command.');
   if(Object.hasOwn(next,GOAL_ROADMAP_KEY)&&!isDeepStrictEqual(previous[GOAL_ROADMAP_KEY],next[GOAL_ROADMAP_KEY]))
@@ -147,6 +147,7 @@ export function planningConditionContext(goal: LightTickGoalRow,input: Record<st
   const value=structuredClone(goal.constraints);
   delete value[GOAL_ROADMAP_KEY];
   delete value[GOAL_SUBJECTS_KEY];
+  delete value['confirmed_coach_agreements'];
   if(value[namespace]===undefined)
     return value;
   delete value[namespace];

@@ -96635,6 +96635,1062 @@ export type LightTickConditionResultEnvelope = {
   "requestId"?: string;
 };
 
+export const LightTickAgreementSourceKindSchema = {
+  "type": "string",
+  "enum": [
+    "next_week_advice",
+    "reflection",
+    "condition"
+  ]
+} as const;
+
+export type LightTickAgreementSourceKind = "next_week_advice" | "reflection" | "condition";
+
+export const LightTickAgreementRevisionSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "revision",
+    "sequence",
+    "source_kind",
+    "source_ref_id",
+    "source_ref_version",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "active",
+    "corrects_revision",
+    "ai_interpretation",
+    "reason",
+    "confirmed_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "next_week_advice",
+        "reflection",
+        "condition"
+      ]
+    },
+    "source_ref_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref_version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "The owner's confirmed wording. This is what planning inherits."
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean",
+      "description": "The owner separately confirms whether future planning may inherit this agreement."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "False marks a retracted revision. History stays readable."
+    },
+    "corrects_revision": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Set on correction revisions to link back to the corrected revision."
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+} as const;
+
+export type LightTickAgreementRevision = {
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+};
+
+export const LightTickAgreementEntrySchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "current_revision",
+    "revisions"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "current_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "revisions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "description": "Full revision chain in order. Corrections and retractions stay readable.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "sequence",
+          "source_kind",
+          "source_ref_id",
+          "source_ref_version",
+          "statement",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "carry_forward",
+          "active",
+          "corrects_revision",
+          "ai_interpretation",
+          "reason",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "next_week_advice",
+              "reflection",
+              "condition"
+            ]
+          },
+          "source_ref_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_ref_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The owner's confirmed wording. This is what planning inherits."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ongoing",
+              "temporary"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carry_forward": {
+            "type": "boolean",
+            "description": "The owner separately confirms whether future planning may inherit this agreement."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "False marks a retracted revision. History stays readable."
+          },
+          "corrects_revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set on correction revisions to link back to the corrected revision."
+          },
+          "ai_interpretation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "window_status": {
+      "type": "string",
+      "enum": [
+        "carried",
+        "not_carried",
+        "expired",
+        "upcoming",
+        "retracted",
+        "source_revoked"
+      ],
+      "description": "Resolved against the requested window; omitted when no window was requested. source_revoked means the reviewed source no longer backs this entry."
+    }
+  }
+} as const;
+
+export type LightTickAgreementEntry = {
+  "id": string;
+  "current_revision": number;
+  "revisions": (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+}
+)[];
+  "window_status"?: "carried" | "not_carried" | "expired" | "upcoming" | "retracted" | "source_revoked";
+};
+
+export const LightTickAgreementCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "base_version",
+    "source_kind",
+    "source_ref_id",
+    "source_ref_version",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "reason"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "next_week_advice",
+        "reflection",
+        "condition"
+      ]
+    },
+    "source_ref_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref_version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean"
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ai_interpretation_authorized": {
+      "type": "boolean",
+      "description": "Must be true to store an AI interpretation. Omit the interpretation entirely to store only facts and the confirmed statement."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementCommand = {
+  "id": string;
+  "base_version": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "ai_interpretation"?: string | unknown;
+  "ai_interpretation_authorized"?: boolean;
+  "reason": string;
+};
+
+export const LightTickAgreementCorrectionCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_version",
+    "base_revision",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "reason"
+  ],
+  "properties": {
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ],
+      "description": "Must match the existing agreement; a temporary agreement cannot silently become ongoing."
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean"
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Omit to keep the previous interpretation, or send null to clear it."
+    },
+    "ai_interpretation_authorized": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementCorrectionCommand = {
+  "base_version": number;
+  "base_revision": number;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "ai_interpretation"?: string | unknown;
+  "ai_interpretation_authorized"?: boolean;
+  "reason": string;
+};
+
+export const LightTickAgreementRetractionCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_version",
+    "base_revision",
+    "reason"
+  ],
+  "properties": {
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementRetractionCommand = {
+  "base_version": number;
+  "base_revision": number;
+  "reason": string;
+};
+
+export const LightTickAgreementListEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "goal_id",
+    "agreements"
+  ],
+  "properties": {
+    "goal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "agreements": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "current_revision",
+          "revisions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "current_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "revisions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "description": "Full revision chain in order. Corrections and retractions stay readable.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "revision",
+                "sequence",
+                "source_kind",
+                "source_ref_id",
+                "source_ref_version",
+                "statement",
+                "scope",
+                "starts_on",
+                "ends_on",
+                "carry_forward",
+                "active",
+                "corrects_revision",
+                "ai_interpretation",
+                "reason",
+                "confirmed_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "source_kind": {
+                  "type": "string",
+                  "enum": [
+                    "next_week_advice",
+                    "reflection",
+                    "condition"
+                  ]
+                },
+                "source_ref_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "source_ref_version": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "description": "The owner's confirmed wording. This is what planning inherits."
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "ongoing",
+                    "temporary"
+                  ]
+                },
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "carry_forward": {
+                  "type": "boolean",
+                  "description": "The owner separately confirms whether future planning may inherit this agreement."
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "False marks a retracted revision. History stays readable."
+                },
+                "corrects_revision": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Set on correction revisions to link back to the corrected revision."
+                },
+                "ai_interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "confirmed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "window_status": {
+            "type": "string",
+            "enum": [
+              "carried",
+              "not_carried",
+              "expired",
+              "upcoming",
+              "retracted",
+              "source_revoked"
+            ],
+            "description": "Resolved against the requested window; omitted when no window was requested. source_revoked means the reviewed source no longer backs this entry."
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickAgreementListEnvelope = {
+  "goal_id": string;
+  "agreements": (
+{
+  "id": string;
+  "current_revision": number;
+  "revisions": (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+}
+)[];
+  "window_status"?: "carried" | "not_carried" | "expired" | "upcoming" | "retracted" | "source_revoked";
+}
+)[];
+};
+
+export const LightTickAgreementResultEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "goal",
+    "agreement"
+  ],
+  "properties": {
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "status",
+        "version",
+        "completion_criteria",
+        "closure_outcome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "active",
+            "paused",
+            "recovering",
+            "completed",
+            "archived"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "completion_criteria": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "closure_outcome": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "achieved",
+                "ended_without_achievement"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "agreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "sequence",
+        "source_kind",
+        "source_ref_id",
+        "source_ref_version",
+        "statement",
+        "scope",
+        "starts_on",
+        "ends_on",
+        "carry_forward",
+        "active",
+        "corrects_revision",
+        "ai_interpretation",
+        "reason",
+        "confirmed_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "next_week_advice",
+            "reflection",
+            "condition"
+          ]
+        },
+        "source_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_ref_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The owner's confirmed wording. This is what planning inherits."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "ongoing",
+            "temporary"
+          ]
+        },
+        "starts_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "ends_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "carry_forward": {
+          "type": "boolean",
+          "description": "The owner separately confirms whether future planning may inherit this agreement."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "False marks a retracted revision. History stays readable."
+        },
+        "corrects_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set on correction revisions to link back to the corrected revision."
+        },
+        "ai_interpretation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickAgreementResultEnvelope = {
+  "goal": {
+  "id": string;
+  "title": string;
+  "status": "draft" | "active" | "paused" | "recovering" | "completed" | "archived";
+  "version": number;
+  "completion_criteria": string;
+  "closure_outcome": (
+"achieved" | "ended_without_achievement"
+) | unknown;
+};
+  "agreement": {
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+};
+};
+
 export const LightTickManualActionSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -166011,6 +167067,40 @@ export const LightTickPlanningDraftRequestSchema = {
           "minimum": 1
         }
       }
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "description": "Advisory cross-cycle agreements this person removes from this draft. Budget conditions cannot be excluded here; they change only through reviewed condition commands.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+      }
+    },
+    "agreement_refs": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Optional revision pins. A pin that is corrected, retracted, expired or no longer backed by its source fails with an explicit error instead of silently planning around it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      }
     }
   }
 } as const;
@@ -166026,6 +167116,13 @@ export type LightTickPlanningDraftRequest = {
   "id": string;
   "version": number;
 };
+  "excluded_agreement_ids"?: string[];
+  "agreement_refs"?: (
+{
+  "id": string;
+  "revision": number;
+}
+)[];
 };
 
 export const LightTickPlanningConfirmRequestSchema = {
@@ -211266,6 +212363,14 @@ export const GeneratedPublicContractNames = [
   "LightTickActionTarget",
   "LightTickActionWorkspace",
   "LightTickActionWorkspaceEnvelope",
+  "LightTickAgreementCommand",
+  "LightTickAgreementCorrectionCommand",
+  "LightTickAgreementEntry",
+  "LightTickAgreementListEnvelope",
+  "LightTickAgreementResultEnvelope",
+  "LightTickAgreementRetractionCommand",
+  "LightTickAgreementRevision",
+  "LightTickAgreementSourceKind",
   "LightTickAvailabilityWindow",
   "LightTickBehaviorApplication",
   "LightTickBehaviorStats",

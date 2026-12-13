@@ -16,6 +16,8 @@ import { reviewExistingPlan } from "./planning-personal-context.ts";
 
 import { editPlanningDraft } from "./planning-draft-edit.ts";
 import { effectiveDailyLimits } from "../goal-context/confirmed-conditions.ts";
+import { resolveCarriedAgreements } from "../goal-context/goal-agreements.service.ts";
+import type { CarriedAgreement } from "../goal-context/agreements.ts";
 import { validatePlanOutput } from "../ai/lighttick-ai-validation.ts";
 import { savedActionBriefConstraints } from "./planning-action-brief.ts";
 import { assertGoalDeadlinePlacement, assertRoadmapPlacement } from "./roadmap-placement.ts";
@@ -282,6 +284,7 @@ export class LightTickPlanningService {
     let message = action === "messages" ? text(input.message) : input.instruction === undefined ? undefined : text(input.instruction);
     let messageId: string | undefined;
     let calendar: PlanningCalendarForGeneration | undefined;
+    let carried: CarriedAgreement[] = [];
     const horizon = session.horizon;
     const includeFramework = action === "drafts" && !session.routine &&
       (input.include_framework === true || !!horizon && horizon.ends_on > horizonExecutionEnd(horizon));
@@ -310,6 +313,21 @@ export class LightTickPlanningService {
           planningError(422, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "A selected training date conflicts with your planning calendar.");
       }
     }
+    if (action === "drafts") {
+      // G3 跨期约定：草案默认沿用本人确认的约定，可逐条勾除；引用过期/撤回/来源失效必须显式失败。
+      const excluded = input.excluded_agreement_ids;
+      const refs = input.agreement_refs;
+      if (excluded !== undefined && (!Array.isArray(excluded) || excluded.length > 16 ||
+        excluded.some((v: any) => typeof v !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(v))))
+        planningError(400, "REQ_FIELD_INVALID", "excluded_agreement_ids must list agreement identifiers.");
+      if (refs !== undefined && (!Array.isArray(refs) || refs.length > 16 ||
+        refs.some((v: any) => !v || typeof v !== "object" || typeof v.id !== "string" || !/^[a-zA-Z0-9_-]{8,128}$/.test(v.id) ||
+          !Number.isInteger(v.revision) || v.revision < 1)))
+        planningError(400, "REQ_FIELD_INVALID", "agreement_refs must pin an agreement id and revision.");
+      carried = (await resolveCarriedAgreements(this.repository, session, goal.id, {
+        start: String(session.context.period_start!.value), end: String(session.context.period_end!.value),
+      }, { excluded, refs })).carried;
+    }
     if (message) {
       messageId = randomId("lighttick_chat");
       await this.repository.saveChatMessage({ appId: session.appId, userId: session.userId, goalId: session.goalId, threadId: session.threadId, id: messageId, role: "user", content: message, createdAt: this.clock().toISOString() });
@@ -334,7 +352,9 @@ export class LightTickPlanningService {
         ...(includeFramework ? { include_framework: true, ...(dateOnly(targetDate) ? { target_date: targetDate } : {}) } : {}),
         ...(horizon ? { planning_horizon: horizon } : {}),
         ...(session.routine ? { routine_rule: session.routine } : {}),
-        confirmed_daily_limits: await this.dailyLimits(session), planning_action: action, context: structuredClone(session.context), conversation: history, message, source_message_id: messageId,
+        confirmed_daily_limits: await this.dailyLimits(session),
+        ...(carried.length ? { carried_agreements: carried } : {}),
+        planning_action: action, context: structuredClone(session.context), conversation: history, message, source_message_id: messageId,
         previous_draft: prior ? prior.proposal.tasks : undefined, snapshot: await this.snapshot(session, session.goalId) },
       usage: {}, createdAt: now, updatedAt: now });
     const saved = await this.save({ ...session, status: "generating", activeRunId: run.id, lastError: undefined });
