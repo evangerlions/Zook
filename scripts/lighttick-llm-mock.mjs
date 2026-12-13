@@ -31,6 +31,8 @@ const port = Number(process.env.LIGHTTICK_LLM_MOCK_PORT ?? 8091);
 const mode = process.env.LIGHTTICK_LLM_MOCK_MODE ?? "ok";
 const publicReadingFixtures = process.argv.includes("--public-reading-fixtures");
 const recommendationShape = process.env.LIGHTTICK_LLM_MOCK_RECOMMENDATIONS ?? "mixed";
+// 响应延迟（毫秒）：用于验证等待/超时退路。设为高于该工种超时预算即可触发服务端 LEARNING_TIMEOUT。
+const delayMs = Number(process.env.LIGHTTICK_LLM_MOCK_DELAY_MS ?? 0);
 let requestCount = 0;
 
 const PUBLIC_READING_FIXTURES = [
@@ -706,6 +708,10 @@ const server = createServer((request, response) => {
     };
     if (kind === "learning_tutor") {
       setTimeout(reply, 1200);
+      return;
+    }
+    if (delayMs > 0) {
+      setTimeout(reply, delayMs);
       return;
     }
     reply();
