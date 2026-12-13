@@ -86,6 +86,8 @@ export class PostgresLightTickRepository implements LightTickRepository {
   getLessonIssueReport=this.nativeLearning.getLessonIssueReport.bind(this.nativeLearning);
   updateLessonIssueReportStatus=this.nativeLearning.updateLessonIssueReportStatus.bind(this.nativeLearning);
   countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
+  getCourseOutcomes=this.nativeLearning.getCourseOutcomes.bind(this.nativeLearning);
+  saveCourseOutcomes=(...args:Parameters<PostgresNativeLearningStore["saveCourseOutcomes"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveCourseOutcomes(...args));
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=(...args:Parameters<PostgresNativeLearningStore["saveNativePrivateState"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveNativePrivateState(...args));

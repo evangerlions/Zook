@@ -1,4 +1,5 @@
 import { courseDraftResult, courseGenerationContext } from "./learning-generation-context.ts";
+import { COURSE_OUTCOMES_SCHEMA, courseOutcomesOutput } from "./course-outcomes.ts";
 import type { LLMCompletionRequest, LLMCompletionResult } from "../../../services/llm-manager-types.ts";
 import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../ai/lighttick-ai-prompts.ts";
 import { LIGHTTICK_AI_SCENES } from "../ai/lighttick-ai-scenes.ts";
@@ -62,6 +63,7 @@ export function learningGenerationScene(kind: LearningWorkKind) {
     case "route_draft": case "route_refine": return "learning_route";
     case "lesson_draft": return "learning_lesson";
     case "brief_intake": return "brief_intake";
+    case "outcomes_draft": return "course_outcomes";
     default: throw new Error("Work has no model generation stage.");
   }
 }
@@ -117,6 +119,7 @@ export function prepareLearningGeneration(
 ) {
   const review = work.kind === "report_review";
   const brief = work.kind === "brief_intake";
+  const outcomesDraft = work.kind === "outcomes_draft";
   // 8.3：灰度/回退只在课节生成上生效；豁免必须带原因，随输出留档。
   const rollout = work.kind === "lesson_draft" ? lessonRollout(work) : null;
   const tutor = work.kind === "tutor_turn";
@@ -136,15 +139,17 @@ export function prepareLearningGeneration(
     assistance: work.input.assistance,
     dispute: work.input.dispute,
     learning_observation: work.input.learning_observation,
-  } : review ? { submission_segments: quotes, rubric } : refine ? {
+  } : review ? { submission_segments: quotes, rubric } : outcomesDraft ? {
+    brief: work.input.brief,
+  } : refine ? {
     brief: work.input.brief, current_outline: work.input.current_outline, frozen: work.input.frozen,
     feedback: work.input.feedback, learning_observation: work.input.learning_observation,
   } : { ...work.input, sources };
   delete input.collected_sources;
   delete input.model_selection;
   delete input.tutor_prerequisite;
-  const course = isRouteDraft(work.kind) ? courseGenerationContext(work.input.brief) : null;
-  const schema = brief ? BRIEF_INTAKE_SCHEMA : schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
+  const course = isRouteDraft(work.kind) ? courseGenerationContext(work.input.brief, work.input.outcomes) : null;
+  const schema = brief ? BRIEF_INTAKE_SCHEMA : outcomesDraft ? COURSE_OUTCOMES_SCHEMA : schedule ? SCHEDULE_SUGGESTION_OUTPUT_SCHEMA : tutor ? TUTOR_SCHEMA : review ? reportQuoteSchema(quotes, rubric) :
     course?.schema ?? LESSON_OUTPUT_SCHEMA;
   const instruction = review ? REPORT_PROMPT : LIGHTTICK_SCENE_PROMPTS[sceneName];
   const continuityRule = input.course_continuity
@@ -272,19 +277,21 @@ export function validateLearningGeneration(
   const { work, sources, quotes, rubric, rollout } = prepared;
   const review = work.kind === "report_review";
   // C6：课节草稿被 max_tokens 截断时会留下半截正文与缺段，必须先拒，不能当完整草稿入库。
-  if ((work.kind === "tutor_turn" || work.kind === "schedule_draft" || isRouteDraft(work.kind) || work.kind === "lesson_draft") && result.finishReason === "length")
+  if ((work.kind === "tutor_turn" || work.kind === "schedule_draft" || work.kind === "outcomes_draft" || isRouteDraft(work.kind) || work.kind === "lesson_draft") && result.finishReason === "length")
     fail(422, "The learning output was truncated.");
   const raw = parseLearningOutput(result.text, work.kind === "lesson_draft");
   let draft: Record<string, unknown>;
 
   if (work.kind === "brief_intake") {
     draft = briefIntakeOutput(raw);
+  } else if (work.kind === "outcomes_draft") {
+    draft = courseOutcomesOutput(raw);
   } else if (work.kind === "schedule_draft") {
     draft = parseScheduleSuggestion(work, raw);
   } else if (work.kind === "tutor_turn") {
     draft = tutorOutput(raw, work.input);
   } else if (isRouteDraft(work.kind)) {
-    const { brief, document } = courseDraftResult(work.input.brief, raw);
+    const { brief, document } = courseDraftResult(work.input.brief, raw, work.input.outcomes);
     for (const old of work.input.frozen ?? []) {
       if (canonical(old) !== canonical(document.lessons[old.number - 1])) fail(422, "AI draft changed an already published lesson blueprint.");
     }

@@ -19634,6 +19634,16 @@ components:
           maxItems: 364
           items:
             $ref: '#/components/schemas/LightTickNativeLearningCourseLessonSpec'
+        scoped_out:
+          type: array
+          maxItems: 5
+          description: Outcome-first scoping (F5). Whole outcome statements dropped because the
+            schedule capacity cannot fit them — the scope narrows honestly instead of squeezing
+            lesson titles or observable goals.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 400
     LightTickNativeLearningRoute:
       type: object
       additionalProperties: false
@@ -20216,6 +20226,29 @@ components:
         - kind
         - route_id
         - base_revision
+        - brief
+        properties:
+          kind:
+            type: string
+            enum:
+            - outcomes_draft
+          route_id:
+            type: string
+            pattern: ^plan-[a-zA-Z0-9-]+$
+            maxLength: 75
+          base_revision:
+            type: integer
+            minimum: 0
+            maximum: 2147483647
+          brief:
+            $ref: '#/components/schemas/LightTickNativeLearningCourseBrief'
+            description: Outcome-first drafting (batch 3). With self_paced pacing, lesson_count may be omitted exactly as for route_draft.
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        - route_id
+        - base_revision
         anyOf:
         - required:
           - feedback
@@ -20783,6 +20816,99 @@ components:
         message: { type: string }
         data: { $ref: '#/components/schemas/LightTickLessonIssueReport' }
         requestId: { type: string }
+    LightTickCourseOutcome:
+      type: object
+      additionalProperties: false
+      required: [statement, bloom_process, bloom_knowledge]
+      properties:
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: One observable result the learner can demonstrate after the course.
+        bloom_process: { type: string, enum: [remember, understand, apply, analyze, evaluate, create] }
+        bloom_knowledge: { type: string, enum: [factual, conceptual, procedural, metacognitive] }
+    LightTickCourseOutcomeQuestion:
+      type: object
+      additionalProperties: false
+      required: [n, question, outcome, answered, decision, result]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        question: { type: string, description: The PendingAiQuestion-style prompt the learner answers one at a time. }
+        outcome: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+        answered: { type: boolean }
+        decision: { type: [string, 'null'], enum: [adopt, edit, drop, null] }
+        result:
+          oneOf:
+          - $ref: '#/components/schemas/LightTickCourseOutcome'
+          - type: 'null'
+    LightTickCourseOutcomeAnswer:
+      type: object
+      additionalProperties: false
+      required: [n, decision, statement, at]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        decision: { type: string, enum: [adopt, edit, drop] }
+        statement: { type: string, maxLength: 400 }
+        at: { type: string, format: date-time }
+    LightTickCourseOutcomesSaveRequest:
+      type: object
+      additionalProperties: false
+      required: [base_revision, audience, prerequisites, outcomes]
+      properties:
+        base_revision: { type: integer, minimum: 0, maximum: 2147483647 }
+        audience: { type: string, maxLength: 500 }
+        prerequisites: { type: string, maxLength: 1000 }
+        outcomes:
+          type: array
+          minItems: 2
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+    LightTickCourseOutcomeAnswerRequest:
+      type: object
+      additionalProperties: false
+      required: [n, decision]
+      properties:
+        n: { type: integer, minimum: 1, maximum: 5 }
+        decision: { type: string, enum: [adopt, edit, drop] }
+        statement:
+          type: string
+          minLength: 1
+          maxLength: 400
+          description: Required only for decision=edit; the revised outcome statement.
+    LightTickCourseOutcomes:
+      type: object
+      additionalProperties: false
+      required: [status, revision, audience, prerequisites, outcomes, questions, transcript, confirmed_at, updated_at]
+      properties:
+        status: { type: string, enum: [absent, draft, confirmed] }
+        revision: { type: integer, minimum: 0, maximum: 2147483647 }
+        audience: { type: string, maxLength: 500 }
+        prerequisites: { type: string, maxLength: 1000 }
+        outcomes:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcome' }
+        questions:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/LightTickCourseOutcomeQuestion' }
+        transcript:
+          type: array
+          maxItems: 5
+          description: Replayable record of every confirmation answer, in question order.
+          items: { $ref: '#/components/schemas/LightTickCourseOutcomeAnswer' }
+        confirmed_at: { type: [string, 'null'], format: date-time }
+        updated_at: { type: [string, 'null'], format: date-time }
+    LightTickCourseOutcomesEnvelope:
+      type: object
+      additionalProperties: false
+      required: [code, message, data, requestId]
+      properties:
+        code: { type: string, const: OK }
+        message: { type: string }
+        data: { $ref: '#/components/schemas/LightTickCourseOutcomes' }
+        requestId: { type: string }
     LightTickNativeLearningWork:
       type: object
       additionalProperties: false
@@ -20822,6 +20948,7 @@ components:
           - file_ingest
           - report_review
           - brief_intake
+          - outcomes_draft
           - tutor_turn
           - schedule_draft
         status:
@@ -25189,6 +25316,7 @@ components:
           - file_ingest
           - report_review
           - brief_intake
+          - outcomes_draft
           - tutor_turn
           - schedule_draft
         title:

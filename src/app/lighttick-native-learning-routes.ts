@@ -1,5 +1,6 @@
 import { WorkReportPracticeService } from "../modules/lighttick/learning/work-report-practice.ts";
 import { LessonIssueReportService } from "../modules/lighttick/learning/lesson-issue-report.ts";
+import { CourseOutcomesService } from "../modules/lighttick/learning/course-outcomes.ts";
 import { publicationQuestions } from "../modules/lighttick/learning/learning-questions.ts";
 import { STRUCTURED_THINKING, tutorMaterial, tutorPublication } from "../modules/lighttick/learning/tutor-material.ts";
 import { TutorWork } from "../modules/lighttick/learning/tutor-work.ts";
@@ -184,7 +185,7 @@ export async function tryHandleNativeLearningRoutes(
       result = await work.listActiveTasks(owner, since);
     }
     else if (path === "/routes" || path.startsWith("/routes/")) {
-      const routes = new LearningRouteService(service), match = /^\/routes\/(plan-[a-zA-Z0-9-]+)(?:\/(publish|status|progress|versions\/[1-9][0-9]*|lessons\/[1-9][0-9]*\/publish))?$/.exec(path);
+      const routes = new LearningRouteService(service), outcomes = new CourseOutcomesService(service), match = /^\/routes\/(plan-[a-zA-Z0-9-]+)(?:\/(publish|status|progress|versions\/[1-9][0-9]*|lessons\/[1-9][0-9]*\/publish|outcomes|outcomes\/answers))?$/.exec(path);
       if (path === "/routes" && r.method === "GET") result = await routes.list(owner, r.query?.cursor ?? "", r.query?.limit ? integer(Number(r.query.limit), 1, 100) : 25);
       else if (match) {
         const id = match[1], action = match[2];
@@ -196,6 +197,9 @@ export async function tryHandleNativeLearningRoutes(
           result = await routeProgress(service, owner, id, service.enabled && !!runtime.learningWork?.tutorEnabled());
         else if (action?.startsWith("versions/") && r.method === "GET") result = await routes.read(owner, id, Number(action.split("/")[1]));
         else if (action?.startsWith("lessons/") && r.method === "POST") result = await routes.publishLesson(owner, id, Number(action.split("/")[1]), body, key, assertActive);
+        else if (action === "outcomes" && r.method === "GET") result = await outcomes.read(owner, id);
+        else if (action === "outcomes" && r.method === "PUT") result = await outcomes.saveDraft(owner, id, body, key, assertActive);
+        else if (action === "outcomes/answers" && r.method === "POST") result = await outcomes.answer(owner, id, body, key, assertActive);
         else throw new ApplicationError(405, "VALIDATION_ERROR", "Unsupported course route method.");
       } else throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Course route was not found.");
     }

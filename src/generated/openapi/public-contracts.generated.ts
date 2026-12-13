@@ -123578,6 +123578,7 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                       "file_ingest",
                       "report_review",
                       "brief_intake",
+                      "outcomes_draft",
                       "tutor_turn",
                       "schedule_draft"
                     ]
@@ -123797,6 +123798,16 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                       }
                                     }
                                   }
+                                }
+                              },
+                              "scoped_out": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
                                 }
                               }
                             }
@@ -124943,6 +124954,16 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                     }
                                   }
                                 }
+                              },
+                              "scoped_out": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
                               }
                             }
                           },
@@ -125272,7 +125293,7 @@ export type LightTickTutorTurnsEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -125310,6 +125331,7 @@ export type LightTickTutorTurnsEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -125466,6 +125488,7 @@ export type LightTickTutorTurnsEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -127693,6 +127716,89 @@ export const LightTickNativeLearningWorkCreateSchema = {
       "required": [
         "kind",
         "route_id",
+        "base_revision",
+        "brief"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "outcomes_draft"
+          ]
+        },
+        "route_id": {
+          "type": "string",
+          "pattern": "^plan-[a-zA-Z0-9-]+$",
+          "maxLength": 75
+        },
+        "base_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "brief": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "goal",
+            "level",
+            "minutes",
+            "pacing"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "goal": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "level": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120
+            },
+            "pacing": {
+              "type": "string",
+              "enum": [
+                "weekly",
+                "self_paced"
+              ]
+            },
+            "weeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 52
+            },
+            "sessions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "lesson_count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 364
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "route_id",
         "base_revision"
       ],
       "anyOf": [
@@ -128399,6 +128505,20 @@ export type LightTickNativeLearningWorkCreate = {
   "version": number;
 };
   "tutor_topic"?: "structured-thinking-v1";
+} | {
+  "kind": "outcomes_draft";
+  "route_id": string;
+  "base_revision": number;
+  "brief": {
+  "title": string;
+  "goal": string;
+  "level": string;
+  "minutes": number;
+  "pacing": "weekly" | "self_paced";
+  "weeks"?: number;
+  "sessions"?: number;
+  "lesson_count"?: number;
+};
 } | (
 {
   "kind": "route_refine";
@@ -128719,6 +128839,16 @@ export const LightTickNativeLearningRouteDraftOutputSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     },
@@ -128777,6 +128907,7 @@ export type LightTickNativeLearningRouteDraftOutput = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -129539,6 +129670,7 @@ export const LightTickNativeLearningWorkSchema = {
         "file_ingest",
         "report_review",
         "brief_intake",
+        "outcomes_draft",
         "tutor_turn",
         "schedule_draft"
       ]
@@ -129758,6 +129890,16 @@ export const LightTickNativeLearningWorkSchema = {
                         }
                       }
                     }
+                  }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
                   }
                 }
               }
@@ -130904,6 +131046,16 @@ export const LightTickNativeLearningWorkSchema = {
                       }
                     }
                   }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
                 }
               }
             },
@@ -131167,7 +131319,7 @@ export type LightTickNativeLearningWork = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -131205,6 +131357,7 @@ export type LightTickNativeLearningWork = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -131361,6 +131514,7 @@ export type LightTickNativeLearningWork = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -131503,6 +131657,7 @@ export const LightTickNativeLearningWorkPageSchema = {
               "file_ingest",
               "report_review",
               "brief_intake",
+              "outcomes_draft",
               "tutor_turn",
               "schedule_draft"
             ]
@@ -131722,6 +131877,16 @@ export const LightTickNativeLearningWorkPageSchema = {
                               }
                             }
                           }
+                        }
+                      },
+                      "scoped_out": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
                         }
                       }
                     }
@@ -132868,6 +133033,16 @@ export const LightTickNativeLearningWorkPageSchema = {
                             }
                           }
                         }
+                      },
+                      "scoped_out": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
                       }
                     }
                   },
@@ -133142,7 +133317,7 @@ export type LightTickNativeLearningWorkPage = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -133180,6 +133355,7 @@ export type LightTickNativeLearningWorkPage = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -133336,6 +133512,7 @@ export type LightTickNativeLearningWorkPage = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -133665,6 +133842,16 @@ export const LightTickNativeLearningWorkAdoptionSchema = {
                       }
                     }
                   }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
                 }
               }
             },
@@ -133901,6 +134088,7 @@ export type LightTickNativeLearningWorkAdoption = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -133995,6 +134183,7 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
             "file_ingest",
             "report_review",
             "brief_intake",
+            "outcomes_draft",
             "tutor_turn",
             "schedule_draft"
           ]
@@ -134214,6 +134403,16 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                             }
                           }
                         }
+                      }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
                       }
                     }
                   }
@@ -135360,6 +135559,16 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                           }
                         }
                       }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
                     }
                   }
                 },
@@ -135631,7 +135840,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -135669,6 +135878,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -135825,6 +136035,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -135942,6 +136153,7 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                   "file_ingest",
                   "report_review",
                   "brief_intake",
+                  "outcomes_draft",
                   "tutor_turn",
                   "schedule_draft"
                 ]
@@ -136161,6 +136373,16 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                   }
                                 }
                               }
+                            }
+                          },
+                          "scoped_out": {
+                            "type": "array",
+                            "maxItems": 5,
+                            "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
                             }
                           }
                         }
@@ -137307,6 +137529,16 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                 }
                               }
                             }
+                          },
+                          "scoped_out": {
+                            "type": "array",
+                            "maxItems": 5,
+                            "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
                           }
                         }
                       },
@@ -137589,7 +137821,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -137627,6 +137859,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "prompt_version": string;
   "scene_key": string;
@@ -137783,6 +138016,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -138077,6 +138311,16 @@ export const LightTickNativeLearningWorkAdoptionEnvelopeSchema = {
                           }
                         }
                       }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
                     }
                   }
                 },
@@ -138321,6 +138565,7 @@ export type LightTickNativeLearningWorkAdoptionEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -152346,6 +152591,16 @@ export const LightTickNativeLearningCourseDocumentSchema = {
           }
         }
       }
+    },
+    "scoped_out": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
     }
   }
 } as const;
@@ -152371,6 +152626,7 @@ export type LightTickNativeLearningCourseDocument = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
 
 export const LightTickNativeLearningRouteSchema = {
@@ -152576,6 +152832,16 @@ export const LightTickNativeLearningRouteSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     },
@@ -152622,6 +152888,7 @@ export type LightTickNativeLearningRoute = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 };
@@ -152840,6 +153107,16 @@ export const LightTickNativeLearningRoutesSchema = {
                     }
                   }
                 }
+              },
+              "scoped_out": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                }
               }
             }
           },
@@ -152897,6 +153174,7 @@ export type LightTickNativeLearningRoutes = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 }
@@ -153084,6 +153362,16 @@ export const LightTickNativeLearningRouteWriteSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     }
@@ -153123,6 +153411,7 @@ export type LightTickNativeLearningRouteWrite = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
 };
 
@@ -153314,6 +153603,16 @@ export const LightTickNativeLearningRouteVersionSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     },
@@ -153365,6 +153664,7 @@ export type LightTickNativeLearningRouteVersion = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "digest": string;
   "created_at": string | null;
@@ -154096,6 +154396,16 @@ export const LightTickNativeLearningRouteEnvelopeSchema = {
                   }
                 }
               }
+            },
+            "scoped_out": {
+              "type": "array",
+              "maxItems": 5,
+              "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
             }
           }
         },
@@ -154150,6 +154460,7 @@ export type LightTickNativeLearningRouteEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 };
@@ -154389,6 +154700,16 @@ export const LightTickNativeLearningRoutesEnvelopeSchema = {
                         }
                       }
                     }
+                  },
+                  "scoped_out": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    }
                   }
                 }
               },
@@ -154454,6 +154775,7 @@ export type LightTickNativeLearningRoutesEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 }
@@ -154670,6 +154992,16 @@ export const LightTickNativeLearningRouteVersionEnvelopeSchema = {
                   }
                 }
               }
+            },
+            "scoped_out": {
+              "type": "array",
+              "maxItems": 5,
+              "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
             }
           }
         },
@@ -154729,6 +155061,7 @@ export type LightTickNativeLearningRouteVersionEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "digest": string;
   "created_at": string | null;
