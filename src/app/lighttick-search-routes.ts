@@ -30,6 +30,7 @@ export async function handleSearchRequest(
     return service.timeline(owner, {
       limit: query.limit === undefined ? undefined : Number(query.limit),
       cursor: query.cursor,
+      filter: query.filter,
     });
   }
   return undefined;
