@@ -13863,12 +13863,16 @@ components:
       additionalProperties: false
     LightTickProposalStatus:
       type: string
+      description: >
+        Lifecycle of a change proposal. `undone` marks an accepted proposal whose
+        schedule change was reverted within the undo window; history is preserved.
       enum:
       - pending
       - accepted
       - rejected
       - expired
       - superseded
+      - undone
     LightTickChangeProposalData:
       type: object
       required:

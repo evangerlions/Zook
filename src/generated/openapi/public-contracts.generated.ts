@@ -201680,16 +201680,18 @@ export type LightTickChangeProposalRunRequest = {
 
 export const LightTickProposalStatusSchema = {
   "type": "string",
+  "description": "Lifecycle of a change proposal. `undone` marks an accepted proposal whose schedule change was reverted within the undo window; history is preserved.\n",
   "enum": [
     "pending",
     "accepted",
     "rejected",
     "expired",
-    "superseded"
+    "superseded",
+    "undone"
   ]
 } as const;
 
-export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded";
+export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded" | "undone";
 
 export const LightTickChangeProposalDataSchema = {
   "type": "object",
@@ -201725,12 +201727,14 @@ export const LightTickChangeProposalDataSchema = {
     },
     "status": {
       "type": "string",
+      "description": "Lifecycle of a change proposal. `undone` marks an accepted proposal whose schedule change was reverted within the undo window; history is preserved.\n",
       "enum": [
         "pending",
         "accepted",
         "rejected",
         "expired",
-        "superseded"
+        "superseded",
+        "undone"
       ]
     },
     "reason": {
@@ -201818,7 +201822,7 @@ export type LightTickChangeProposalData = {
   "id": string;
   "plan_id": string;
   "base_plan_version": number;
-  "status": "pending" | "accepted" | "rejected" | "expired" | "superseded";
+  "status": "pending" | "accepted" | "rejected" | "expired" | "superseded" | "undone";
   "reason": string;
   "diff": (
 {

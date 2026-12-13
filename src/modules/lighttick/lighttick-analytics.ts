@@ -7,7 +7,7 @@ export const LIGHTTICK_SERVER_EVENTS = new Set([
   "lighttick_preview_viewed", "lighttick_weekly_commitment", "lighttick_plan_confirmed",
   "lighttick_task_started", "lighttick_task_completed", "lighttick_task_skipped", "lighttick_task_deferred",
   "lighttick_goal_paused", "lighttick_goal_resumed", "lighttick_recovery_started", "lighttick_return_observed",
-  "lighttick_review_viewed", "lighttick_proposal_accepted", "lighttick_proposal_rejected", "lighttick_sync_conflict",
+  "lighttick_review_viewed", "lighttick_proposal_accepted", "lighttick_proposal_rejected", "lighttick_proposal_undo", "lighttick_sync_conflict",
   "lighttick_notification_queued", "lighttick_notification_delivered", "lighttick_notification_suppressed", "lighttick_notification_failed",
 ] as const);
 export type LightTickServerEvent = typeof LIGHTTICK_SERVER_EVENTS extends Set<infer T> ? T : never;

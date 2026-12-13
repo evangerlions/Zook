@@ -484,6 +484,15 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
       { operation_id: operationId, proposal_id: decisionMatch[1], status: (data as any).status });
     return response(context, request, data);
   }
+  const undoMatch = request.path.match(/^\/api\/v1\/lighttick\/change-proposals\/([^/]+)\/undo$/);
+  if (undoMatch && request.method === "POST") {
+    const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const data = await idempotent(runtime, owner, request,
+      "change_proposal", undoMatch[1]!, "undo", async () =>
+        proposalData((await runtime.proposals.undo(owner, undoMatch[1]!, numberOf(body.base_version, "base_version"))).proposal));
+    await recordFact(runtime, request, auth.userId, "lighttick_proposal_undo", operationId, "coach",
+      { operation_id: operationId, proposal_id: undoMatch[1], status: (data as any).status });
+    return response(context, request, data);
+  }
   const explainMatch = request.path.match(/^\/api\/v1\/lighttick\/change-proposals\/([^/]+)\/explain$/);
   if (explainMatch && request.method === "POST") {
     const proposal = await runtime.repository.getProposal(owner, explainMatch[1]!);

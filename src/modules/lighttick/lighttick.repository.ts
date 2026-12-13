@@ -88,6 +88,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   getTaskStep(owner: LightTickOwner, taskId: string, id: string): Promise<LightTickTaskStepRow | undefined>;
   saveTaskStep(row: LightTickTaskStepRow, expectedVersion?: number): Promise<LightTickTaskStepRow>;
   listExecutionEvents(owner: LightTickOwner, from?: string, to?: string, goalId?: string): Promise<LightTickExecutionEventRow[]>;
+  saveExecutionEvents(rows: LightTickExecutionEventRow[]): Promise<void>;
   appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow>;
   listInsightAudits(owner: LightTickOwner, from?: string, to?: string): Promise<LightTickInsightAuditRow[]>;
   saveChatMessage(row: LightTickChatMessageRow): Promise<LightTickChatMessageRow>;

@@ -341,6 +341,16 @@ export class PostgresLightTickRepository implements LightTickRepository {
       WHERE ${conditions.join(" AND ")} ORDER BY e.occurred_at ASC, e.id ASC`, params);
     return result.rows.map(mapRow<import("../../../modules/lighttick/lighttick.types.ts").LightTickExecutionEventRow>);
   }
+  async saveExecutionEvents(rows: import("../../../modules/lighttick/lighttick.types.ts").LightTickExecutionEventRow[]): Promise<void> {
+    if (!rows.length) return;
+    if (!this.transactions.active) return this.transaction(rows[0]!, () => this.saveExecutionEvents(rows));
+    for (const event of rows) {
+      await this.query(`INSERT INTO zook_lighttick_execution_events
+        (id,app_id,user_id,aggregate_type,aggregate_id,event_type,aggregate_version,payload,occurred_at,created_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10)`, [event.id,event.appId,event.userId,event.aggregateType,
+        event.aggregateId,event.eventType,event.aggregateVersion,JSON.stringify(event.payload),event.occurredAt,event.createdAt]);
+    }
+  }
   async appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow> {
     if (!this.transactions.active) return this.transaction(row, () => this.appendInsightAudit(row));
     const result = await this.query(`INSERT INTO zook_lighttick_insight_audits

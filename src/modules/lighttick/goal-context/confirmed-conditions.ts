@@ -32,6 +32,12 @@ function valid(v: any): v is ConditionRevision {
     ['ongoing','temporary'].includes(v.scope)&&dateOnly(v.starts_on)&&(v.scope==='ongoing'? v.ends_on===null:dateOnly(v.ends_on)&&v.ends_on>=v.starts_on&&Date.parse(v.ends_on)-Date.parse(v.starts_on)<=365*86400000)&&
     typeof v.active==='boolean'&&(v.active? Number.isInteger(v.daily_minutes)&&v.daily_minutes>0&&v.daily_minutes<=1440:v.daily_minutes===null)&&typeof v.reason==='string'&&v.reason.trim().length>0&&v.reason.length<=1000&&typeof v.confirmed_at==='string'&&Number.isFinite(Date.parse(v.confirmed_at));
 }
+/** G7 撤销条件快照：把「当前生效的规划条件」压成可比较的指纹（id:revision 集合）。 */
+export function conditionsFingerprint(goal: LightTickGoalRow): string {
+  return conditionHistory(goal).filter(row => row.active)
+    .map(row => `${row.id}:${row.revision}`).sort().join("|");
+}
+
 export function conditionHistory(goal: LightTickGoalRow): ConditionRevision[] {
   const value=goal.constraints[namespace] as any;
   if(value===undefined)

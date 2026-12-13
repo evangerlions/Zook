@@ -706,6 +706,9 @@ export class InMemoryLightTickRepository implements LightTickRepository {
       (goalId === undefined || (row.aggregateType === "task" &&
         this.tasks.get(rowKey({ ...owner, id: row.aggregateId }))?.goalId === goalId))));
   }
+  async saveExecutionEvents(rows: LightTickExecutionEventRow[]): Promise<void> {
+    this.events.push(...clone(rows));
+  }
   async appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow> {
     this.insightAudits.push(clone(row)); return clone(row);
   }

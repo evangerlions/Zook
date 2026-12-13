@@ -3752,6 +3752,6 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 
 ## LightTick 提案撤销与时间线事件（G7/G8）
 
-`POST /api/v1/lighttick/change-proposals/{proposalId}/undo` 撤销已接受提案造成的排期变更，恢复接受前的排期，语义与 Web 调整撤销命令一致。请求带 `Idempotency-Key`，请求体为 `LightTickVersionedCommandRequest`（含 `base_version`）。仅当接受在 24 小时内、受影响任务均未开始（v1 边界：撤销只对"任务未开始"开放）、提案所依据的规划条件未变化时允许撤销；任一条件不满足返回 `409`，带客户端可直接展示的原因并引导生成反向提案。提案不存在返回 `404`。成功撤销写入 `undone` 时间线事件并归属 `user`，足迹账本同时保留原变更与撤销记录。同键重放返回原结果，不二次撤销。
+`POST /api/v1/lighttick/change-proposals/{proposalId}/undo` 撤销已接受提案造成的排期变更，恢复接受前的排期。请求带 `Idempotency-Key`，请求体为 `LightTickVersionedCommandRequest`（含 `base_version`，取提案当前 `version`）。成功返回提案数据，`status` 进入新终态 `undone`（状态机 `accepted → undone`）。v1 硬边界：仅支持排期调整（`defer_task`）类提案一键撤销，diff 含其他动作返回 `409`；且要求提案带接受时写入的排期快照（功能上线前接受的历史提案缺快照，返回 `409`）。放行条件为全部满足：接受在 24 小时内、受影响任务均未开始（无执行进度且状态为 `pending`/`deferred`）、提案所依据的规划条件未变化、当前生效计划仍是接受时生成的计划。任一条件不满足返回 `409`，带客户端可直接展示的中文原因并引导生成反向提案；提案不存在返回 `404`。撤销按快照原子回退受影响任务的排期与状态，`accepted` 提案转 `undone`，计划谱系与账本全保留。成功撤销写入 `undone` 时间线事件并归属 `user`，足迹账本同时保留原变更与撤销记录。同键重放返回原结果，不二次撤销。
 
 `LightTickTimelineItem` 新增可选 `event`（`generated`、`confirmed`、`modified`、`undone`、`applied`）与 `actor`（`user`、`ai`、`system`）。缺省 `event` 视为普通状态快照，缺省 `actor` 按 `system` 显示，与旧条目兼容；字段随时间线读取返回。
