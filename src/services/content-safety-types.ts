@@ -7,6 +7,7 @@ import type {
 } from "../shared/types.ts";
 
 export interface ContentSafetyCheckCommand {
+  did?: string;
   appId: string;
   userId?: string;
   requestId?: string;

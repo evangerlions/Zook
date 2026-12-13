@@ -44,7 +44,7 @@ export async function tryHandleOpsRoutes(context: BackendRouteContext, request: 
     const health = context.getOpsHealthStore();
     if (!health) throw new ApplicationError(503, "SYS_DATABASE_UNAVAILABLE", "Operations data unavailable.");
     if (path.endsWith("/feedback")) return reply(await health.feedback());
-    if (path.endsWith("/llm")) return reply(await health.llm());
+    if (path.endsWith("/llm")) return reply({ ...await health.llm(), compaction: await context.compactionSummary() });
     const data = await health.sql(), response = reply(data);
     return data.status === "ok" ? response : { ...response, statusCode: 503 };
   }

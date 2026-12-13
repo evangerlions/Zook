@@ -43,3 +43,9 @@ Set `codex` to the absolute executable and authenticate the CLI on the monitor a
 Enable only after exercising the flow in dev. The `emergency` config fields are `checkout`, `candidateRepository`, `verifyCommand`, `deployedRevisionCommand`, and `devOrigin`. The candidate checkout belongs inside Codex's investigation directory. Keep the publisher checkout and both trusted commands outside it. The candidate test command receives the candidate SHA and publisher checkout path. It should test in a separate sandbox without release credentials. The deployed-revision command receives `dev` or `online` and prints the OCI image revision SHA of that slot. Provision the candidate checkout so the investigation runner can prepare a tested commit.
 
 The gate requires repeated customer config failure, responsive HTTP health, a stalled app pool, and named Zook sessions waiting on the global request lock. It permits one durable attempt per incident. The patch must be a focused commit directly on current `origin/main`. After tests, the publisher lands it using a lease and runs the normal dev release. It checks both remote release refs, the running image SHA, and public config before publishing the same source SHA online. Failed or ambiguous steps stop the attempt and notify configured channels. The release system's existing deployment rollback remains responsible for failures during deployment.
+
+### 写作对话压缩
+
+`/api/v1/ops/llm` 的 `compaction` 统计当前分钟和之前 14 个分钟桶。看板在 LLM calls 行显示命中词替换次数（keywordMasked）、截取最近历史的尝试次数（hardTrim）、最终失败次数（failed）。同一次请求可经过多个阶段，不能将三项相加作为请求量。数据不可用时为 unknown。
+
+窗口内累计至少 2 次最终失败时，独立的 compaction 信号异常，沿用连续采样和通知策略。它统计所有用户，不代表同一用户重试。仅触发替换或截取且成功时不告警。计数不包含对话内容。
