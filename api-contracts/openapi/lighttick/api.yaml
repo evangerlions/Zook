@@ -5581,7 +5581,7 @@ paths:
     get:
       operationId: listLightTickTimeline
       summary: Owner activity timeline
-      description: Owner-only reverse-chronological aggregation of records, goals and tasks. Lesson tasks require current Zook reading authority before pagination. When timestamps tie, records precede goals and goals precede tasks, with descending ID within each kind.
+      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter apply before pagination. Stable event IDs distinguish multiple decisions on the same proposal.
       tags:
       - lighttick-search
       parameters:
@@ -5596,11 +5596,19 @@ paths:
       - in: query
         name: cursor
         required: false
-        description: Opaque base64url cursor returned from a previous response.
+        description: Opaque base64url cursor returned from a previous response with the same filter.
         schema:
           type: string
           minLength: 1
           maxLength: 512
+      - in: query
+        name: filter
+        required: false
+        description: All snapshots and events, attributable AI events, or the owner's confirmations, modifications and reversals.
+        schema:
+          type: string
+          enum: [all, ai, mine]
+          default: all
       responses:
         '200':
           description: Timeline page with optional next cursor.

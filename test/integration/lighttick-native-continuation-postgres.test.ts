@@ -12,6 +12,7 @@ import { LightTickPlanService } from "../../src/modules/lighttick/lighttick-plan
 import { LightTickProposalService } from "../../src/modules/lighttick/lighttick-proposal.service.ts";
 import { LightTickReflectionService } from "../../src/modules/lighttick/lighttick-reflection.service.ts";
 import { LightTickTodayService } from "../../src/modules/lighttick/lighttick-today.service.ts";
+import { LightTickSearchService, decodeCursor } from "../../src/modules/lighttick/lighttick-search.service.ts";
 import { handleReflectionRequest } from "../../src/app/lighttick-reflection-routes.ts";
 import type { LightTickOwner } from "../../src/modules/lighttick/lighttick.types.ts";
 import type { ManualAction, ManualDraft } from "../../src/modules/lighttick/manual/manual-planning.types.ts";
@@ -95,6 +96,23 @@ test("N3 continuation and conditions use real PostgreSQL transactions and durabl
       assert.equal(new Set(events.map(row => row.id)).size, 4);
       assert.deepEqual((await repository.listTimeline({ ...owner, userId: "unrelated-account" }, 80)).filter(row =>
         row.resource_id === proposal.id), []);
+      const newProposal = await repository.saveProposal({ ...proposal, id: proposal.id + "-next" });
+      const search = new LightTickSearchService(repository);
+      const mine = await search.timeline(owner, { filter: "mine", limit: 1 });
+      assert.equal(mine.items[0]?.event, "undone");
+      assert.ok(mine.next_cursor);
+      assert.equal(decodeCursor(mine.next_cursor).filter, "mine");
+      const nextMine = await search.timeline(owner, { filter: "mine", cursor: mine.next_cursor, limit: 1 });
+      assert.equal(nextMine.items[0]?.event, "confirmed");
+      assert.equal(nextMine.items[0]?.resource_id, mine.items[0]?.resource_id);
+      assert.notEqual(nextMine.items[0]?.id, mine.items[0]?.id);
+      assert.equal(nextMine.next_cursor, undefined);
+      await assert.rejects(search.timeline(owner, { filter: "ai", cursor: mine.next_cursor }), { statusCode: 400 });
+      const ai = await search.timeline(owner, { filter: "ai", limit: 1 });
+      const olderAi = await search.timeline(owner, { filter: "ai", cursor: ai.next_cursor });
+      assert.deepEqual([ai.items[0]?.resource_id, olderAi.items[0]?.resource_id], [proposal.id, newProposal.id]);
+      assert.ok([...ai.items, ...olderAi.items].every(item => item.event === "generated" && item.actor === "ai"));
+      assert.deepEqual((await search.timeline({ ...owner, userId: "unrelated-account" }, { filter: "mine" })).items, []);
     });
 
     await t.test("a racing task start and undo cannot both write the applied task version", async () => {

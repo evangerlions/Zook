@@ -582,7 +582,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   searchTasks=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchTasks(owner,q,limit);
   searchArticles=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchArticles(owner,q,limit);
   searchCourses=(owner:LightTickOwner,q:string,limit:number)=>this.searchStore().searchCourses(owner,q,limit);
-  listTimeline=(owner:LightTickOwner,limit:number,cursor?:Parameters<PostgresSearchStore["listTimeline"]>[2])=>this.searchStore().listTimeline(owner,limit,cursor);
+  listTimeline=(...args: Parameters<PostgresSearchStore["listTimeline"]>) => this.searchStore().listTimeline(...args);
   async saveBehaviorApplication(owner:LightTickOwner,app:import("../../../modules/lighttick/lighttick-behavior.service.ts").BehaviorApplication):Promise<void> {
     await this.query(`INSERT INTO zook_lighttick_behavior_applications(app_id,user_id,id,date,module_id,concept,scenario,effectiveness,created_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[owner.appId,owner.userId,app.id,app.date,app.module_id,app.concept,app.scenario,app.effectiveness,app.created_at]);
