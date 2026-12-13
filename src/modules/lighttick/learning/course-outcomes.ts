@@ -125,7 +125,7 @@ export function resolvedOutcomes(record: CourseOutcomesRecord): CourseOutcomeIte
 export class CourseOutcomesService {
   constructor(readonly native: NativeLearningService) {}
 
-  data(record: CourseOutcomesRecord | null) {
+  data(record: CourseOutcomesRecord | null | undefined) {
     const outcomes = record?.outcomes ?? [];
     return {
       status: record?.status ?? "absent",

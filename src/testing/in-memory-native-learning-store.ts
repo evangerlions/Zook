@@ -1,3 +1,4 @@
+import type { CourseOutcomesRecord } from "../modules/lighttick/learning/course-outcomes.ts";
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type {
   LearningAuthority,
@@ -11,7 +12,6 @@ import type {
   LessonPublication,
   LessonDesignRecord,
   LessonIssueReportRecord,
-  CourseOutcomesRecord,
   NativePrivateState,
   LearningHistoryEntry,
   NativeLearningRepository,
