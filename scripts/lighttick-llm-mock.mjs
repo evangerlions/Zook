@@ -513,6 +513,16 @@ function bodyFor(kind, prompt = "") {
     const open = tasks.filter(task => task && typeof task.id === "string" &&
       ["pending", "in_progress", "deferred"].includes(task.status));
     const first = open[0] ?? tasks.find(task => task && typeof task.id === "string");
+    if (process.env.LIGHTTICK_LLM_MOCK_PROPOSAL_DEFER === "1" && first) {
+      // G7 撤销走查用：产出 defer_task 排期调整类提案（撤销 v1 白名单动作）。
+      const scheduled = typeof first.scheduled_for === "string" && !Number.isNaN(Date.parse(first.scheduled_for))
+        ? new Date(first.scheduled_for) : new Date();
+      scheduled.setDate(scheduled.getDate() + 7);
+      return {
+        diff: [{ action: "defer_task", task_id: first.id, scheduled_for: scheduled.toISOString() }],
+        impact: { summary: "mock 上游把一项任务推迟一周" },
+      };
+    }
     return {
       diff: first ? [{
         action: "update_task",
