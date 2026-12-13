@@ -3739,3 +3739,20 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /household-finance/analysis` 需明确 `consent: true`。目标传 `goal_id`。月报传 `month`，可按 `report_id` 选择已保存版本，或用 `flows_confirmed` 解释当前预览的核对口径。投资传原 `scenario` 和页上 `preview_id`，来源变化时返回 `409`。服务先计算可核对的 `points`，再按 `mode: rules / ai` 和 `reviewed_at` 返回。受控的 `household_finance_review` 只向模型发送问题类别及匿名发现代码，模型只调整已有要点的顺序。场景须为路由配置 `costUsdPerMillionInputTokens` 和 `costUsdPerMillionOutputTokens` 两个保守费率。缺费率、超过上限或模型故障时保留规则结果，上海业务日每个用户最多尝试六次模型排序。
 
 `GET /household-finance/export` 导出本人的家庭账本、历史观测及保存报告，既有证券账本在原导出范围。家庭账本随现有 LightTick 本人删除流程清理。唯一合同为 `api-contracts/openapi/lighttick/household-finance.yaml`。
+
+### OrangeWrite invitations
+
+These endpoints require the OrangeWrite Bearer session and `X-App-Id: ai_novel`. They use the same account-region and billing-environment rules as other OrangeWrite credit endpoints.
+
+| Method | Endpoint | Result |
+| --- | --- | --- |
+| GET | `/api/v1/ai_novel/invitations` | Own code, redemption eligibility, prompt visibility, and inviter progress. |
+| GET | `/api/v1/ai_novel/invitations/history` | Delivered redemptions for this account and billing environment, newest first. Each item includes code, redeemedAt, rewardType and localized rewardText. Credit rewards also include points. Revocation preserves prior rewards. |
+| POST | `/api/v1/ai_novel/invitations/redeem` | Body `{"code":"ABC234"}`. Returns the status and original reward amounts. Retrying the same code never grants again. |
+| POST | `/api/v1/ai_novel/invitations/dismiss` | Saves dismissal of the bookshelf prompt. Eligible users can still redeem through Account. |
+
+China accounts must have a linked phone number and other accounts a linked email address to retrieve their code or redeem. Status returns a null code and `requiredBinding` when contact verification is needed. The redeem endpoint returns HTTP 429 during the account cooldown, with `Retry-After` and `data.retryAfterSeconds`.
+
+The chapter task counts a successful `chapter_draft` LLM request started after redemption. Both the original redemption and this chapter task count once per invited account. See the [OpenAPI contract](api-contracts/openapi/ainovel/invitations.yaml) for response fields and errors.
+
+Friend redemption requires an account that joined OrangeWrite on or after the campaign start and less than 168 hours ago. Older accounts receive HTTP 403 `INVITATION_EXPIRED` when attempting a new friend redemption. `canRedeem` and the signup prompt concern friend codes. `canRedeemPromotion` keeps the same input available regardless of age or friend history. Each promotion can be redeemed once per account. On success display `rewardText` and the optional second line `inviterRewardText`. Promotions omit the second line even when status includes an earlier friend receipt. History returns a compact `rewardText` localized at read time. Both endpoints use `X-App-Locale`. Treat `rewardType` as an open string and display the text even when the type is unfamiliar or points are absent. Existing numeric credit fields remain available.

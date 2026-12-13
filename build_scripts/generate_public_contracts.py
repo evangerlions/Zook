@@ -124,6 +124,7 @@ SPECS: dict[str, list[str]] = {
         "BillingProviderConflictData",
         "ErrorResponse",
     ],
+    "ainovel/invitations.yaml": ["InvitationRedemptionRequest", "InvitationStatus", "InvitationRedemptionRecord"],
     "ainovel/credits.yaml": [
         "CreditMicros",
         "CreditsBalanceData",

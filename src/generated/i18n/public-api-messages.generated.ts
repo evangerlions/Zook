@@ -78,7 +78,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "The log upload task is unavailable. Please pull a new task and retry.",
     "error.log.payload_too_large": "The log upload is too large.",
     "error.provider.unavailable": "The service is temporarily unavailable. Please try again later.",
-    "error.system.internal": "An unexpected internal error occurred."
+    "error.system.internal": "An unexpected internal error occurred.",
+    "ainovel.invitation.reward.credits": "{points} writing points added",
+    "ainovel.invitation.reward.inviter": "Your friend also received {points} points.",
+    "ainovel.invitation.history.credits": "Writing Credits +{points}"
   },
   "zh-CN": {
     "ai_novel.credits.exhausted_legacy": "创作点已用完。请更新至最新版本后开通或升级会员，也可以等待额度刷新。",
@@ -156,7 +159,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "日志上传任务不可用，请重新拉取任务后重试。",
     "error.log.payload_too_large": "上传的日志过大。",
     "error.provider.unavailable": "服务暂不可用，请稍后重试。",
-    "error.system.internal": "系统出现异常，请稍后重试。"
+    "error.system.internal": "系统出现异常，请稍后重试。",
+    "ainovel.invitation.reward.credits": "已获得 {points} 创作点",
+    "ainovel.invitation.reward.inviter": "邀请你的好友也获得了 {points} 创作点。",
+    "ainovel.invitation.history.credits": "创作点+{points}"
   },
   "zh-TW": {
     "ai_novel.credits.exhausted_legacy": "創作點已用完。請更新至最新版本後開通或升級會員，也可以等待額度更新。",
@@ -234,7 +240,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "日誌上傳任務不可用。請拉取新任務並重試。",
     "error.log.payload_too_large": "上傳的日誌太大。",
     "error.provider.unavailable": "該服務暫時無法使用。請稍後重試。",
-    "error.system.internal": "發生意外的內部錯誤。"
+    "error.system.internal": "發生意外的內部錯誤。",
+    "ainovel.invitation.reward.credits": "已領取 {points} 創作點",
+    "ainovel.invitation.reward.inviter": "你的好友也收到了 {points} 點。",
+    "ainovel.invitation.history.credits": "創作點+{points}"
   },
   "ja-JP": {
     "ai_novel.credits.exhausted_legacy": "創作クレジットを使い切りました。最新版に更新して会員登録またはプランをアップグレードするか、利用枠の更新をお待ちください。",
@@ -312,7 +321,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "ログアップロードタスクを利用できません。新しいタスクを取得して再試行してください。",
     "error.log.payload_too_large": "アップロードするログが大きすぎます。",
     "error.provider.unavailable": "サービスは一時的にご利用いただけません。後でもう一度試してください。",
-    "error.system.internal": "予期しない内部エラーが発生しました。"
+    "error.system.internal": "予期しない内部エラーが発生しました。",
+    "ainovel.invitation.reward.credits": "執筆ポイントを{points}取得しました",
+    "ainovel.invitation.reward.inviter": "友達にも{points}ポイントが付与されました。",
+    "ainovel.invitation.history.credits": "執筆ポイント +{points}"
   },
   "es-ES": {
     "ai_novel.credits.exhausted_legacy": "Has agotado tus créditos de escritura. Actualiza a la última versión para suscribirte o mejorar tu plan, o espera a que se renueve tu cuota.",
@@ -390,7 +402,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "La tarea de carga de registros no está disponible. Obtén una nueva tarea e inténtalo de nuevo.",
     "error.log.payload_too_large": "La carga del registro es demasiado grande.",
     "error.provider.unavailable": "El servicio no está disponible temporalmente. Inténtelo de nuevo más tarde.",
-    "error.system.internal": "Se produjo un error interno inesperado."
+    "error.system.internal": "Se produjo un error interno inesperado.",
+    "ainovel.invitation.reward.credits": "Has recibido {points} puntos de escritura.",
+    "ainovel.invitation.reward.inviter": "Tu amigo también ha recibido {points} puntos.",
+    "ainovel.invitation.history.credits": "Créditos de escritura +{points}"
   },
   "pt-BR": {
     "ai_novel.credits.exhausted_legacy": "Seus créditos de escrita acabaram. Atualize para a versão mais recente para assinar ou melhorar seu plano, ou aguarde a renovação da sua cota.",
@@ -468,7 +483,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "A tarefa de upload de log não está disponível. Obtenha uma nova tarefa e tente novamente.",
     "error.log.payload_too_large": "O upload do log é muito grande.",
     "error.provider.unavailable": "O serviço está temporariamente indisponível. Por favor, tente novamente mais tarde.",
-    "error.system.internal": "Ocorreu um erro interno inesperado."
+    "error.system.internal": "Ocorreu um erro interno inesperado.",
+    "ainovel.invitation.reward.credits": "{points} pontos de escrita adicionados",
+    "ainovel.invitation.reward.inviter": "Seu amigo também recebeu {points} pontos.",
+    "ainovel.invitation.history.credits": "Créditos de escrita +{points}"
   },
   "ko-KR": {
     "ai_novel.credits.exhausted_legacy": "창작 크레딧을 모두 사용했어요. 최신 버전으로 업데이트한 후 멤버십에 가입하거나 업그레이드해 주세요. 이용 한도가 갱신될 때까지 기다릴 수도 있어요.",
@@ -546,7 +564,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "로그 업로드 작업을 사용할 수 없습니다. 새 작업을 가져와서 다시 시도하세요.",
     "error.log.payload_too_large": "로그 업로드 용량이 너무 큽니다.",
     "error.provider.unavailable": "일시적으로 서비스를 이용할 수 없습니다. 나중에 다시 시도해 주세요.",
-    "error.system.internal": "예상치 못한 내부 오류가 발생했습니다."
+    "error.system.internal": "예상치 못한 내부 오류가 발생했습니다.",
+    "ainovel.invitation.reward.credits": "창작 포인트 {points}점이 지급됐어요",
+    "ainovel.invitation.reward.inviter": "친구도 {points}점을 받았어요.",
+    "ainovel.invitation.history.credits": "창작 포인트 +{points}"
   },
   "de-DE": {
     "ai_novel.credits.exhausted_legacy": "Deine Schreibcredits sind aufgebraucht. Aktualisiere auf die neueste Version, um eine Mitgliedschaft abzuschließen oder zu erweitern, oder warte auf die Erneuerung deines Kontingents.",
@@ -624,7 +645,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Der Protokoll-Upload-Auftrag ist nicht verfügbar. Bitte rufen Sie eine neue Aufgabe ab und versuchen Sie es erneut.",
     "error.log.payload_too_large": "Der Protokoll-Upload ist zu groß.",
     "error.provider.unavailable": "Der Dienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später noch einmal.",
-    "error.system.internal": "Es ist ein unerwarteter interner Fehler aufgetreten."
+    "error.system.internal": "Es ist ein unerwarteter interner Fehler aufgetreten.",
+    "ainovel.invitation.reward.credits": "{points} Schreibpunkte erhalten",
+    "ainovel.invitation.reward.inviter": "Dein Freund hat ebenfalls {points} Punkte erhalten.",
+    "ainovel.invitation.history.credits": "Schreibguthaben +{points}"
   },
   "fr-FR": {
     "ai_novel.credits.exhausted_legacy": "Vos crédits d’écriture sont épuisés. Mettez l’application à jour pour vous abonner ou changer de formule, ou attendez le renouvellement de votre quota.",
@@ -702,7 +726,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "La tâche de téléversement du journal n’est pas disponible. Demandez une nouvelle tâche, puis réessayez.",
     "error.log.payload_too_large": "Le téléversement du journal est trop volumineux.",
     "error.provider.unavailable": "Le service est temporairement indisponible. Veuillez réessayer plus tard.",
-    "error.system.internal": "Une erreur interne inattendue s'est produite."
+    "error.system.internal": "Une erreur interne inattendue s'est produite.",
+    "ainovel.invitation.reward.credits": "{points} points d’écriture ajoutés",
+    "ainovel.invitation.reward.inviter": "Votre ami a aussi reçu {points} points.",
+    "ainovel.invitation.history.credits": "Crédits d’écriture +{points}"
   },
   "hi-IN": {
     "ai_novel.credits.exhausted_legacy": "आपके लेखन क्रेडिट खत्म हो गए हैं। सदस्यता लेने या प्लान अपग्रेड करने के लिए ऐप को नवीनतम संस्करण में अपडेट करें, या कोटा रीसेट होने का इंतज़ार करें।",
@@ -780,7 +807,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "लॉग अपलोड कार्य अनुपलब्ध है। नया कार्य प्राप्त करके पुनः प्रयास करें।",
     "error.log.payload_too_large": "लॉग अपलोड बहुत बड़ा है.",
     "error.provider.unavailable": "सेवा अस्थायी रूप से अनुपलब्ध है. कृपया बाद में पुन: प्रयास करें।",
-    "error.system.internal": "एक अप्रत्याशित आंतरिक त्रुटि उत्पन्न हुई."
+    "error.system.internal": "एक अप्रत्याशित आंतरिक त्रुटि उत्पन्न हुई.",
+    "ainovel.invitation.reward.credits": "लिखने के लिए {points} पॉइंट मिले",
+    "ainovel.invitation.reward.inviter": "आपके दोस्त को भी {points} पॉइंट मिले।",
+    "ainovel.invitation.history.credits": "लेखन क्रेडिट +{points}"
   },
   "id-ID": {
     "ai_novel.credits.exhausted_legacy": "Kredit menulis Anda habis. Perbarui aplikasi ke versi terbaru untuk berlangganan atau meningkatkan paket, atau tunggu kuota diperbarui.",
@@ -858,7 +888,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Tugas pengunggahan log tidak tersedia. Silakan tarik tugas baru dan coba lagi.",
     "error.log.payload_too_large": "Unggahan log terlalu besar.",
     "error.provider.unavailable": "Layanan ini untuk sementara tidak tersedia. Silakan coba lagi nanti.",
-    "error.system.internal": "Terjadi kesalahan internal yang tidak terduga."
+    "error.system.internal": "Terjadi kesalahan internal yang tidak terduga.",
+    "ainovel.invitation.reward.credits": "{points} poin menulis ditambahkan",
+    "ainovel.invitation.reward.inviter": "Teman Anda juga mendapat {points} poin.",
+    "ainovel.invitation.history.credits": "Kredit Menulis +{points}"
   },
   "it-IT": {
     "ai_novel.credits.exhausted_legacy": "Hai esaurito i crediti di scrittura. Aggiorna all’ultima versione per abbonarti o passare a un piano superiore, oppure attendi il rinnovo della quota.",
@@ -936,7 +969,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "L’attività di caricamento del registro non è disponibile. Richiedi una nuova attività e riprova.",
     "error.log.payload_too_large": "Il caricamento del registro è troppo grande.",
     "error.provider.unavailable": "Il servizio è temporaneamente non disponibile. Per favore riprova più tardi.",
-    "error.system.internal": "Si è verificato un errore interno imprevisto."
+    "error.system.internal": "Si è verificato un errore interno imprevisto.",
+    "ainovel.invitation.reward.credits": "Hai ricevuto {points} punti scrittura",
+    "ainovel.invitation.reward.inviter": "Anche il tuo amico ha ricevuto {points} punti.",
+    "ainovel.invitation.history.credits": "Crediti di scrittura +{points}"
   },
   "tr-TR": {
     "ai_novel.credits.exhausted_legacy": "Yazım kredileriniz tükendi. Üye olmak veya planınızı yükseltmek için uygulamayı en son sürüme güncelleyin ya da kotanızın yenilenmesini bekleyin.",
@@ -1014,7 +1050,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Günlük yükleme görevi kullanılamıyor. Lütfen yeni bir görev alıp yeniden deneyin.",
     "error.log.payload_too_large": "Günlük yüklemesi çok büyük.",
     "error.provider.unavailable": "Hizmet geçici olarak kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
-    "error.system.internal": "Beklenmeyen bir dahili hata oluştu."
+    "error.system.internal": "Beklenmeyen bir dahili hata oluştu.",
+    "ainovel.invitation.reward.credits": "{points} yazma puanı eklendi",
+    "ainovel.invitation.reward.inviter": "Arkadaşın da {points} puan aldı.",
+    "ainovel.invitation.history.credits": "Yazım Kredileri +{points}"
   },
   "vi-VN": {
     "ai_novel.credits.exhausted_legacy": "Bạn đã dùng hết điểm sáng tác. Hãy cập nhật lên phiên bản mới nhất để đăng ký hoặc nâng cấp gói thành viên, hoặc chờ hạn mức được làm mới.",
@@ -1092,7 +1131,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Tác vụ tải nhật ký không khả dụng. Vui lòng lấy tác vụ mới và thử lại.",
     "error.log.payload_too_large": "Nhật ký tải lên quá lớn.",
     "error.provider.unavailable": "Dịch vụ này tạm thời không khả dụng. Vui lòng thử lại sau.",
-    "error.system.internal": "Đã xảy ra lỗi nội bộ không mong muốn."
+    "error.system.internal": "Đã xảy ra lỗi nội bộ không mong muốn.",
+    "ainovel.invitation.reward.credits": "Đã cộng {points} điểm sáng tác",
+    "ainovel.invitation.reward.inviter": "Bạn của bạn cũng nhận được {points} điểm.",
+    "ainovel.invitation.history.credits": "Điểm sáng tác +{points}"
   },
   "th-TH": {
     "ai_novel.credits.exhausted_legacy": "เครดิตการเขียนของคุณหมดแล้ว อัปเดตเป็นเวอร์ชันล่าสุดเพื่อสมัครสมาชิกหรืออัปเกรดแพ็กเกจ หรือรอให้โควตารีเซ็ต",
@@ -1170,7 +1212,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "งานอัปโหลดบันทึกไม่พร้อมใช้งาน โปรดขอรับงานใหม่แล้วลองอีกครั้ง",
     "error.log.payload_too_large": "การอัปโหลดบันทึกมีขนาดใหญ่เกินไป",
     "error.provider.unavailable": "ไม่สามารถให้บริการได้ชั่วคราว โปรดลองอีกครั้งในภายหลัง",
-    "error.system.internal": "เกิดข้อผิดพลาดภายในที่ไม่คาดคิด"
+    "error.system.internal": "เกิดข้อผิดพลาดภายในที่ไม่คาดคิด",
+    "ainovel.invitation.reward.credits": "ได้รับ {points} คะแนนการเขียน",
+    "ainovel.invitation.reward.inviter": "เพื่อนของคุณได้รับ {points} คะแนนเช่นกัน",
+    "ainovel.invitation.history.credits": "แต้มการเขียน +{points}"
   },
   "pl-PL": {
     "ai_novel.credits.exhausted_legacy": "Twoje kredyty na pisanie się wyczerpały. Zaktualizuj aplikację do najnowszej wersji, aby wykupić lub ulepszyć członkostwo, albo poczekaj na odnowienie limitu.",
@@ -1248,7 +1293,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Zadanie przesyłania dziennika jest niedostępne. Pobierz nowe zadanie i spróbuj ponownie.",
     "error.log.payload_too_large": "Przesłany dziennik jest za duży.",
     "error.provider.unavailable": "Usługa jest chwilowo niedostępna. Spróbuj ponownie później.",
-    "error.system.internal": "Wystąpił nieoczekiwany błąd wewnętrzny."
+    "error.system.internal": "Wystąpił nieoczekiwany błąd wewnętrzny.",
+    "ainovel.invitation.reward.credits": "Dodano punkty za pisanie: {points}",
+    "ainovel.invitation.reward.inviter": "Znajomy też otrzymał punkty: {points}.",
+    "ainovel.invitation.history.credits": "Punkty twórcze +{points}"
   },
   "nl-NL": {
     "ai_novel.credits.exhausted_legacy": "Je schrijfcredits zijn op. Werk de app bij naar de nieuwste versie om een abonnement te nemen of te upgraden, of wacht tot je tegoed wordt vernieuwd.",
@@ -1326,7 +1374,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "De loguploadtaak is niet beschikbaar. Haal een nieuwe taak op en probeer het opnieuw.",
     "error.log.payload_too_large": "De logboekupload is te groot.",
     "error.provider.unavailable": "De dienst is tijdelijk niet beschikbaar. Probeer het later opnieuw.",
-    "error.system.internal": "Er is een onverwachte interne fout opgetreden."
+    "error.system.internal": "Er is een onverwachte interne fout opgetreden.",
+    "ainovel.invitation.reward.credits": "{points} schrijfpunten toegevoegd",
+    "ainovel.invitation.reward.inviter": "Je vriend heeft ook {points} punten ontvangen.",
+    "ainovel.invitation.history.credits": "Schrijfcredits +{points}"
   },
   "sv-SE": {
     "ai_novel.credits.exhausted_legacy": "Dina skrivkrediter är slut. Uppdatera till den senaste versionen för att teckna eller uppgradera ditt medlemskap, eller vänta tills kvoten förnyas.",
@@ -1404,7 +1455,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Logguppladdningsjobbet är inte tillgängligt. Hämta ett nytt jobb och försök igen.",
     "error.log.payload_too_large": "Logguppladdningen är för stor.",
     "error.provider.unavailable": "Tjänsten är tillfälligt otillgänglig. Försök igen senare.",
-    "error.system.internal": "Ett oväntat internt fel inträffade."
+    "error.system.internal": "Ett oväntat internt fel inträffade.",
+    "ainovel.invitation.reward.credits": "{points} skrivpoäng lades till",
+    "ainovel.invitation.reward.inviter": "Din vän fick också {points} poäng.",
+    "ainovel.invitation.history.credits": "Skrivkrediter +{points}"
   },
   "bn-BD": {
     "ai_novel.credits.exhausted_legacy": "আপনার লেখার ক্রেডিট শেষ হয়েছে। সদস্যতা নিতে বা প্ল্যান আপগ্রেড করতে অ্যাপের সর্বশেষ সংস্করণে আপডেট করুন, অথবা কোটা রিসেট হওয়ার জন্য অপেক্ষা করুন।",
@@ -1482,7 +1536,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "লগ আপলোডের টাস্ক অনুপলব্ধ। নতুন টাস্ক সংগ্রহ করে আবার চেষ্টা করুন।",
     "error.log.payload_too_large": "লগ আপলোড খুব বড়.",
     "error.provider.unavailable": "পরিষেবাটি সাময়িকভাবে অনুপলব্ধ৷ পরে আবার চেষ্টা করুন.",
-    "error.system.internal": "একটি অপ্রত্যাশিত অভ্যন্তরীণ ত্রুটি ঘটেছে৷"
+    "error.system.internal": "একটি অপ্রত্যাশিত অভ্যন্তরীণ ত্রুটি ঘটেছে৷",
+    "ainovel.invitation.reward.credits": "লেখার জন্য {points} পয়েন্ট যোগ হয়েছে",
+    "ainovel.invitation.reward.inviter": "আপনার বন্ধুও {points} পয়েন্ট পেয়েছেন।",
+    "ainovel.invitation.history.credits": "লেখার ক্রেডিট +{points}"
   },
   "sw-KE": {
     "ai_novel.credits.exhausted_legacy": "Salio lako la uandishi limeisha. Sasisha programu hadi toleo jipya ili kujiunga au kuboresha uanachama wako, au subiri mgao wako uongezwe upya.",
@@ -1560,7 +1617,10 @@ export const PublicApiMessages = {
     "error.log.task_mismatch": "Kazi ya upakiaji wa kumbukumbu haipatikani. Tafadhali omba kazi mpya na ujaribu tena.",
     "error.log.payload_too_large": "Upakiaji wa kumbukumbu ni mkubwa sana.",
     "error.provider.unavailable": "Huduma haipatikani kwa sasa. Tafadhali jaribu tena baadaye.",
-    "error.system.internal": "Hitilafu ya ndani isiyotarajiwa imetokea."
+    "error.system.internal": "Hitilafu ya ndani isiyotarajiwa imetokea.",
+    "ainovel.invitation.reward.credits": "Pointi {points} za kuandika zimeongezwa",
+    "ainovel.invitation.reward.inviter": "Rafiki yako pia amepata pointi {points}.",
+    "ainovel.invitation.history.credits": "Salio la uandishi +{points}"
   }
 } as const;
 

@@ -1,3 +1,4 @@
+import type { AiNovelInvitationService } from "./invitations/invitation-service.ts";
 import type { WebSearchService } from "./search/web-search.service.ts";
 import { ApplicationError, badRequest } from "../../shared/errors.ts";
 import { parseAiNovelClientModelSelection } from "./ai-novel-client-model-selection.ts";
@@ -137,6 +138,7 @@ export class AiNovelLlmService {
     private readonly contentSafetyService?: ContentSafetyService,
     private readonly conversationRecordService?: AiNovelConversationRecordService,
     readonly webSearch?: WebSearchService,
+    readonly invitations?: AiNovelInvitationService,
   ) {}
 
   async createChatCompletion(
@@ -157,6 +159,7 @@ export class AiNovelLlmService {
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): Promise<AiNovelChatResponse> {
+    const providerRequestStarted = new Date();
     assertNoClientModelSelection(body);
     const modelSelection = parseAiNovelClientModelSelection(body.modelSelection);
     const sceneKey = requireSceneKey(body);
@@ -317,6 +320,7 @@ export class AiNovelLlmService {
         usage,
         conversationDebug,
       });
+      await this.invitations?.recordChapterSuccess(scene.sceneKey, options.userId, providerRequestStarted, options.signal);
       return response;
     } catch (error) {
       const mappedError = this.mapAndLogUpstreamError(error, {
@@ -351,6 +355,7 @@ export class AiNovelLlmService {
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): AsyncIterable<AiNovelChatStreamChunk> {
+    const providerRequestStarted = new Date();
     assertNoClientModelSelection(body);
     const modelSelection = parseAiNovelClientModelSelection(body.modelSelection);
     const sceneKey = requireSceneKey(body);
@@ -480,6 +485,7 @@ export class AiNovelLlmService {
             conversationDebug,
           });
           didRecordConversation = true;
+          await this.invitations?.recordChapterSuccess(scene.sceneKey, options.userId, providerRequestStarted, options.signal);
         }
         yield chunk;
       }

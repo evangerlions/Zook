@@ -1,3 +1,4 @@
+import type { AiNovelInvitationService } from "../modules/ai-novel/invitations/invitation-service.ts";
 import type { WebSearchService } from "../modules/ai-novel/search/web-search.service.ts";
 import { AiNovelCreditAdminService } from "../services/ai-novel-credit-admin.service.ts";
 import { assertSleepGuestRequest } from "../modules/frogsleep/guest/guest-access.ts";
@@ -50,6 +51,7 @@ export interface ResolvedAdminBasicAuth {
 
 export class BackendRouteContext {
   public identityAuth?: import("../modules/auth/identity/identity-auth-runtime.ts").IdentityAuthRuntime;
+  public aiNovelInvitationService?: AiNovelInvitationService;
   public aiNovelWebSearchService?: WebSearchService;
   resolveNetworkCountry: (request: HttpRequest) => Promise<string | undefined> =
     async () => undefined;
@@ -67,7 +69,7 @@ export class BackendRouteContext {
     protected readonly appRegistryService: AppRegistryService,
     protected readonly adminBasicAuth: ResolvedAdminBasicAuth | null,
     protected readonly adminSessionStore: AdminSessionStore,
-    protected readonly publicApiMessageService: PublicApiMessageService,
+    public readonly publicApiMessageService: PublicApiMessageService,
     protected readonly tencentSesEmailCallbackService: TencentSesEmailCallbackService,
     protected readonly feedbackService: FeedbackService,
     public readonly feedbackConversationService: FeedbackConversationService,
@@ -172,6 +174,7 @@ export class BackendRouteContext {
     return requireAdminSession(request);
   }
 
+  public getInvitationStore() { return this.database.aiNovelInvitationStore; }
   public getLlmToolUsageStore() { return this.database.llmToolUsage; }
   public getFrogSleepAdminStore() { return this.database.getFrogSleepAdminStore(); }
   public getYaoheziHealthStore() { return this.database.getYaoheziHealthStore(); }
