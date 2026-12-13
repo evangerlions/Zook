@@ -88366,7 +88366,8 @@ export const LightTickTimelineItemSchema = {
         "goal",
         "task",
         "article",
-        "course"
+        "course",
+        "proposal"
       ]
     },
     "id": {
@@ -88391,18 +88392,45 @@ export const LightTickTimelineItemSchema = {
     "snippet": {
       "type": "string",
       "maxLength": 400
+    },
+    "resource_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "event": {
+      "type": "string",
+      "enum": [
+        "generated",
+        "confirmed",
+        "modified",
+        "undone",
+        "applied"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "enum": [
+        "user",
+        "ai",
+        "system"
+      ]
     }
   }
 } as const;
 
 export type LightTickTimelineItem = {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 };
 
 export const LightTickTimelineEnvelopeDataSchema = {
@@ -88435,7 +88463,8 @@ export const LightTickTimelineEnvelopeDataSchema = {
               "goal",
               "task",
               "article",
-              "course"
+              "course",
+              "proposal"
             ]
           },
           "id": {
@@ -88460,6 +88489,30 @@ export const LightTickTimelineEnvelopeDataSchema = {
           "snippet": {
             "type": "string",
             "maxLength": 400
+          },
+          "resource_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "generated",
+              "confirmed",
+              "modified",
+              "undone",
+              "applied"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "enum": [
+              "user",
+              "ai",
+              "system"
+            ]
           }
         }
       },
@@ -88476,12 +88529,15 @@ export type LightTickTimelineEnvelopeData = {
   "items": (
 {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 }
 )[];
   "next_cursor"?: string;
@@ -88536,7 +88592,8 @@ export const LightTickTimelineEnvelopeSchema = {
                   "goal",
                   "task",
                   "article",
-                  "course"
+                  "course",
+                  "proposal"
                 ]
               },
               "id": {
@@ -88561,6 +88618,30 @@ export const LightTickTimelineEnvelopeSchema = {
               "snippet": {
                 "type": "string",
                 "maxLength": 400
+              },
+              "resource_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "modified",
+                  "undone",
+                  "applied"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "ai",
+                  "system"
+                ]
               }
             }
           },
@@ -88585,12 +88666,15 @@ export type LightTickTimelineEnvelope = {
   "items": (
 {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
 }
 )[];
   "next_cursor"?: string;
@@ -201979,6 +202063,46 @@ export const LightTickChangeProposalDataSchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "applied_plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "undo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unsupported",
+            "expired",
+            "started",
+            "changed",
+            "undone"
+          ]
+        },
+        "applied_plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "undone_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     }
   }
 } as const;
@@ -202008,6 +202132,13 @@ export type LightTickChangeProposalData = {
   "version": number;
   "created_at": string;
   "updated_at": string;
+  "applied_plan_id"?: string;
+  "undo"?: {
+  "state": "available" | "unsupported" | "expired" | "started" | "changed" | "undone";
+  "applied_plan_id"?: string;
+  "expires_at"?: string;
+  "undone_at"?: string;
+};
 };
 
 export const LightTickPlanDiffItemSchema = {

@@ -15,6 +15,45 @@ async function setup() {
 }
 const idempotency = (headers: Record<string, string>, key: string) => ({ ...headers, "idempotency-key": key });
 
+test("registered proposal undo restores one action and replays the original HTTP receipt", async () => {
+  const { runtime, headers, owner } = await setup();
+  const services = runtime.services.lighttickRuntime;
+  const now = new Date();
+  const date = now.toISOString().slice(0, 10);
+  const goal = await services.goals.create(owner, { title: "Short report", constraints: {} });
+  const draft = await services.plans.createProposed(owner, { goalId: goal.id, granularity: "day",
+    periodStart: date, periodEnd: date, source: "template",
+    tasks: [{ title: "Practice a summary", estimatedMinutes: 15, scheduledFor: date }] });
+  const { plan, tasks } = await services.plans.confirm(owner, draft.id, draft.version);
+  const original = tasks[0]!;
+  const proposal = await services.repository.saveProposal({ ...owner, id: "proposal-with-undo", planId: plan.id,
+    basePlanVersion: plan.version, status: "pending", reason: "Shorter summary",
+    diff: [{ action: "update_task", task_id: original.id, estimated_minutes: 5 }], impact: {}, version: 1,
+    createdAt: now.toISOString(), updatedAt: now.toISOString(), expiresAt: new Date(+now + 86400000).toISOString() });
+  const path = "/api/v1/lighttick/change-proposals/" + proposal.id;
+  const accepted = await runtime.app.handle({ path: path + "/accept", method: "POST", headers: idempotency(headers, "undo-accept-test"),
+    body: { base_version: proposal.version } });
+  assert.equal(accepted.statusCode, 200, JSON.stringify(accepted.body));
+  const applied = accepted.body.data as any;
+  assert.equal(applied.undo.state, "available");
+  assert.equal(applied.impact.undo_receipt, undefined);
+  const command = { path: path + "/undo", method: "POST", headers: idempotency(headers, "undo-receipt-test"),
+    body: { base_version: applied.version } } as const;
+  const first = await runtime.app.handle(command);
+  assert.equal(first.statusCode, 200, JSON.stringify(first.body));
+  assert.equal((first.body.data as any).undo.state, "undone");
+  const repeated = await runtime.app.handle(command);
+  assert.deepEqual(repeated.body.data, first.body.data);
+  const duplicate = await runtime.app.handle({ ...command,
+    headers: idempotency(headers, "different-undo-key"), body: { base_version: (first.body.data as any).version } });
+  assert.equal(duplicate.statusCode, 409);
+  const restored = await services.repository.getTask(owner, original.id);
+  assert.equal(restored?.planId, applied.applied_plan_id);
+  assert.equal(restored?.estimatedMinutes, original.estimatedMinutes);
+  assert.equal((await services.repository.listExecutionEvents(owner)).filter(event =>
+    event.aggregateId === original.id && event.eventType === "proposal_undone").length, 1);
+});
+
 test("provider-free core loop reaches review and accepts a bounded Plan B", async () => {
   const { runtime, headers, owner } = await setup(); const services = runtime.services.lighttickRuntime;
   const onboarding = await runtime.app.handle({ method: "POST", path: "/api/v1/lighttick/onboarding",

@@ -27,7 +27,7 @@ export interface LightTickTimelinePage {
 }
 
 const VALID_SCOPES: ReadonlySet<LightTickSearchScope> = new Set(['record', 'goal', 'task', 'article', 'course']);
-const SCopes = ['record', 'goal', 'task', 'article', 'course'] as const;
+const timelineKinds = ['record', 'goal', 'task', 'proposal'] as const;
 
 export class LightTickSearchService {
   constructor(private readonly repository: LightTickRepository) {}
@@ -106,7 +106,7 @@ export function decodeCursor(value: string): TimelineCursor {
       typeof parsed !== 'object' || parsed === null ||
       typeof parsed.occurred_at !== 'string' || !Number.isFinite(Date.parse(parsed.occurred_at)) ||
       typeof parsed.id !== 'string' || !parsed.id ||
-      !SCopes.includes(parsed.kind as typeof SCopes[number])
+      !timelineKinds.includes(parsed.kind as typeof timelineKinds[number])
     ) {
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');
     }

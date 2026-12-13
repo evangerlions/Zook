@@ -631,7 +631,8 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   }
   async getProposal(owner: LightTickOwner, id: string) { return clone(this.proposals.get(`${ownerKey(owner)}:${id}`)); }
   async listProposals(owner: LightTickOwner, planId?: string) {
-    return clone([...this.proposals.values()].filter(row => ownerKey(row) === ownerKey(owner) && (!planId || row.planId === planId))
+    return clone([...this.proposals.values()].filter(row => ownerKey(row) === ownerKey(owner) &&
+      (!planId || row.planId === planId || (row.status === "accepted" && row.impact.applied_plan_id === planId)))
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));
   }
   async saveProposal(row: LightTickChangeProposalRow, expectedVersion?: number) {

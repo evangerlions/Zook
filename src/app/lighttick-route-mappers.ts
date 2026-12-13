@@ -45,9 +45,14 @@ export function reviewData(row: any) { return { id: row.id, goal_id: row.goalId,
   status: row.status, period_start: row.periodStart, period_end: row.periodEnd, facts: row.facts,
   insights: row.output?.insights ?? [], recommendations: row.output?.recommendations ?? [], ...(row.output?.user_notes ? { user_notes: row.output.user_notes } : {}), data_sufficiency: row.dataSufficiency,
   version: row.version, created_at: row.createdAt, updated_at: row.updatedAt }; }
-export function proposalData(row: any) { return { id: row.id, plan_id: row.planId, base_plan_version: row.basePlanVersion,
-  status: row.status, reason: row.reason, diff: row.diff, impact: row.impact, expires_at: row.expiresAt,
-  version: row.version, created_at: row.createdAt, updated_at: row.updatedAt }; }
+export function proposalData(row: any, undo?: Awaited<ReturnType<typeof import("../modules/lighttick/planning/proposal-undo.ts").proposalUndoAvailability>>) {
+  const { undo_receipt: _, applied_plan_id, ...impact } = row.impact;
+  return { id: row.id, plan_id: row.planId, base_plan_version: row.basePlanVersion,
+    status: row.status, reason: row.reason, diff: row.diff, impact, expires_at: row.expiresAt,
+    version: row.version, created_at: row.createdAt, updated_at: row.updatedAt,
+    ...(row.status === "accepted" && typeof applied_plan_id === "string" ? { applied_plan_id } : {}),
+    ...(undo ? { undo } : {}) };
+}
 export function runData(row: LightTickAiRunRow) { return { id: row.id, kind: row.kind, scene: row.sceneKey, status: row.status,
   retryable: row.status === "failed", result_resource_id: row.resourceId, error_code: row.errorCode,
   result: row.status === "succeeded" ? row.output : undefined,

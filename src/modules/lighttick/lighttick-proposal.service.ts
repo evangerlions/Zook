@@ -9,6 +9,7 @@ import { aggregateExecutionFacts, evaluateFeedbackRules } from "./lighttick-exec
 import { ApplicationError } from "../../shared/errors.ts";
 import { randomId } from "../../shared/utils.ts";
 import { taskAwaitingExternalInput, taskRemainingEstimate } from "./lighttick-task-progress.ts";
+import { PROPOSAL_UNDO_RECEIPT, proposalUndoAvailability, recordEstimateUndo, undoAppliedEstimate } from "./planning/proposal-undo.ts";
 
 type ProposalDiff =
   | { action: "update_task"; task_id: string; title?: string; estimated_minutes?: number }
@@ -173,6 +174,10 @@ export class LightTickProposalService {
         this.planWrite(supersededPlan, "plan_superseded", plan.version + 1, timestamp), plan.version);
       const savedPlan = await this.repository.savePlan(newPlan, this.planWrite(newPlan, "plan_replanned", 1, timestamp));
       const tasks = await this.repository.listTasks(owner, plan.id); const updatedTasks: LightTickTaskRow[] = [];
+      const single = diffs.length === 1 && diffs[0]?.action === "update_task" &&
+        diffs[0].title === undefined && diffs[0].estimated_minutes !== undefined ? diffs[0] : undefined;
+      const { [PROPOSAL_UNDO_RECEIPT]: _, ...proposalImpact } = proposal.impact;
+      let undo;
       for (const task of tasks) {
         if (!["pending","in_progress"].includes(task.status) && !(task.status === "deferred" && diffs.some(d => d.task_id === task.id && d.action === "update_task"))) continue;
         const diff = diffs.find(item => item.task_id === task.id); let status = task.status; let scheduledFor = task.scheduledFor;
@@ -181,17 +186,37 @@ export class LightTickProposalService {
         if (diff?.action === "defer_task") { status = transitionTask(task.status as any, "deferred"); scheduledFor = new Date(diff.scheduled_for).toISOString(); }
         if (diff?.action === "update_task") { title = diff.title?.trim() || title; estimatedMinutes = diff.estimated_minutes ?? estimatedMinutes; }
         const next = { ...task, planId: savedPlan.id, status, scheduledFor, title, estimatedMinutes, updatedAt: timestamp };
-        updatedTasks.push(await this.repository.saveTask(next, {
+        const saved = await this.repository.saveTask(next, {
           event: { ...owner, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: task.id,
             eventType: "proposal_applied", aggregateVersion: task.version + 1, payload: { proposal_id: proposal.id, diff },
             occurredAt: timestamp, createdAt: timestamp },
           change: { ...owner, entityType: "task", entityId: task.id, entityVersion: task.version + 1,
             operation: "upsert", snapshot: { plan_id: savedPlan.id, status }, changedAt: timestamp },
-        }, task.version));
+        }, task.version);
+        updatedTasks.push(saved);
+        if (goal?.status === "active" && single?.task_id === task.id) {
+          undo = await recordEstimateUndo(this.repository, owner, goal, savedPlan, task, saved, timestamp);
+        }
       }
       const accepted = await this.repository.saveProposal({ ...proposal,
-        status: transitionProposal("pending", "accepted"), decidedAt: timestamp, updatedAt: timestamp }, proposal.version);
+        status: transitionProposal("pending", "accepted"), decidedAt: timestamp, updatedAt: timestamp,
+        impact: { ...proposalImpact, applied_plan_id: savedPlan.id, ...(undo ? { [PROPOSAL_UNDO_RECEIPT]: undo } : {}) },
+      }, proposal.version);
       return { proposal: accepted, plan: savedPlan, tasks: updatedTasks };
+    });
+  }
+
+  undoAvailability(owner: LightTickOwner, proposal: LightTickChangeProposalRow) {
+    return proposalUndoAvailability(this.repository, owner, proposal, this.clock());
+  }
+
+  async undo(owner: LightTickOwner, proposalId: string, version: number) {
+    return this.repository.transaction(owner, async () => {
+      await this.repository.lockPlanningOwner(owner);
+      const proposal = await this.require(owner, proposalId);
+      if (proposal.version !== version)
+        throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "Proposal version is stale.");
+      return undoAppliedEstimate(this.repository, owner, proposal, this.clock());
     });
   }
 

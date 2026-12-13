@@ -4282,7 +4282,11 @@ paths:
               $ref: '#/components/schemas/LightTickProposalAcceptRequest'
       responses:
         '200':
-          $ref: '#/components/responses/LightTickOk'
+          description: Applied proposal and eligibility for a subsequent undo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickChangeProposalEnvelope'
         '404':
           $ref: '#/components/responses/LightTickError'
         '409':
@@ -4333,6 +4337,34 @@ paths:
         '200':
           $ref: '#/components/responses/LightTickOk'
         '404':
+          $ref: '#/components/responses/LightTickError'
+  /api/v1/lighttick/change-proposals/{proposalId}/undo:
+    parameters:
+    - $ref: '#/components/parameters/ProposalId'
+    - $ref: '#/components/parameters/IdempotencyKey'
+    post:
+      operationId: undoLightTickChangeProposal
+      tags: [lighttick-ai, lighttick-plans]
+      summary: Restore the estimate changed by an eligible proposal
+      description: Within 24 hours, restore the previous estimate for one unstarted ordinary action when its applied version and the planning conditions remain current. The original application and its reversal are both retained.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LightTickVersionedCommandRequest'
+      responses:
+        '200':
+          description: The applied proposal with its saved undo receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickChangeProposalEnvelope'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '404':
+          $ref: '#/components/responses/LightTickError'
+        '409':
           $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/sync/push:
     post:
@@ -13835,6 +13867,17 @@ components:
           $ref: '#/components/schemas/LightTickTimestamp'
         updated_at:
           $ref: '#/components/schemas/LightTickTimestamp'
+        applied_plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        undo:
+          type: object
+          additionalProperties: false
+          required: [state]
+          properties:
+            state: { type: string, enum: [available, unsupported, expired, started, changed, undone] }
+            applied_plan_id: { $ref: '#/components/schemas/LightTickId' }
+            expires_at: { $ref: '#/components/schemas/LightTickTimestamp' }
+            undone_at: { $ref: '#/components/schemas/LightTickTimestamp' }
     LightTickPlanDiffItem:
       type: object
       required:
@@ -24356,7 +24399,7 @@ components:
           format: date-time
         kind:
           type: string
-          enum: [record, goal, task, article, course]
+          enum: [record, goal, task, article, course, proposal]
         id:
           type: string
           minLength: 1
@@ -24375,6 +24418,14 @@ components:
         snippet:
           type: string
           maxLength: 400
+        resource_id:
+          $ref: '#/components/schemas/LightTickId'
+        event:
+          type: string
+          enum: [generated, confirmed, modified, undone, applied]
+        actor:
+          type: string
+          enum: [user, ai, system]
     LightTickTimelineEnvelopeData:
       type: object
       additionalProperties: false
