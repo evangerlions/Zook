@@ -1138,6 +1138,11 @@ paths:
       tags:
       - lighttick-goals
       summary: Read availability and the last advice run for a goal and review window
+      description: >
+        New advice uses the account-local Monday–Sunday following period_end,
+        including the current week when catching up on the previous review.
+        If that week has ended, it uses the next upcoming week.
+        Existing runs retain the dates captured when they were created.
       parameters:
       - name: period_start
         in: query

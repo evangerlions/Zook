@@ -12,7 +12,7 @@ import { ManualPlanningService } from "../modules/lighttick/manual/manual-planni
 import { boundedText, dateOnly, type ManualDraft } from "../modules/lighttick/manual/manual-planning.types.ts";
 import { assertDailyCapacity } from "../modules/lighttick/goal-context/confirmed-conditions.ts";
 import {
-  assertNextWeekContextCurrent, loadNextWeekContext, nextWeekRange, readNextWeekAvailability,
+  assertNextWeekContextCurrent, loadNextWeekContext, nextWeekForReview, nextWeekRange, readNextWeekAvailability,
   type NextWeekAdvice, type NextWeekContext,
 } from "../modules/lighttick/next-week-advice.ts";
 import { NEXT_WEEK_EXCERPT_LIMIT, parseNextWeekOutcomeSource,
@@ -186,10 +186,11 @@ export async function handleLightTickNextWeekAdvice(context: BackendRouteContext
   const now = clock();
   const timezone = (await runtime.repository.getProfile(owner))?.timezone ?? "UTC";
   const today = businessDateAt(now, timezone);
-  const next = nextWeekRange(now, timezone);
+  const upcoming = nextWeekRange(now, timezone);
   const body = request.method === "GET" ? request.query ?? {} : bodyOf(request);
   if (request.method === "POST") requireFields(body, ["period_start", "period_end", "source", "outcome_source"]);
-  const dates = rangeOf(body.period_start, body.period_end, today, next.start);
+  const dates = rangeOf(body.period_start, body.period_end, today, upcoming.start);
+  const next = nextWeekForReview(now, timezone, dates.period_end);
   const latest = () => runtime.repository.getLatestNextWeekAdvice(owner, goalId, dates.period_start, dates.period_end);
   let run: LightTickAiRunRow | undefined;
   let enabled = await getAvailability() && goal.status === "active";

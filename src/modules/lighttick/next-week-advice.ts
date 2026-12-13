@@ -90,6 +90,11 @@ export function nextWeekRange(now: Date, timezone: string): { start: string; end
   return { start: dateAt(start), end: dateAt(start + 6 * day) };
 }
 
+export function nextWeekForReview(now: Date, timezone: string, reviewEnd: string): { start: string; end: string } {
+  const following = nextWeekRange(new Date(reviewEnd + "T00:00:00Z"), "UTC");
+  return following.end >= businessDateAt(now, timezone) ? following : nextWeekRange(now, timezone);
+}
+
 function minutes(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 1440 ? value : undefined;
 }
@@ -157,7 +162,7 @@ async function buildContext(repository: LightTickRepository, owner: LightTickOwn
   const today = businessDateAt(now, timezone);
   if (!requireNextWeek && next_period_end < today) stale();
   if (requireNextWeek) {
-    const next = nextWeekRange(now, timezone);
+    const next = nextWeekForReview(now, timezone, period_end);
     if (next_period_start !== next.start || next_period_end !== next.end) badWindow();
   }
 

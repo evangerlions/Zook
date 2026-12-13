@@ -39,13 +39,15 @@ async function fixture() {
   const { app, queue, services: { lighttickRuntime: runtime, tokenService } } = await createApplication({ seed, lighttickEnabled: true });
   const repository = runtime.repository;
   runtime.planningEnabled = true;
-  runtime.today = new LightTickTodayService(repository, () => now);
+  let currentTime = now;
+  const clock = () => currentTime;
+  runtime.today = new LightTickTodayService(repository, clock);
   let seq = 0;
   async function call(path: string, method: HttpRequest["method"] = "GET", body?: HttpRequest["body"],
     { key, userId = owner.userId as string, query }: { key?: string; userId?: string; query?: HttpRequest["query"] } = {}) {
     const result = await app.handle({ path: "/api/v1/lighttick/" + path, method, body, query, headers: {
       authorization: "Bearer " + tokenService.issueAccessToken(userId, owner.appId),
-      "x-app-id": owner.appId, "idempotency-key": key ?? "next-week-evidence-test-" + (++seq),
+      "x-app-id": owner.appId, "x-lighttick-task-schema": "2", "idempotency-key": key ?? "next-week-evidence-test-" + (++seq),
     } });
     const { code, data } = result.body as { code: string; data: any };
     return { status: result.statusCode, code, data };
@@ -94,11 +96,13 @@ async function fixture() {
   async function execute(inspect: (request: LLMCompletionRequest) => unknown) {
     const runner = new LightTickAiRunner(repository, { complete: async request => ({
       provider: "stub", providerModel: "stub", modelKey: "stub", text: JSON.stringify(await inspect(request)),
-    }) }, () => now, undefined, undefined, async () => true);
+    }) }, clock, undefined, undefined, async () => true);
     runtime.worker = new LightTickWorker(runner);
     await queue.processDueJobs(job => runtime.worker!.process(job), new Date("2030-01-01"));
   }
-  return { addTask, call, createGoal, decide, execute, generate, goal, latest, outcome, repository };
+  return { addTask, call, createGoal, decide, execute, generate, goal, latest, outcome, repository,
+    setTime: (instant: string) => { currentTime = new Date(instant); },
+  };
 }
 
 function suggested(evidenceId: string, scheduled_for = "2026-12-01", estimated_minutes = 15) {
@@ -113,6 +117,33 @@ function adopt(evidenceId: string, scheduled?: string, estimate?: number) {
   const { title, scheduled_for, estimated_minutes, completion_criteria } = suggested(evidenceId, scheduled, estimate).tasks[0]!;
   return { decision: "apply", tasks: [{ id: "step-1", title, scheduled_for, estimated_minutes, completion_criteria }] };
 }
+
+test("a Monday make-up review can confirm an action for that same business day", async () => {
+  const { call, decide, execute, generate, goal, latest, outcome, setTime } = await fixture();
+  const selected = await outcome(numeric);
+  setTime("2026-11-29T16:01:00Z");
+  const preview = await latest();
+  assert.equal(preview.status, 200, JSON.stringify(preview));
+  assert.deepEqual([preview.data.next_period_start, preview.data.next_period_end], ["2026-11-30", "2026-12-06"]);
+  const queued = await generate({ evidence_id: selected.id });
+  assert.equal(queued.status, 202, JSON.stringify(queued));
+  await execute(() => suggested(selected.id, "2026-11-30"));
+  const ready = await latest();
+  assert.equal(ready.data.latest.status, "succeeded", JSON.stringify(ready));
+  const before = await call("today");
+  assert.ok(!before.data.tasks.some((task: { title: string }) => task.title === "Describe one sample finding"));
+  const confirmed = await decide(queued.data.latest.id, adopt(selected.id, "2026-11-30"));
+  assert.equal(confirmed.status, 200, JSON.stringify(confirmed));
+  const after = await call("today");
+  assert.equal(after.data.business_date, "2026-11-30");
+  const task = after.data.tasks.find((item: { plan_id: string }) => item.plan_id === confirmed.data.plan_id);
+  assert.equal(task?.goal_id, goal.id);
+  assert.equal(task?.title, "Describe one sample finding");
+  setTime("2026-12-06T16:01:00Z");
+  const historical = await latest();
+  assert.equal(historical.data.latest.plan_id, confirmed.data.plan_id);
+  assert.equal(historical.data.next_period_start, "2026-11-30");
+});
 
 test("weekly advice accepts only one explicit same-goal current outcome through the business date", async () => {
   const { call, createGoal, execute, generate, goal, latest, outcome, repository } = await fixture();
