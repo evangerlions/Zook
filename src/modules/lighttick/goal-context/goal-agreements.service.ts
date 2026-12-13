@@ -167,9 +167,16 @@ export async function resolveCarriedAgreements(repository: LightTickRepository, 
     if (!entry)
       throw new ApplicationError(422, 'LIGHTTICK_PLAN_CONSTRAINT_FAILED',
         'A draft referenced an agreement that no longer exists; review the current agreements.');
-    if (entry.revision !== ref.revision)
-      throw new ApplicationError(409, 'LIGHTTICK_VERSION_CONFLICT',
-        'A draft referenced a corrected agreement revision; review the current revision before planning.');
+    if (entry.revision !== ref.revision) {
+      // 更正与撤回都会让旧引用过期：更正给出「已被更正」（409），撤回给出「已被撤回」（422），
+      // 让「草案引用过期可解释」——用户能看出约定发生了什么，而不是笼统失败。
+      const correctedChain = history.some(rev => rev.id === ref.id && rev.corrects_revision === ref.revision);
+      if (correctedChain)
+        throw new ApplicationError(409, 'LIGHTTICK_VERSION_CONFLICT',
+          'A draft referenced a corrected agreement revision; review the current revision before planning.');
+      throw new ApplicationError(422, 'LIGHTTICK_PLAN_CONSTRAINT_FAILED',
+        'A draft referenced a withdrawn agreement revision; review the current agreements before planning.');
+    }
     if (status !== 'carried')
       throw new ApplicationError(422, 'LIGHTTICK_PLAN_CONSTRAINT_FAILED',
         `A draft referenced an agreement that is ${status === 'expired' ? 'expired' : status === 'retracted' ? 'retracted'

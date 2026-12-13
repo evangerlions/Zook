@@ -67,6 +67,13 @@ test('retraction stops future drafts while confirmed history stays readable alon
   assert.equal(entry!.revisions[1].active, false);
   assert.equal(entry!.revisions[1].statement, entry!.revisions[0].statement);
   assert.equal(entry!.window_status, 'retracted');
+  // 撤回后：钉住旧修订 → 422「已被撤回」；钉住当前（撤回）修订 → 422「已撤回」。都不再是「已被更正」。
+  await assert.rejects(
+    () => resolveCarriedAgreements(r, owner, goal.id, week2, { refs: [{ id: 'agreement-retract', revision: 1 }] }),
+    (error: ApplicationError) => error.statusCode === 422 && /withdrawn/.test(error.message));
+  await assert.rejects(
+    () => resolveCarriedAgreements(r, owner, goal.id, week2, { refs: [{ id: 'agreement-retract', revision: 2 }] }),
+    (error: ApplicationError) => error.statusCode === 422 && /retracted/.test(error.message));
 });
 
 test('corrected agreements supersede stale draft references and keep the correction link', async () => {
