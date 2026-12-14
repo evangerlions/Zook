@@ -14,6 +14,26 @@ function unavailable(): never {
   throw new ApplicationError(409, "BILLING_UPGRADE_UNAVAILABLE", "Refresh your membership before upgrading.");
 }
 
+// Only authorize new payment credentials. Paid and expired retries remain readable.
+export async function checkCheckoutAccess(db: ApplicationDatabase, user: string, product: AlipayProductKey,
+  now: Date, pending?: AlipayOrder) {
+  if (!product.startsWith("plus_") && !pending?.upgrade) return;
+  const member = await readAlipayMembership(db, user, now);
+  if (product.startsWith("plus_") && member?.source === "alipay" && member.active && member.tier === "pro") unavailable();
+  if (!pending?.upgrade) return;
+  if (!member?.active || member.source !== "alipay" || member.tier !== "plus" ||
+      member.expiresAt !== pending.upgrade.membershipExpiresAt) unavailable();
+  await checkCreditSources(db, pending.upgrade, user);
+}
+
+// Refunds leave the original payment recorded, but revoke its applied entitlement.
+async function checkCreditSources(db: ApplicationDatabase, upgrade: NonNullable<AlipayOrder["upgrade"]>, user: string) {
+  for (const id of upgrade.plusOrderIds) {
+    const source = await db.findAiNovelAlipayOrder(id);
+    if (!source?.membershipApplied || source.userId !== user || source.status !== "paid" || source.accountDeletedAt) unavailable();
+  }
+}
+
 export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: Date, prices: AlipayPrices, includeLonger = false): Promise<UpgradeQuote & { plusOrderIds: string[]; longerTerms?: LongerTerm[] }> {
   const membership = await readAlipayMembership(db, user, now);
   if (!membership?.active || membership.source !== "alipay" || membership.tier !== "plus" ||
@@ -28,6 +48,7 @@ export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: D
       if (order.upgrade && order.expiresAt > now.toISOString() &&
           order.upgrade.membershipExpiresAt === membership.expiresAt) {
         if (order.upgrade.creditMinor !== undefined && !includeLonger) pendingUpgrade();
+        await checkCreditSources(db, order.upgrade, user);
         return { ...order.upgrade, validUntil: order.expiresAt };
       }
       pendingUpgrade();

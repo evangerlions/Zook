@@ -48,7 +48,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
     if (order.status === "paid") {
       // Trusted local refund facts converge even without another provider notification.
       if ((!order.membershipApplied && !order.accountDeletedAt && !revoked.has(id)) ||
-          (order.membershipApplied && revoked.has(id))) await commitAlipayOrder(d.database, order, d.now());
+          (order.membershipApplied && revoked.has(id))) await commitAlipayOrder(d.database, order, d.now(), d.logger);
       continue;
     }
     if (order.status !== "pending" || !d.available || !sameMerchant(order, d.options)) continue;
@@ -63,7 +63,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
         if (evidence.code === "40004" && evidence.sub_code === "ACQ.TRADE_NOT_EXIST" && order.expiresAt <= d.now().toISOString()) {
           await d.database.withExclusiveSession(async () => {
             const current = await d.database.findAiNovelAlipayOrder(id);
-            if (current?.status === "pending") await commitAlipayOrder(d.database, { ...current, status: "closed" }, d.now());
+            if (current?.status === "pending") await commitAlipayOrder(d.database, { ...current, status: "closed" }, d.now(), d.logger);
           });
         }
         continue;
@@ -74,7 +74,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
       continue;
     }
     // Evidence rejection is pending; database errors must propagate, not masquerade as a timeout.
-    try { await confirmAlipayOrder(d.database, d.options, evidence, "query", d.now()); }
+    try { await confirmAlipayOrder(d.database, d.options, evidence, "query", d.now(), d.logger); }
     catch (error) {
       if (!(error instanceof ApplicationError) || error.code !== "BILLING_EVIDENCE_MISMATCH") throw error;
       d.logger.warn("membership order evidence rejected", { orderId: id, requestId: input.requestId });

@@ -1,3 +1,4 @@
+import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 import type { ApplicationDatabase } from "../infrastructure/database/application-database.ts";
 import type { AlipayOrder } from "../modules/billing/alipay-models.ts";
 import { billingEnvironment } from "../modules/billing/billing-environment.ts";
@@ -15,7 +16,7 @@ export async function* userAlipayOrders(database: ApplicationDatabase, userId: s
   }
 }
 /** Called only inside the canonical settlement transaction. Never contacts a provider. */
-export async function rebuildAlipayEntitlements(database: ApplicationDatabase, userId: string, now: Date) {
+export async function rebuildAlipayEntitlements(database: ApplicationDatabase, userId: string, now: Date, logger: StructuredLogger | undefined) {
   const account = await database.findAppUser("ai_novel", userId);
   const current = await database.findAiNovelBillingMembership("ai_novel", userId);
   const transactions = (await database.listAiNovelBillingTransactions("ai_novel", userId))
@@ -38,7 +39,17 @@ export async function rebuildAlipayEntitlements(database: ApplicationDatabase, u
     const tier = order.productKey.split("_")[0];
     const start = new Date(Math.max(Date.parse(order.paidAt!), Date.parse(ends.get(tier) ?? order.paidAt!)));
     const upgradeEnd = order.upgrade && upgradeExpiry(order, plusExpiry, start);
-    if (order.upgrade) order.upgradeBlocked = !upgradeEnd || upgradeEnd <= start.toISOString();
+    if (order.upgrade) {
+      const blocked = !upgradeEnd || upgradeEnd <= start.toISOString();
+      if (blocked && !order.upgradeBlocked && !deleted && !revoked.has(order.orderId)) {
+        logger?.error("Alipay paid upgrade blocked", {
+          appId: "ai_novel", provider: "alipay", environment: order.environment, userId,
+          orderId: order.orderId, productKey: order.productKey, amountMinor: order.amountMinor,
+          plusOrderIds: order.upgrade.plusOrderIds, failureReason: "upgrade_credit_unavailable",
+        });
+      }
+      order.upgradeBlocked = blocked;
+    }
     if (deleted || revoked.has(order.orderId) || conflict || order.upgradeBlocked) {
       order.membershipApplied = false;
       order.membershipStartsAt = null;
