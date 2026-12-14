@@ -9,11 +9,21 @@ const login = join(homedir(), ".codex/skills/zook-operations/scripts/investigati
 const commands = ["sql", "feedback", "llm", "api list", "api describe", "api call"];
 const tool = {
   name: "zook_cli",
-  description: "Run zook-cli online. Automatically sign in. Use api list with filter, then api describe or api call with method and path. Only use writes for authorized operations.",
+  description: "Read Zook online. Automatically sign in. Use api list with filter, then api describe or api call with GET or HEAD and path.",
+  annotations: { readOnlyHint: true },
   inputSchema: { type: "object", required: ["command"], additionalProperties: false, properties: {
     command: { type: "string", enum: commands },
     filter: { type: "string" },
     method: { type: "string", enum: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"] },
+    path: { type: "string" }, body: { type: "object" },
+  } },
+};
+const writeTool = {
+  name: "zook_cli_write",
+  description: "Perform an authorized Zook Admin write.",
+  annotations: { readOnlyHint: false, destructiveHint: true },
+  inputSchema: { type: "object", required: ["method", "path"], additionalProperties: false, properties: {
+    method: { type: "string", enum: ["POST", "PUT", "PATCH", "DELETE"] },
     path: { type: "string" }, body: { type: "object" },
   } },
 };
@@ -36,6 +46,10 @@ function run(executable, args, body) {
 
 async function execute({ command, filter, method, path, body }) {
   if (!commands.includes(command)) throw new Error("Unknown command");
+  if (method === "GET" && typeof path === "string" && /^\/api\/v1\/ops\/(sql|feedback|llm)$/.test(path)) {
+    if (command === "api describe") return run(process.execPath, [cli, "api", "describe", method, path]);
+    if (command === "api call") command = path.split("/").pop();
+  }
   const args = command.split(" ");
   if (command === "api list") {
     if (filter !== undefined) {
@@ -83,10 +97,17 @@ for await (const line of createInterface({ input: process.stdin })) {
     response.result = { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
       serverInfo: { name: "zook-cli", version: "1" } };
   } else if (method === "ping") response.result = {};
-  else if (method === "tools/list") response.result = { tools: [tool] };
-  else if (method === "tools/call" && params?.name === tool.name) {
+  else if (method === "tools/list") response.result = { tools: [tool, writeTool] };
+  else if (method === "tools/call" && [tool.name, writeTool.name].includes(params?.name)) {
     try {
-      const text = await execute(params.arguments ?? {});
+      const args = params.arguments ?? {};
+      if (params.name === writeTool.name) {
+        if (!writeTool.inputSchema.properties.method.enum.includes(args.method)) throw new Error("Expected a write method");
+        args.command = "api call";
+      } else if (args.command === "api call" && !["GET", "HEAD"].includes(args.method)) {
+        throw new Error("Read-only tool. Use zook_cli_write for authorized writes.");
+      }
+      const text = await execute(args);
       response.result = { content: [{ type: "text", text }] };
     } catch (error) {
       response.result = { isError: true, content: [{ type: "text", text: error.message }] };
