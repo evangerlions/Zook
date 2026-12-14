@@ -632,7 +632,8 @@ paths:
       summary: SavePrivate
       description: Separate CAS for notes, position and explicit completion. Position may move backwards.
         Content versions retain independent private history. An unchanged receipt replays the original
-        result; a new request is rejected while writes are disabled.
+        result; a new request is rejected while writes are disabled. A standalone completion can be
+        reversed using its receipt key and resulting completion revision during the reversal window.
       parameters:
       - name: lessonId
         in: path
@@ -1891,6 +1892,53 @@ paths:
       - lighttick-learning
       summary: Complete a pinned learning, review or practice task
       description: Learn tasks can also record lesson completion. Review and practice complete only the scheduled task.
+      parameters:
+      - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]+$
+          minLength: 8
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickLearningScheduleCompletion
+      responses:
+        '200':
+          description: Owner-scoped learning execution result.
+          content:
+            application/json:
+              schema:
+                $ref: ./api.yaml#/components/schemas/LightTickLearningScheduleCompletionEnvelope
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '403':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '413':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/learning/scheduled-tasks/{taskId}/undo-complete:
+    post:
+      operationId: undoCompleteLightTickScheduledLesson
+      tags:
+      - lighttick-learning
+      summary: Undo a recent pinned learning, review or practice completion
+      description: Uses the task version and lesson completion revision from the completion receipt.
+        Only facts changed by the original command are restored. Both changes commit together.
       parameters:
       - $ref: ./api.yaml#/components/parameters/IdempotencyKey
       - name: taskId

@@ -2,6 +2,7 @@ import { ApplicationError } from "../../../shared/errors.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { readGoalRoadmap } from "./goal-roadmap.ts";
+import { readStructuredStageEvidence } from "./structured-stage-evidence.ts";
 
 /**
  * Read-only stage archive aggregation (connect-stage-outcomes-to-clients 2.1, design.md 决策 3 案 B).
@@ -46,6 +47,7 @@ export interface StageArchiveData {
   outcomes: StageArchiveItem[];
   missing_sources: StageArchiveSource[];
   generated_at: string;
+  structured_evidence: Awaited<ReturnType<typeof readStructuredStageEvidence>>;
 }
 
 function dayOf(value: string): string {
@@ -69,7 +71,7 @@ export class GoalStageArchiveService {
       // Measured outcomes are goal+stage scoped and readable even without a date window.
       const evidence = await this.repository.stageOutcomeEvidence.list(owner, goalId, { stageId });
       const outcomes: StageArchiveItem[] = evidence
-        .filter(item => item.isCurrent)
+        .filter(item => item.isCurrent && item.structure?.role !== "baseline")
         .map(item => ({
           source_id: item.id,
           title: bounded(item.metric, 240),
@@ -150,6 +152,7 @@ export class GoalStageArchiveService {
         })),
         lessons, records, form_records: formRecords, outcomes,
         missing_sources: sources.filter(source => groups[source].length === 0),
+        structured_evidence: await readStructuredStageEvidence(this.repository, owner, goal, stage, evidence),
         generated_at: this.clock().toISOString(),
       };
     });

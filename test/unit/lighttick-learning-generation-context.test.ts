@@ -12,6 +12,7 @@ import { LearningWorkService } from "../../src/modules/lighttick/learning/learni
 import { LearningWorkRunner } from "../../src/modules/lighttick/learning/learning-work.runner.ts";
 import { prepareLearningGeneration, validateLearningGeneration } from "../../src/modules/lighttick/learning/learning-work-generation.ts";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
+import type { CourseReferenceSearchResult } from "../../src/modules/lighttick/learning/course-reference-search.ts";
 
 const owner = { appId: "lighttick" as const, userId: "course-context-synthetic" };
 test("confirmed schedule tightens model schema without mutating the public contract", () => {
@@ -118,4 +119,76 @@ test("a new self-paced course uses the model's bounded count and adopts the reso
   assert.equal(adopted.result.published_version, 0);
   await assert.rejects(service.create(owner, { ...request, base_revision: 1 }, "context-existing-omit"));
   assert.throws(() => courseBrief(brief));
+});
+
+const publicCourseCandidates: CourseReferenceSearchResult = { status: "available", candidates: [
+  { title: "Foundations of Statistics", url: "https://college.edu/courses/statistics", summary: "The syllabus starts with sample variability, then introduces sampling distributions." },
+  { title: "Applied Statistics", url: "https://academy.org/courses/applied-statistics", summary: "The curriculum assesses data interpretation through short exercises." },
+] };
+
+async function courseReferenceWork() {
+  const repo = new InMemoryLightTickRepository();
+  const native = new NativeLearningService(repo, true);
+  const service = new LearningWorkService(new LearningRouteService(native), new InMemoryJobQueue());
+  const { document } = routeFixture();
+  const brief = { title: "Statistics", goal: "Interpret my team's weekly metrics", level: "Comfortable with means", minutes: 20, pacing: "weekly", weeks: 2, sessions: 1 };
+  const row = await service.create(owner, { kind: "route_draft", route_id: "plan-context-references", base_revision: 0, brief }, "course-references-create");
+  const work = (await service.store.get(owner, row.id))!;
+  return { work, brief, document };
+}
+
+const modelResult = (output: unknown) => ({ text: JSON.stringify(output), finishReason: "stop", provider: "synthetic", providerModel: "fixture" });
+
+test("course model receives numbered excerpts and only server-resolved citations can enter its result", async () => {
+  const { work, brief, document } = await courseReferenceWork();
+  const prepared = prepareLearningGeneration({ ...work, courseReferenceSearch: publicCourseCandidates }, [], LIGHTTICK_AI_SCENES.learning_route);
+  const prompt = prepared.request.messages[1]!.content!;
+  const promptInput = JSON.parse(prompt.split("\nINPUT_JSON=").at(-1)!);
+  assert.deepEqual(promptInput.brief, brief);
+  assert.deepEqual(promptInput.course_reference_candidates, publicCourseCandidates.candidates.map(({ title, summary }, i) => ({ number: i + 1, title, summary })));
+  assert.doesNotMatch(prompt, /https:\/\/(?:college\.edu|academy\.org)/);
+  assert.deepEqual(prepared.schema.properties.reference_numbers.items, { type: "integer", minimum: 1, maximum: 2 });
+
+  const result = validateLearningGeneration(prepared, modelResult({ ...document, reference_numbers: [2] }));
+  assert.deepEqual(result.brief, brief);
+  assert.deepEqual(result.document, document);
+  const { title, url } = publicCourseCandidates.candidates[1]!;
+  assert.deepEqual(result.course_references, { status: "used", sources: [{ title, url }] });
+
+  for (const reference_numbers of [[2, 2], [3], [0], [url], ["2"], null]) {
+    assert.throws(() => validateLearningGeneration(prepared, modelResult({ ...document, reference_numbers })), { statusCode: 422 });
+  }
+  assert.throws(() => validateLearningGeneration(prepared, modelResult({ ...document,
+    course_references: { status: "used", sources: [{ title: "Invented source", url: "https://unverified.example/source" }] },
+  })), { statusCode: 422 });
+  assert.throws(() => validateLearningGeneration(prepared, modelResult({ ...document,
+    prerequisites: "Read https://unverified.example/source before studying.", reference_numbers: [2],
+  })), { statusCode: 422 });
+
+  const confirmedResource = "https://learner.example/resources/statistics";
+  const documented = prepareLearningGeneration({ ...work, courseReferenceSearch: publicCourseCandidates,
+    input: { ...work.input, brief: { ...brief, goal: `${brief.goal} using ${confirmedResource}` } },
+  }, [], LIGHTTICK_AI_SCENES.learning_route);
+  assert.doesNotThrow(() => validateLearningGeneration(documented, modelResult({ ...document,
+    prerequisites: `Use the learner's resource at ${confirmedResource}.`, reference_numbers: [2],
+  })));
+});
+
+test("missing or unused course references leave the confirmed brief and curriculum intact", async () => {
+  const { work, brief, document } = await courseReferenceWork();
+  const cases = [
+    { search: { status: "unavailable", candidates: [] }, expected: "unavailable" },
+    { search: { status: "no_matches", candidates: [] }, expected: "no_matches" },
+    { search: publicCourseCandidates, expected: "not_used" },
+    { search: undefined, expected: undefined },
+  ] as const;
+  for (const { search, expected } of cases) {
+    const courseReferenceSearch = search && { status: search.status, candidates: [...search.candidates] };
+    const prepared = prepareLearningGeneration({ ...work, courseReferenceSearch }, [], LIGHTTICK_AI_SCENES.learning_route);
+    if (search?.status !== "available") assert.equal(prepared.schema.properties.reference_numbers, undefined);
+    const result = validateLearningGeneration(prepared, modelResult(document));
+    assert.deepEqual(result.brief, brief);
+    assert.deepEqual(result.document, document);
+    assert.deepEqual(result.course_references, expected ? { status: expected, sources: [] } : undefined);
+  }
 });

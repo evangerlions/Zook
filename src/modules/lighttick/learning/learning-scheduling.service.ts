@@ -394,7 +394,14 @@ export class LearningSchedulingService {
       const source = task.lessonSource;
       await this.native.publication(owner, source.lesson_id, source.content_version);
       const timezone = (await this.repo.getProfile(owner))?.timezone ?? "UTC";
-      return { task: manualTaskData(task, timezone), lesson_source: source };
+      const authority = await this.access(owner);
+      let canUndo = false;
+      if (pending(task) && authority.privateEnabled) {
+        const state = await this.native.privateState(owner, source.lesson_id, source.content_version);
+        canUndo = state.completed || source.purpose !== "learn" ||
+          await this.native.mayUndoLessonCompletion(owner, source.lesson_id, source.content_version);
+      }
+      return { task: manualTaskData(task, timezone), lesson_source: source, completion_undo_supported: canUndo };
     });
   }
 
@@ -433,15 +440,54 @@ export class LearningSchedulingService {
         await this.assertReady(owner, task);
         const previous = await this.native.privateState(owner, source.lesson_id, source.content_version);
         if (previous.completionRevision !== input.completion_base_revision) conflict("Lesson completion changed. Refresh and review.");
+        const completionKey = "schedule-complete-" + sha256(canonical({ key, taskId })).slice(0, 40);
         const learning = previous.completed || source.purpose !== "learn"
           ? { completed: previous.completed, completion_revision: previous.completionRevision } :
           await this.native.privateCommand(owner, source.lesson_id, {
             action: "complete", content_version: source.content_version, base_revision: input.completion_base_revision,
-          }, "schedule-complete-" + sha256(canonical({ key, taskId })).slice(0, 40));
-        const completed = await this.tasks.command(owner, taskId, input.base_version, { action: "complete" });
+          }, completionKey, undefined, false, taskId);
+        const paired = !previous.completed && source.purpose === "learn";
+        const lessonExpiry = "completion_undo_expires_at" in learning ? learning.completion_undo_expires_at : undefined;
+        const completed = await this.tasks.command(owner, taskId, input.base_version, {
+          action: "complete", scheduledCompletion: {
+            reversible: !paired || !!lessonExpiry, lesson: paired ? {
+              lessonId: source.lesson_id, contentVersion: source.content_version, completionKey,
+              completionRevision: learning.completion_revision,
+            } : null,
+          },
+        });
+        const taskExpiry = await this.tasks.completionUndoExpiry(owner, completed);
+        const expiresAt = taskExpiry && (lessonExpiry ?? taskExpiry);
         return {
           task: manualTaskData(completed),
           learning: { completed: learning.completed, completion_revision: learning.completion_revision },
+          ...(expiresAt ? { completion_undo_expires_at: expiresAt } : {}),
+        };
+      });
+    });
+  }
+
+  undoCompletion(owner: LightTickOwner, taskId: string, key: string, input: LearningScheduleCompletion) {
+    return this.repo.transaction(owner, async () => {
+      const authority = await this.access(owner);
+      if (!authority.privateEnabled) throw new ApplicationError(403, "APP_SCOPE_FORBIDDEN", "Private learning consent is required.");
+      return this.manual.operation(owner, key, "learning.schedule.undo-complete:" + taskId, input, async () => {
+        await this.access(owner, true);
+        const task = await this.repo.getTask(owner, taskId);
+        const source = task?.lessonSource;
+        if (!task || !source) missing("Scheduled lesson was not found.");
+        if (source.lesson_id !== input.lesson_id || source.content_version !== input.content_version)
+          conflict("The pinned lesson changed. Refresh the arrangement.");
+        await this.assertReady(owner, task);
+        const previous = await this.native.privateState(owner, source.lesson_id, source.content_version);
+        if (previous.completionRevision !== input.completion_base_revision) conflict("Lesson completion changed. Refresh and review.");
+        const restored = await this.tasks.command(owner, taskId, input.base_version, {
+          action: "undo-complete", undoLesson: (owner, id, lesson) => this.native.undoPairedCompletion(owner, id, lesson),
+        });
+        const learning = await this.native.privateState(owner, source.lesson_id, source.content_version);
+        return {
+          task: manualTaskData(restored),
+          learning: { completed: learning.completed, completion_revision: learning.completionRevision },
         };
       });
     });

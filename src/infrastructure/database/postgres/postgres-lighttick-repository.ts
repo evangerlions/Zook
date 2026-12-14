@@ -329,9 +329,22 @@ export class PostgresLightTickRepository implements LightTickRepository {
     [row.id,row.appId,row.userId,row.taskId,row.title,row.position,row.completed,row.createdAt,row.updatedAt]);
     return mapRow<LightTickTaskStepRow>(result.rows[0]!);
   }
+  async getTaskExecutionEvent(owner: LightTickOwner, taskId: string, version: number) {
+    const result = await this.query(`SELECT * FROM zook_lighttick_execution_events WHERE
+      app_id=$1 AND user_id=$2 AND aggregate_type='task' AND aggregate_id=$3 AND aggregate_version=$4`,
+    [owner.appId, owner.userId, taskId, version]);
+    return result.rows[0] && mapRow<import("../../../modules/lighttick/lighttick.types.ts").LightTickExecutionEventRow>(result.rows[0]);
+  }
   async listExecutionEvents(owner: LightTickOwner, from?: string, to?: string, goalId?: string) {
     const params: unknown[] = [owner.appId, owner.userId];
     const conditions = ["e.app_id=$1", "e.user_id=$2"];
+    conditions.push(`(e.event_type NOT IN ('task_complete', 'effective_return') OR NOT EXISTS (
+      SELECT 1 FROM zook_lighttick_execution_events reversed
+      WHERE reversed.app_id=e.app_id AND reversed.user_id=e.user_id
+        AND reversed.aggregate_type='task' AND reversed.event_type='task_completion_undone'
+        AND reversed.aggregate_id=CASE WHEN e.aggregate_type='task' THEN e.aggregate_id ELSE e.payload->>'task_id' END
+        AND reversed.payload->>'completion_event_id'=CASE WHEN e.event_type='task_complete' THEN e.id ELSE e.payload->>'completion_event_id' END
+    ))`);
     if (from) { params.push(from); conditions.push(`e.occurred_at >= $${params.length}`); }
     if (to) { params.push(to); conditions.push(`e.occurred_at < $${params.length}`); }
     if (goalId !== undefined) {

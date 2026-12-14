@@ -4,6 +4,7 @@ import { createLightTickAiRun } from "../ai/lighttick-ai-run-record.ts";
 import { LightTickAiFinalizer } from "../ai/lighttick-ai-finalize.ts";
 import { prepareAiGeneration, validateAiGeneration } from "../ai/lighttick-ai-generation.ts";
 import { collectLearningSources } from "../learning/learning-sources.ts";
+import type { CourseReferenceSearchResult } from "../learning/course-reference-search.ts";
 import { finalizeLearningWork } from "../learning/learning-work-finalize.ts";
 import { learningGenerationScene, prepareLearningGeneration, validateLearningGeneration } from "../learning/learning-work-generation.ts";
 import { TutorWork } from "../learning/tutor-work.ts";
@@ -22,7 +23,7 @@ const sourceNeedsReview = async (): Promise<never> => {
 
 type Intent = { scene: LocalGenerationScene; input: Record<string, unknown>; planning_session_id?: string };
 type Settings = Awaited<ReturnType<ResolveLocalScene>>;
-type BrowserFence = { id: string; expiresAt: string };
+type BrowserFence = { id: string; expiresAt: string; courseReferenceSearch?: CourseReferenceSearchResult };
 
 export class LocalGenerationBusiness {
   private get repository() { return this.runtime.repository; }

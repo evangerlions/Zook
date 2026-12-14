@@ -694,11 +694,15 @@ data class LightTickLearningPrivateState(
     val position: Int,
     val updated_at: String,
     val questions: List<LightTickLearningAnswer>,
+    val completion_revision: Int? = null,
+    val completion_undo_supported: Boolean? = null,
 )
 data class LightTickLearningPrivateOperation(
     val id: String,
     val status: String,
     val error: String,
+    val completion_revision: Int? = null,
+    val completion_undo_expires_at: String? = null,
 )
 data class LightTickLearningPrivateData(
     val enabled: Boolean,
@@ -713,6 +717,8 @@ data class LightTickLearningPrivateCommand(
     val notes: String,
     val answers: List<LightTickLearningAnswer>,
     val position: Int,
+    val completion_key: String? = null,
+    val completion_base_revision: Int? = null,
 )
 data class LightTickGoalRoadmapOutcome(
     val state: String,
@@ -754,6 +760,40 @@ data class LightTickStageArchiveEvidenceCoverage(
     val has_evidence: Boolean,
     val item_count: Int,
 )
+data class LightTickStageEvidenceSource(
+    val record_id: String,
+    val version: Int,
+    val available: Boolean,
+    val record_date: String? = null,
+    val excerpt: String? = null,
+)
+data class LightTickStructuredStageEvidenceItem(
+    val id: String,
+    val version: Int,
+    val role: String,
+    val criterion_revision: String,
+    val criterion_text: String,
+    val metric: String,
+    val kind: String,
+    val summary: String,
+    val numeric_value: Double? = null,
+    val unit: String? = null,
+    val comparable_condition: String? = null,
+    val occurred_on: String,
+    val source: LightTickStageEvidenceSource,
+    val corrected_from: String? = null,
+    val is_current: Boolean,
+)
+data class LightTickStructuredStageEvidence(
+    val criterion_revision: String,
+    val goal_ended: Boolean,
+    val outcome_confirmed: Boolean,
+    val evidence_attached: Boolean,
+    val pending_verification: Boolean,
+    val attached_result_count: Int,
+    val writable: Boolean,
+    val items: List<LightTickStructuredStageEvidenceItem>,
+)
 data class LightTickStageArchiveData(
     val goal_id: String,
     val stage_id: String,
@@ -762,6 +802,7 @@ data class LightTickStageArchiveData(
     val ends_on: String? = null,
     val outcome_criteria: String,
     val outcome: LightTickGoalRoadmapOutcome? = null,
+    val structured_evidence: LightTickStructuredStageEvidence? = null,
     val evidence_coverage: List<LightTickStageArchiveEvidenceCoverage>,
     val lessons: List<LightTickStageArchiveItem>,
     val records: List<LightTickStageArchiveItem>,

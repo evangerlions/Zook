@@ -116,8 +116,13 @@ export function createLightTickRuntime(repository: LightTickRepository): LightTi
   }
   // M8 combined completion: the task service marks the referenced lesson learned via
   // the authoritative private-learning command inside the same owner transaction.
-  tasks.completeLesson = (owner, lessonId, contentVersion, baseRevision, key) =>
+  tasks.completeLesson = (owner, lessonId, contentVersion, baseRevision, key, taskId) =>
     runtime.nativeLearning.privateCommand(owner, lessonId,
-      { content_version: contentVersion, base_revision: baseRevision, action: "complete" }, key);
+      { content_version: contentVersion, base_revision: baseRevision, action: "complete" }, key, undefined, false, taskId);
+  tasks.canUndoLessonCompletion = async (owner, lessonId, version) =>
+    !(await runtime.nativeLearning.privateState(owner, lessonId, version)).completed &&
+    await runtime.nativeLearning.mayUndoLessonCompletion(owner, lessonId, version);
+  tasks.undoLessonCompletion = (owner, taskId, lesson) =>
+    runtime.nativeLearning.undoPairedCompletion(owner, taskId, lesson);
   return runtime;
 }

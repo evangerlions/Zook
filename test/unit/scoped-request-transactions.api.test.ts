@@ -2,15 +2,20 @@ import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
 import { usesScopedRequestTransactions } from "../../src/app/scoped-request-transactions.ts";
+import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
+import { LearningWorkService } from "../../src/modules/lighttick/learning/learning-work.service.ts";
+import { NativeLearningService } from "../../src/modules/lighttick/learning/native-learning.service.ts";
 import type { LLMProvider } from "../../src/services/llm-manager.ts";
 import type { HttpRequest, HttpResponse } from "../../src/shared/types.ts";
 import { createApplication } from "../support/create-test-application.ts";
 import { decodeCreditsFixture, encryptCreditsFixture } from "../support/credits-http-runtime.ts";
+import { routeFixture } from "../support/learning-route-fixture.ts";
 
 const appRoot = "/api/v1/ai_novel";
 const adminRoot = "/api/v1/admin/apps/ai_novel";
 const grantRoot = `${adminRoot}/credit-grants`;
 const discoveryPath = "/api/v1/lighttick/reading/discovery";
+const localGenerationPath = "/api/v1/lighttick/ai/local-generations";
 type Runtime = Awaited<ReturnType<typeof createApplication>>;
 const logEncryptionKeys = { logk_d5872ff066b8450b9aeed1c53f0df7f1: Buffer.from("0123456789abcdef0123456789abcdef").toString("base64") };
 
@@ -278,6 +283,35 @@ test("Admin search test and LightTick discovery leave the shared lock available"
   }
 });
 
+test("LightTick browser course search leaves the shared request lock available during prepare", async () => {
+  const runtime = await createApplication({ lighttickEnabled: true });
+  try {
+    const { services, queue } = runtime;
+    await services.appRegistryService.ensureMembership("lighttick", "user_alice");
+    const lighttick = services.lighttickRuntime;
+    lighttick.nativeLearning = new NativeLearningService(lighttick.repository, true);
+    const pause = pausePoint();
+    lighttick.learningWork = new LearningWorkService(new LearningRouteService(lighttick.nativeLearning), queue, undefined, undefined, {
+      async find(title) {
+        assert.equal(title, "Statistics");
+        await pause.wait();
+        return { status: "no_matches", candidates: [] };
+      },
+    });
+    const token = services.tokenService.issueAccessToken("user_alice", "lighttick");
+    const pending = runtime.app.handle({ method: "POST", path: localGenerationPath,
+      headers: { authorization: `Bearer ${token}`, "X-App-Id": "lighttick", "Idempotency-Key": "scoped-course-prepare" },
+      body: { scene: "learning_route", input: { route_id: "plan-scoped-course", base_revision: 0,
+        brief: { ...routeFixture().brief, title: "Statistics" } } },
+    });
+    const response = await assertResponseWhilePaused(runtime, pause, pending);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.scene, "learning_route");
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("nearby writes and unsupported methods retain the default transaction policy", () => {
   for (const [method, path] of [
     ["POST", `${appRoot}/credits`],
@@ -287,6 +321,9 @@ test("nearby writes and unsupported methods retain the default transaction polic
     ["POST", `${grantRoot}/users`],
     ["POST", `${adminRoot}/usage`],
     ["POST", "/api/v1/lighttick/reading/articles"],
+    ["GET", localGenerationPath],
+    ["POST", `${localGenerationPath}/localgen-${"a".repeat(40)}/result`],
+    ["POST", `${localGenerationPath}/localgen-${"a".repeat(40)}/cancel`],
   ]) {
     assert.equal(usesScopedRequestTransactions({ method, path }), false, `${method} ${path}`);
   }

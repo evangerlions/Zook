@@ -3181,6 +3181,8 @@ brief 保留 weekly（weeks×sessions）与 self_paced（lesson_count）节奏�
 已有结构化思维家教第一课明确学完、当前课程在学且大纲包含尚未发布的第二课时，课程进度可返回 `next_tutor_lesson` 及已核对的材料标题。明确选择第二课家教练习时，提交 `kind: "lesson_draft"`、`number: 2` 和 `tutor_topic: "structured-thinking-followup-v1"`。服务使用第二课专属原始材料，并在生成及发布前核对第一课正文版本、完成状态和权限。课次任务回读包含 `lesson_number`，第二课家教任务还包含 `tutor_topic`，便于刷新后定位草案。用户核对并采用草案后才发布第二课。
 route_draft 使用确认课数（weekly 为 weeks×sessions），将精确课数、阶段和课时上限传入生成约束及模型 schema。创建普通新课程时（base_revision 为 0），self_paced 的 brief 可以省略 lesson_count，由模型按学习目的、当前基础和每课时间建议 2–24 课。服务端校验完整大纲，把实际课数写回 output.brief.lesson_count，供学习者审阅采纳。显式填写的课数、每周安排、既有课程与家教起步课程仍使用精确课数；课程保存时仍须提交确定的课数。服务端和浏览器生成均使用相同校验，生成失败不会缩短课程或补写占位课次。
 
+普通新课程在配置了 `lighttick.reading_discovery` 时使用精简后的课程标题查询公开课程或教学大纲。搜索上游只接收课程标题和检索词。学习目标、当前基础与时间安排只进入课程生成链路。模型从搜索候选中选择确实参考的条目，按学习者确认的目标、基础与节奏调整先修、练习和复习。大纲任务的可选 `output.course_references` 返回 `status` 与 `sources`。`used` 时列出使用过的搜索结果标题与链接，`not_used` 表示有搜索候选但未采用，`no_matches` 表示未检索到可用候选，`unavailable` 表示未执行公开搜索或上游不可用。搜索在生成事务外进行，超时或无结果时继续按已确认的学习需求起草。浏览器个人模型路径接收同一格式的候选快照，由服务器校验引用编号。搜索来源保存在大纲生成任务的结果中。
+
 `/learning/authority` 返回 `route_refinement_ai_enabled=true` 时，可为已发布且在学的课程提交 `kind: "route_refine"`，附上本次 `feedback`（评分、关注重点、问题、保留内容或补充说明）或显式选择 `observation_source: {lesson_id, content_version, observation_revision, goal_id}`。可同时提供两种依据，`goal_id` 在课程未关联进行中目标时为 `null`。服务端继续核对课程、正文、观察修订及范围。模型接收课程蓝图、本次反馈和所选有效观察的最小摘要。生成结果保持原已发布蓝图及其阶段，修改范围为未来未发布课。当生成工作成功后，`adopt` 按精确回执保存可编辑草案，`POST /learning/routes/{routeId}/publish` 再显式发布。观察撤回后待采用建议显示失效，已采用的未发布草案也需要重新审阅。当前课文、学习记录、已确认日期和旧版本仍可回读。
 
 课程权限返回 `schedule_ai_enabled` 时，可提交 `kind: "schedule_draft"` 和 `schedule` 条件。所选未来任务以原 ID 和版本列在 `replace_tasks`。模型接收适用的课次、占用与时间条件。完成后返回 `output.suggestion` 或 `output.no_change`。选择使用建议时仍经过 `/learning/schedules` 预览和确认，工作任务本身只保存建议。账户权限、课程或目标变化会使旧建议失效。
@@ -3313,13 +3315,15 @@ Token 只通过服务端独立私有 KV 主密钥和 AES-GCM 保存，绑定 own
 
 唯一合同 `api-contracts/openapi/lighttick/research-ai.yaml`。普通注册 LightTick owner，canonical `/api/v1/lighttick/investments/research-ai`；不要求资产账户，不进入通用 sync/push 或旧 pull。
 
-- `POST`：`research_id, base_revision, kind: analysis|guide|report, consent: true, model_mode, model_revision`，以及原 `Idempotency-Key`。显式核对保存档案、引用资料/行情和模型设置后提交；服务端冻结标的、研究、行情快照、模型选择和场景/提示版本，并持久化接受回执。模型或研究修订不匹配返回 409，不自动采用当前修订。
+- `POST`：`research_id, base_revision, kind: analysis|guide|report|evidence_review, consent: true, model_mode, model_revision`，以及原 `Idempotency-Key`。显式核对保存档案、引用资料/行情和模型设置后提交；服务端冻结标的、研究、行情快照、模型选择和场景/提示版本，并持久化接受回执。模型或研究修订不匹配返回 409，不自动采用当前修订。
 - `GET ?research_id=...&cursor=...&limit=20`（1–50）、`GET /{id}`：读取持久任务、冻结输入及待审输出，分页绑定 owner/研究和目录修订。游标失效返回 409，客户端只重建云端列表，保留本机输入和原请求。
 - `POST /{id}/cancel`、`POST /{id}/adopt`：`base_revision`＋原 key，CAS/持久回执。采用将结果确认为独立分析成果，不更改研究正文、证据、账户、行动或交易；需来源/模型仍匹配。重试同一创建请求返回相同任务最新状态；不重建请求。
 
 场景 `lighttick.research.v1`、提示 `research-ai-v1`、逻辑模型 `novel-structured`；个人模式复用既有 PersonalModelDispatcher，密钥仅在服务端使用，不进入任务或回执。冻结输入上限 18000 字节，输出 2500 token/12000 字符，30 秒执行期限/60 秒租约、总执行尝试最多三次（含首次，崩溃恢复也计入），单 owner 一个未决任务、UTC 日最多 8 个、最多保留 200 个。调用/计算在 owner 事务外，完成重新检查权限、输入、模型、租约和 fence。提供商失败、非法引用、超时或截断不会生成模板或改用其他个人模型；平台路由沿用既有逻辑模型策略。
 
 输出包括正文、冻结来源引用、局限、实际 provider/model 和提示版本。未核对资料不自动抓取，来源文字按不可信数据处理，未知引用/新 URL 拒绝。真实质量另验，不将合成响应当作投资判断。崩溃窗口恢复可能重新请求提供商，但不会重复产生分析成果；不宣称提供商计费 exactly-once。
+
+`evidence_review` 使用 `stock-evidence-v1`，仅接受具有引用来源的股票档案。以任务创建时间为资料截止时刻，核对来源可获知时间，从完整日线快照冻结最近收盘、指标、供应商、缺项及摘要。模型输入限定标的和已批准的资料/行情事实，研究档案中的账户与组合字段留在 Zook。输出包含 `evidence_review.supporting`、`contrary`、`missing` 和 `review_triggers`。每条支持或反对观点附带同一任务的冻结来源 ID。资料只能支持提出待核对问题时，可以返回空证据栏。任务查看和采用继续复用现有流程。
 
 本人授权导出只增加已明确采用的 `research.ai_artifacts`，无成果时保持旧导出结构；包含冻结输入/输出和来源身份，不包含模型密钥、队列租约或 fence。账号/整 App 删除覆盖任务表。旧客户端其他接口形状保持；新页面处理三方版本与原请求，不自动覆盖或重基线。
 

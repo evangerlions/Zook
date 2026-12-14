@@ -289,6 +289,7 @@ components:
           - analysis
           - guide
           - report
+          - evidence_review
         consent:
           const: true
         model_mode:
@@ -338,6 +339,7 @@ components:
           - analysis
           - guide
           - report
+          - evidence_review
         input:
           type: object
           required:
@@ -360,6 +362,12 @@ components:
               maxItems: 30
               items:
                 type: object
+            market_evidence:
+              description: Immutable facts projected from approved daily snapshots for an evidence review.
+              type: array
+              maxItems: 30
+              items:
+                $ref: '#/components/schemas/LightTickStockMarketEvidence'
             model:
               type: object
               required:
@@ -387,7 +395,7 @@ components:
                 key:
                   const: lighttick.research.v1
                 prompt_version:
-                  const: research-ai-v1
+                  enum: [research-ai-v1, stock-evidence-v1]
                 model_alias:
                   const: novel-structured
                 max_output_tokens:
@@ -432,9 +440,10 @@ components:
               maxLength: 12000
             citations:
               type: array
-              minItems: 1
               maxItems: 40
               items: *id002
+            evidence_review:
+              $ref: '#/components/schemas/LightTickStockEvidenceReview'
             limitations:
               type: string
               maxLength: 2000
@@ -452,6 +461,55 @@ components:
         updated_at:
           type: string
           format: date-time
+    LightTickStockMarketEvidence:
+      type: object
+      additionalProperties: false
+      required: [id, revision, supplier, input_digest, available_at, price_basis, last_close,
+        calendar_status, missing_sessions, ma20, volume_ratio_5]
+      properties:
+        id: { type: string }
+        revision: { type: integer, minimum: 1 }
+        supplier: { type: string, enum: [csv, tushare, eastmoney, tencent] }
+        input_digest: { type: string }
+        available_at: { type: string, format: date-time }
+        price_basis: { const: unadjusted }
+        last_close:
+          type: object
+          additionalProperties: false
+          required: [date, price]
+          properties:
+            date: { type: string, format: date }
+            price: { type: string }
+        calendar_status: { type: string }
+        missing_sessions: { type: [integer, 'null'], minimum: 0 }
+        ma20: { type: [string, 'null'] }
+        volume_ratio_5: { type: [string, 'null'] }
+    LightTickStockEvidenceReview:
+      type: object
+      additionalProperties: false
+      required: [supporting, contrary, missing, review_triggers]
+      properties:
+        supporting: &evidenceClaims
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [claim, source_ids]
+            properties:
+              claim: { type: string, minLength: 1, maxLength: 400 }
+              source_ids:
+                type: array
+                minItems: 1
+                maxItems: 3
+                uniqueItems: true
+                items: { type: string }
+        contrary: *evidenceClaims
+        missing: &evidenceNotes
+          type: array
+          maxItems: 5
+          items: { type: string, minLength: 1, maxLength: 240 }
+        review_triggers: *evidenceNotes
     LightTickInvestmentResearchAIPage:
       type: object
       additionalProperties: false

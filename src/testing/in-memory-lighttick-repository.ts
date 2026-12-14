@@ -703,8 +703,16 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     this.dnaInsights = this.dnaInsights.filter(row => ownerKey(row) !== ownerKey(owner));
     this.changes = this.changes.filter(row => ownerKey(row) !== ownerKey(owner));
   }
+  async getTaskExecutionEvent(owner: LightTickOwner, taskId: string, version: number) {
+    return clone(this.events.find(row => ownerKey(row) === ownerKey(owner) && row.aggregateType === "task" &&
+      row.aggregateId === taskId && row.aggregateVersion === version));
+  }
   async listExecutionEvents(owner: LightTickOwner, from?: string, to?: string, goalId?: string) {
+    const retracted = new Set(this.events.filter(row => ownerKey(row) === ownerKey(owner) &&
+      row.eventType === "task_completion_undone").map(row => row.payload.completion_event_id));
     return clone(this.events.filter(row => ownerKey(row) === ownerKey(owner) &&
+      !(row.eventType === "task_complete" && retracted.has(row.id)) &&
+      !(row.eventType === "effective_return" && retracted.has(row.payload.completion_event_id)) &&
       (!from || row.occurredAt >= from) && (!to || row.occurredAt < to) &&
       (goalId === undefined || (row.aggregateType === "task" &&
         this.tasks.get(rowKey({ ...owner, id: row.aggregateId }))?.goalId === goalId))));

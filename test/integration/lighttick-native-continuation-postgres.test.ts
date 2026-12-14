@@ -67,6 +67,38 @@ test("N3 continuation and conditions use real PostgreSQL transactions and durabl
     return { owner, manual, plan, goals, taskService, reflect, confirm };
   };
   try {
+    await t.test("ordinary completion restores the same in-progress task and retracts the fact for fresh reads", async () => {
+      const { owner, plan } = await setup("undo-completion");
+      let time = new Date(now);
+      const writer = new LightTickTaskService(repository, () => time);
+      const otherDevice = new LightTickTaskService(client(), () => time);
+      const task = plan.tasks[0]!;
+      const started = await writer.command(owner, task.id, task.version, { action: "start" });
+      const completed = await writer.command(owner, task.id, started.version, { action: "complete", actualMinutes: 18, notes: "Just finished" });
+      assert.ok(await writer.completionUndoExpiry(owner, completed));
+      const [a, b] = await Promise.allSettled([
+        writer.command(owner, task.id, completed.version, { action: "undo-complete" }),
+        otherDevice.command(owner, task.id, completed.version, { action: "undo-complete" }),
+      ]);
+      assert.equal([a, b].filter(result => result.status === "fulfilled").length, 1);
+      const restored = (await client().getTask(owner, task.id))!;
+      assert.equal(restored.status, "in_progress");
+      assert.equal(restored.startedAt, started.startedAt);
+      assert.equal(restored.scheduledFor, started.scheduledFor);
+      assert.equal(restored.notes, started.notes);
+      assert.equal(restored.actualMinutes, started.actualMinutes);
+      assert.equal(restored.completedAt, started.completedAt);
+      assert.equal(restored.commitmentSatisfied, started.commitmentSatisfied);
+      assert.equal((await repository.getTaskExecutionEvent(owner, task.id, completed.version))?.eventType, "task_complete");
+      const events = await client().listExecutionEvents(owner, undefined, undefined, restored.goalId);
+      assert.equal(events.filter(event => event.eventType === "task_complete").length, 0);
+      assert.equal(events.filter(event => event.eventType === "task_completion_undone").length, 1);
+      const again = await writer.command(owner, task.id, restored.version, { action: "complete" });
+      time = new Date(time.getTime() + 30_001);
+      await assert.rejects(otherDevice.command(owner, task.id, again.version, { action: "undo-complete" }), { statusCode: 409 });
+      assert.equal((await client().getTask(owner, task.id))?.status, "completed");
+    });
+
     await t.test("proposal undo restores one estimate transactionally and exposes separate footprint events", async () => {
       const { owner, plan } = await setup("proposal-undo");
       let time = new Date(now);

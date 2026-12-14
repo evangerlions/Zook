@@ -9,6 +9,7 @@ import { parseLightTickJson } from "../ai/lighttick-ai-validation.ts";
 import { isRouteDraft, type LearningSource, type LearningWork, type LearningWorkProgress } from "./learning-work.types.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import { LEARNING_WORK_LIMITS, LearningWorkService } from "./learning-work.service.ts";
+import { courseReferenceTimeoutMs } from "./course-reference-search.ts";
 import { collectLearningSources, type LearningSourceAdapters } from "./learning-sources.ts";
 import { createProgressCoalescer, type ProgressCoalescer } from "./learning-stream-progress.ts";
 import { canonical, integer, keys, object, text, digest, fail } from "./native-learning.validation.ts";
@@ -46,6 +47,7 @@ export function elementGaps(exercise:string,material:string):string[]{
 function workBudgetMs(kind:string){
   const scene=LIGHTTICK_AI_SCENES[SCENE_BY_KIND[kind] as LightTickAiSceneName] as {timeoutMs?:number}|undefined;
   const base=Math.max(scene?.timeoutMs??0,30000);
+  if(kind==='route_draft')return base+courseReferenceTimeoutMs;
   if(kind!=='lesson_draft')return base;
   const review=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
   return (1 + LESSON_REPAIR_LIMIT) * (base + review);
@@ -161,6 +163,11 @@ export class LearningWorkRunner {
     }
     const sources=work.input.sources?await collectLearningSources(work,work.input.sources,this.sources,signal):work.input.collected_sources??[];
     if(work.kind==='collect_sources')return {sources};
+    if (this.service.courseReferences && work.kind === 'route_draft' && work.baseRouteRevision === 0 &&
+        !work.input.tutor_topic && !work.input.source_case) {
+      work.courseReferenceSearch = await this.service.courseReferences.find(work.input.brief.title, signal);
+      signal.throwIfAborted();
+    }
     // 全部生成工种（含 route_draft / brief_intake / report_review）都走同一条管线：
     // 输入裁剪、schema、提示词与校验只在 learning-work-generation.ts 里写一份，
     // 浏览器取包与服务端 worker 才不会各组装一套而慢慢漂移。

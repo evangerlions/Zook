@@ -1,3 +1,4 @@
+import type { CourseOutcomesRecord } from "./course-outcomes.ts";
 import type {
   LightTickOperationRow,
   LightTickOwner,
@@ -83,18 +84,6 @@ export interface LessonIssueReportRecord extends LightTickOwner {
   createdAt: string;
 }
 /** 课程目标草案与逐项确认记录（AINovel 借鉴批次 3）。 */
-export interface CourseOutcomesRecord extends LightTickOwner {
-  routeId: string;
-  revision: number;
-  audience: string;
-  prerequisites: string;
-  outcomes: Array<{ statement: string; bloom_process: string; bloom_knowledge: string }>;
-  answers: Array<{ n: number; decision: "adopt" | "edit" | "drop"; statement: string; at: string }>;
-  status: "draft" | "confirmed";
-  createdAt: string;
-  updatedAt: string;
-  confirmedAt: string | null;
-}
 export interface LearningAnswer {
   id: string;
   prompt: string;
