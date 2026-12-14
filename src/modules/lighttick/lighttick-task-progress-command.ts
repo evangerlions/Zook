@@ -212,7 +212,11 @@ export async function runTaskProgressCommand(repository: LightTickRepository, cu
       await assertWeeklyPlanningCapacity(repository, current, actions, { existing: tasks, replacing });
     }
   }
-  const details = command.action === "record_partial" ? { actual_minutes: command.actualMinutes }
+  const details = command.action === "record_partial" ? {
+      actual_minutes: command.actualMinutes,
+      // G5b 逐笔落账：增量与本次来源成对落事件，按来源分账可还原；归并来源另由 writeProgress 落 actual_duration_source。
+      ...(command.actualMinutes === undefined ? {} : { duration_source: command.durationSource ?? "manual" }),
+    }
     : command.action === "resume" && existing?.waiting ? { previous_waiting_reason: existing.waiting.reason } : {};
   return { task: await repository.saveTask(next, writeProgress(next, eventFor[command.action], timestamp, baseVersion + 1, details), baseVersion) };
 }

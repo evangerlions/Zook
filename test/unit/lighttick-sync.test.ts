@@ -102,3 +102,35 @@ test('replaying a conflict or rejection never converts it into successful duplic
     assert.equal((await sync.push(owner, [input])).results[0].status, status);
   }
 });
+
+test('offline complete carries incremental minutes and per-write duration source', async () => {
+  const { repository, sync, task } = await setup();
+  const tasks = new LightTickTaskService(repository, clock);
+  await tasks.progress(owner, task.id, task.version, { action: 'record_partial', outcome: 'ok', actualMinutes: 20, durationSource: 'manual' });
+  const partialEvent = (await repository.listExecutionEvents(owner)).at(-1);
+  assert.equal(partialEvent?.payload.actual_minutes, 20);
+  assert.equal(partialEvent?.payload.duration_source, 'manual', 'record_partial 逐笔记录本次来源');
+  const partialVersion = (await repository.getTask(owner, task.id))!.version;
+  const done = await sync.push(owner, [operation(task, { operation_id: 'operation_incremental_001',
+    base_version: partialVersion,
+    payload: { actual_duration_minutes: 10, actual_duration_incremental: true, duration_source: 'timer' } })]);
+  assert.equal(done.results[0].status, 'accepted', '增量语义下离线补交按累加落账，不因低于已记录投入被拒');
+  const completed = (await repository.getTask(owner, task.id))!;
+  assert.equal(completed.actualMinutes, 30);
+  assert.equal(completed.actualDurationSource, 'timer');
+  const event = (await repository.listExecutionEvents(owner)).at(-1);
+  assert.equal(event?.payload.actual_minutes_delta, 10, '同步路径同样逐笔落增量');
+  assert.equal(event?.payload.duration_source, 'timer', '同步路径同样逐笔落来源');
+});
+
+test('offline complete without the incremental flag keeps legacy total semantics', async () => {
+  const { repository, sync, task } = await setup();
+  const tasks = new LightTickTaskService(repository, clock);
+  await tasks.progress(owner, task.id, task.version, { action: 'record_partial', outcome: 'ok', actualMinutes: 20 });
+  const partialVersion = (await repository.getTask(owner, task.id))!.version;
+  const legacy = await sync.push(owner, [operation(task, { operation_id: 'operation_legacy_total_001',
+    base_version: partialVersion, payload: { actual_duration_minutes: 5 } })]);
+  assert.equal(legacy.results[0].status, 'rejected', '无标记按总量解释，低于已记录投入直接拒绝而不是悄悄改写');
+  assert.equal(legacy.results[0].error_code, 'LIGHTTICK_PLAN_CONSTRAINT_FAILED');
+  assert.equal((await repository.getTask(owner, task.id))?.actualMinutes, 20);
+});
