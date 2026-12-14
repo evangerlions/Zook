@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { KeychainVault } from "../zook-cli/keychain.mjs";
+import { FileVault } from "../zook-cli/file-vault.mjs";
 import { ZookClient, serverOrigin } from "../zook-cli/client.mjs";
 import { dashboard } from "./http.mjs";
 import { Incidents, getJson } from "./incidents.mjs";
@@ -29,7 +29,7 @@ async function main() {
       throw new Error("Invalid monitoring policy.");
     }
   }
-  const vault = config.profile && new KeychainVault({ origin, name: config.profile,
+  const vault = config.profile && new FileVault({ origin, name: config.profile,
     directory: process.env.ZOOK_CLI_STATE ?? join(homedir(), ".zook", "cli") });
   // Restrict the unattended service to a read-only token even if a wrong profile name is configured.
   const cli = vault && new ZookClient({ origin, vault: {

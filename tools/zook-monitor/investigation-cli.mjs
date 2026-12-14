@@ -35,7 +35,7 @@ function run(executable, args, body) {
       let failure;
       try { failure = JSON.parse(stderr); } catch {}
       const status = failure?.status;
-      const problem = new Error(Number.isInteger(status) ? "Zook HTTP " + status : "Zook CLI failed. Check login, Keychain and connectivity.");
+      const problem = new Error(Number.isInteger(status) ? "Zook HTTP " + status : "Zook CLI failed. Check login, session file permissions and connectivity.");
       problem.needsLogin = status === 401 || failure?.error === "Sign in to Zook first.";
       reject(problem);
     });

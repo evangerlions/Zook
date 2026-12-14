@@ -18,7 +18,7 @@ Public and SQL checks run every 15 seconds with a 3-second deadline. Three conse
 
 ## CLI
 
-Compile the macOS credential helper once with `tools/zook-cli/install-keychain.sh`. Run `tools/zook-cli/cli.mjs`, or install that executable as `zook-cli` while keeping its modules next to it.
+Run `tools/zook-cli/cli.mjs`, or install that executable as `zook-cli` while keeping its modules next to it.
 
 ```sh
 zook-cli api list web-search
@@ -28,7 +28,7 @@ zook-cli --profile monitor sql
 zook-cli api call GET /api/v1/admin/bootstrap
 ```
 
-Sign in using `zook-cli --profile monitor auth login --role monitor` and provide credential JSON through stdin with your password manager. The CLI exchanges the Admin cookie for an access token and a rotating refresh token in Keychain. Each successful monitor refresh starts a new 30-day window. Operator sessions expire seven days after sign-in. Sign in again after a session expires or is revoked. Set `"profile": "monitor"` in the Mac config after deploying the Ops API to enable SQL, feedback, and LLM checks.
+Sign in using `zook-cli --profile monitor auth login --role monitor` and provide credential JSON through stdin with your password manager. The CLI exchanges the Admin cookie for an access token and a rotating refresh token in private plaintext files under `~/.zook/cli/sessions/` (or `$ZOOK_CLI_STATE/sessions/`). Each origin and profile has its own file (0600) in a private directory (0700). Keep this directory outside the checkout. Sign in once when upgrading from Keychain if your session has not been migrated. Each successful monitor refresh starts a new 30-day window. Operator sessions expire seven days after sign-in. Sign in again after a session expires or is revoked. Set `"profile": "monitor"` in the Mac config after deploying the Ops API to enable SQL, feedback, and LLM checks.
 
 The catalog combines the Admin client, route declarations, and API docs. The generic call supports any Admin API path on the configured host. Use `--json` for a JSON body or `--verify` for an object with `body` and `verification: {operation, code}`. The latter calls the original Admin challenge and verification endpoints. Pass the secondary code as a string over stdin. Write calls never auto-retry.
 
@@ -38,7 +38,7 @@ Put approved email addresses in `alertFrom` and `alertTo`. Provision a separate 
 
 Set `codex` to the absolute executable and authenticate the CLI on the monitor account. One investigation runs at a time, with at least ten minutes between starts. The monitor records the session for resuming. Codex gets a fixed prompt, a private work area, and redacted evidence files. It records details locally and uses a fixed vocabulary for external summaries.
 
-The investigator uses zook-cli directly. The runner registers a local zook_cli MCP tool for new and resumed investigations. Install the Mac mini login helper at ~/.codex/skills/zook-operations/scripts/investigation-login.py. It takes a profile name and signs in through the installed CLI using local credentials on stdin. The investigation-read profile uses the monitor role. The investigation-operator profile uses the operator role for Admin reads and authorized writes. Both use separate Keychain entries from the daemon. The tool runs alongside the sandbox so the CLI can refresh Keychain entries. It accepts structured commands for the online Zook origin only.
+The investigator uses zook-cli directly. The runner registers a local zook_cli MCP tool for new and resumed investigations. Install the Mac mini login helper at ~/.codex/skills/zook-operations/scripts/investigation-login.py. It takes a profile name and signs in through the installed CLI using local credentials on stdin. The investigation-read profile uses the monitor role. The investigation-operator profile uses the operator role for Admin reads and authorized writes. Each profile has its own session file. The tool runs alongside the sandbox so the CLI can refresh sessions. It accepts structured commands for the online Zook origin only.
 
 ## Emergency publishing
 
