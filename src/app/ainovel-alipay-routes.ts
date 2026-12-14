@@ -18,7 +18,7 @@ export async function tryHandleAlipayRoutes(this: BackendRouteContext, request: 
     const auth = await this.authenticateProductRequest(request, "ai_novel");
     const region = await this.resolveAccountRegion(request, "ai_novel", auth.userId);
     assertAlipayChannel(region, String(request.query?.platform), String(request.query?.distribution));
-    const response = this.ok(await this.aiNovelBillingService.alipay.upgradeQuote(auth.userId), request.requestId!);
+    const response = this.ok(await this.aiNovelBillingService.alipay.upgradeQuote(auth.userId, request.query?.includeLonger === "true"), request.requestId!);
     response.headers = { ...response.headers, "cache-control": "private, no-store" };
     return response;
   }

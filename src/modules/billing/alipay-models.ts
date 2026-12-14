@@ -1,4 +1,13 @@
+export interface LongerTerm {
+  quoteId: string;
+  productKey: "pro_quarterly" | "pro_yearly";
+  amountMinor: number;
+  creditMinor: number;
+}
 export interface UpgradeQuote {
+  unusedPlusMinor?: number;
+  /** Present only for a fresh term starting at payment. */
+  creditMinor?: number;
   quoteId: string;
   productKey: AlipayProductKey;
   amountMinor: number;

@@ -34,11 +34,11 @@ export class AiNovelAlipayService {
     return { available: !!prices, prices };
   }
   private configured() { if (!this.available) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay is not fully configured."); }
-  async upgradeQuote(user: string) {
+  async upgradeQuote(user: string, includeLonger = false) {
     this.configured();
     const prices = await this.readPrices();
     if (!prices) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay price is not configured.");
-    const { plusOrderIds, ...quote } = await quoteUpgrade(this.database, user, this.now(), prices);
+    const { plusOrderIds, ...quote } = await quoteUpgrade(this.database, user, this.now(), prices, includeLonger);
     return quote;
   }
   async create(userId: string, region: string, input: AlipayCreateInput, requestId?: string) {

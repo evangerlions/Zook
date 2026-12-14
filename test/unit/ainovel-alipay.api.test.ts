@@ -493,3 +493,63 @@ test("hourly quote counts the partial hour, rejects stale prices and ends at exa
   now = new Date(first.membershipExpiresAt);
   assert.equal((await quote()).statusCode, 409);
 });
+
+test("quarterly Plus can start a full Pro year with unused credit, never a shorter term", async () => {
+  let now = NOW;
+  const f = await fixture({ now: () => now });
+  const channel = { platform: "android", distribution: "direct_android" };
+  const quote = (options = true) => f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { ...channel, ...(options && { includeLonger: "true" }) } });
+  const plus = await f.create({ ...channel, productKey: "plus_quarterly", idempotencyKey: "quarter_plus" });
+  await f.notify(plus.body.data.order.orderId, { total_amount: "98.00" });
+  const legacy = (await quote(false)).body.data;
+  assert.equal(legacy.amountMinor, 13000);
+  assert.equal(legacy.longerTerms, undefined);
+  const q = (await quote()).body.data;
+  assert.equal(q.quoteId, legacy.quoteId);
+  assert.equal(q.unusedPlusMinor, 9800);
+  assert.equal(q.creditMinor, undefined);
+  assert.equal(q.longerTerms.length, 1);
+  const year = q.longerTerms[0];
+  assert.equal(year.productKey, "pro_yearly");
+  assert.equal(year.amountMinor, 50000);
+  assert.equal(year.creditMinor, 9800);
+  const input = { ...channel, productKey: year.productKey, upgradeQuoteId: year.quoteId, idempotencyKey: year.quoteId };
+  assert.equal((await f.create({ ...input, productKey: "pro_monthly" })).statusCode, 409);
+  now = new Date(NOW.getTime() + 46 * 86400000);
+  assert.equal((await f.create(input)).statusCode, 409);
+  const partial = (await quote()).body.data;
+  assert.equal(partial.unusedPlusMinor, 4900);
+  assert.equal(partial.amountMinor, 6500);
+  const half = partial.longerTerms[0];
+  assert.equal(half.creditMinor, 4900);
+  assert.equal(half.amountMinor, 54900);
+  const order = (await f.create({ ...input, upgradeQuoteId: half.quoteId, idempotencyKey: half.quoteId })).body.data.order;
+  assert.equal(order.amountMinor, 54900);
+  assert.equal((await quote(false)).statusCode, 409);
+  assert.equal((await quote()).body.data.quoteId, half.quoteId);
+  now = new Date(now.getTime() + 60000);
+  const payment = { total_amount: "549.00", gmt_payment: "2026-11-19 18:01:00", trade_no: "202611190000000002" };
+  await f.notify(order.orderId, payment);
+  await f.notify(order.orderId, payment);
+  const membership = await f.database.findAiNovelBillingMembership("ai_novel", "user_alice");
+  assert.equal(membership?.tier, "pro");
+  assert.equal(membership?.expiresAt, "2027-11-19T10:01:00.000Z");
+});
+
+test("longer options include monthly to quarterly but never shorten prepaid renewals", async () => {
+  const f = await fixture();
+  const channel = { platform: "android", distribution: "direct_android" };
+  const quote = async () => (await f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { ...channel, includeLonger: "true" } })).body.data;
+  await f.notify((await f.create()).body.data.order.orderId);
+  const monthly = await quote();
+  assert.deepEqual(monthly.longerTerms.map(({ productKey, amountMinor }) => [productKey, amountMinor]),
+    [["pro_quarterly", 19000], ["pro_yearly", 56000]]);
+  const extra = await f.create({ ...channel, productKey: "plus_yearly", idempotencyKey: "annual_renewal" });
+  await f.notify(extra.body.data.order.orderId, { total_amount: "298.00", trade_no: "202610040000000004" });
+  const prepaid = await quote();
+  assert.deepEqual(prepaid.longerTerms, []);
+  assert.equal(prepaid.amountMinor, 35000);
+  assert.equal(prepaid.unusedPlusMinor, 33600);
+});

@@ -1,3 +1,5 @@
+import { addMembershipPeriod } from "../modules/billing/alipay-policy.ts";
+import type { LongerTerm } from "../modules/billing/alipay-models.ts";
 import { createHash } from "node:crypto";
 import type { ApplicationDatabase } from "../infrastructure/database/application-database.ts";
 import type { AlipayOrder, AlipayProductKey, UpgradeQuote, AlipayCreateInput } from "../modules/billing/alipay-models.ts";
@@ -12,7 +14,7 @@ function unavailable(): never {
   throw new ApplicationError(409, "BILLING_UPGRADE_UNAVAILABLE", "Refresh your membership before upgrading.");
 }
 
-export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: Date, prices: AlipayPrices) {
+export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: Date, prices: AlipayPrices, includeLonger = false): Promise<UpgradeQuote & { plusOrderIds: string[]; longerTerms?: LongerTerm[] }> {
   const membership = await readAlipayMembership(db, user, now);
   if (!membership?.active || membership.source !== "alipay" || membership.tier !== "plus" ||
       !membership.expiresAt || membership.accountDeletedAt) unavailable();
@@ -25,6 +27,7 @@ export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: D
       if (isPlusRenewal(order)) continue;
       if (order.upgrade && order.expiresAt > now.toISOString() &&
           order.upgrade.membershipExpiresAt === membership.expiresAt) {
+        if (order.upgrade.creditMinor !== undefined && !includeLonger) pendingUpgrade();
         return { ...order.upgrade, validUntil: order.expiresAt };
       }
       pendingUpgrade();
@@ -32,13 +35,16 @@ export async function quoteUpgrade(db: ApplicationDatabase, user: string, now: D
     if (order.status === "paid" && order.membershipApplied && !order.accountDeletedAt &&
         order.membershipExpiresAt && order.membershipExpiresAt > now.toISOString()) orders.push(order);
   }
-  return priceUpgrade(orders, membership.expiresAt, now, prices, pastUpgrades);
+  const base = priceUpgrade(orders, membership.expiresAt, now, prices, pastUpgrades);
+  if (!includeLonger) return base;
+  return { ...base, longerTerms: longerTerms(base, now, prices) };
 }
 
-export function priceUpgrade(orders: AlipayOrder[], expiry: string, now: Date, prices: AlipayPrices, history: string[] = []): UpgradeQuote & { plusOrderIds: string[] } {
+export function priceUpgrade(orders: AlipayOrder[], expiry: string, now: Date, prices: AlipayPrices, history: string[] = []): UpgradeQuote & { plusOrderIds: string[]; unusedPlusMinor: number } {
   const time = now.getTime();
   let cursor = time;
   let total = 0;
+  let unusedPlus = 0;
   let productKey: AlipayProductKey | undefined;
   const ids: string[] = [];
   for (const order of orders.sort((a,b) => a.membershipExpiresAt!.localeCompare(b.membershipExpiresAt!))) {
@@ -50,7 +56,10 @@ export function priceUpgrade(orders: AlipayOrder[], expiry: string, now: Date, p
     productKey ??= target;
     const difference = prices[target] - order.amountMinor;
     if (difference <= 0) unavailable();
-    total += difference * Math.ceil((end - cursor) / hour) / Math.ceil((end - start) / hour);
+    const unusedHours = Math.ceil((end - cursor) / hour);
+    const periodHours = Math.ceil((end - start) / hour);
+    total += difference * unusedHours / periodHours;
+    unusedPlus += order.amountMinor * unusedHours / periodHours;
     cursor = end;
     ids.push(order.orderId);
   }
@@ -60,7 +69,23 @@ export function priceUpgrade(orders: AlipayOrder[], expiry: string, now: Date, p
   const remainingHours = Math.ceil((cursor - time) / hour);
   const validUntil = new Date(cursor - (remainingHours - 1) * hour).toISOString();
   const quoteId = createHash("sha256").update(JSON.stringify([history.sort(), ids, productKey, amountMinor, expiry, remainingHours])).digest("hex");
-  return { plusOrderIds: ids, quoteId, productKey, amountMinor, remainingHours, membershipExpiresAt: expiry, validUntil };
+  return { plusOrderIds: ids, unusedPlusMinor: Math.round(unusedPlus), quoteId, productKey, amountMinor, remainingHours, membershipExpiresAt: expiry, validUntil };
+}
+
+// A longer purchase replaces all unused Plus time, including prepaid renewals.
+// Never trade a longer prepaid balance for a shorter entitlement.
+function longerTerms(base: ReturnType<typeof priceUpgrade>, now: Date, prices: AlipayPrices): LongerTerm[] {
+  const creditMinor = base.unusedPlusMinor;
+  const options: LongerTerm[] = [];
+  for (const productKey of ["pro_quarterly", "pro_yearly"] as const) {
+    if (base.productKey === "pro_yearly" || productKey === base.productKey ||
+        addMembershipPeriod(now, productKey) < base.membershipExpiresAt) continue;
+    const amountMinor = prices[productKey] - creditMinor;
+    if (amountMinor <= 0) continue;
+    const quoteId = createHash("sha256").update(JSON.stringify([base.quoteId, productKey, creditMinor, amountMinor])).digest("hex");
+    options.push({ productKey, amountMinor, creditMinor, quoteId });
+  }
+  return options;
 }
 
 function isPlusRenewal(order: AlipayOrder) {
@@ -84,7 +109,9 @@ export async function checkUpgrade(db: ApplicationDatabase, user: string, now: D
     renewals.push(order);
   }
   if (!input.upgradeQuoteId) return { upgrade: undefined };
-  const quote = await quoteUpgrade(db, user, now, prices);
+  const { longerTerms, ...base } = await quoteUpgrade(db, user, now, prices, true);
+  const option = longerTerms?.find(term => term.productKey === input.productKey);
+  const quote = option ? { ...base, ...option } : base;
   if (quote.productKey !== input.productKey || quote.quoteId !== input.upgradeQuoteId) unavailable();
   return renewals.length ? { renewals } : { upgrade: quote };
 }

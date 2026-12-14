@@ -41,6 +41,7 @@ paths:
       summary: Quote all remaining Alipay Plus periods in CNY for immediate Pro access
       tags: [ainovel-billing]
       parameters:
+        - { name: includeLonger, in: query, schema: { type: boolean, default: false }, description: Include eligible longer Pro terms starting at payment. }
         - $ref: "#/components/parameters/XAppId"
         - $ref: "#/components/parameters/XBillingEnvironment"
         - { name: platform, in: query, required: true, schema: { type: string, enum: [android, web, windows] } }
@@ -65,6 +66,19 @@ paths:
                       productKey: { type: string, enum: [pro_monthly, pro_quarterly, pro_yearly] }
                       amountMinor: { type: integer, minimum: 1 }
                       remainingHours: { type: integer, minimum: 1 }
+                      unusedPlusMinor: { type: integer, minimum: 0, description: Unused Plus value in fen across all covered orders. Add to amountMinor for the Pro subtotal before credit. }
+                      creditMinor: { type: integer, minimum: 0, description: Unused Plus credit on a resumed longer-term checkout. }
+                      longerTerms:
+                        type: array
+                        description: Submit the selected quoteId and productKey. Original membershipExpiresAt refers to Plus only.
+                        items:
+                          type: object
+                          required: [quoteId, productKey, amountMinor, creditMinor]
+                          properties:
+                            quoteId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                            productKey: { type: string, enum: [pro_quarterly, pro_yearly] }
+                            amountMinor: { type: integer, minimum: 1 }
+                            creditMinor: { type: integer, minimum: 0 }
                       membershipExpiresAt: { type: string, format: date-time }
                       validUntil: { type: string, format: date-time }
         "409":
