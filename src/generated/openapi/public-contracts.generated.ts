@@ -91748,6 +91748,16 @@ export const LightTickContinuationContextSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -92351,6 +92361,7 @@ export type LightTickContinuationContext = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -95948,6 +95959,16 @@ export const LightTickConditionReviewApplyDataSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -96166,6 +96187,7 @@ export type LightTickConditionReviewApplyData = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -96831,6 +96853,16 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -97057,6 +97089,7 @@ export type LightTickConditionReviewApplyEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -97693,6 +97726,16 @@ export const LightTickContinuationContextEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -98305,6 +98348,7 @@ export type LightTickContinuationContextEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100358,6 +100402,16 @@ export const LightTickManualTaskSchema = {
       "minimum": 1,
       "maximum": 1440
     },
+    "actual_duration_source": {
+      "type": "string",
+      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate",
+        "unknown"
+      ]
+    },
     "lesson_source": {
       "type": "object",
       "additionalProperties": false,
@@ -100544,6 +100598,7 @@ export type LightTickManualTask = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100889,6 +100944,16 @@ export const LightTickManualPlanSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -101140,6 +101205,16 @@ export const LightTickManualPlanSchema = {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440
+          },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
           },
           "lesson_source": {
             "type": "object",
@@ -101513,6 +101588,16 @@ export const LightTickManualPlanSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -101748,6 +101833,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -101794,6 +101880,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -101861,6 +101948,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -102223,6 +102311,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -102474,6 +102572,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -102847,6 +102955,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -103090,6 +103208,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -103136,6 +103255,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -103203,6 +103323,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -103576,6 +103697,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "minimum": 1,
                       "maximum": 1440
                     },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -103827,6 +103958,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 1440
+                    },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
                     },
                     "lesson_source": {
                       "type": "object",
@@ -104200,6 +104341,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "minimum": 1,
                       "maximum": 1440
                     },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -104448,6 +104599,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -104494,6 +104646,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -104561,6 +104714,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -119141,6 +119295,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -119393,6 +119557,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -119644,6 +119818,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -119919,6 +120103,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -119965,6 +120150,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120011,6 +120197,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120299,6 +120486,16 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
               "minimum": 1,
               "maximum": 1440
             },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
+            },
             "lesson_source": {
               "type": "object",
               "additionalProperties": false,
@@ -120545,6 +120742,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120688,6 +120886,16 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
               "type": "integer",
               "minimum": 1,
               "maximum": 1440
+            },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
             },
             "lesson_source": {
               "type": "object",
@@ -120908,6 +121116,7 @@ export type LightTickLearningScheduleCompletionEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -180525,6 +180734,16 @@ export const LightTickCaseAdoptionSchema = {
                     "minimum": 1,
                     "maximum": 1440
                   },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -180776,6 +180995,16 @@ export const LightTickCaseAdoptionSchema = {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1440
+                  },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
                   },
                   "lesson_source": {
                     "type": "object",
@@ -181149,6 +181378,16 @@ export const LightTickCaseAdoptionSchema = {
                     "minimum": 1,
                     "maximum": 1440
                   },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -181395,6 +181634,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -181441,6 +181681,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -181508,6 +181749,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -194098,6 +194340,16 @@ export const LightTickTaskDetailDataSchema = {
       "minimum": 0,
       "maximum": 1440
     },
+    "actual_duration_source": {
+      "type": "string",
+      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate",
+        "unknown"
+      ]
+    },
     "note": {
       "type": "string"
     },
@@ -194263,6 +194515,7 @@ export type LightTickTaskDetailData = {
   "scheduled_date"?: string;
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -194485,6 +194738,16 @@ export const LightTickTaskDetailEnvelopeSchema = {
               "minimum": 0,
               "maximum": 1440
             },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
+            },
             "note": {
               "type": "string"
             },
@@ -194665,6 +194928,7 @@ export type LightTickTaskDetailEnvelope = (
   "scheduled_date"?: string;
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -194836,6 +195100,15 @@ export const LightTickTaskProgressRequestSchema = {
           "maximum": 1440,
           "description": "Additional minutes in this record. Omission leaves recorded actual effort unchanged."
         },
+        "duration_source": {
+          "type": "string",
+          "enum": [
+            "timer",
+            "manual",
+            "estimate"
+          ],
+          "description": "Source of the submitted minutes. Omitted submissions are treated as manual. Ignored when no minutes are submitted."
+        },
         "remaining_estimated_minutes": {
           "type": [
             "integer",
@@ -194965,6 +195238,7 @@ export type LightTickTaskProgressRequest = {
   "outcome": string;
   "remaining_work"?: string;
   "actual_minutes"?: number;
+  "duration_source"?: "timer" | "manual" | "estimate";
   "remaining_estimated_minutes"?: number | null;
 } | {
   "action": string;
@@ -196369,6 +196643,15 @@ export const LightTickTaskCompleteRequestSchema = {
       "type": "boolean",
       "description": "Set true when actual_duration_minutes adds to recorded effort. Legacy submissions provide a total. Omission of minutes preserves logged effort."
     },
+    "duration_source": {
+      "type": "string",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate"
+      ],
+      "description": "Source of the submitted actual duration. Omitted submissions with minutes are treated as manual. Ignored when no minutes are submitted."
+    },
     "difficulty": {
       "type": "string",
       "enum": [
@@ -196413,6 +196696,7 @@ export type LightTickTaskCompleteRequest = {
   "base_version": number;
   "actual_duration_minutes"?: number;
   "actual_duration_incremental"?: boolean;
+  "duration_source"?: "timer" | "manual" | "estimate";
   "difficulty"?: "low" | "medium" | "high";
   "note"?: string;
   "client_occurred_at"?: string;

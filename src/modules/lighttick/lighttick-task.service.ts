@@ -12,7 +12,7 @@ import { transitionTask } from "./lighttick-state-machines.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import { randomId } from "../../shared/utils.ts";
 import { taskAwaitingExternalInput, taskExecutionProgressData, taskRemainingEstimate } from "./lighttick-task-progress.ts";
-import { cumulativeTaskMinutes, runTaskProgressCommand, taskPlanningDate, type TaskProgressCommand } from "./lighttick-task-progress-command.ts";
+import { cumulativeTaskMinutes, mergeActualDurationSource, runTaskProgressCommand, taskPlanningDate, type ActualDurationSource, type TaskProgressCommand } from "./lighttick-task-progress-command.ts";
 
 export const COMPLETION_UNDO_WINDOW_MS = 30_000;
 export interface PairedLessonCompletion {
@@ -21,7 +21,7 @@ export interface PairedLessonCompletion {
   completionRevision: number;
   completionKey: string;
 }
-type CompletionPreimage = Pick<LightTickTaskRow, "status" | "notes" | "completedAt" | "actualMinutes" | "commitmentSatisfied"> & {
+type CompletionPreimage = Pick<LightTickTaskRow, "status" | "notes" | "completedAt" | "actualMinutes" | "actualDurationSource" | "commitmentSatisfied"> & {
   lesson?: PairedLessonCompletion;
 };
 
@@ -29,6 +29,7 @@ export type LightTickTaskCommand =
   | { action: "start" }
   | { action: "undo-complete"; undoLesson?: LightTickTaskService["undoLessonCompletion"] }
   | { action: "complete"; actualMinutes?: number; actualMinutesIncremental?: boolean; difficulty?: "low" | "medium" | "high"; notes?: string;
+      durationSource?: ActualDurationSource;
       learningCompletion?: { contentVersion: string; baseRevision: number };
       scheduledCompletion?: { lesson: PairedLessonCompletion | null; reversible: boolean } }
   | { action: "skip"; reason: "blocked" | "not_relevant" | "too_hard" | "no_time" | "other"; notes?: string }
@@ -129,6 +130,10 @@ export class LightTickTaskService {
       (!Number.isInteger(command.actualMinutes) || command.actualMinutes < 1 || command.actualMinutes > 1440)) {
       throw new ApplicationError(400, "REQ_INVALID_BODY", "Actual duration is invalid.");
     }
+    if (command.action === "complete" && command.durationSource !== undefined &&
+      !["timer", "manual", "estimate"].includes(command.durationSource)) {
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "Duration source is invalid.");
+    }
     if (command.action === "complete" && command.difficulty !== undefined &&
       !["low", "medium", "high"].includes(command.difficulty)) {
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "Task difficulty is invalid.");
@@ -160,6 +165,10 @@ export class LightTickTaskService {
         actualMinutes = command.actualMinutes;
       }
     }
+    // G5a 计时来源：只有这次写入了实际用时才产生来源标注；旧客户端缺省按手填，混合按 强度优先 归并。
+    const actualDurationSource = command.action === "complete" && command.actualMinutes !== undefined
+      ? mergeActualDurationSource(current.actualDurationSource, command.durationSource ?? "manual")
+      : current.actualDurationSource;
     const executionProgress = current.executionProgress && taskAwaitingExternalInput(current) &&
       (command.action === "cancel" || command.action === "skip") ? { ...current.executionProgress, waiting: undefined } : current.executionProgress;
     const selectedVariant = current.selectedVariant ?? "standard";
@@ -168,12 +177,13 @@ export class LightTickTaskService {
         : command.action === "defer" ? new Date(command.scheduledFor).toISOString() : current.scheduledFor,
       startedAt: command.action === "start" ? timestamp : current.startedAt,
       completedAt: command.action === "complete" ? timestamp : current.completedAt,
-      actualMinutes, executionProgress,
+      actualMinutes, actualDurationSource, executionProgress,
       commitmentSatisfied: command.action === "complete" ? selectedVariant === "standard" : current.commitmentSatisfied,
       updatedAt: timestamp };
     const payload: Record<string, unknown> = { action: command.action, client_base_version: baseVersion };
     if (command.action === "complete") {
       payload.actual_minutes = actualMinutes;
+      payload.actual_duration_source = actualDurationSource ?? "unknown";
       payload.difficulty = command.difficulty;
       payload.selected_variant = selectedVariant;
       payload.valid_action = true;
@@ -209,7 +219,8 @@ export class LightTickTaskService {
       if (reversible) {
         const before: CompletionPreimage = {
           status: current.status, notes: current.notes, completedAt: current.completedAt,
-          actualMinutes: current.actualMinutes, commitmentSatisfied: current.commitmentSatisfied,
+          actualMinutes: current.actualMinutes, actualDurationSource: current.actualDurationSource,
+          commitmentSatisfied: current.commitmentSatisfied,
           lesson: pairedLesson,
         };
         payload.completion_preimage = before;
@@ -231,7 +242,7 @@ export class LightTickTaskService {
         occurredAt: timestamp, createdAt: timestamp }] : undefined,
       change: { ...owner, entityType: "task", entityId: taskId, entityVersion: baseVersion + 1,
         operation: "upsert", snapshot: { id: taskId, status, scheduled_for: next.scheduledFor,
-          ...(current.executionProgress ? { execution_progress: taskExecutionProgressData(executionProgress) ?? null, actual_duration_minutes: actualMinutes } : {}),
+          ...(current.executionProgress ? { execution_progress: taskExecutionProgressData(executionProgress) ?? null, actual_duration_minutes: actualMinutes, actual_duration_source: actualDurationSource ?? "unknown" } : {}),
           version: baseVersion + 1 }, changedAt: timestamp },
     }, baseVersion);
     // Task is completed first; the lesson completion runs in the same owner transaction
@@ -268,7 +279,7 @@ export class LightTickTaskService {
     const { lesson, ...fields } = before;
     const timestamp = now.toISOString();
     const restored = { ...current, notes: undefined, completedAt: undefined, actualMinutes: undefined,
-      commitmentSatisfied: undefined, ...fields, updatedAt: timestamp };
+      actualDurationSource: undefined, commitmentSatisfied: undefined, ...fields, updatedAt: timestamp };
     const tasks = await this.repository.listTasks(owner);
     if (tasks.some(task => task.prerequisiteTaskId === current.id && ["in_progress", "completed"].includes(task.status)))
       throw unavailable();

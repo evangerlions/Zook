@@ -365,6 +365,7 @@ data class LightTickTaskLearningTarget(
 data class LightTickManualTask(
     val execution_progress: LightTickTaskExecutionProgress? = null,
     val actual_duration_minutes: Int? = null,
+    val actual_duration_source: String? = null,
     val lesson_source: LightTickLearningLessonSource? = null,
     val id: String,
     val goal_id: String,

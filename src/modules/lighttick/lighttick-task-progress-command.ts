@@ -10,7 +10,7 @@ import { businessDateAt } from "./lighttick-today.service.ts";
 import type { LightTickGoalRow, LightTickTaskRow } from "./lighttick.types.ts";
 
 export type TaskProgressCommand =
-  | { action: "record_partial"; outcome: string; remainingWork?: string; actualMinutes?: number; estimate?: number | null }
+  | { action: "record_partial"; outcome: string; remainingWork?: string; actualMinutes?: number; estimate?: number | null; durationSource?: ActualDurationSource }
   | { action: "set_remaining"; estimate: number | null }
   | { action: "wait"; reason: string; checkDate?: string }
   | { action: "resume" }
@@ -39,6 +39,10 @@ function minutes(value: unknown, field: string) {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > 1440) invalid(field);
   return value;
 }
+function durationSource(value: unknown): ActualDurationSource {
+  if (value !== "timer" && value !== "manual" && value !== "estimate") invalid("duration_source");
+  return value;
+}
 
 export function taskPlanningDate(value: unknown, field: string) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) invalid(field);
@@ -55,11 +59,12 @@ export function taskProgressCommandOf(body: Record<string, unknown>): TaskProgre
     : minutes(body.remaining_estimated_minutes, "remaining_estimated_minutes");
   switch (body.action) {
     case "record_partial":
-      rejectExtras(["outcome", "remaining_work", "actual_minutes", "remaining_estimated_minutes"]);
+      rejectExtras(["outcome", "remaining_work", "actual_minutes", "duration_source", "remaining_estimated_minutes"]);
       return {
         action: body.action, outcome: requiredText(body.outcome, "outcome", 1000),
         remainingWork: optionalText(body.remaining_work, "remaining_work", 1000),
         actualMinutes: body.actual_minutes === undefined ? undefined : minutes(body.actual_minutes, "actual_minutes"),
+        durationSource: body.duration_source === undefined ? undefined : durationSource(body.duration_source),
         estimate: body.remaining_estimated_minutes === undefined ? undefined : estimate(),
       };
     case "set_remaining":
@@ -91,6 +96,16 @@ export function cumulativeTaskMinutes(previous: number | undefined, additional: 
   return minutes((previous ?? 0) + additional, "cumulative actual duration");
 }
 
+// G5a 计时来源：新写入的实际用时标注 timer/manual/estimate 三分；混合写入取来源强度最高者
+// （计时 > 手填 > 预估，实测优先）。无标注即 G5a 上线前的历史数据，读取侧归「来源未知」。
+export type ActualDurationSource = "timer" | "manual" | "estimate";
+const durationSourceRank: Record<ActualDurationSource, number> = { estimate: 1, manual: 2, timer: 3 };
+export function mergeActualDurationSource(previous: ActualDurationSource | undefined, write: ActualDurationSource | undefined) {
+  if (!write) return previous;
+  if (!previous) return write;
+  return durationSourceRank[write] > durationSourceRank[previous] ? write : previous;
+}
+
 const eventFor: Record<TaskProgressCommand["action"], string> = {
   record_partial: "task_partial_completed",
   set_remaining: "task_remaining_estimated",
@@ -106,7 +121,8 @@ function writeProgress(task: LightTickTaskRow, eventType: string, timestamp: str
   return {
     event: { appId, userId, id: randomId("lighttick_event"), aggregateType: "task", aggregateId: id,
       eventType, aggregateVersion: version, payload: { ...progress, title: task.title, scheduled_for: task.scheduledFor,
-        lineage_id: task.lineageId ?? id, cumulative_actual_minutes: task.actualMinutes, ...payload },
+        lineage_id: task.lineageId ?? id, cumulative_actual_minutes: task.actualMinutes,
+        actual_duration_source: task.actualDurationSource ?? "unknown", ...payload },
       occurredAt: timestamp, createdAt: timestamp },
     change: { appId, userId, entityType: "task", entityId: id, entityVersion: version,
       operation: "upsert" as const, snapshot: { id, version, status: task.status, scheduled_for: task.scheduledFor,
@@ -159,6 +175,8 @@ export async function runTaskProgressCommand(repository: LightTickRepository, cu
       next.status = "in_progress";
       next.startedAt ??= timestamp;
       next.actualMinutes = cumulativeTaskMinutes(current.actualMinutes, command.actualMinutes);
+      next.actualDurationSource = mergeActualDurationSource(current.actualDurationSource,
+        command.actualMinutes === undefined ? undefined : command.durationSource ?? "manual");
       progress.outcome = command.outcome;
       if (command.remainingWork !== undefined) progress.remainingWork = command.remainingWork;
       progress.remainingEstimatedMinutes = command.estimate === undefined

@@ -125,7 +125,9 @@ export interface LightTickTaskRow extends LightTickOwner, LightTickVersioned {
   lineageId?: string; selectedVariant?: LightTickTaskVariant;
   variantDefinitions?: Record<LightTickTaskVariant, LightTickTaskVariantDefinition>;
   guidance?: LightTickTaskGuidance;
-  completionCriteria?: string; actualMinutes?: number; commitmentSatisfied?: boolean;
+  completionCriteria?: string; actualMinutes?: number;
+  actualDurationSource?: "timer" | "manual" | "estimate";
+  commitmentSatisfied?: boolean;
   learningTarget?: LightTickTaskLearningTarget | null;
   executionProgress?: LightTickTaskExecutionProgress;
 }
