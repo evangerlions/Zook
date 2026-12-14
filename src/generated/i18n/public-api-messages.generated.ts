@@ -5,6 +5,7 @@ export const PublicApiMessages = {
   "en-US": {
     "ai_novel.credits.exhausted_legacy": "Your Writing Credits are used up. Update to the latest version to subscribe or upgrade your membership, or wait for your quota to refresh.",
     "ai_novel.credits.exhausted": "Your Writing Credits are used up. Subscribe or upgrade your membership for more writing credits, or wait for your quota to refresh to continue writing.",
+    "ai_novel.credits.exhausted_pro": "Your Writing Credits are used up. You can continue writing when your quota resets.",
     "common.success": "success",
     "error.req.invalid_body": "Request content is invalid. Please review it and try again.",
     "error.req.invalid_header": "Request headers are invalid. Please review them and try again.",
@@ -83,6 +84,7 @@ export const PublicApiMessages = {
   "zh-CN": {
     "ai_novel.credits.exhausted_legacy": "创作点已用完。请更新至最新版本后开通或升级会员，也可以等待额度刷新。",
     "ai_novel.credits.exhausted": "创作点已用完。开通或升级会员，获得更多创作额度；也可以等待额度刷新后继续创作。",
+    "ai_novel.credits.exhausted_pro": "创作点已用完，请等待额度刷新后继续创作。",
     "common.success": "成功",
     "error.req.invalid_body": "请求内容不合法，请检查后重试。",
     "error.req.invalid_header": "请求头不合法，请检查后重试。",
@@ -161,6 +163,7 @@ export const PublicApiMessages = {
   "zh-TW": {
     "ai_novel.credits.exhausted_legacy": "創作點已用完。請更新至最新版本後開通或升級會員，也可以等待額度更新。",
     "ai_novel.credits.exhausted": "創作點已用完。開通或升級會員，獲得更多創作額度；也可以等待額度更新後繼續創作。",
+    "ai_novel.credits.exhausted_pro": "創作點已用完，請等待額度更新後繼續創作。",
     "common.success": "成功",
     "error.req.invalid_body": "請求內容無效。請檢查並重試。",
     "error.req.invalid_header": "請求標頭無效。請查看它們並重試。",
@@ -239,6 +242,7 @@ export const PublicApiMessages = {
   "ja-JP": {
     "ai_novel.credits.exhausted_legacy": "創作クレジットを使い切りました。最新版に更新して会員登録またはプランをアップグレードするか、利用枠の更新をお待ちください。",
     "ai_novel.credits.exhausted": "創作クレジットを使い切りました。会員登録またはプランのアップグレードで利用枠を増やすか、利用枠の更新を待って創作を続けられます。",
+    "ai_novel.credits.exhausted_pro": "創作クレジットを使い切りました。利用枠がリセットされるまでお待ちください。",
     "common.success": "成功",
     "error.req.invalid_body": "リクエスト内容が不正です。内容を確認して、もう一度お試しください。",
     "error.req.invalid_header": "リクエストヘッダーが無効です。確認して、もう一度お試しください。",
@@ -317,6 +321,7 @@ export const PublicApiMessages = {
   "es-ES": {
     "ai_novel.credits.exhausted_legacy": "Has agotado tus créditos de escritura. Actualiza a la última versión para suscribirte o mejorar tu plan, o espera a que se renueve tu cuota.",
     "ai_novel.credits.exhausted": "Has agotado tus créditos de escritura. Suscríbete o mejora tu plan para obtener más créditos, o espera a que se renueve tu cuota para seguir escribiendo.",
+    "ai_novel.credits.exhausted_pro": "Has agotado tus créditos de escritura. Podrás seguir escribiendo cuando se renueve tu cuota.",
     "common.success": "Éxito",
     "error.req.invalid_body": "El contenido de la solicitud no es válido. Revísalo e inténtalo de nuevo.",
     "error.req.invalid_header": "Los encabezados de la solicitud no son válidos. Revísalos e inténtalo de nuevo.",
@@ -395,6 +400,7 @@ export const PublicApiMessages = {
   "pt-BR": {
     "ai_novel.credits.exhausted_legacy": "Seus créditos de escrita acabaram. Atualize para a versão mais recente para assinar ou melhorar seu plano, ou aguarde a renovação da sua cota.",
     "ai_novel.credits.exhausted": "Seus créditos de escrita acabaram. Assine ou faça um upgrade do seu plano para obter mais créditos, ou espere sua cota ser renovada para continuar escrevendo.",
+    "ai_novel.credits.exhausted_pro": "Seus créditos de escrita acabaram. Você poderá continuar escrevendo quando sua cota for renovada.",
     "common.success": "sucesso",
     "error.req.invalid_body": "O conteúdo da solicitação é inválido. Revise e tente novamente.",
     "error.req.invalid_header": "Os cabeçalhos da solicitação são inválidos. Revise e tente novamente.",
@@ -473,6 +479,7 @@ export const PublicApiMessages = {
   "ko-KR": {
     "ai_novel.credits.exhausted_legacy": "창작 크레딧을 모두 사용했어요. 최신 버전으로 업데이트한 후 멤버십에 가입하거나 업그레이드해 주세요. 이용 한도가 갱신될 때까지 기다릴 수도 있어요.",
     "ai_novel.credits.exhausted": "창작 크레딧을 모두 사용했어요. 멤버십에 가입하거나 업그레이드해 더 많은 크레딧을 받으세요. 이용 한도가 갱신된 뒤 창작을 이어갈 수도 있어요.",
+    "ai_novel.credits.exhausted_pro": "창작 크레딧을 모두 사용했어요. 사용 한도가 초기화되면 계속 쓸 수 있어요.",
     "common.success": "성공",
     "error.req.invalid_body": "요청 내용이 잘못되었습니다. 검토한 후 다시 시도해 주세요.",
     "error.req.invalid_header": "요청 헤더가 잘못되었습니다. 검토한 후 다시 시도해 주세요.",
@@ -551,6 +558,7 @@ export const PublicApiMessages = {
   "de-DE": {
     "ai_novel.credits.exhausted_legacy": "Deine Schreibcredits sind aufgebraucht. Aktualisiere auf die neueste Version, um eine Mitgliedschaft abzuschließen oder zu erweitern, oder warte auf die Erneuerung deines Kontingents.",
     "ai_novel.credits.exhausted": "Deine Schreibcredits sind aufgebraucht. Schließe eine Mitgliedschaft ab oder upgrade deinen Plan für mehr Credits. Du kannst auch warten, bis dein Kontingent erneuert wird.",
+    "ai_novel.credits.exhausted_pro": "Deine Schreibcredits sind aufgebraucht. Sobald dein Kontingent wieder aufgefüllt ist, kannst du weiterschreiben.",
     "common.success": "Erfolg",
     "error.req.invalid_body": "Der Inhalt der Anfrage ist ungültig. Bitte überprüfen Sie ihn und versuchen Sie es erneut.",
     "error.req.invalid_header": "Anforderungsheader sind ungültig. Bitte überprüfen Sie sie und versuchen Sie es erneut.",
@@ -629,6 +637,7 @@ export const PublicApiMessages = {
   "fr-FR": {
     "ai_novel.credits.exhausted_legacy": "Vos crédits d’écriture sont épuisés. Mettez l’application à jour pour vous abonner ou changer de formule, ou attendez le renouvellement de votre quota.",
     "ai_novel.credits.exhausted": "Vos crédits d’écriture sont épuisés. Abonnez-vous ou passez à une formule supérieure pour obtenir plus de crédits, ou attendez le renouvellement de votre quota pour continuer à écrire.",
+    "ai_novel.credits.exhausted_pro": "Vos crédits d’écriture sont épuisés. Vous pourrez continuer à écrire dès que votre quota sera renouvelé.",
     "common.success": "Succès",
     "error.req.invalid_body": "Le contenu de la requête est invalide. Vérifiez-le, puis réessayez.",
     "error.req.invalid_header": "Les en-têtes de la requête sont invalides. Vérifiez-les, puis réessayez.",
@@ -707,6 +716,7 @@ export const PublicApiMessages = {
   "hi-IN": {
     "ai_novel.credits.exhausted_legacy": "आपके लेखन क्रेडिट खत्म हो गए हैं। सदस्यता लेने या प्लान अपग्रेड करने के लिए ऐप को नवीनतम संस्करण में अपडेट करें, या कोटा रीसेट होने का इंतज़ार करें।",
     "ai_novel.credits.exhausted": "आपके लेखन क्रेडिट खत्म हो गए हैं। ज़्यादा क्रेडिट पाने के लिए सदस्यता लें या अपना प्लान अपग्रेड करें। आप कोटा रीसेट होने के बाद भी लिखना जारी रख सकते हैं।",
+    "ai_novel.credits.exhausted_pro": "आपके लेखन क्रेडिट खत्म हो गए हैं। कोटा रीसेट होने पर आप फिर से लिख सकेंगे।",
     "common.success": "सफलता",
     "error.req.invalid_body": "अनुरोध सामग्री अमान्य है. कृपया इसकी समीक्षा करें और पुनः प्रयास करें।",
     "error.req.invalid_header": "अनुरोध शीर्षलेख अमान्य हैं. कृपया उनकी समीक्षा करें और पुनः प्रयास करें।",
@@ -785,6 +795,7 @@ export const PublicApiMessages = {
   "id-ID": {
     "ai_novel.credits.exhausted_legacy": "Kredit menulis Anda habis. Perbarui aplikasi ke versi terbaru untuk berlangganan atau meningkatkan paket, atau tunggu kuota diperbarui.",
     "ai_novel.credits.exhausted": "Kredit menulis Anda habis. Berlangganan atau tingkatkan paket untuk mendapatkan lebih banyak kredit, atau tunggu kuota diperbarui untuk melanjutkan menulis.",
+    "ai_novel.credits.exhausted_pro": "Kredit menulis Anda habis. Anda dapat melanjutkan menulis setelah kuota diperbarui.",
     "common.success": "Berhasil",
     "error.req.invalid_body": "Konten permintaan tidak valid. Harap tinjau dan coba lagi.",
     "error.req.invalid_header": "Header permintaan tidak valid. Harap tinjau dan coba lagi.",
@@ -863,6 +874,7 @@ export const PublicApiMessages = {
   "it-IT": {
     "ai_novel.credits.exhausted_legacy": "Hai esaurito i crediti di scrittura. Aggiorna all’ultima versione per abbonarti o passare a un piano superiore, oppure attendi il rinnovo della quota.",
     "ai_novel.credits.exhausted": "Hai esaurito i crediti di scrittura. Abbonati o passa a un piano superiore per ottenere più crediti, oppure attendi il rinnovo della quota per continuare a scrivere.",
+    "ai_novel.credits.exhausted_pro": "Hai esaurito i crediti di scrittura. Potrai continuare a scrivere quando la quota si rinnoverà.",
     "common.success": "Operazione riuscita",
     "error.req.invalid_body": "Il contenuto della richiesta non è valido. Controllalo e riprova.",
     "error.req.invalid_header": "Le intestazioni della richiesta non sono valide. Controllale e riprova.",
@@ -941,6 +953,7 @@ export const PublicApiMessages = {
   "tr-TR": {
     "ai_novel.credits.exhausted_legacy": "Yazım kredileriniz tükendi. Üye olmak veya planınızı yükseltmek için uygulamayı en son sürüme güncelleyin ya da kotanızın yenilenmesini bekleyin.",
     "ai_novel.credits.exhausted": "Yazım kredileriniz tükendi. Daha fazla kredi için üye olun veya planınızı yükseltin. Kotanız yenilendikten sonra da yazmaya devam edebilirsiniz.",
+    "ai_novel.credits.exhausted_pro": "Yazım kredileriniz tükendi. Kotanız yenilendiğinde yazmaya devam edebilirsiniz.",
     "common.success": "Başarılı",
     "error.req.invalid_body": "İstek içeriği geçersiz. Lütfen inceleyip tekrar deneyin.",
     "error.req.invalid_header": "İstek başlıkları geçersiz. Lütfen bunları inceleyip tekrar deneyin.",
@@ -1019,6 +1032,7 @@ export const PublicApiMessages = {
   "vi-VN": {
     "ai_novel.credits.exhausted_legacy": "Bạn đã dùng hết điểm sáng tác. Hãy cập nhật lên phiên bản mới nhất để đăng ký hoặc nâng cấp gói thành viên, hoặc chờ hạn mức được làm mới.",
     "ai_novel.credits.exhausted": "Bạn đã dùng hết điểm sáng tác. Đăng ký hoặc nâng cấp gói thành viên để có thêm điểm, hoặc chờ hạn mức được làm mới để tiếp tục sáng tác.",
+    "ai_novel.credits.exhausted_pro": "Bạn đã dùng hết điểm sáng tác. Bạn có thể tiếp tục viết khi hạn mức được đặt lại.",
     "common.success": "Thành công",
     "error.req.invalid_body": "Nội dung yêu cầu không hợp lệ. Vui lòng xem lại và thử lại.",
     "error.req.invalid_header": "Tiêu đề yêu cầu không hợp lệ. Vui lòng xem lại chúng và thử lại.",
@@ -1097,6 +1111,7 @@ export const PublicApiMessages = {
   "th-TH": {
     "ai_novel.credits.exhausted_legacy": "เครดิตการเขียนของคุณหมดแล้ว อัปเดตเป็นเวอร์ชันล่าสุดเพื่อสมัครสมาชิกหรืออัปเกรดแพ็กเกจ หรือรอให้โควตารีเซ็ต",
     "ai_novel.credits.exhausted": "เครดิตการเขียนของคุณหมดแล้ว สมัครสมาชิกหรืออัปเกรดแพ็กเกจเพื่อรับเครดิตเพิ่ม หรือรอให้โควตารีเซ็ตแล้วเขียนต่อได้",
+    "ai_novel.credits.exhausted_pro": "เครดิตการเขียนของคุณหมดแล้ว คุณสามารถเขียนต่อได้เมื่อโควตารีเซ็ต",
     "common.success": "สำเร็จ",
     "error.req.invalid_body": "เนื้อหาคำขอไม่ถูกต้อง โปรดตรวจสอบและลองอีกครั้ง",
     "error.req.invalid_header": "ส่วนหัวของคำขอไม่ถูกต้อง โปรดตรวจสอบและลองอีกครั้ง",
@@ -1175,6 +1190,7 @@ export const PublicApiMessages = {
   "pl-PL": {
     "ai_novel.credits.exhausted_legacy": "Twoje kredyty na pisanie się wyczerpały. Zaktualizuj aplikację do najnowszej wersji, aby wykupić lub ulepszyć członkostwo, albo poczekaj na odnowienie limitu.",
     "ai_novel.credits.exhausted": "Twoje kredyty na pisanie się wyczerpały. Wykup członkostwo lub przejdź na wyższy plan, aby otrzymać więcej kredytów. Możesz też poczekać na odnowienie limitu i dalej pisać.",
+    "ai_novel.credits.exhausted_pro": "Twoje kredyty na pisanie się wyczerpały. Możesz kontynuować pisanie po odnowieniu limitu.",
     "common.success": "Sukces",
     "error.req.invalid_body": "Treść żądania jest nieprawidłowa. Sprawdź ją i spróbuj ponownie.",
     "error.req.invalid_header": "Nagłówki żądań są nieprawidłowe. Przejrzyj je i spróbuj ponownie.",
@@ -1253,6 +1269,7 @@ export const PublicApiMessages = {
   "nl-NL": {
     "ai_novel.credits.exhausted_legacy": "Je schrijfcredits zijn op. Werk de app bij naar de nieuwste versie om een abonnement te nemen of te upgraden, of wacht tot je tegoed wordt vernieuwd.",
     "ai_novel.credits.exhausted": "Je schrijfcredits zijn op. Neem een abonnement of upgrade je lidmaatschap voor meer credits, of wacht tot je tegoed wordt vernieuwd om verder te schrijven.",
+    "ai_novel.credits.exhausted_pro": "Je schrijfcredits zijn op. Je kunt verder schrijven zodra je tegoed is aangevuld.",
     "common.success": "succes",
     "error.req.invalid_body": "De inhoud van het verzoek is ongeldig. Controleer deze en probeer het opnieuw.",
     "error.req.invalid_header": "De headers van het verzoek zijn ongeldig. Controleer ze en probeer het opnieuw.",
@@ -1331,6 +1348,7 @@ export const PublicApiMessages = {
   "sv-SE": {
     "ai_novel.credits.exhausted_legacy": "Dina skrivkrediter är slut. Uppdatera till den senaste versionen för att teckna eller uppgradera ditt medlemskap, eller vänta tills kvoten förnyas.",
     "ai_novel.credits.exhausted": "Dina skrivkrediter är slut. Teckna eller uppgradera ditt medlemskap för fler krediter, eller vänta tills din kvot förnyas för att fortsätta skriva.",
+    "ai_novel.credits.exhausted_pro": "Dina skrivkrediter är slut. Du kan fortsätta skriva när din kvot fylls på igen.",
     "common.success": "Lyckades",
     "error.req.invalid_body": "Begärans innehåll är ogiltigt. Kontrollera det och försök igen.",
     "error.req.invalid_header": "Begärans rubriker är ogiltiga. Granska dem och försök igen.",
@@ -1409,6 +1427,7 @@ export const PublicApiMessages = {
   "bn-BD": {
     "ai_novel.credits.exhausted_legacy": "আপনার লেখার ক্রেডিট শেষ হয়েছে। সদস্যতা নিতে বা প্ল্যান আপগ্রেড করতে অ্যাপের সর্বশেষ সংস্করণে আপডেট করুন, অথবা কোটা রিসেট হওয়ার জন্য অপেক্ষা করুন।",
     "ai_novel.credits.exhausted": "আপনার লেখার ক্রেডিট শেষ হয়েছে। আরও ক্রেডিট পেতে সদস্যতা নিন বা আপনার প্ল্যান আপগ্রেড করুন। কোটা রিসেট হওয়ার পরেও লেখা চালিয়ে যেতে পারেন।",
+    "ai_novel.credits.exhausted_pro": "আপনার লেখার ক্রেডিট শেষ হয়েছে। কোটা আবার পূর্ণ হলে লেখা চালিয়ে যেতে পারবেন।",
     "common.success": "সাফল্য",
     "error.req.invalid_body": "অনুরোধের বিষয়বস্তু অবৈধ। এটি পর্যালোচনা করুন এবং আবার চেষ্টা করুন.",
     "error.req.invalid_header": "অনুরোধ শিরোনাম অবৈধ. অনুগ্রহ করে সেগুলি পর্যালোচনা করুন এবং আবার চেষ্টা করুন৷",
@@ -1487,6 +1506,7 @@ export const PublicApiMessages = {
   "sw-KE": {
     "ai_novel.credits.exhausted_legacy": "Salio lako la uandishi limeisha. Sasisha programu hadi toleo jipya ili kujiunga au kuboresha uanachama wako, au subiri mgao wako uongezwe upya.",
     "ai_novel.credits.exhausted": "Salio lako la uandishi limeisha. Jiunge au boresha mpango wako wa uanachama ili upate salio zaidi, au subiri mgao wako uongezwe upya ili uendelee kuandika.",
+    "ai_novel.credits.exhausted_pro": "Salio lako la uandishi limeisha. Unaweza kuendelea kuandika salio litakapoongezwa tena.",
     "common.success": "Imefaulu",
     "error.req.invalid_body": "Maudhui ya ombi si sahihi. Yakague na ujaribu tena.",
     "error.req.invalid_header": "Vichwa vya ombi si sahihi. Vihakiki na ujaribu tena.",

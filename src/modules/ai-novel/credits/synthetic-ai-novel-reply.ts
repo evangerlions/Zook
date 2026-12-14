@@ -1,10 +1,13 @@
+import type { CreditsTier } from "./ai-novel-credits-model.ts";
 import { PublicApiMessages, type PublicApiMessageLocale } from "../../../generated/i18n/public-api-messages.generated.ts";
 import type { AiNovelChatStreamChunk } from "../ai-novel-llm-types.ts";
 
-export function quotaReply(locale: string | undefined, actionId: string, legacy = false) {
+export function quotaReply(locale: string | undefined, actionId: string, legacy = false, tier: CreditsTier = "free") {
   const language = locale && Object.hasOwn(PublicApiMessages, locale) ? locale as PublicApiMessageLocale : "en-US";
+  const key = tier === "pro" ? "ai_novel.credits.exhausted_pro"
+    : legacy ? "ai_novel.credits.exhausted_legacy" : "ai_novel.credits.exhausted";
   return {
-    text: PublicApiMessages[language][legacy ? "ai_novel.credits.exhausted_legacy" : "ai_novel.credits.exhausted"],
+    text: PublicApiMessages[language][key],
     action: { id: actionId, name: "open_membership", arguments: { reason: "quota_insufficient" }, trigger: "after_response_rendered" } as const,
   };
 }
@@ -16,8 +19,9 @@ export async function* syntheticAiNovelReply(input: {
   actionId: string;
   signal?: AbortSignal;
   legacy?: boolean;
+  tier?: CreditsTier;
 }): AsyncIterable<AiNovelChatStreamChunk> {
-  const reply = quotaReply(input.locale, input.actionId, input.legacy);
+  const reply = quotaReply(input.locale, input.actionId, input.legacy, input.tier);
   yield* syntheticBusinessReply({ ...input, ...reply, finishReason: "quota_insufficient" });
 }
 
