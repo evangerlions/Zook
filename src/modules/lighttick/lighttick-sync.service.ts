@@ -55,7 +55,10 @@ export class LightTickSyncService {
       if (operation.entity_type !== "task" || !["start", "complete", "skip", "defer", "cancel", "delete"].includes(operation.action))
         throw new ApplicationError(400, "LIGHTTICK_SYNC_OPERATION_REJECTED", "Offline action is not supported.");
       const payload = operation.payload; const command: any = operation.action === "complete"
-        ? { action: "complete", actualMinutes: payload.actual_duration_minutes, notes: payload.note }
+        ? { action: "complete", actualMinutes: payload.actual_duration_minutes, notes: payload.note,
+            durationSource: payload.duration_source,
+            // G5a 收尾：离线与在线同语义，actual_duration_incremental=true 表示增量累加；缺省沿用总量（遗留）语义。
+            actualMinutesIncremental: payload.actual_duration_incremental === true }
         : operation.action === "skip" ? { action: "skip", reason: payload.reason_code ?? "other", notes: payload.reason_note }
         : operation.action === "defer" ? { action: "defer", scheduledFor: payload.scheduled_for, notes: payload.reason_note }
         : { action: operation.action };

@@ -140,7 +140,11 @@ export class NativeLearningCompatibility {
         );
       return {
         enabled: true,
-        state: legacyState(state, publicationQuestions(publication)),
+        state: {
+          ...legacyState(state, publicationQuestions(publication)),
+          completion_revision: state.completionRevision,
+          completion_undo_supported: !state.completed && await this.learning.mayUndoLessonCompletion(owner, id, publication.contentVersion),
+        },
         operations: receipts.map((r) => ({
           id: r.operationId.slice("learning-compat:".length),
           status:
@@ -150,6 +154,10 @@ export class NativeLearningCompatibility {
                 ? "conflict"
                 : "unavailable",
           error: String(r.resultPayload.error ?? ""),
+          ...(typeof r.resultPayload.completion_undo_expires_at === "string" ? {
+            completion_undo_expires_at: r.resultPayload.completion_undo_expires_at,
+            completion_revision: r.resultPayload.completion_revision,
+          } : {}),
         })),
       };
     });

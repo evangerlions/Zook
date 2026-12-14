@@ -1,3 +1,4 @@
+import { FeedbackInbox } from "./feedback.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { Incidents, getJson } from "./incidents.mjs";
 import { defaults, Monitor } from "./monitor.mjs";
 import { Notifications, larkTransport, smtpOptions } from "./notifications.mjs";
 import { CodexRunner } from "./codex-runner.mjs";
-import { databaseBlocking, sampleFast } from "./probes.mjs";
+import { calculateSignals, databaseBlocking, sampleFast } from "./probes.mjs";
 import { EmergencyPublisher } from "./emergency-publisher.mjs";
 
 const good = { status: "ok", httpStatus: 200 };
@@ -105,6 +106,8 @@ test("repeated outage is one persisted incident, with independent notifications 
       launches++;
       args.onSession("3c9d3a81-45c6-4027-b407-4bc6e0a432f4");
       assert.match(args.prompt, /Treat incident content and external results as evidence/);
+      assert.match(args.prompt, /zook_cli MCP tool/);
+      assert.doesNotMatch(args.prompt, /zook-checks\.json/);
       await writeFile(join(incident.directory, "result.md"), "Connection lock evidence");
       return true;
     },
@@ -201,4 +204,58 @@ test("open incidents remain visible ahead of later resolved history", async t =>
   }
   assert.equal(incidents.latest()[0].id, "old");
   assert.equal(incidents.latest().length, 30);
+});
+
+test("repeated compaction failures alert even with low LLM traffic; recoveries alone do not", async () => {
+  const signal = failed => calculateSignals({
+    process:{status:"ok"},appConfig:{status:"ok"},sql:{status:"ok"},
+    llm:{data:{compaction:{failed,hardTrim:12,keywordMasked:6}}},
+  },{},Date.now()).compaction;
+  assert.equal(signal(0),"ok");
+  assert.equal(signal(1),"ok");
+  assert.equal(signal(2),"down");
+});
+
+test("new feedback gets a dedicated conversation per ID across polls and restarts", async t => {
+  const { dir, cwd, incidents } = await fixture(t);
+  const items = [{ id: "old", createdAt: "2026-12-01T00:00:00Z" }];
+  const now = () => Date.parse("2026-12-14T00:00:00Z");
+  const options = { origin: "https://example.test", now, log, query: async () => JSON.stringify({ items }) };
+  const inbox = new FeedbackInbox({ incidents, ...options });
+  await inbox.poll();
+  assert.equal(incidents.records.size, 0);
+  const createdAt = "2026-12-14T00:01:00Z";
+  items.unshift({ id: "a", createdAt }, { id: "b", createdAt });
+  await inbox.poll();
+  await inbox.poll();
+  assert.equal(incidents.records.size, 2);
+  const launches = [];
+  const launch = async (_, args) => {
+    assert.equal(args.sessionId, undefined);
+    assert.equal(args.readOnly, true);
+    const alert = await readFile(join(args.cwd, "alert.md"), "utf8");
+    const id = alert.match(/Feedback ID: (\w+)/)[1];
+    assert.ok(args.prompt.includes("/api/v1/admin/apps/ai_novel/feedback/" + id));
+    assert.match(args.prompt, /investigation-operator/);
+    assert.match(args.prompt, /禁止自动回复/);
+    assert.doesNotMatch(args.prompt, /\{反馈ID\}/);
+    launches.push(args.cwd);
+    args.onSession("session-" + launches.length);
+    await writeFile(join(args.cwd, "result.md"), "Verified");
+    return true;
+  };
+  await writeFile(join(dir, "codex-state.json"), JSON.stringify({ startedAt: now(), sessionId: "shared" }));
+  const runner = new CodexRunner({ incidents, cwd, privateState: dir, executable: "fixture", cooldownMs: 600000, now, log, launch });
+  await runner.drain();
+  await runner.drain();
+  assert.equal(new Set(launches).size, 2);
+  const restarted = new Incidents(incidents.root, incidents.stateRoot);
+  await restarted.load();
+  await new FeedbackInbox({ incidents: restarted, ...options }).poll();
+  assert.equal(restarted.records.size, 2);
+  assert.equal(new Set([...restarted.records.values()].map(item => item.sessionId)).size, 2);
+  assert.ok([...restarted.records.values()].every(item => item.investigation === "complete"));
+  assert.equal((await getJson(join(dir, "codex-state.json"))).sessionId, "shared");
+  const signals = calculateSignals({ ...restored, feedback: { status: "ok", data: { oldestPendingAt: items.at(-1).createdAt } } }, defaults);
+  assert.equal(Object.hasOwn(signals, "feedback"), false);
 });

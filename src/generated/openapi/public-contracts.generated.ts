@@ -67080,7 +67080,8 @@ export const LightTickInvestmentResearchAIRequestSchema = {
       "enum": [
         "analysis",
         "guide",
-        "report"
+        "report",
+        "evidence_review"
       ]
     },
     "consent": {
@@ -67104,7 +67105,7 @@ export const LightTickInvestmentResearchAIRequestSchema = {
 export type LightTickInvestmentResearchAIRequest = {
   "research_id": string;
   "base_revision": number;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "consent": unknown;
   "model_mode": "platform" | "personal";
   "model_revision": number;
@@ -67163,7 +67164,8 @@ export const LightTickInvestmentResearchAIWorkSchema = {
       "enum": [
         "analysis",
         "guide",
-        "report"
+        "report",
+        "evidence_review"
       ]
     },
     "input": {
@@ -67311,6 +67313,95 @@ export const LightTickInvestmentResearchAIWorkSchema = {
             "type": "object"
           }
         },
+        "market_evidence": {
+          "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "revision",
+              "supplier",
+              "input_digest",
+              "available_at",
+              "price_basis",
+              "last_close",
+              "calendar_status",
+              "missing_sessions",
+              "ma20",
+              "volume_ratio_5"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "supplier": {
+                "type": "string",
+                "enum": [
+                  "csv",
+                  "tushare",
+                  "eastmoney",
+                  "tencent"
+                ]
+              },
+              "input_digest": {
+                "type": "string"
+              },
+              "available_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "price_basis": {
+                "const": "unadjusted"
+              },
+              "last_close": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "date",
+                  "price"
+                ],
+                "properties": {
+                  "date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "price": {
+                    "type": "string"
+                  }
+                }
+              },
+              "calendar_status": {
+                "type": "string"
+              },
+              "missing_sessions": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "ma20": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "volume_ratio_5": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
         "model": {
           "type": "object",
           "required": [
@@ -67348,7 +67439,10 @@ export const LightTickInvestmentResearchAIWorkSchema = {
               "const": "lighttick.research.v1"
             },
             "prompt_version": {
-              "const": "research-ai-v1"
+              "enum": [
+                "research-ai-v1",
+                "stock-evidence-v1"
+              ]
             },
             "model_alias": {
               "const": "novel-structured"
@@ -67411,10 +67505,95 @@ export const LightTickInvestmentResearchAIWorkSchema = {
         },
         "citations": {
           "type": "array",
-          "minItems": 1,
           "maxItems": 40,
           "items": {
             "type": "string"
+          }
+        },
+        "evidence_review": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supporting",
+            "contrary",
+            "missing",
+            "review_triggers"
+          ],
+          "properties": {
+            "supporting": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claim",
+                  "source_ids"
+                ],
+                "properties": {
+                  "claim": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "source_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "contrary": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "claim",
+                  "source_ids"
+                ],
+                "properties": {
+                  "claim": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  },
+                  "source_ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "missing": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            },
+            "review_triggers": {
+              "type": "array",
+              "maxItems": 5,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            }
           }
         },
         "limitations": {
@@ -67454,7 +67633,7 @@ export type LightTickInvestmentResearchAIWork = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -67482,6 +67661,24 @@ export type LightTickInvestmentResearchAIWork = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -67489,7 +67686,7 @@ export type LightTickInvestmentResearchAIWork = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -67553,7 +67750,8 @@ export const LightTickInvestmentResearchAIPageSchema = {
             "enum": [
               "analysis",
               "guide",
-              "report"
+              "report",
+              "evidence_review"
             ]
           },
           "input": {
@@ -67701,6 +67899,95 @@ export const LightTickInvestmentResearchAIPageSchema = {
                   "type": "object"
                 }
               },
+              "market_evidence": {
+                "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+                "type": "array",
+                "maxItems": 30,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "revision",
+                    "supplier",
+                    "input_digest",
+                    "available_at",
+                    "price_basis",
+                    "last_close",
+                    "calendar_status",
+                    "missing_sessions",
+                    "ma20",
+                    "volume_ratio_5"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "supplier": {
+                      "type": "string",
+                      "enum": [
+                        "csv",
+                        "tushare",
+                        "eastmoney",
+                        "tencent"
+                      ]
+                    },
+                    "input_digest": {
+                      "type": "string"
+                    },
+                    "available_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "price_basis": {
+                      "const": "unadjusted"
+                    },
+                    "last_close": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "date",
+                        "price"
+                      ],
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "price": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "calendar_status": {
+                      "type": "string"
+                    },
+                    "missing_sessions": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "ma20": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "volume_ratio_5": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
               "model": {
                 "type": "object",
                 "required": [
@@ -67738,7 +68025,10 @@ export const LightTickInvestmentResearchAIPageSchema = {
                     "const": "lighttick.research.v1"
                   },
                   "prompt_version": {
-                    "const": "research-ai-v1"
+                    "enum": [
+                      "research-ai-v1",
+                      "stock-evidence-v1"
+                    ]
                   },
                   "model_alias": {
                     "const": "novel-structured"
@@ -67801,10 +68091,95 @@ export const LightTickInvestmentResearchAIPageSchema = {
               },
               "citations": {
                 "type": "array",
-                "minItems": 1,
                 "maxItems": 40,
                 "items": {
                   "type": "string"
+                }
+              },
+              "evidence_review": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "supporting",
+                  "contrary",
+                  "missing",
+                  "review_triggers"
+                ],
+                "properties": {
+                  "supporting": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "claim",
+                        "source_ids"
+                      ],
+                      "properties": {
+                        "claim": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "source_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "contrary": {
+                    "type": "array",
+                    "maxItems": 4,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "claim",
+                        "source_ids"
+                      ],
+                      "properties": {
+                        "claim": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        },
+                        "source_ids": {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 3,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "missing": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    }
+                  },
+                  "review_triggers": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 240
+                    }
+                  }
                 }
               },
               "limitations": {
@@ -67855,7 +68230,7 @@ export type LightTickInvestmentResearchAIPage = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -67883,6 +68258,24 @@ export type LightTickInvestmentResearchAIPage = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -67890,7 +68283,7 @@ export type LightTickInvestmentResearchAIPage = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -67964,7 +68357,8 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
           "enum": [
             "analysis",
             "guide",
-            "report"
+            "report",
+            "evidence_review"
           ]
         },
         "input": {
@@ -68112,6 +68506,95 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
                 "type": "object"
               }
             },
+            "market_evidence": {
+              "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "revision",
+                  "supplier",
+                  "input_digest",
+                  "available_at",
+                  "price_basis",
+                  "last_close",
+                  "calendar_status",
+                  "missing_sessions",
+                  "ma20",
+                  "volume_ratio_5"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "supplier": {
+                    "type": "string",
+                    "enum": [
+                      "csv",
+                      "tushare",
+                      "eastmoney",
+                      "tencent"
+                    ]
+                  },
+                  "input_digest": {
+                    "type": "string"
+                  },
+                  "available_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "price_basis": {
+                    "const": "unadjusted"
+                  },
+                  "last_close": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "date",
+                      "price"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "price": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "calendar_status": {
+                    "type": "string"
+                  },
+                  "missing_sessions": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "ma20": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "volume_ratio_5": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            },
             "model": {
               "type": "object",
               "required": [
@@ -68149,7 +68632,10 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
                   "const": "lighttick.research.v1"
                 },
                 "prompt_version": {
-                  "const": "research-ai-v1"
+                  "enum": [
+                    "research-ai-v1",
+                    "stock-evidence-v1"
+                  ]
                 },
                 "model_alias": {
                   "const": "novel-structured"
@@ -68212,10 +68698,95 @@ export const LightTickInvestmentResearchAIWorkEnvelopeSchema = {
             },
             "citations": {
               "type": "array",
-              "minItems": 1,
               "maxItems": 40,
               "items": {
                 "type": "string"
+              }
+            },
+            "evidence_review": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "supporting",
+                "contrary",
+                "missing",
+                "review_triggers"
+              ],
+              "properties": {
+                "supporting": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "claim",
+                      "source_ids"
+                    ],
+                    "properties": {
+                      "claim": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "source_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "contrary": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "claim",
+                      "source_ids"
+                    ],
+                    "properties": {
+                      "claim": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      },
+                      "source_ids": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 3,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                },
+                "missing": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "review_triggers": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                }
               }
             },
             "limitations": {
@@ -68261,7 +68832,7 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -68289,6 +68860,24 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -68296,7 +68885,7 @@ export type LightTickInvestmentResearchAIWorkEnvelope = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -68379,7 +68968,8 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                 "enum": [
                   "analysis",
                   "guide",
-                  "report"
+                  "report",
+                  "evidence_review"
                 ]
               },
               "input": {
@@ -68527,6 +69117,95 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                       "type": "object"
                     }
                   },
+                  "market_evidence": {
+                    "description": "Immutable facts projected from approved daily snapshots for an evidence review.",
+                    "type": "array",
+                    "maxItems": 30,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "revision",
+                        "supplier",
+                        "input_digest",
+                        "available_at",
+                        "price_basis",
+                        "last_close",
+                        "calendar_status",
+                        "missing_sessions",
+                        "ma20",
+                        "volume_ratio_5"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "supplier": {
+                          "type": "string",
+                          "enum": [
+                            "csv",
+                            "tushare",
+                            "eastmoney",
+                            "tencent"
+                          ]
+                        },
+                        "input_digest": {
+                          "type": "string"
+                        },
+                        "available_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "price_basis": {
+                          "const": "unadjusted"
+                        },
+                        "last_close": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "date",
+                            "price"
+                          ],
+                          "properties": {
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "price": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "calendar_status": {
+                          "type": "string"
+                        },
+                        "missing_sessions": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        },
+                        "ma20": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "volume_ratio_5": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    }
+                  },
                   "model": {
                     "type": "object",
                     "required": [
@@ -68564,7 +69243,10 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                         "const": "lighttick.research.v1"
                       },
                       "prompt_version": {
-                        "const": "research-ai-v1"
+                        "enum": [
+                          "research-ai-v1",
+                          "stock-evidence-v1"
+                        ]
                       },
                       "model_alias": {
                         "const": "novel-structured"
@@ -68627,10 +69309,95 @@ export const LightTickInvestmentResearchAIPageEnvelopeSchema = {
                   },
                   "citations": {
                     "type": "array",
-                    "minItems": 1,
                     "maxItems": 40,
                     "items": {
                       "type": "string"
+                    }
+                  },
+                  "evidence_review": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "supporting",
+                      "contrary",
+                      "missing",
+                      "review_triggers"
+                    ],
+                    "properties": {
+                      "supporting": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "claim",
+                            "source_ids"
+                          ],
+                          "properties": {
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "source_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 3,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "contrary": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "claim",
+                            "source_ids"
+                          ],
+                          "properties": {
+                            "claim": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            },
+                            "source_ids": {
+                              "type": "array",
+                              "minItems": 1,
+                              "maxItems": 3,
+                              "uniqueItems": true,
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "missing": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        }
+                      },
+                      "review_triggers": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 240
+                        }
+                      }
                     }
                   },
                   "limitations": {
@@ -68687,7 +69454,7 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
   "id": string;
   "revision": number;
   "request_key": string;
-  "kind": "analysis" | "guide" | "report";
+  "kind": "analysis" | "guide" | "report" | "evidence_review";
   "input": {
   "research": {
 };
@@ -68715,6 +69482,24 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
 {
 }
 )[];
+  "market_evidence"?: (
+{
+  "id": string;
+  "revision": number;
+  "supplier": "csv" | "tushare" | "eastmoney" | "tencent";
+  "input_digest": string;
+  "available_at": string;
+  "price_basis": unknown;
+  "last_close": {
+  "date": string;
+  "price": string;
+};
+  "calendar_status": string;
+  "missing_sessions": number | null;
+  "ma20": string | null;
+  "volume_ratio_5": string | null;
+}
+)[];
   "model": {
   "mode": "platform" | "personal";
   "revision": number;
@@ -68722,7 +69507,7 @@ export type LightTickInvestmentResearchAIPageEnvelope = {
   "digest": string;
   "scene": {
   "key": unknown;
-  "prompt_version": unknown;
+  "prompt_version": "research-ai-v1" | "stock-evidence-v1";
   "model_alias": unknown;
   "max_output_tokens": unknown;
   "max_input_bytes": unknown;
@@ -79482,6 +80267,11 @@ export const AlipayCreateRequestSchema = {
       ],
       "description": "Optional distribution-market attribution frozen with the order; it never changes payment authorization or price. Generic Android store builds may omit it. Web/Windows/direct Android accept only direct."
     },
+    "upgradeQuoteId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Omit for ordinary purchases. Use the quote ID as the idempotency key and submit its quoted product for the entire prepaid term. Stale quotes and concurrent upgrades return 409. Replay with the original key."
+    },
     "idempotencyKey": {
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{8,128}$"
@@ -79502,6 +80292,7 @@ export type AlipayCreateRequest = {
   "platform": "android" | "web" | "windows";
   "distribution": "china_android_store" | "direct_android" | "web" | "windows";
   "market"?: "xiaomi" | "vivo" | "oppo" | "huawei" | "honor" | "direct" | null;
+  "upgradeQuoteId"?: string;
   "idempotencyKey": string;
   "checkoutMode"?: "mobile_web" | "desktop_web";
 };
@@ -88366,7 +89157,8 @@ export const LightTickTimelineItemSchema = {
         "goal",
         "task",
         "article",
-        "course"
+        "course",
+        "proposal"
       ]
     },
     "id": {
@@ -88391,18 +89183,160 @@ export const LightTickTimelineItemSchema = {
     "snippet": {
       "type": "string",
       "maxLength": 400
+    },
+    "resource_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "event": {
+      "type": "string",
+      "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+      "enum": [
+        "generated",
+        "confirmed",
+        "modified",
+        "undone",
+        "applied"
+      ]
+    },
+    "actor": {
+      "type": "string",
+      "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+      "enum": [
+        "user",
+        "ai",
+        "system"
+      ]
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "state",
+        "plan_id",
+        "steps"
+      ],
+      "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "generated",
+            "confirmed",
+            "applied",
+            "undone"
+          ]
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "applied_plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "occurred_at",
+              "event",
+              "actor",
+              "title"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "modified",
+                  "undone",
+                  "applied"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "ai",
+                  "system"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      }
     }
   }
 } as const;
 
 export type LightTickTimelineItem = {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 };
 
 export const LightTickTimelineEnvelopeDataSchema = {
@@ -88435,7 +89369,8 @@ export const LightTickTimelineEnvelopeDataSchema = {
               "goal",
               "task",
               "article",
-              "course"
+              "course",
+              "proposal"
             ]
           },
           "id": {
@@ -88460,6 +89395,129 @@ export const LightTickTimelineEnvelopeDataSchema = {
           "snippet": {
             "type": "string",
             "maxLength": 400
+          },
+          "resource_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "event": {
+            "type": "string",
+            "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+            "enum": [
+              "generated",
+              "confirmed",
+              "modified",
+              "undone",
+              "applied"
+            ]
+          },
+          "actor": {
+            "type": "string",
+            "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+            "enum": [
+              "user",
+              "ai",
+              "system"
+            ]
+          },
+          "proposal": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposal_id",
+              "state",
+              "plan_id",
+              "steps"
+            ],
+            "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+            "properties": {
+              "proposal_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "applied",
+                  "undone"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "applied_plan_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "goal_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "event_id",
+                    "occurred_at",
+                    "event",
+                    "actor",
+                    "title"
+                  ],
+                  "properties": {
+                    "event_id": {
+                      "type": "string",
+                      "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "occurred_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "generated",
+                        "confirmed",
+                        "modified",
+                        "undone",
+                        "applied"
+                      ]
+                    },
+                    "actor": {
+                      "type": "string",
+                      "enum": [
+                        "user",
+                        "ai",
+                        "system"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -88476,12 +89534,31 @@ export type LightTickTimelineEnvelopeData = {
   "items": (
 {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 }
 )[];
   "next_cursor"?: string;
@@ -88536,7 +89613,8 @@ export const LightTickTimelineEnvelopeSchema = {
                   "goal",
                   "task",
                   "article",
-                  "course"
+                  "course",
+                  "proposal"
                 ]
               },
               "id": {
@@ -88561,6 +89639,129 @@ export const LightTickTimelineEnvelopeSchema = {
               "snippet": {
                 "type": "string",
                 "maxLength": 400
+              },
+              "resource_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "event": {
+                "type": "string",
+                "description": "Event-level accounting of how this entry changed: content was generated, a user confirmed it, it was modified, an applied change was undone, or a suggestion was applied. Optional for backward compatibility; readers treat a missing value as an ordinary snapshot of the current state.\n",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "modified",
+                  "undone",
+                  "applied"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "description": "Who caused this event: a user decision, an AI generation, or system maintenance. Optional for backward compatibility; readers display missing values as system, matching entries written before this field existed.\n",
+                "enum": [
+                  "user",
+                  "ai",
+                  "system"
+                ]
+              },
+              "proposal": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "proposal_id",
+                  "state",
+                  "plan_id",
+                  "steps"
+                ],
+                "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "generated",
+                      "confirmed",
+                      "applied",
+                      "undone"
+                    ]
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "applied_plan_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "goal_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "event_id",
+                        "occurred_at",
+                        "event",
+                        "actor",
+                        "title"
+                      ],
+                      "properties": {
+                        "event_id": {
+                          "type": "string",
+                          "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "occurred_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "event": {
+                          "type": "string",
+                          "enum": [
+                            "generated",
+                            "confirmed",
+                            "modified",
+                            "undone",
+                            "applied"
+                          ]
+                        },
+                        "actor": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "ai",
+                            "system"
+                          ]
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -88585,12 +89786,31 @@ export type LightTickTimelineEnvelope = {
   "items": (
 {
   "occurred_at": string;
-  "kind": "record" | "goal" | "task" | "article" | "course";
+  "kind": "record" | "goal" | "task" | "article" | "course" | "proposal";
   "id": string;
   "title": string;
   "goal_id"?: string;
   "status"?: string;
   "snippet"?: string;
+  "resource_id"?: string;
+  "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 }
 )[];
   "next_cursor"?: string;
@@ -90318,6 +91538,34 @@ export const LightTickConfirmedConditionSchema = {
     "confirmed_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 } as const;
@@ -90333,6 +91581,11 @@ export type LightTickConfirmedCondition = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 
 export const LightTickDailyLimitSchema = {
@@ -90840,6 +92093,16 @@ export const LightTickContinuationContextSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -91213,6 +92476,34 @@ export const LightTickContinuationContextSchema = {
           "confirmed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       }
@@ -91286,6 +92577,103 @@ export const LightTickContinuationContextSchema = {
           }
         }
       }
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "applicable_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
     }
   }
 } as const;
@@ -91318,6 +92706,7 @@ export type LightTickContinuationContext = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -91387,6 +92776,11 @@ export type LightTickContinuationContext = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
   "daily_limits": (
@@ -91400,6 +92794,24 @@ export type LightTickContinuationContext = {
   "over_limit": boolean;
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
 };
 
 export const LightTickNextWeekAdviceRequestSchema = {
@@ -91417,6 +92829,17 @@ export const LightTickNextWeekAdviceRequestSchema = {
     "period_end": {
       "type": "string",
       "format": "date"
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
     },
     "source": {
       "type": "object",
@@ -91473,6 +92896,7 @@ export const LightTickNextWeekAdviceRequestSchema = {
 export type LightTickNextWeekAdviceRequest = {
   "period_start": string;
   "period_end": string;
+  "excluded_agreement_ids"?: string[];
   "source"?: {
   "reflection_id": string;
   "reflection_version": number;
@@ -91513,6 +92937,231 @@ export const LightTickNextWeekAdviceWindowSchema = {
     "next_period_end": {
       "type": "string",
       "format": "date"
+    },
+    "goal_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "can_edit_agreements": {
+      "type": "boolean"
+    },
+    "agreement_starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "applicable_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "sequence",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "daily_minutes",
+          "active",
+          "reason",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ongoing",
+              "temporary"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1440
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "applicable_condition_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+      }
     },
     "availability": {
       "type": "object",
@@ -91876,6 +93525,103 @@ export const LightTickNextWeekAdviceWindowSchema = {
             }
           }
         },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "source",
+              "scope",
+              "starts_on",
+              "ends_on",
+              "statement",
+              "active",
+              "confirmed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "temporary",
+                  "ongoing"
+                ]
+              },
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "ends_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "statement": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "confirmed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "excluded_agreement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          }
+        },
         "availability": {
           "type": "object",
           "additionalProperties": false,
@@ -92158,6 +93904,47 @@ export type LightTickNextWeekAdviceWindow = {
   "period_end": string;
   "next_period_start": string;
   "next_period_end": string;
+  "goal_version"?: number;
+  "can_edit_agreements"?: boolean;
+  "agreement_starts_on"?: string;
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
+  "conditions"?: (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "daily_minutes": number | unknown;
+  "active": boolean;
+  "reason": string;
+  "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+}
+)[];
+  "applicable_condition_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -92213,6 +94000,24 @@ export type LightTickNextWeekAdviceWindow = {
 };
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "excluded_agreement_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -92460,6 +94265,103 @@ export const LightTickNextWeekAdviceRunSchema = {
             ]
           }
         }
+      }
+    },
+    "agreements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "version",
+          "source",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "statement",
+          "active",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "temporary",
+              "ongoing"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 128,
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
       }
     },
     "availability": {
@@ -92762,6 +94664,24 @@ export type LightTickNextWeekAdviceRun = {
 };
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "excluded_agreement_ids"?: string[];
   "availability"?: {
   "timezone": string;
   "starts_on": string;
@@ -93235,6 +95155,34 @@ export const LightTickConditionCommandSchema = {
       "type": "string",
       "minLength": 1,
       "maxLength": 1000
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 } as const;
@@ -93249,6 +95197,110 @@ export type LightTickConditionCommand = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+};
+
+export const LightTickReviewAgreementCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "goal_version",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "statement",
+    "active"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "goal_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id",
+        "version"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "weekly_review",
+            "reflection"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "temporary",
+        "ongoing"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "active": {
+      "type": "boolean"
+    }
+  }
+} as const;
+
+export type LightTickReviewAgreementCommand = {
+  "id": string;
+  "version": number;
+  "goal_version": number;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
 };
 
 export const LightTickConditionReviewMoveSchema = {
@@ -93374,6 +95426,34 @@ export const LightTickConditionReviewRequestSchema = {
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -93427,6 +95507,11 @@ export type LightTickConditionReviewRequest = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moves": (
 {
@@ -93529,6 +95614,34 @@ export const LightTickConditionReviewApplyRequestSchema = {
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -93586,6 +95699,11 @@ export type LightTickConditionReviewApplyRequest = {
   "daily_minutes": number | unknown;
   "active": boolean;
   "reason": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moves": (
 {
@@ -94071,6 +96189,34 @@ export const LightTickConditionReviewApplyDataSchema = {
             "confirmed_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         },
@@ -94157,6 +96303,16 @@ export const LightTickConditionReviewApplyDataSchema = {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440
+          },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
           },
           "lesson_source": {
             "type": "object",
@@ -94356,6 +96512,11 @@ export type LightTickConditionReviewApplyData = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moved_tasks": (
 {
@@ -94371,6 +96532,7 @@ export type LightTickConditionReviewApplyData = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -94921,6 +97083,34 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                 "confirmed_at": {
                   "type": "string",
                   "format": "date-time"
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "kind",
+                    "id",
+                    "version"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "weekly_review",
+                        "reflection"
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
                 }
               }
             },
@@ -95007,6 +97197,16 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -95214,6 +97414,11 @@ export type LightTickConditionReviewApplyEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 } | unknown;
   "moved_tasks": (
 {
@@ -95229,6 +97434,7 @@ export type LightTickConditionReviewApplyEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -95427,6 +97633,34 @@ export const LightTickConditionsLogSchema = {
           "confirmed_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "id",
+              "version"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "weekly_review",
+                  "reflection"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         }
       }
@@ -95448,6 +97682,11 @@ export type LightTickConditionsLog = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -95590,6 +97829,34 @@ export const LightTickConditionResultSchema = {
         "confirmed_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id",
+            "version"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "weekly_review",
+                "reflection"
+              ]
+            },
+            "id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     }
@@ -95618,6 +97885,11 @@ export type LightTickConditionResult = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 };
 
@@ -95798,6 +98070,16 @@ export const LightTickContinuationContextEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -96172,6 +98454,34 @@ export const LightTickContinuationContextEnvelopeSchema = {
               "confirmed_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
               }
             }
           }
@@ -96245,6 +98555,103 @@ export const LightTickContinuationContextEnvelopeSchema = {
               }
             }
           }
+        },
+        "agreements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "source",
+              "scope",
+              "starts_on",
+              "ends_on",
+              "statement",
+              "active",
+              "confirmed_at"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              },
+              "scope": {
+                "type": "string",
+                "enum": [
+                  "temporary",
+                  "ongoing"
+                ]
+              },
+              "starts_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "ends_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "statement": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "active": {
+                "type": "boolean"
+              },
+              "confirmed_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "applicable_agreement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          }
         }
       }
     },
@@ -96286,6 +98693,7 @@ export type LightTickContinuationContextEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -96355,6 +98763,11 @@ export type LightTickContinuationContextEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
   "daily_limits": (
@@ -96368,6 +98781,24 @@ export type LightTickContinuationContextEnvelope = {
   "over_limit": boolean;
 }
 )[];
+  "agreements"?: (
+{
+  "id": string;
+  "version": number;
+  "source": {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
+  "scope": "temporary" | "ongoing";
+  "starts_on": string;
+  "ends_on": string | null;
+  "statement": string;
+  "active": boolean;
+  "confirmed_at": string;
+}
+)[];
+  "applicable_agreement_ids"?: string[];
 };
   "requestId"?: string;
 };
@@ -96527,6 +98958,34 @@ export const LightTickConditionResultEnvelopeSchema = {
             "confirmed_at": {
               "type": "string",
               "format": "date-time"
+            },
+            "source": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "id",
+                "version"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "weekly_review",
+                    "reflection"
+                  ]
+                },
+                "id": {
+                  "type": "string",
+                  "minLength": 8,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
             }
           }
         }
@@ -96564,9 +99023,1070 @@ export type LightTickConditionResultEnvelope = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 };
 };
   "requestId"?: string;
+};
+
+export const LightTickAgreementSourceKindSchema = {
+  "type": "string",
+  "enum": [
+    "next_week_advice",
+    "reflection",
+    "condition"
+  ]
+} as const;
+
+export type LightTickAgreementSourceKind = "next_week_advice" | "reflection" | "condition";
+
+export const LightTickAgreementRevisionSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "revision",
+    "sequence",
+    "source_kind",
+    "source_ref_id",
+    "source_ref_version",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "active",
+    "corrects_revision",
+    "ai_interpretation",
+    "reason",
+    "confirmed_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "next_week_advice",
+        "reflection",
+        "condition"
+      ]
+    },
+    "source_ref_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref_version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000,
+      "description": "The owner's confirmed wording. This is what planning inherits."
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean",
+      "description": "The owner separately confirms whether future planning may inherit this agreement."
+    },
+    "active": {
+      "type": "boolean",
+      "description": "False marks a retracted revision. History stays readable."
+    },
+    "corrects_revision": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Set on correction revisions to link back to the corrected revision."
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "confirmed_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+} as const;
+
+export type LightTickAgreementRevision = {
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+};
+
+export const LightTickAgreementEntrySchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "current_revision",
+    "revisions"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "current_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "revisions": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "description": "Full revision chain in order. Corrections and retractions stay readable.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision",
+          "sequence",
+          "source_kind",
+          "source_ref_id",
+          "source_ref_version",
+          "statement",
+          "scope",
+          "starts_on",
+          "ends_on",
+          "carry_forward",
+          "active",
+          "corrects_revision",
+          "ai_interpretation",
+          "reason",
+          "confirmed_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "source_kind": {
+            "type": "string",
+            "enum": [
+              "next_week_advice",
+              "reflection",
+              "condition"
+            ]
+          },
+          "source_ref_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "source_ref_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "statement": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000,
+            "description": "The owner's confirmed wording. This is what planning inherits."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ongoing",
+              "temporary"
+            ]
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "ends_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carry_forward": {
+            "type": "boolean",
+            "description": "The owner separately confirms whether future planning may inherit this agreement."
+          },
+          "active": {
+            "type": "boolean",
+            "description": "False marks a retracted revision. History stays readable."
+          },
+          "corrects_revision": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set on correction revisions to link back to the corrected revision."
+          },
+          "ai_interpretation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "confirmed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "window_status": {
+      "type": "string",
+      "enum": [
+        "carried",
+        "not_carried",
+        "expired",
+        "upcoming",
+        "retracted",
+        "source_revoked"
+      ],
+      "description": "Resolved against the requested window; omitted when no window was requested. source_revoked means the reviewed source no longer backs this entry."
+    }
+  }
+} as const;
+
+export type LightTickAgreementEntry = {
+  "id": string;
+  "current_revision": number;
+  "revisions": (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+}
+)[];
+  "window_status"?: "carried" | "not_carried" | "expired" | "upcoming" | "retracted" | "source_revoked";
+};
+
+export const LightTickAgreementCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "base_version",
+    "source_kind",
+    "source_ref_id",
+    "source_ref_version",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "reason"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "source_kind": {
+      "type": "string",
+      "enum": [
+        "next_week_advice",
+        "reflection",
+        "condition"
+      ]
+    },
+    "source_ref_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "source_ref_version": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ]
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean"
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ai_interpretation_authorized": {
+      "type": "boolean",
+      "description": "Must be true to store an AI interpretation. Omit the interpretation entirely to store only facts and the confirmed statement."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementCommand = {
+  "id": string;
+  "base_version": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "ai_interpretation"?: string | unknown;
+  "ai_interpretation_authorized"?: boolean;
+  "reason": string;
+};
+
+export const LightTickAgreementCorrectionCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_version",
+    "base_revision",
+    "statement",
+    "scope",
+    "starts_on",
+    "ends_on",
+    "carry_forward",
+    "reason"
+  ],
+  "properties": {
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "statement": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "ongoing",
+        "temporary"
+      ],
+      "description": "Must match the existing agreement; a temporary agreement cannot silently become ongoing."
+    },
+    "starts_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "ends_on": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "date"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carry_forward": {
+      "type": "boolean"
+    },
+    "ai_interpretation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Omit to keep the previous interpretation, or send null to clear it."
+    },
+    "ai_interpretation_authorized": {
+      "type": "boolean"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementCorrectionCommand = {
+  "base_version": number;
+  "base_revision": number;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "ai_interpretation"?: string | unknown;
+  "ai_interpretation_authorized"?: boolean;
+  "reason": string;
+};
+
+export const LightTickAgreementRetractionCommandSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "base_version",
+    "base_revision",
+    "reason"
+  ],
+  "properties": {
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "base_revision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2147483647
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1000
+    }
+  }
+} as const;
+
+export type LightTickAgreementRetractionCommand = {
+  "base_version": number;
+  "base_revision": number;
+  "reason": string;
+};
+
+export const LightTickAgreementListEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "goal_id",
+    "agreements"
+  ],
+  "properties": {
+    "goal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "agreements": {
+      "type": "array",
+      "maxItems": 512,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "current_revision",
+          "revisions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "current_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "revisions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 512,
+            "description": "Full revision chain in order. Corrections and retractions stay readable.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "revision",
+                "sequence",
+                "source_kind",
+                "source_ref_id",
+                "source_ref_version",
+                "statement",
+                "scope",
+                "starts_on",
+                "ends_on",
+                "carry_forward",
+                "active",
+                "corrects_revision",
+                "ai_interpretation",
+                "reason",
+                "confirmed_at"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "sequence": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "source_kind": {
+                  "type": "string",
+                  "enum": [
+                    "next_week_advice",
+                    "reflection",
+                    "condition"
+                  ]
+                },
+                "source_ref_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                },
+                "source_ref_version": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "statement": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000,
+                  "description": "The owner's confirmed wording. This is what planning inherits."
+                },
+                "scope": {
+                  "type": "string",
+                  "enum": [
+                    "ongoing",
+                    "temporary"
+                  ]
+                },
+                "starts_on": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "ends_on": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "carry_forward": {
+                  "type": "boolean",
+                  "description": "The owner separately confirms whether future planning may inherit this agreement."
+                },
+                "active": {
+                  "type": "boolean",
+                  "description": "False marks a retracted revision. History stays readable."
+                },
+                "corrects_revision": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Set on correction revisions to link back to the corrected revision."
+                },
+                "ai_interpretation": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+                },
+                "reason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000
+                },
+                "confirmed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
+          },
+          "window_status": {
+            "type": "string",
+            "enum": [
+              "carried",
+              "not_carried",
+              "expired",
+              "upcoming",
+              "retracted",
+              "source_revoked"
+            ],
+            "description": "Resolved against the requested window; omitted when no window was requested. source_revoked means the reviewed source no longer backs this entry."
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickAgreementListEnvelope = {
+  "goal_id": string;
+  "agreements": (
+{
+  "id": string;
+  "current_revision": number;
+  "revisions": (
+{
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+}
+)[];
+  "window_status"?: "carried" | "not_carried" | "expired" | "upcoming" | "retracted" | "source_revoked";
+}
+)[];
+};
+
+export const LightTickAgreementResultEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "goal",
+    "agreement"
+  ],
+  "properties": {
+    "goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "status",
+        "version",
+        "completion_criteria",
+        "closure_outcome"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "active",
+            "paused",
+            "recovering",
+            "completed",
+            "archived"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "completion_criteria": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "closure_outcome": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "achieved",
+                "ended_without_achievement"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "agreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "revision",
+        "sequence",
+        "source_kind",
+        "source_ref_id",
+        "source_ref_version",
+        "statement",
+        "scope",
+        "starts_on",
+        "ends_on",
+        "carry_forward",
+        "active",
+        "corrects_revision",
+        "ai_interpretation",
+        "reason",
+        "confirmed_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "source_kind": {
+          "type": "string",
+          "enum": [
+            "next_week_advice",
+            "reflection",
+            "condition"
+          ]
+        },
+        "source_ref_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_ref_version": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "The owner's confirmed wording. This is what planning inherits."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "ongoing",
+            "temporary"
+          ]
+        },
+        "starts_on": {
+          "type": "string",
+          "format": "date"
+        },
+        "ends_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "carry_forward": {
+          "type": "boolean",
+          "description": "The owner separately confirms whether future planning may inherit this agreement."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "False marks a retracted revision. History stays readable."
+        },
+        "corrects_revision": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set on correction revisions to link back to the corrected revision."
+        },
+        "ai_interpretation": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Separately authorized AI interpretation, always labeled as interpretation. Never carried into planning."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "confirmed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickAgreementResultEnvelope = {
+  "goal": {
+  "id": string;
+  "title": string;
+  "status": "draft" | "active" | "paused" | "recovering" | "completed" | "archived";
+  "version": number;
+  "completion_criteria": string;
+  "closure_outcome": (
+"achieved" | "ended_without_achievement"
+) | unknown;
+};
+  "agreement": {
+  "id": string;
+  "revision": number;
+  "sequence": number;
+  "source_kind": "next_week_advice" | "reflection" | "condition";
+  "source_ref_id": string;
+  "source_ref_version": number | unknown;
+  "statement": string;
+  "scope": "ongoing" | "temporary";
+  "starts_on": string;
+  "ends_on": string | unknown;
+  "carry_forward": boolean;
+  "active": boolean;
+  "corrects_revision": number | unknown;
+  "ai_interpretation": string | unknown;
+  "reason": string;
+  "confirmed_at": string;
+};
 };
 
 export const LightTickManualActionSchema = {
@@ -97227,6 +100747,16 @@ export const LightTickManualTaskSchema = {
       "minimum": 1,
       "maximum": 1440
     },
+    "actual_duration_source": {
+      "type": "string",
+      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate",
+        "unknown"
+      ]
+    },
     "lesson_source": {
       "type": "object",
       "additionalProperties": false,
@@ -97413,6 +100943,7 @@ export type LightTickManualTask = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -97758,6 +101289,16 @@ export const LightTickManualPlanSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -98009,6 +101550,16 @@ export const LightTickManualPlanSchema = {
             "type": "integer",
             "minimum": 1,
             "maximum": 1440
+          },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
           },
           "lesson_source": {
             "type": "object",
@@ -98382,6 +101933,16 @@ export const LightTickManualPlanSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_duration_source": {
+            "type": "string",
+            "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+            "enum": [
+              "timer",
+              "manual",
+              "estimate",
+              "unknown"
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -98617,6 +102178,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -98663,6 +102225,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -98730,6 +102293,7 @@ export type LightTickManualPlan = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -99092,6 +102656,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -99343,6 +102917,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -99716,6 +103300,16 @@ export const LightTickManualPlanEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -99959,6 +103553,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100005,6 +103600,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100072,6 +103668,7 @@ export type LightTickManualPlanEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100445,6 +104042,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "minimum": 1,
                       "maximum": 1440
                     },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -100696,6 +104303,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 1440
+                    },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
                     },
                     "lesson_source": {
                       "type": "object",
@@ -101069,6 +104686,16 @@ export const LightTickManualListEnvelopeSchema = {
                       "minimum": 1,
                       "maximum": 1440
                     },
+                    "actual_duration_source": {
+                      "type": "string",
+                      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                      "enum": [
+                        "timer",
+                        "manual",
+                        "estimate",
+                        "unknown"
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -101317,6 +104944,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -101363,6 +104991,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -101430,6 +105059,7 @@ export type LightTickManualListEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -116010,6 +119640,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -116262,6 +119902,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -116513,6 +120163,16 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 1440
+              },
+              "actual_duration_source": {
+                "type": "string",
+                "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                "enum": [
+                  "timer",
+                  "manual",
+                  "estimate",
+                  "unknown"
+                ]
               },
               "lesson_source": {
                 "type": "object",
@@ -116788,6 +120448,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -116834,6 +120495,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -116880,6 +120542,7 @@ export type LightTickLearningScheduleEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -117168,6 +120831,16 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
               "minimum": 1,
               "maximum": 1440
             },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
+            },
             "lesson_source": {
               "type": "object",
               "additionalProperties": false,
@@ -117385,6 +121058,9 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
               ]
             }
           }
+        },
+        "completion_undo_supported": {
+          "type": "boolean"
         }
       }
     },
@@ -117411,6 +121087,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -117450,6 +121127,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
 };
+  "completion_undo_supported"?: boolean;
 };
   "requestId"?: string;
 };
@@ -117553,6 +121231,16 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
               "type": "integer",
               "minimum": 1,
               "maximum": 1440
+            },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
             },
             "lesson_source": {
               "type": "object",
@@ -117726,6 +121414,10 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
             }
           }
         },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "learning": {
           "type": "object",
           "additionalProperties": false,
@@ -117769,6 +121461,7 @@ export type LightTickLearningScheduleCompletionEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -117800,6 +121493,7 @@ export type LightTickLearningScheduleCompletionEnvelope = {
   "purpose": "learn" | "review" | "apply";
 };
 };
+  "completion_undo_expires_at"?: string;
   "learning": {
   "completed": boolean;
   "completion_revision": number;
@@ -119119,6 +122813,20 @@ export const LightTickNativeLearningHistorySchema = {
               "updated_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "completion_undo_supported": {
+                "type": "boolean",
+                "description": "Whether a new standalone completion can currently offer undo."
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "completion_undo_key": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "description": "The key accepted by standalone lesson completion undo."
               }
             }
           },
@@ -119165,6 +122873,9 @@ export type LightTickNativeLearningHistory = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "created_at": string;
 }
@@ -119336,6 +123047,20 @@ export const LightTickNativeLearningHistoryEnvelopeSchema = {
                   "updated_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "completion_undo_supported": {
+                    "type": "boolean",
+                    "description": "Whether a new standalone completion can currently offer undo."
+                  },
+                  "completion_undo_expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "completion_undo_key": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "description": "The key accepted by standalone lesson completion undo."
                   }
                 }
               },
@@ -119390,6 +123115,9 @@ export type LightTickNativeLearningHistoryEnvelope = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "created_at": string;
 }
@@ -120059,6 +123787,20 @@ export const LightTickNativeLearningPrivateSchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "completion_undo_supported": {
+      "type": "boolean",
+      "description": "Whether a new standalone completion can currently offer undo."
+    },
+    "completion_undo_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completion_undo_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "description": "The key accepted by standalone lesson completion undo."
     }
   }
 } as const;
@@ -120083,6 +123825,9 @@ export type LightTickNativeLearningPrivate = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
 
 export const LightTickNativeLearningPrivateEnvelopeSchema = {
@@ -120206,6 +123951,20 @@ export const LightTickNativeLearningPrivateEnvelopeSchema = {
         "updated_at": {
           "type": "string",
           "format": "date-time"
+        },
+        "completion_undo_supported": {
+          "type": "boolean",
+          "description": "Whether a new standalone completion can currently offer undo."
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completion_undo_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "description": "The key accepted by standalone lesson completion undo."
         }
       }
     },
@@ -120238,6 +123997,9 @@ export type LightTickNativeLearningPrivateEnvelope = {
   "completed": boolean;
   "completed_at": string | null;
   "updated_at": string;
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
+  "completion_undo_key"?: string;
 };
   "requestId": string;
 };
@@ -120358,6 +124120,36 @@ export const LightTickNativeLearningPrivateWriteSchema = {
           "const": "complete"
         }
       }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "content_version",
+        "base_revision",
+        "action",
+        "completion_key"
+      ],
+      "properties": {
+        "content_version": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "base_revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "action": {
+          "type": "string",
+          "const": "undo_complete"
+        },
+        "completion_key": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128
+        }
+      }
     }
   ]
 } as const;
@@ -120384,6 +124176,11 @@ export type LightTickNativeLearningPrivateWrite = {
   "content_version": string;
   "base_revision": number;
   "action": string;
+} | {
+  "content_version": string;
+  "base_revision": number;
+  "action": string;
+  "completion_key": string;
 };
 
 export const LightTickNativeLearningPublicationSchema = {
@@ -122456,6 +126253,7 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                       "file_ingest",
                       "report_review",
                       "brief_intake",
+                      "outcomes_draft",
                       "tutor_turn",
                       "schedule_draft"
                     ]
@@ -122673,6 +126471,61 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                         "minimum": 1,
                                         "maximum": 363
                                       }
+                                    }
+                                  }
+                                }
+                              },
+                              "scoped_out": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
+                              }
+                            }
+                          },
+                          "course_references": {
+                            "type": "object",
+                            "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                            "additionalProperties": false,
+                            "required": [
+                              "status",
+                              "sources"
+                            ],
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "used",
+                                  "not_used",
+                                  "no_matches",
+                                  "unavailable"
+                                ],
+                                "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                              },
+                              "sources": {
+                                "type": "array",
+                                "maxItems": 4,
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "required": [
+                                    "title",
+                                    "url"
+                                  ],
+                                  "properties": {
+                                    "title": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 240
+                                    },
+                                    "url": {
+                                      "type": "string",
+                                      "format": "uri",
+                                      "maxLength": 2048
                                     }
                                   }
                                 }
@@ -123821,6 +127674,16 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                     }
                                   }
                                 }
+                              },
+                              "scoped_out": {
+                                "type": "array",
+                                "maxItems": 5,
+                                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 400
+                                }
                               }
                             }
                           },
@@ -124150,7 +128013,7 @@ export type LightTickTutorTurnsEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -124186,6 +128049,16 @@ export type LightTickTutorTurnsEnvelope = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -124344,6 +128217,7 @@ export type LightTickTutorTurnsEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -126571,6 +130445,89 @@ export const LightTickNativeLearningWorkCreateSchema = {
       "required": [
         "kind",
         "route_id",
+        "base_revision",
+        "brief"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "outcomes_draft"
+          ]
+        },
+        "route_id": {
+          "type": "string",
+          "pattern": "^plan-[a-zA-Z0-9-]+$",
+          "maxLength": 75
+        },
+        "base_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "brief": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "title",
+            "goal",
+            "level",
+            "minutes",
+            "pacing"
+          ],
+          "properties": {
+            "title": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "goal": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "level": {
+              "type": "string",
+              "maxLength": 4000,
+              "minLength": 1
+            },
+            "minutes": {
+              "type": "integer",
+              "minimum": 5,
+              "maximum": 120
+            },
+            "pacing": {
+              "type": "string",
+              "enum": [
+                "weekly",
+                "self_paced"
+              ]
+            },
+            "weeks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 52
+            },
+            "sessions": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 7
+            },
+            "lesson_count": {
+              "type": "integer",
+              "minimum": 2,
+              "maximum": 364
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "route_id",
         "base_revision"
       ],
       "anyOf": [
@@ -127277,6 +131234,20 @@ export type LightTickNativeLearningWorkCreate = {
   "version": number;
 };
   "tutor_topic"?: "structured-thinking-v1";
+} | {
+  "kind": "outcomes_draft";
+  "route_id": string;
+  "base_revision": number;
+  "brief": {
+  "title": string;
+  "goal": string;
+  "level": string;
+  "minutes": number;
+  "pacing": "weekly" | "self_paced";
+  "weeks"?: number;
+  "sessions"?: number;
+  "lesson_count"?: number;
+};
 } | (
 {
   "kind": "route_refine";
@@ -127597,6 +131568,61 @@ export const LightTickNativeLearningRouteDraftOutputSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "course_references": {
+      "type": "object",
+      "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "sources"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "used",
+            "not_used",
+            "no_matches",
+            "unavailable"
+          ],
+          "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "url"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "maxLength": 2048
+              }
+            }
+          }
         }
       }
     },
@@ -127653,6 +131679,16 @@ export type LightTickNativeLearningRouteDraftOutput = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -128417,6 +132453,7 @@ export const LightTickNativeLearningWorkSchema = {
         "file_ingest",
         "report_review",
         "brief_intake",
+        "outcomes_draft",
         "tutor_turn",
         "schedule_draft"
       ]
@@ -128634,6 +132671,61 @@ export const LightTickNativeLearningWorkSchema = {
                           "minimum": 1,
                           "maximum": 363
                         }
+                      }
+                    }
+                  }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
+                }
+              }
+            },
+            "course_references": {
+              "type": "object",
+              "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+              "additionalProperties": false,
+              "required": [
+                "status",
+                "sources"
+              ],
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "used",
+                    "not_used",
+                    "no_matches",
+                    "unavailable"
+                  ],
+                  "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                },
+                "sources": {
+                  "type": "array",
+                  "maxItems": 4,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "title",
+                      "url"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 240
+                      },
+                      "url": {
+                        "type": "string",
+                        "format": "uri",
+                        "maxLength": 2048
                       }
                     }
                   }
@@ -129782,6 +133874,16 @@ export const LightTickNativeLearningWorkSchema = {
                       }
                     }
                   }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
                 }
               }
             },
@@ -130045,7 +134147,7 @@ export type LightTickNativeLearningWork = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -130081,6 +134183,16 @@ export type LightTickNativeLearningWork = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -130239,6 +134351,7 @@ export type LightTickNativeLearningWork = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -130381,6 +134494,7 @@ export const LightTickNativeLearningWorkPageSchema = {
               "file_ingest",
               "report_review",
               "brief_intake",
+              "outcomes_draft",
               "tutor_turn",
               "schedule_draft"
             ]
@@ -130598,6 +134712,61 @@ export const LightTickNativeLearningWorkPageSchema = {
                                 "minimum": 1,
                                 "maximum": 363
                               }
+                            }
+                          }
+                        }
+                      },
+                      "scoped_out": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
+                      }
+                    }
+                  },
+                  "course_references": {
+                    "type": "object",
+                    "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                    "additionalProperties": false,
+                    "required": [
+                      "status",
+                      "sources"
+                    ],
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "used",
+                          "not_used",
+                          "no_matches",
+                          "unavailable"
+                        ],
+                        "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                      },
+                      "sources": {
+                        "type": "array",
+                        "maxItems": 4,
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "title",
+                            "url"
+                          ],
+                          "properties": {
+                            "title": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 240
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri",
+                              "maxLength": 2048
                             }
                           }
                         }
@@ -131746,6 +135915,16 @@ export const LightTickNativeLearningWorkPageSchema = {
                             }
                           }
                         }
+                      },
+                      "scoped_out": {
+                        "type": "array",
+                        "maxItems": 5,
+                        "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 400
+                        }
                       }
                     }
                   },
@@ -132020,7 +136199,7 @@ export type LightTickNativeLearningWorkPage = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -132056,6 +136235,16 @@ export type LightTickNativeLearningWorkPage = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -132214,6 +136403,7 @@ export type LightTickNativeLearningWorkPage = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -132543,6 +136733,16 @@ export const LightTickNativeLearningWorkAdoptionSchema = {
                       }
                     }
                   }
+                },
+                "scoped_out": {
+                  "type": "array",
+                  "maxItems": 5,
+                  "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 400
+                  }
                 }
               }
             },
@@ -132779,6 +136979,7 @@ export type LightTickNativeLearningWorkAdoption = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -132873,6 +137074,7 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
             "file_ingest",
             "report_review",
             "brief_intake",
+            "outcomes_draft",
             "tutor_turn",
             "schedule_draft"
           ]
@@ -133090,6 +137292,61 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                               "minimum": 1,
                               "maximum": 363
                             }
+                          }
+                        }
+                      }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
+                    }
+                  }
+                },
+                "course_references": {
+                  "type": "object",
+                  "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                  "additionalProperties": false,
+                  "required": [
+                    "status",
+                    "sources"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "used",
+                        "not_used",
+                        "no_matches",
+                        "unavailable"
+                      ],
+                      "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                    },
+                    "sources": {
+                      "type": "array",
+                      "maxItems": 4,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "title",
+                          "url"
+                        ],
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 240
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 2048
                           }
                         }
                       }
@@ -134238,6 +138495,16 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                           }
                         }
                       }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
                     }
                   }
                 },
@@ -134509,7 +138776,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -134545,6 +138812,16 @@ export type LightTickNativeLearningWorkEnvelope = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -134703,6 +138980,7 @@ export type LightTickNativeLearningWorkEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -134820,6 +139098,7 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                   "file_ingest",
                   "report_review",
                   "brief_intake",
+                  "outcomes_draft",
                   "tutor_turn",
                   "schedule_draft"
                 ]
@@ -135037,6 +139316,61 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                     "minimum": 1,
                                     "maximum": 363
                                   }
+                                }
+                              }
+                            }
+                          },
+                          "scoped_out": {
+                            "type": "array",
+                            "maxItems": 5,
+                            "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
+                          }
+                        }
+                      },
+                      "course_references": {
+                        "type": "object",
+                        "description": "Search provenance for ordinary new course drafts. Course links come from the search provider and are selected by the model.",
+                        "additionalProperties": false,
+                        "required": [
+                          "status",
+                          "sources"
+                        ],
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "used",
+                              "not_used",
+                              "no_matches",
+                              "unavailable"
+                            ],
+                            "description": "Whether the outline used search results, used none of the candidates, found no suitable candidates, or could not run a public search."
+                          },
+                          "sources": {
+                            "type": "array",
+                            "maxItems": 4,
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "title",
+                                "url"
+                              ],
+                              "properties": {
+                                "title": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 240
+                                },
+                                "url": {
+                                  "type": "string",
+                                  "format": "uri",
+                                  "maxLength": 2048
                                 }
                               }
                             }
@@ -136185,6 +140519,16 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                 }
                               }
                             }
+                          },
+                          "scoped_out": {
+                            "type": "array",
+                            "maxItems": 5,
+                            "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 400
+                            }
                           }
                         }
                       },
@@ -136467,7 +140811,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "id": string;
   "route_id": string;
   "revision": number;
-  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "tutor_turn" | "schedule_draft";
+  "kind": "route_draft" | "route_refine" | "lesson_draft" | "collect_sources" | "file_ingest" | "report_review" | "brief_intake" | "outcomes_draft" | "tutor_turn" | "schedule_draft";
   "status": "queued" | "running" | "succeeded" | "failed" | "cancelled";
   "base_revision": number;
   "attempt": number;
@@ -136503,6 +140847,16 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "stage": number;
   "kind": "lesson" | "review";
   "requires": number[];
+}
+)[];
+  "scoped_out"?: string[];
+};
+  "course_references"?: {
+  "status": "used" | "not_used" | "no_matches" | "unavailable";
+  "sources": (
+{
+  "title": string;
+  "url": string;
 }
 )[];
 };
@@ -136661,6 +141015,7 @@ export type LightTickNativeLearningWorkPageEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -136955,6 +141310,16 @@ export const LightTickNativeLearningWorkAdoptionEnvelopeSchema = {
                           }
                         }
                       }
+                    },
+                    "scoped_out": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 400
+                      }
                     }
                   }
                 },
@@ -137199,6 +141564,7 @@ export type LightTickNativeLearningWorkAdoptionEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 } | {
@@ -151224,6 +155590,16 @@ export const LightTickNativeLearningCourseDocumentSchema = {
           }
         }
       }
+    },
+    "scoped_out": {
+      "type": "array",
+      "maxItems": 5,
+      "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 400
+      }
     }
   }
 } as const;
@@ -151249,6 +155625,7 @@ export type LightTickNativeLearningCourseDocument = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
 
 export const LightTickNativeLearningRouteSchema = {
@@ -151454,6 +155831,16 @@ export const LightTickNativeLearningRouteSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     },
@@ -151500,6 +155887,7 @@ export type LightTickNativeLearningRoute = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 };
@@ -151718,6 +156106,16 @@ export const LightTickNativeLearningRoutesSchema = {
                     }
                   }
                 }
+              },
+              "scoped_out": {
+                "type": "array",
+                "maxItems": 5,
+                "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 400
+                }
               }
             }
           },
@@ -151775,6 +156173,7 @@ export type LightTickNativeLearningRoutes = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 }
@@ -151962,6 +156361,16 @@ export const LightTickNativeLearningRouteWriteSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     }
@@ -152001,6 +156410,7 @@ export type LightTickNativeLearningRouteWrite = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
 };
 
@@ -152192,6 +156602,16 @@ export const LightTickNativeLearningRouteVersionSchema = {
               }
             }
           }
+        },
+        "scoped_out": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          }
         }
       }
     },
@@ -152243,6 +156663,7 @@ export type LightTickNativeLearningRouteVersion = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "digest": string;
   "created_at": string | null;
@@ -152974,6 +157395,16 @@ export const LightTickNativeLearningRouteEnvelopeSchema = {
                   }
                 }
               }
+            },
+            "scoped_out": {
+              "type": "array",
+              "maxItems": 5,
+              "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
             }
           }
         },
@@ -153028,6 +157459,7 @@ export type LightTickNativeLearningRouteEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 };
@@ -153267,6 +157699,16 @@ export const LightTickNativeLearningRoutesEnvelopeSchema = {
                         }
                       }
                     }
+                  },
+                  "scoped_out": {
+                    "type": "array",
+                    "maxItems": 5,
+                    "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 400
+                    }
                   }
                 }
               },
@@ -153332,6 +157774,7 @@ export type LightTickNativeLearningRoutesEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "updated_at": string;
 }
@@ -153548,6 +157991,16 @@ export const LightTickNativeLearningRouteVersionEnvelopeSchema = {
                   }
                 }
               }
+            },
+            "scoped_out": {
+              "type": "array",
+              "maxItems": 5,
+              "description": "Outcome-first scoping (F5). Whole outcome statements dropped because the schedule capacity cannot fit them — the scope narrows honestly instead of squeezing lesson titles or observable goals.",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 400
+              }
             }
           }
         },
@@ -153607,6 +158060,7 @@ export type LightTickNativeLearningRouteVersionEnvelope = {
   "requires": number[];
 }
 )[];
+  "scoped_out"?: string[];
 };
   "digest": string;
   "created_at": string | null;
@@ -154154,6 +158608,13 @@ export const LightTickLearningPrivateEnvelopeSchema = {
                       }
                     }
                   }
+                },
+                "completion_revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "completion_undo_supported": {
+                  "type": "boolean"
                 }
               }
             },
@@ -154190,6 +158651,14 @@ export const LightTickLearningPrivateEnvelopeSchema = {
               "error": {
                 "type": "string",
                 "maxLength": 500
+              },
+              "completion_revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
               }
             }
           }
@@ -154233,6 +158702,8 @@ export type LightTickLearningPrivateEnvelope = {
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 ) | unknown;
   "operations": (
@@ -154240,6 +158711,8 @@ export type LightTickLearningPrivateEnvelope = {
   "id": string;
   "status": "pending" | "applied" | "conflict" | "unavailable";
   "error": string;
+  "completion_revision"?: number;
+  "completion_undo_expires_at"?: string;
 }
 )[];
 };
@@ -154276,7 +158749,8 @@ export const LightTickLearningPrivateCommandSchema = {
       "enum": [
         "save",
         "complete",
-        "position"
+        "position",
+        "undo_complete"
       ]
     },
     "notes": {
@@ -154315,6 +158789,15 @@ export const LightTickLearningPrivateCommandSchema = {
       "type": "integer",
       "minimum": 0,
       "maximum": 100000
+    },
+    "completion_key": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 80
+    },
+    "completion_base_revision": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 } as const;
@@ -154323,7 +158806,7 @@ export type LightTickLearningPrivateCommand = {
   "id": string;
   "content_version": string;
   "revision": number;
-  "action": "save" | "complete" | "position";
+  "action": "save" | "complete" | "position" | "undo_complete";
   "notes": string;
   "answers": (
 {
@@ -154333,6 +158816,8 @@ export type LightTickLearningPrivateCommand = {
 }
 )[];
   "position": number;
+  "completion_key"?: string;
+  "completion_base_revision"?: number;
 };
 
 export const LightTickLearningLibraryEnvelopeSchema = {
@@ -155908,6 +160393,13 @@ export const LightTickGrowBridgeRequestSchema = {
                     }
                   }
                 }
+              },
+              "completion_revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "completion_undo_supported": {
+                "type": "boolean"
               }
             }
           }
@@ -157543,6 +162035,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -157707,6 +162201,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -157871,6 +162367,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158035,6 +162533,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158199,6 +162699,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158363,6 +162865,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158527,6 +163031,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158691,6 +163197,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -158855,6 +163363,8 @@ export type LightTickGrowBridgeRequest = (
   "answer": string;
 }
 )[];
+  "completion_revision"?: number;
+  "completion_undo_supported"?: boolean;
 }
 )
 )[];
@@ -165945,6 +170455,40 @@ export const LightTickPlanningDraftRequestSchema = {
           "minimum": 1
         }
       }
+    },
+    "excluded_agreement_ids": {
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "description": "Advisory cross-cycle agreements this person removes from this draft. Budget conditions cannot be excluded here; they change only through reviewed condition commands.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+      }
+    },
+    "agreement_refs": {
+      "type": "array",
+      "maxItems": 16,
+      "description": "Optional revision pins. A pin that is corrected, retracted, expired or no longer backed by its source fails with an explicit error instead of silently planning around it.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "revision"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{8,128}$"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          }
+        }
+      }
     }
   }
 } as const;
@@ -165960,6 +170504,13 @@ export type LightTickPlanningDraftRequest = {
   "id": string;
   "version": number;
 };
+  "excluded_agreement_ids"?: string[];
+  "agreement_refs"?: (
+{
+  "id": string;
+  "revision": number;
+}
+)[];
 };
 
 export const LightTickPlanningConfirmRequestSchema = {
@@ -169583,6 +174134,13 @@ export const LightTickFirstActionDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -170145,6 +174703,8 @@ export type LightTickFirstActionData = {
 };
   "three_day_preview": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -170341,6 +174901,13 @@ export const LightTickFirstActionEnvelopeSchema = {
               "updated_at"
             ],
             "properties": {
+              "completion_undo_supported": {
+                "type": "boolean"
+              },
+              "completion_undo_expires_at": {
+                "type": "string",
+                "format": "date-time"
+              },
               "task_prerequisite": {
                 "type": "object",
                 "additionalProperties": false,
@@ -170910,6 +175477,8 @@ export type LightTickFirstActionEnvelope = {
 };
   "three_day_preview": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -176510,6 +181079,16 @@ export const LightTickCaseAdoptionSchema = {
                     "minimum": 1,
                     "maximum": 1440
                   },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -176761,6 +181340,16 @@ export const LightTickCaseAdoptionSchema = {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 1440
+                  },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
                   },
                   "lesson_source": {
                     "type": "object",
@@ -177134,6 +181723,16 @@ export const LightTickCaseAdoptionSchema = {
                     "minimum": 1,
                     "maximum": 1440
                   },
+                  "actual_duration_source": {
+                    "type": "string",
+                    "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+                    "enum": [
+                      "timer",
+                      "manual",
+                      "estimate",
+                      "unknown"
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -177380,6 +181979,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -177426,6 +182026,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -177493,6 +182094,7 @@ export type LightTickCaseAdoption = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -183387,6 +187989,165 @@ export const LightTickStageArchiveDataSchema = {
         }
       }
     },
+    "structured_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "criterion_revision",
+        "goal_ended",
+        "outcome_confirmed",
+        "evidence_attached",
+        "pending_verification",
+        "attached_result_count",
+        "writable",
+        "items"
+      ],
+      "properties": {
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "goal_ended": {
+          "type": "boolean"
+        },
+        "outcome_confirmed": {
+          "type": "boolean"
+        },
+        "evidence_attached": {
+          "type": "boolean"
+        },
+        "pending_verification": {
+          "type": "boolean",
+          "description": "True until the owner confirms the criterion and an attached result source remains available."
+        },
+        "attached_result_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "writable": {
+          "type": "boolean"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "version",
+              "role",
+              "criterion_revision",
+              "criterion_text",
+              "metric",
+              "kind",
+              "summary",
+              "occurred_on",
+              "source",
+              "is_current"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "role": {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "result"
+                ]
+              },
+              "criterion_revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "criterion_text": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "metric": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text",
+                  "number",
+                  "status"
+                ]
+              },
+              "summary": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "numeric_value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "comparable_condition": {
+                "type": "string",
+                "maxLength": 400
+              },
+              "occurred_on": {
+                "type": "string",
+                "format": "date"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "record_id",
+                  "version",
+                  "available"
+                ],
+                "properties": {
+                  "record_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "available": {
+                    "type": "boolean"
+                  },
+                  "record_date": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "excerpt": {
+                    "type": "string",
+                    "maxLength": 120
+                  }
+                }
+              },
+              "corrected_from": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "is_current": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
     "evidence_coverage": {
       "type": "array",
       "items": {
@@ -183610,6 +188371,40 @@ export type LightTickStageArchiveData = {
   "note": string;
   "recorded_at": string;
 };
+  "structured_evidence"?: {
+  "criterion_revision": string;
+  "goal_ended": boolean;
+  "outcome_confirmed": boolean;
+  "evidence_attached": boolean;
+  "pending_verification": boolean;
+  "attached_result_count": number;
+  "writable": boolean;
+  "items": (
+{
+  "id": string;
+  "version": number;
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "metric": string;
+  "kind": "text" | "number" | "status";
+  "summary": string;
+  "numeric_value"?: number;
+  "unit"?: string;
+  "comparable_condition"?: string;
+  "occurred_on": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+  "available": boolean;
+  "record_date"?: string;
+  "excerpt"?: string;
+};
+  "corrected_from"?: string;
+  "is_current": boolean;
+}
+)[];
+};
   "evidence_coverage": (
 {
   "source": "lessons" | "records" | "form_records" | "outcomes";
@@ -183755,6 +188550,165 @@ export const LightTickStageArchiveEnvelopeSchema = {
             "recorded_at": {
               "type": "string",
               "format": "date-time"
+            }
+          }
+        },
+        "structured_evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "criterion_revision",
+            "goal_ended",
+            "outcome_confirmed",
+            "evidence_attached",
+            "pending_verification",
+            "attached_result_count",
+            "writable",
+            "items"
+          ],
+          "properties": {
+            "criterion_revision": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            },
+            "goal_ended": {
+              "type": "boolean"
+            },
+            "outcome_confirmed": {
+              "type": "boolean"
+            },
+            "evidence_attached": {
+              "type": "boolean"
+            },
+            "pending_verification": {
+              "type": "boolean",
+              "description": "True until the owner confirms the criterion and an attached result source remains available."
+            },
+            "attached_result_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "writable": {
+              "type": "boolean"
+            },
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "version",
+                  "role",
+                  "criterion_revision",
+                  "criterion_text",
+                  "metric",
+                  "kind",
+                  "summary",
+                  "occurred_on",
+                  "source",
+                  "is_current"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "baseline",
+                      "result"
+                    ]
+                  },
+                  "criterion_revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "criterion_text": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "metric": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "status"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "numeric_value": {
+                    "type": "number"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "comparable_condition": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "occurred_on": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "record_id",
+                      "version",
+                      "available"
+                    ],
+                    "properties": {
+                      "record_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "available": {
+                        "type": "boolean"
+                      },
+                      "record_date": {
+                        "type": "string",
+                        "format": "date"
+                      },
+                      "excerpt": {
+                        "type": "string",
+                        "maxLength": 120
+                      }
+                    }
+                  },
+                  "corrected_from": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "is_current": {
+                    "type": "boolean"
+                  }
+                }
+              }
             }
           }
         },
@@ -183988,6 +188942,40 @@ export type LightTickStageArchiveEnvelope = {
   "state": "achieved" | "reopened";
   "note": string;
   "recorded_at": string;
+};
+  "structured_evidence"?: {
+  "criterion_revision": string;
+  "goal_ended": boolean;
+  "outcome_confirmed": boolean;
+  "evidence_attached": boolean;
+  "pending_verification": boolean;
+  "attached_result_count": number;
+  "writable": boolean;
+  "items": (
+{
+  "id": string;
+  "version": number;
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "metric": string;
+  "kind": "text" | "number" | "status";
+  "summary": string;
+  "numeric_value"?: number;
+  "unit"?: string;
+  "comparable_condition"?: string;
+  "occurred_on": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+  "available": boolean;
+  "record_date"?: string;
+  "excerpt"?: string;
+};
+  "corrected_from"?: string;
+  "is_current": boolean;
+}
+)[];
 };
   "evidence_coverage": (
 {
@@ -185954,6 +190942,34 @@ export const LightTickGoalDataSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186091,6 +191107,11 @@ export type LightTickGoalData = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186257,6 +191278,34 @@ export const LightTickGoalConstraintsSchema = {
               "confirmed_at": {
                 "type": "string",
                 "format": "date-time"
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "id",
+                  "version"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "weekly_review",
+                      "reflection"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
               }
             }
           }
@@ -186313,6 +191362,11 @@ export type LightTickGoalConstraints = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186484,6 +191538,34 @@ export const LightTickGoalCreateRequestSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186567,6 +191649,11 @@ export type LightTickGoalCreateRequest = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -186747,6 +191834,34 @@ export const LightTickGoalUpdateRequestSchema = {
                   "confirmed_at": {
                     "type": "string",
                     "format": "date-time"
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind",
+                      "id",
+                      "version"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "weekly_review",
+                          "reflection"
+                        ]
+                      },
+                      "id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
                   }
                 }
               }
@@ -186831,6 +191946,11 @@ export type LightTickGoalUpdateRequest = {
   "active": boolean;
   "reason": string;
   "confirmed_at": string;
+  "source"?: {
+  "kind": "weekly_review" | "reflection";
+  "id": string;
+  "version": number;
+};
 }
 )[];
 };
@@ -188008,6 +193128,13 @@ export const LightTickPlanDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -188612,6 +193739,8 @@ export type LightTickPlanData = {
 };
   "tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -188759,6 +193888,13 @@ export const LightTickTaskDataSchema = {
     "updated_at"
   ],
   "properties": {
+    "completion_undo_supported": {
+      "type": "boolean"
+    },
+    "completion_undo_expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "task_prerequisite": {
       "type": "object",
       "additionalProperties": false,
@@ -189284,6 +194420,8 @@ export const LightTickTaskDataSchema = {
 } as const;
 
 export type LightTickTaskData = {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -189547,6 +194685,16 @@ export const LightTickTaskDetailDataSchema = {
       "minimum": 0,
       "maximum": 1440
     },
+    "actual_duration_source": {
+      "type": "string",
+      "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate",
+        "unknown"
+      ]
+    },
     "note": {
       "type": "string"
     },
@@ -189712,6 +194860,7 @@ export type LightTickTaskDetailData = {
   "scheduled_date"?: string;
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -189934,6 +195083,16 @@ export const LightTickTaskDetailEnvelopeSchema = {
               "minimum": 0,
               "maximum": 1440
             },
+            "actual_duration_source": {
+              "type": "string",
+              "description": "Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.",
+              "enum": [
+                "timer",
+                "manual",
+                "estimate",
+                "unknown"
+              ]
+            },
             "note": {
               "type": "string"
             },
@@ -190114,6 +195273,7 @@ export type LightTickTaskDetailEnvelope = (
   "scheduled_date"?: string;
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
+  "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -190285,6 +195445,15 @@ export const LightTickTaskProgressRequestSchema = {
           "maximum": 1440,
           "description": "Additional minutes in this record. Omission leaves recorded actual effort unchanged."
         },
+        "duration_source": {
+          "type": "string",
+          "enum": [
+            "timer",
+            "manual",
+            "estimate"
+          ],
+          "description": "Source of the submitted minutes. Omitted submissions are treated as manual. Ignored when no minutes are submitted."
+        },
         "remaining_estimated_minutes": {
           "type": [
             "integer",
@@ -190414,6 +195583,7 @@ export type LightTickTaskProgressRequest = {
   "outcome": string;
   "remaining_work"?: string;
   "actual_minutes"?: number;
+  "duration_source"?: "timer" | "manual" | "estimate";
   "remaining_estimated_minutes"?: number | null;
 } | {
   "action": string;
@@ -190457,6 +195627,13 @@ export const LightTickTaskProgressDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -190995,6 +196172,13 @@ export const LightTickTaskProgressDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -191523,6 +196707,8 @@ export const LightTickTaskProgressDataSchema = {
 
 export type LightTickTaskProgressData = {
   "task": {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -191625,6 +196811,8 @@ export type LightTickTaskProgressData = {
 };
 };
   "remaining_task"?: {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -191800,6 +196988,15 @@ export const LightTickTaskCompleteRequestSchema = {
       "type": "boolean",
       "description": "Set true when actual_duration_minutes adds to recorded effort. Legacy submissions provide a total. Omission of minutes preserves logged effort."
     },
+    "duration_source": {
+      "type": "string",
+      "enum": [
+        "timer",
+        "manual",
+        "estimate"
+      ],
+      "description": "Source of the submitted actual duration. Omitted submissions with minutes are treated as manual. Ignored when no minutes are submitted."
+    },
     "difficulty": {
       "type": "string",
       "enum": [
@@ -191844,6 +197041,7 @@ export type LightTickTaskCompleteRequest = {
   "base_version": number;
   "actual_duration_minutes"?: number;
   "actual_duration_incremental"?: boolean;
+  "duration_source"?: "timer" | "manual" | "estimate";
   "difficulty"?: "low" | "medium" | "high";
   "note"?: string;
   "client_occurred_at"?: string;
@@ -192051,6 +197249,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -192593,6 +197798,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -193142,6 +198354,13 @@ export const LightTickTodayDataSchema = {
         "updated_at"
       ],
       "properties": {
+        "completion_undo_supported": {
+          "type": "boolean"
+        },
+        "completion_undo_expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
         "task_prerequisite": {
           "type": "object",
           "additionalProperties": false,
@@ -193682,6 +198901,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -194223,6 +199449,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -194774,6 +200007,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -195316,6 +200556,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -195858,6 +201105,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -196465,6 +201719,13 @@ export const LightTickTodayDataSchema = {
           "updated_at"
         ],
         "properties": {
+          "completion_undo_supported": {
+            "type": "boolean"
+          },
+          "completion_undo_expires_at": {
+            "type": "string",
+            "format": "date-time"
+          },
           "task_prerequisite": {
             "type": "object",
             "additionalProperties": false,
@@ -197018,6 +202279,8 @@ export type LightTickTodayData = {
   "planning_day_unavailable"?: boolean;
   "prerequisite_ready_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197122,6 +202385,8 @@ export type LightTickTodayData = {
 )[];
   "prerequisite_waiting_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197227,6 +202492,8 @@ export type LightTickTodayData = {
   "business_date": string;
   "timezone": string;
   "primary_task"?: {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197330,6 +202597,8 @@ export type LightTickTodayData = {
 };
   "tasks": (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197434,6 +202703,8 @@ export type LightTickTodayData = {
 )[];
   "completed_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197540,6 +202811,8 @@ export type LightTickTodayData = {
   "unknown_remaining_task_count"?: number;
   "waiting_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197644,6 +202917,8 @@ export type LightTickTodayData = {
 )[];
   "missed_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197748,6 +203023,8 @@ export type LightTickTodayData = {
 )[];
   "continuation_tasks"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -197867,6 +203144,8 @@ export type LightTickTodayData = {
 )[];
   "learning_needs_adjustment"?: (
 {
+  "completion_undo_supported"?: boolean;
+  "completion_undo_expires_at"?: string;
   "task_prerequisite"?: {
   "task_id": string;
   "title": string | null;
@@ -200517,16 +205796,18 @@ export type LightTickChangeProposalRunRequest = {
 
 export const LightTickProposalStatusSchema = {
   "type": "string",
+  "description": "Lifecycle of a change proposal. `undone` marks an accepted proposal whose schedule change was reverted within the undo window; history is preserved.\n",
   "enum": [
     "pending",
     "accepted",
     "rejected",
     "expired",
-    "superseded"
+    "superseded",
+    "undone"
   ]
 } as const;
 
-export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded";
+export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded" | "undone";
 
 export const LightTickChangeProposalDataSchema = {
   "type": "object",
@@ -200562,12 +205843,14 @@ export const LightTickChangeProposalDataSchema = {
     },
     "status": {
       "type": "string",
+      "description": "Lifecycle of a change proposal. `undone` marks an accepted proposal whose schedule change was reverted within the undo window; history is preserved.\n",
       "enum": [
         "pending",
         "accepted",
         "rejected",
         "expired",
-        "superseded"
+        "superseded",
+        "undone"
       ]
     },
     "reason": {
@@ -200647,6 +205930,46 @@ export const LightTickChangeProposalDataSchema = {
     "updated_at": {
       "type": "string",
       "format": "date-time"
+    },
+    "applied_plan_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+    },
+    "undo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "available",
+            "unsupported",
+            "expired",
+            "started",
+            "changed",
+            "undone"
+          ]
+        },
+        "applied_plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "undone_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
     }
   }
 } as const;
@@ -200655,7 +205978,7 @@ export type LightTickChangeProposalData = {
   "id": string;
   "plan_id": string;
   "base_plan_version": number;
-  "status": "pending" | "accepted" | "rejected" | "expired" | "superseded";
+  "status": "pending" | "accepted" | "rejected" | "expired" | "superseded" | "undone";
   "reason": string;
   "diff": (
 {
@@ -200676,6 +205999,13 @@ export type LightTickChangeProposalData = {
   "version": number;
   "created_at": string;
   "updated_at": string;
+  "applied_plan_id"?: string;
+  "undo"?: {
+  "state": "available" | "unsupported" | "expired" | "started" | "changed" | "undone";
+  "applied_plan_id"?: string;
+  "expires_at"?: string;
+  "undone_at"?: string;
+};
 };
 
 export const LightTickPlanDiffItemSchema = {
@@ -203593,6 +208923,53 @@ export const LightTickStageOutcomeEvidenceItemSchema = {
       "maxLength": 128,
       "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
     },
+    "structured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "criterion_revision",
+        "criterion_text",
+        "source"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "result"
+          ]
+        },
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "criterion_text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record_id",
+            "version"
+          ],
+          "properties": {
+            "record_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
     "is_current": {
       "type": "boolean"
     }
@@ -203614,6 +208991,15 @@ export type LightTickStageOutcomeEvidenceItem = (
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -203831,6 +209217,53 @@ export const LightTickStageOutcomeEvidenceListSchema = {
             "maxLength": 128,
             "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
           },
+          "structured": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "role",
+              "criterion_revision",
+              "criterion_text",
+              "source"
+            ],
+            "properties": {
+              "role": {
+                "type": "string",
+                "enum": [
+                  "baseline",
+                  "result"
+                ]
+              },
+              "criterion_revision": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "criterion_text": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "source": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "record_id",
+                  "version"
+                ],
+                "properties": {
+                  "record_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          },
           "is_current": {
             "type": "boolean"
           }
@@ -203863,6 +209296,40 @@ export const LightTickStageOutcomeEvidenceListSchema = {
           }
         }
       }
+    },
+    "record_choices": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "record_id",
+          "version",
+          "record_date",
+          "excerpt"
+        ],
+        "properties": {
+          "record_id": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "record_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "excerpt": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
     }
   }
 } as const;
@@ -203885,6 +209352,15 @@ export type LightTickStageOutcomeEvidenceList = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -203913,6 +209389,14 @@ export type LightTickStageOutcomeEvidenceList = {
   "task_id": string;
   "title": string;
   "completed_on": string;
+}
+)[];
+  "record_choices"?: (
+{
+  "record_id": string;
+  "version": number;
+  "record_date": string;
+  "excerpt": string;
 }
 )[];
 };
@@ -204127,6 +209611,53 @@ export const LightTickStageOutcomeEvidenceListEnvelopeSchema = {
                 "maxLength": 128,
                 "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
               },
+              "structured": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "role",
+                  "criterion_revision",
+                  "criterion_text",
+                  "source"
+                ],
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "baseline",
+                      "result"
+                    ]
+                  },
+                  "criterion_revision": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "criterion_text": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "record_id",
+                      "version"
+                    ],
+                    "properties": {
+                      "record_id": {
+                        "type": "string",
+                        "minLength": 8,
+                        "maxLength": 128,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    }
+                  }
+                }
+              },
               "is_current": {
                 "type": "boolean"
               }
@@ -204156,6 +209687,40 @@ export const LightTickStageOutcomeEvidenceListEnvelopeSchema = {
               "completed_on": {
                 "type": "string",
                 "format": "date"
+              }
+            }
+          }
+        },
+        "record_choices": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "record_id",
+              "version",
+              "record_date",
+              "excerpt"
+            ],
+            "properties": {
+              "record_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "record_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "excerpt": {
+                "type": "string",
+                "maxLength": 120
               }
             }
           }
@@ -204189,6 +209754,15 @@ export type LightTickStageOutcomeEvidenceListEnvelope = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -204217,6 +209791,14 @@ export type LightTickStageOutcomeEvidenceListEnvelope = {
   "task_id": string;
   "title": string;
   "completed_on": string;
+}
+)[];
+  "record_choices"?: (
+{
+  "record_id": string;
+  "version": number;
+  "record_date": string;
+  "excerpt": string;
 }
 )[];
 };
@@ -204455,6 +210037,53 @@ export const LightTickStageOutcomeEvidenceWriteEnvelopeSchema = {
               "maxLength": 128,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
             },
+            "structured": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "criterion_revision",
+                "criterion_text",
+                "source"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "baseline",
+                    "result"
+                  ]
+                },
+                "criterion_revision": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "criterion_text": {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "record_id",
+                    "version"
+                  ],
+                  "properties": {
+                    "record_id": {
+                      "type": "string",
+                      "minLength": 8,
+                      "maxLength": 128,
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 1
+                    }
+                  }
+                }
+              }
+            },
             "is_current": {
               "type": "boolean"
             }
@@ -204487,6 +210116,15 @@ export type LightTickStageOutcomeEvidenceWriteEnvelope = {
   "task_id"?: string;
   "task_title"?: string;
   "corrected_from"?: string;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "criterion_text": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "is_current": boolean;
 }
 ) & (
@@ -204665,6 +210303,48 @@ export const LightTickStageOutcomeEvidenceWriteRequestSchema = {
         }
       ]
     },
+    "structured": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "criterion_revision",
+        "source"
+      ],
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": [
+            "baseline",
+            "result"
+          ]
+        },
+        "criterion_revision": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "record_id",
+            "version"
+          ],
+          "properties": {
+            "record_id": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      }
+    },
     "corrects": {
       "type": "object",
       "additionalProperties": false,
@@ -204697,6 +210377,14 @@ export type LightTickStageOutcomeEvidenceWriteRequest = (
   "value": {
 };
   "task_id"?: string | unknown;
+  "structured"?: {
+  "role": "baseline" | "result";
+  "criterion_revision": string;
+  "source": {
+  "record_id": string;
+  "version": number;
+};
+};
   "corrects"?: {
   "id": string;
   "version": number;
@@ -211200,6 +216888,14 @@ export const GeneratedPublicContractNames = [
   "LightTickActionTarget",
   "LightTickActionWorkspace",
   "LightTickActionWorkspaceEnvelope",
+  "LightTickAgreementCommand",
+  "LightTickAgreementCorrectionCommand",
+  "LightTickAgreementEntry",
+  "LightTickAgreementListEnvelope",
+  "LightTickAgreementResultEnvelope",
+  "LightTickAgreementRetractionCommand",
+  "LightTickAgreementRevision",
+  "LightTickAgreementSourceKind",
   "LightTickAvailabilityWindow",
   "LightTickBehaviorApplication",
   "LightTickBehaviorStats",
@@ -211865,6 +217561,7 @@ export const GeneratedPublicContractNames = [
   "LightTickReviewActionState",
   "LightTickReviewActionView",
   "LightTickReviewActionsData",
+  "LightTickReviewAgreementCommand",
   "LightTickReviewData",
   "LightTickReviewExport",
   "LightTickReviewExportEnvelope",

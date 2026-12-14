@@ -116,6 +116,29 @@ test("HTTP handlers on PostgreSQL preserve scheduled lesson identity, atomic com
     assert.equal(result.learning.completed, true);
     assert.deepEqual(data(await call(taskPath + "/complete", "POST", command, "schedule-atomic-complete")), result);
     data(await call(taskPath + "/complete", "POST", command, "schedule-different-complete"), 409);
+    assert.ok(result.completion_undo_expires_at);
+    const undoBody = { ...command, base_version: result.task.version, completion_base_revision: result.learning.completion_revision };
+    repo.saveTask = async (...args) => {
+      if (args[0].id === firstTask.id && args[0].status === "pending") throw new Error("test failure after restoring lesson");
+      return originalSave(...args);
+    };
+    try {
+      data(await call(taskPath + "/undo-complete", "POST", undoBody, "schedule-atomic-undo"), 500);
+    } finally {
+      repo.saveTask = originalSave;
+    }
+    assert.equal((await runtime.nativeLearning.privateState(owner, first.id, first.content_version)).completed, true);
+    assert.equal((await repo.getTask(owner, firstTask.id))?.status, "completed");
+    const undone = schema(checkComplete, await call(taskPath + "/undo-complete", "POST", undoBody, "schedule-atomic-undo"));
+    assert.equal(undone.task.status, "pending");
+    assert.equal(undone.learning.completed, false);
+    assert.equal(undone.task.scheduled_date, firstTask.scheduled_date);
+    assert.deepEqual(data(await call(taskPath + "/undo-complete", "POST", undoBody, "schedule-atomic-undo")), undone);
+    data(await call(taskPath + "/undo-complete", "POST", undoBody, "schedule-other-undo"), 409);
+    assert.equal((await new PostgresLightTickRepository(pool).getTask(owner, firstTask.id))?.status, "pending");
+    assert.equal((await runtime.nativeLearning.privateState(owner, first.id, first.content_version)).completed, false);
+    const again = { ...command, base_version: undone.task.version, completion_base_revision: undone.learning.completion_revision };
+    data(await call(taskPath + "/complete", "POST", again, "schedule-recomplete"));
     assert.ok(data(await call(secondPath)).lesson_source);
     now = new Date("2026-11-19T16:10:00Z");
     assert.deepEqual(data(await call("today")).tasks.map((task: any) => task.id), [secondTask.id]);

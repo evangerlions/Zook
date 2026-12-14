@@ -632,7 +632,8 @@ paths:
       summary: SavePrivate
       description: Separate CAS for notes, position and explicit completion. Position may move backwards.
         Content versions retain independent private history. An unchanged receipt replays the original
-        result; a new request is rejected while writes are disabled.
+        result; a new request is rejected while writes are disabled. A standalone completion can be
+        reversed using its receipt key and resulting completion revision during the reversal window.
       parameters:
       - name: lessonId
         in: path
@@ -1081,6 +1082,68 @@ paths:
           application/json:
             schema:
               $ref: ./api.yaml#/components/schemas/LightTickNativeLearningRouteLessonWrite
+  /api/v1/lighttick/learning/routes/{routeId}/outcomes:
+    parameters:
+      - { name: routeId, in: path, required: true, schema: { type: string, pattern: '^plan-[a-zA-Z0-9-]+$', maxLength: 75 } }
+    get:
+      operationId: getLightTickCourseOutcomes
+      summary: Read the outcome-first course goals, their confirmation questions and the replayable transcript
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Course outcomes with per-question confirmation state.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickCourseOutcomesEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+    put:
+      operationId: saveLightTickCourseOutcomes
+      summary: Save the generated outcome draft before confirmation begins
+      description: Idempotent. Replaces the whole draft only while no confirmation answer exists;
+        CAS on base_revision.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: ./api.yaml#/components/schemas/LightTickCourseOutcomesSaveRequest }
+      responses:
+        '200':
+          description: Stored outcome draft with its question list.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickCourseOutcomesEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '409': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '422': { $ref: ./api.yaml#/components/responses/LightTickError }
+  /api/v1/lighttick/learning/routes/{routeId}/outcomes/answers:
+    parameters:
+      - { name: routeId, in: path, required: true, schema: { type: string, pattern: '^plan-[a-zA-Z0-9-]+$', maxLength: 75 } }
+    post:
+      operationId: answerLightTickCourseOutcome
+      summary: Answer one outcome confirmation question (adopt, edit or drop)
+      description: Idempotent per key. Answers land in the transcript in question order; once every
+        question is answered the outcomes are confirmed and outline generation unlocks.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: ./api.yaml#/components/schemas/LightTickCourseOutcomeAnswerRequest }
+      responses:
+        '200':
+          description: Updated outcomes with the answered question and transcript.
+          content:
+            application/json:
+              schema: { $ref: ./api.yaml#/components/schemas/LightTickCourseOutcomesEnvelope }
+        '403': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '404': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '409': { $ref: ./api.yaml#/components/responses/LightTickError }
+        '422': { $ref: ./api.yaml#/components/responses/LightTickError }
   /api/v1/lighttick/learning/work:
     get:
       operationId: nativeLearningWorkList
@@ -1829,6 +1892,53 @@ paths:
       - lighttick-learning
       summary: Complete a pinned learning, review or practice task
       description: Learn tasks can also record lesson completion. Review and practice complete only the scheduled task.
+      parameters:
+      - $ref: ./api.yaml#/components/parameters/IdempotencyKey
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9_-]+$
+          minLength: 8
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: ./api.yaml#/components/schemas/LightTickLearningScheduleCompletion
+      responses:
+        '200':
+          description: Owner-scoped learning execution result.
+          content:
+            application/json:
+              schema:
+                $ref: ./api.yaml#/components/schemas/LightTickLearningScheduleCompletionEnvelope
+        '400':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '401':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '403':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '404':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '409':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '413':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '422':
+          $ref: ./api.yaml#/components/responses/LightTickError
+        '503':
+          $ref: ./api.yaml#/components/responses/LightTickError
+  /api/v1/lighttick/learning/scheduled-tasks/{taskId}/undo-complete:
+    post:
+      operationId: undoCompleteLightTickScheduledLesson
+      tags:
+      - lighttick-learning
+      summary: Undo a recent pinned learning, review or practice completion
+      description: Uses the task version and lesson completion revision from the completion receipt.
+        Only facts changed by the original command are restored. Both changes commit together.
       parameters:
       - $ref: ./api.yaml#/components/parameters/IdempotencyKey
       - name: taskId

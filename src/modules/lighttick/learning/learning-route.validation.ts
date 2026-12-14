@@ -12,15 +12,22 @@ export function courseBrief(input: unknown, allowSuggestedLessonCount = false): 
   return { ...base, pacing: "weekly", weeks: integer(b.weeks, 1, 52), sessions: integer(b.sessions, 1, 7) };
 }
 export function courseLessonCount(b: CourseBrief) { return b.pacing === "self_paced" ? b.lesson_count! : b.weeks! * b.sessions!; }
-export function courseDocument(input: unknown, brief: CourseBrief): CourseDocument {
-  const d = object(input); keys(d, ["prerequisites", "stages", "lessons"]);
-  const count = courseLessonCount(brief), maxStages = brief.pacing === "weekly" ? brief.weeks! : count;
+/**
+ * F5：目标先行路径的课数带宽。课数由目标范围决定（2..容量），
+ * weeks×sessions 只约束节奏与容量，不再反向钉死课数；默认（无目标草案）保持精确等值。
+ */
+export function courseLessonBand(brief: CourseBrief): { min: number; max: number } {
+  return { min: 2, max: courseLessonCount(brief) };
+}
+export function courseDocument(input: unknown, brief: CourseBrief, lessonBand?: { min: number; max: number }): CourseDocument {
+  const d = object(input); keys(d, ["prerequisites", "stages", "lessons", "scoped_out"]);
+  const band = lessonBand ?? { min: courseLessonCount(brief), max: courseLessonCount(brief) }, maxStages = brief.pacing === "weekly" ? brief.weeks! : band.max;
   if (!Array.isArray(d.stages) || !d.stages.length || d.stages.length > maxStages) fail(422, "Stage count exceeds the course schedule.");
   const stages = d.stages.map((v: unknown) => {
     const s = object(v); keys(s, ["title", "goal"]);
     return { title: text(s.title, 4000, true), goal: text(s.goal, 4000, true) };
   });
-  if (!Array.isArray(d.lessons) || d.lessons.length !== count) fail(422, "Lesson count must match the confirmed course conditions.");
+  if (!Array.isArray(d.lessons) || d.lessons.length < band.min || d.lessons.length > band.max) fail(422, "Lesson count must match the confirmed course conditions.");
   const lessons = d.lessons.map((v: unknown, index: number) => {
     const s = object(v); keys(s, ["number", "topic", "goal", "exercise", "assessment", "minutes", "stage", "kind", "requires"]);
     if (s.number !== index + 1 || !["lesson", "review"].includes(s.kind)) fail(422, "Lesson order or type is invalid.");
@@ -34,7 +41,14 @@ export function courseDocument(input: unknown, brief: CourseBrief): CourseDocume
       kind: s.kind as "lesson" | "review", requires: [...new Set(requires as number[])].sort((a, b) => a - b) };
   });
   if (!lessons.some(l => l.kind === "review") || brief.pacing === "self_paced" && lessons.at(-1)!.kind !== "review") fail(422, "Course must include review; self-paced courses end with review.");
-  return { prerequisites: text(d.prerequisites, 4000, true), stages, lessons };
+  // F5 缩范围留痕：scoped_out 只能整条列出被砍掉的目标句，不许拿它砍标题。
+  const scopedOut = d.scoped_out === undefined ? [] : d.scoped_out;
+  if (!Array.isArray(scopedOut) || scopedOut.length > 5 || scopedOut.some((s: unknown) => typeof s !== "string" || !s.trim()))
+    fail(422, "scoped_out must list dropped outcome statements.");
+  return {
+    prerequisites: text(d.prerequisites, 4000, true), stages, lessons,
+    ...(scopedOut.length ? { scoped_out: scopedOut.map((s: string) => text(s, 400, true)) } : {}),
+  };
 }
 export interface RouteFeedbackIssue { area: string; note: string }
 export interface RouteFeedback {

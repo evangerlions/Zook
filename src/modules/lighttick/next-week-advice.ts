@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../shared/errors.ts";
 import { sha256 } from "../../shared/utils.ts";
 import { assertDailyCapacity } from "./goal-context/confirmed-conditions.ts";
+import { applicableReviewAgreements, type ReviewAgreement } from "./goal-context/review-agreements.ts";
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import { taskAwaitingExternalInput, taskHasTransferredRemainingWork, taskRemainingEstimate } from "./lighttick-task-progress.ts";
 import { businessDateAt } from "./lighttick-today.service.ts";
@@ -19,6 +20,7 @@ interface NextWeekWindow {
   next_period_end: string;
   source?: NextWeekSource;
   outcome_source?: NextWeekOutcomeSource;
+  excluded_agreement_ids?: string[];
 }
 
 type NextWeekFact = {
@@ -35,6 +37,7 @@ export interface NextWeekContext extends NextWeekWindow {
   target_date?: string;
   facts: NextWeekFact[];
   capacity?: NextWeekCapacitySnapshot;
+  agreements?: ReviewAgreement[];
   availability: { weekly_minutes: number | null; days: { date: string; limit_minutes: number | null; known_minutes: number; unknown_count: number }[] };
   carry_sources: { id: string; version: number; remaining_estimated_minutes: number | null; evidence_ids: string[] }[];
   fingerprint: string;
@@ -90,6 +93,11 @@ export function nextWeekRange(now: Date, timezone: string): { start: string; end
   return { start: dateAt(start), end: dateAt(start + 6 * day) };
 }
 
+export function nextWeekForReview(now: Date, timezone: string, reviewEnd: string): { start: string; end: string } {
+  const following = nextWeekRange(new Date(reviewEnd + "T00:00:00Z"), "UTC");
+  return following.end >= businessDateAt(now, timezone) ? following : nextWeekRange(now, timezone);
+}
+
 function minutes(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 1440 ? value : undefined;
 }
@@ -135,11 +143,12 @@ export async function readNextWeekAvailability(repository: LightTickRepository, 
 
 export async function loadNextWeekContext(repository: LightTickRepository, owner: LightTickOwner,
   goalId: string, options: NextWeekWindow, now: Date): Promise<NextWeekContext> {
-  return await buildContext(repository, owner, goalId, options, now, true, true);
+  return await buildContext(repository, owner, goalId, options, now, true, true, true);
 }
 
 async function buildContext(repository: LightTickRepository, owner: LightTickOwner,
-  goalId: string, options: NextWeekWindow, now: Date, requireNextWeek: boolean, currentCapacity: boolean): Promise<NextWeekContext> {
+  goalId: string, options: NextWeekWindow, now: Date, requireNextWeek: boolean, currentCapacity: boolean,
+  includeAgreements: boolean): Promise<NextWeekContext> {
   const { period_start, period_end, next_period_start, next_period_end, source } = options;
   if (![period_start, period_end, next_period_start, next_period_end].every(isDate) ||
       period_start > period_end || period_end >= next_period_start ||
@@ -157,9 +166,18 @@ async function buildContext(repository: LightTickRepository, owner: LightTickOwn
   const today = businessDateAt(now, timezone);
   if (!requireNextWeek && next_period_end < today) stale();
   if (requireNextWeek) {
-    const next = nextWeekRange(now, timezone);
+    const next = nextWeekForReview(now, timezone, period_end);
     if (next_period_start !== next.start || next_period_end !== next.end) badWindow();
   }
+  const applicable = includeAgreements
+    ? await applicableReviewAgreements(repository, owner, goal, next_period_start, next_period_end)
+    : undefined;
+  const excluded = new Set(options.excluded_agreement_ids ?? []);
+  if (requireNextWeek && [...excluded].some(id => !applicable?.some(agreement => agreement.id === id))) {
+    stale();
+  }
+  const agreements = applicable && (applicable.length > 0 || excluded.size > 0)
+    ? applicable.filter(agreement => !excluded.has(agreement.id)) : undefined;
 
   let selectedSource: NextWeekSource | undefined;
   if (source !== undefined) {
@@ -241,12 +259,14 @@ async function buildContext(repository: LightTickRepository, owner: LightTickOwn
       .map(task => [task.id, task.version]).sort(),
     events: windowEvents.map(event => event.fact.id).sort(),
     source: selectedSource, facts, availability,
+    ...(agreements ? { agreements, excludedAgreementIds: [...excluded].sort() } : {}),
     ...(selectedOutcome ? { outcomeVersion: selectedOutcome.version } : {}),
     ...(capacity ? { capacity: nextWeekCapacityBasis(capacity) } : {}),
   }));
   return { goal_id: goal.id, goal_title: goal.title.slice(0, 160), period_start, period_end, next_period_start, next_period_end,
     facts, availability, carry_sources, fingerprint, ...(capacity ? { capacity } : {}), ...(targetDate ? { target_date: targetDate } : {}),
-    ...(selectedSource ? { source: selectedSource } : {}), ...(outcomeSource ? { outcome_source: outcomeSource } : {}) };
+    ...(selectedSource ? { source: selectedSource } : {}), ...(outcomeSource ? { outcome_source: outcomeSource } : {}),
+    ...(agreements ? { agreements, excluded_agreement_ids: [...excluded].sort() } : {}) };
 }
 
 export async function assertNextWeekContextCurrent(repository: LightTickRepository, owner: LightTickOwner,
@@ -254,7 +274,8 @@ export async function assertNextWeekContextCurrent(repository: LightTickReposito
   if (!recorded || typeof recorded.goal_id !== "string" || !/^[a-f0-9]{64}$/.test(recorded.fingerprint)) stale();
   let current: NextWeekContext;
   try {
-    current = await buildContext(repository, owner, recorded.goal_id, recorded, now, false, recorded.capacity !== undefined);
+    current = await buildContext(repository, owner, recorded.goal_id, recorded, now, false, recorded.capacity !== undefined,
+      recorded.agreements !== undefined);
   } catch (error) {
     if (error instanceof ApplicationError && [400, 404, 409, 422].includes(error.statusCode)) stale();
     throw error;

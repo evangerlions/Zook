@@ -10,6 +10,8 @@ export interface CourseLessonSpec {
 }
 export interface CourseDocument {
   prerequisites: string; stages: { title: string; goal: string }[]; lessons: CourseLessonSpec[];
+  /** 目标先行（F5）：容量装不下时整条砍掉的目标句——缩范围，不缩标题。 */
+  scoped_out?: string[];
 }
 export interface RouteRefinementObservationSource {
   lesson_id: string;

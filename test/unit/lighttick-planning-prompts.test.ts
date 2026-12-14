@@ -3,7 +3,7 @@ import test from "node:test";
 import { InMemoryLightTickRepository } from "../../src/testing/in-memory-lighttick-repository.ts";
 import { LightTickGoalService } from "../../src/modules/lighttick/lighttick-goal.service.ts";
 import { LightTickAiRunner } from "../../src/modules/lighttick/ai/lighttick-ai-runner.ts";
-import { LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../../src/modules/lighttick/ai/lighttick-ai-prompts.ts";
+import { LEARNING_ROUTE_PROMPT_VERSION, LIGHTTICK_PROMPT_VERSION, LIGHTTICK_SCENE_PROMPTS, LIGHTTICK_SYSTEM_PROMPT } from "../../src/modules/lighttick/ai/lighttick-ai-prompts.ts";
 import { LIGHTTICK_AI_SCENES } from "../../src/modules/lighttick/ai/lighttick-ai-scenes.ts";
 
 const owner = { appId: "lighttick", userId: "prompt-test" };
@@ -35,7 +35,9 @@ test("actual scene policy and version reach the provider and completed run is im
   assert.equal((await repository.getAiRun(owner, run.id))?.promptVersion, LIGHTTICK_PROMPT_VERSION);
   await runner.execute(owner, run.id, "week_plan");
   assert.equal(requests.length, 1);
-  for (const scene of Object.values(LIGHTTICK_AI_SCENES)) assert.equal(scene.promptVersion, LIGHTTICK_PROMPT_VERSION);
+  const { learning_route, ...sharedScenes } = LIGHTTICK_AI_SCENES;
+  assert.equal(learning_route.promptVersion, LEARNING_ROUTE_PROMPT_VERSION);
+  for (const scene of Object.values(sharedScenes)) assert.equal(scene.promptVersion, LIGHTTICK_PROMPT_VERSION);
 });
 
 test("weekly-only budget rejects AI overrun and bounds the fallback", async () => {

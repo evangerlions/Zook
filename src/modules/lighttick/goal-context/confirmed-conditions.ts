@@ -6,6 +6,7 @@ import { dateOnly } from '../manual/manual-planning.types.ts';
 import { businessDateAt } from '../lighttick-today.service.ts';
 import { GOAL_ROADMAP_KEY } from '../planning/goal-roadmap.ts';
 import { GOAL_SUBJECTS_KEY } from '../planning/goal-subjects.ts';
+import { REVIEW_AGREEMENTS_KEY, type ReviewAgreementSource } from './review-agreements.ts';
 export interface ConditionRevision {
   id: string;
   revision: number;
@@ -17,6 +18,7 @@ export interface ConditionRevision {
   active: boolean;
   reason: string;
   confirmed_at: string;
+  source?: ReviewAgreementSource;
 }
 export interface DailyLimit {
   date: string;
@@ -32,6 +34,12 @@ function valid(v: any): v is ConditionRevision {
     ['ongoing','temporary'].includes(v.scope)&&dateOnly(v.starts_on)&&(v.scope==='ongoing'? v.ends_on===null:dateOnly(v.ends_on)&&v.ends_on>=v.starts_on&&Date.parse(v.ends_on)-Date.parse(v.starts_on)<=365*86400000)&&
     typeof v.active==='boolean'&&(v.active? Number.isInteger(v.daily_minutes)&&v.daily_minutes>0&&v.daily_minutes<=1440:v.daily_minutes===null)&&typeof v.reason==='string'&&v.reason.trim().length>0&&v.reason.length<=1000&&typeof v.confirmed_at==='string'&&Number.isFinite(Date.parse(v.confirmed_at));
 }
+/** G7 撤销条件快照：把「当前生效的规划条件」压成可比较的指纹（id:revision 集合）。 */
+export function conditionsFingerprint(goal: LightTickGoalRow): string {
+  return conditionHistory(goal).filter(row => row.active)
+    .map(row => `${row.id}:${row.revision}`).sort().join("|");
+}
+
 export function conditionHistory(goal: LightTickGoalRow): ConditionRevision[] {
   const value=goal.constraints[namespace] as any;
   if(value===undefined)
@@ -49,7 +57,7 @@ export function conditionHistory(goal: LightTickGoalRow): ConditionRevision[] {
   return structuredClone(value.revisions);
 }
 export function conditionRevision(goal: LightTickGoalRow,input: Record<string,unknown>,now: string): ConditionRevision {
-  const allowed=['id','condition_version','base_version','scope','starts_on','ends_on','daily_minutes','active','reason'];
+  const allowed=['id','condition_version','base_version','scope','starts_on','ends_on','daily_minutes','active','reason','source'];
   if(Object.keys(input).some(k => !allowed.includes(k))||!Number.isInteger(input.base_version)||!Number.isInteger(input.condition_version))
     invalid('Review condition fields and versions.');
   if(input.base_version!==goal.version)
@@ -70,7 +78,13 @@ export function conditionRevision(goal: LightTickGoalRow,input: Record<string,un
     invalid('Select an existing condition before invalidating it.');
   if(previous?.scope==='ongoing'&&history.filter(v => v.scope==='ongoing').sort((a,b) => b.sequence-a.sequence)[0]?.id!==previous.id)
     conflict('An ongoing condition superseded this record; correct the current condition instead.');
-  const row={ id: input.id,revision: (previous?.revision??0)+1,sequence: goal.version+1,scope: input.scope,starts_on: input.starts_on,ends_on: input.ends_on,daily_minutes: input.daily_minutes,active: input.active,reason: input.reason,confirmed_at: now };
+  if (input.source !== undefined && (!input.source || typeof input.source !== 'object' ||
+      !['weekly_review', 'reflection'].includes((input.source as ReviewAgreementSource).kind) ||
+      typeof (input.source as ReviewAgreementSource).id !== 'string' ||
+      !Number.isSafeInteger((input.source as ReviewAgreementSource).version) || (input.source as ReviewAgreementSource).version < 1))
+    invalid('Select a valid saved review revision.');
+  const source = input.active === false ? previous?.source : (input.source as ReviewAgreementSource | undefined) ?? previous?.source;
+  const row={ id: input.id,revision: (previous?.revision??0)+1,sequence: goal.version+1,scope: input.scope,starts_on: input.starts_on,ends_on: input.ends_on,daily_minutes: input.daily_minutes,active: input.active,reason: input.reason,confirmed_at: now, ...(source ? { source } : {}) };
   if(!valid(row))
     invalid('Confirm a valid date window, daily minutes (1–1440), and reason.');
   return row as ConditionRevision;
@@ -134,7 +148,7 @@ export function assertDailyCapacity(goal: LightTickGoalRow,start: string,end: st
 }
 /** Public goal PATCH cannot manufacture or erase confirmed audit history. */
 export function assertManagedGoalFieldsUnchanged(previous: Record<string,unknown>,next: Record<string,unknown>) {
-  for(const key of [namespace,'closure_outcome'])
+  for(const key of [namespace,'confirmed_coach_agreements','closure_outcome',REVIEW_AGREEMENTS_KEY])
     if(!isDeepStrictEqual(previous[key],next[key]))
       invalid('Managed goal history must use its reviewed command.');
   if(Object.hasOwn(next,GOAL_ROADMAP_KEY)&&!isDeepStrictEqual(previous[GOAL_ROADMAP_KEY],next[GOAL_ROADMAP_KEY]))
@@ -147,6 +161,8 @@ export function planningConditionContext(goal: LightTickGoalRow,input: Record<st
   const value=structuredClone(goal.constraints);
   delete value[GOAL_ROADMAP_KEY];
   delete value[GOAL_SUBJECTS_KEY];
+  delete value['confirmed_coach_agreements'];
+  delete value[REVIEW_AGREEMENTS_KEY];
   if(value[namespace]===undefined)
     return value;
   delete value[namespace];

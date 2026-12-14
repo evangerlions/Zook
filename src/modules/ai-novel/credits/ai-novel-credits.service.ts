@@ -10,6 +10,8 @@ import { AiNovelRequestConcurrency } from "./ai-novel-request-concurrency.ts";
 import { debitCredits } from "./credits-debit.ts";
 import { FixedCreditCharges, type FixedCreditCharge } from "./fixed-credit-charge.ts";
 
+type AdmissionOptions = { allowZeroBalance?: boolean; coldBatchLimit?: number; sceneKey?: string };
+
 const JOB_LEASE_MS = 30 * 60_000;
 const MAX_RECEIPTS = 1024;
 
@@ -62,7 +64,11 @@ export class AiNovelCreditsService {
     });
   }
 
-  async begin(userId: string, jobId: string, requestId: string, options: { allowZeroBalance?: boolean; coldBatchLimit?: number; sceneKey?: string } = {}): Promise<"allowed" | "quota_insufficient"> {
+  async begin(userId: string, jobId: string, requestId: string, options: AdmissionOptions = {}) {
+    return (await this.beginWithTier(userId, jobId, requestId, options)).status;
+  }
+
+  async beginWithTier(userId: string, jobId: string, requestId: string, options: AdmissionOptions) {
     requireId(jobId); requireId(requestId);
     if (jobId.startsWith("gift:")) throw conflict("Reserved job ID namespace.");
     if (!this.concurrency.tryAcquire(userId, jobId, requestId, options.coldBatchLimit)) throw conflict("Too many AI requests are active.");
@@ -77,7 +83,7 @@ export class AiNovelCreditsService {
           usageEvent(state, { id: `denied:${requestId}`, kind: "denied", requestId,
             periodicMicros: "0", giftMicros: "0", absorbedMicros: "0" });
           this.logger?.info("AINovel credits admission denied", { userId, jobId, requestId, reason: "quota_insufficient" });
-          return "quota_insufficient";
+          return { status: "quota_insufficient", tier: account.tier } as const;
         }
         state.job ??= { id: jobId, status: "active", expiresAt: new Date(now.getTime() + JOB_LEASE_MS).toISOString(), receipts: [] };
         if (Date.parse(state.job.expiresAt) <= now.getTime()) throw conflict("Request lease expired; use a new server request.");
@@ -86,9 +92,9 @@ export class AiNovelCreditsService {
         this.logger?.info("AINovel credits request admitted", {
           userId, jobId, requestId, sceneKey: options.sceneKey, autoFree: options.allowZeroBalance === true,
         });
-        return "allowed";
+        return { status: "allowed", tier: account.tier } as const;
       });
-      if (result !== "allowed") this.concurrency.release(userId, jobId, requestId);
+      if (result.status !== "allowed") this.concurrency.release(userId, jobId, requestId);
       return result;
     } catch (error) { this.concurrency.release(userId, jobId, requestId); throw error; }
   }

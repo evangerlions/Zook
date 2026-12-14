@@ -2,7 +2,7 @@ import { sampleFast, sampleBusiness, calculateSignals } from "./probes.mjs";
 
 export const defaults = Object.freeze({
   intervalMs: 15_000, businessIntervalMs: 60_000, deadlineMs: 3_000, strikes: 3,
-  feedbackAgeMs: 48 * 3600_000, llmMinCalls: 30, llmErrorFraction: 0.1,
+  llmMinCalls: 30, llmErrorFraction: 0.1,
   sqlBlockedSessions: 3, sqlIdleTransactionMs: 30_000, codexCooldownMs: 10 * 60_000,
 });
 
@@ -11,7 +11,7 @@ const signalInputs = {
   sql: ["sql"],
   llm: ["llm"],
   moderation: ["llm"],
-  feedback: ["feedback"],
+  compaction: ["llm"],
   opsAccess: ["sql"],
 };
 
@@ -35,10 +35,10 @@ export class Monitor {
       this.lastBusiness = now;
       this.recordSamples(business, this.now());
     }
-    const signals = calculateSignals(this.latest, this.policy, now);
+    const signals = calculateSignals(this.latest, this.policy);
     this.signals = signals;
     for (const [signal, status] of Object.entries(signals)) {
-      if (!updateBusiness && ["llm", "moderation", "feedback"].includes(signal)) continue;
+      if (!updateBusiness && ["llm", "moderation", "compaction"].includes(signal)) continue;
       const previous = this.streaks.get(signal);
       const count = previous?.status === status ? previous.count + 1 : 1;
       this.streaks.set(signal, { status, count });

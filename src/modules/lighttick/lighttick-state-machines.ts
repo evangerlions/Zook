@@ -4,7 +4,7 @@ export type LightTickGoalStatus = "draft" | "active" | "paused" | "recovering" |
 export type LightTickPlanStatus = "generating" | "proposed" | "active" | "superseded" | "failed";
 export type LightTickTaskStatus = "pending" | "in_progress" | "completed" | "skipped" | "deferred" | "cancelled";
 export type LightTickReviewStatus = "generating" | "ready" | "acknowledged" | "failed";
-export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded";
+export type LightTickProposalStatus = "pending" | "accepted" | "rejected" | "expired" | "superseded" | "undone";
 
 type TransitionMap<S extends string> = Readonly<Record<S, readonly S[]>>;
 
@@ -27,7 +27,7 @@ const reviewTransitions: TransitionMap<LightTickReviewStatus> = {
 };
 const proposalTransitions: TransitionMap<LightTickProposalStatus> = {
   pending: ["accepted", "rejected", "expired", "superseded"],
-  accepted: [], rejected: [], expired: [], superseded: [],
+  accepted: ["undone"], rejected: [], expired: [], superseded: [], undone: [],
 };
 
 function transition<S extends string>(resource: string, transitions: TransitionMap<S>, from: S, to: S): S {

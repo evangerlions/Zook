@@ -3,16 +3,39 @@ import type { LightTickOwner } from "../../lighttick.types.ts";
 import type { ResearchEntry } from "../research/research.types.ts";
 import type { MarketSnapshot } from "../market/market-work.types.ts";
 import type { ModelSelection } from "../../personal-model/personal-model.types.ts";
+
+export interface MarketEvidence {
+  id: string;
+  revision: number;
+  supplier: MarketSnapshot["dataset"]["supplier"];
+  input_digest: string;
+  available_at: string;
+  price_basis: MarketSnapshot["dataset"]["price_basis"];
+  last_close: { date: string; price: string };
+  calendar_status: string;
+  missing_sessions: number | null;
+  ma20: string | null;
+  volume_ratio_5: string | null;
+}
+
+export interface EvidenceReview {
+  supporting: { claim: string; source_ids: string[] }[];
+  contrary: { claim: string; source_ids: string[] }[];
+  missing: string[];
+  review_triggers: string[];
+}
+
 export interface ResearchAIWork extends LightTickOwner {
   id: string;
   revision: number;
   request_key: string;
-  kind: "analysis" | "guide" | "report";
+  kind: "analysis" | "guide" | "report" | "evidence_review";
   input: {
-    scene: typeof RESEARCH_AI_SCENE;
+    scene: typeof RESEARCH_AI_SCENE | typeof STOCK_EVIDENCE_SCENE;
     instrument: InvestmentInstrument;
     research: ResearchEntry;
     markets: MarketSnapshot[];
+    market_evidence?: MarketEvidence[];
     materials?: import("../materials/material.types.ts").Material[];
     model: ModelSelection;
     digest: string;
@@ -29,6 +52,7 @@ export interface ResearchAIWork extends LightTickOwner {
     provider: string;
     model: string;
     prompt_version: string;
+    evidence_review?: EvidenceReview;
   } | null;
   adopted_at: string | null;
   created_at: string;
@@ -56,3 +80,5 @@ export const RESEARCH_AI_SCENE = {
   max_input_bytes: 18000,
   timeout_ms: 30000,
 } as const;
+
+export const STOCK_EVIDENCE_SCENE = { ...RESEARCH_AI_SCENE, prompt_version: "stock-evidence-v1" } as const;

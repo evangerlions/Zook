@@ -1,3 +1,5 @@
+import type { CompactionCounters } from "../ops/compaction-counters.ts";
+import { CompactionRecovery, isHistory } from "./compaction-recovery.ts";
 import type { WebSearchService } from "./search/web-search.service.ts";
 import { ApplicationError, badRequest } from "../../shared/errors.ts";
 import { parseAiNovelClientModelSelection } from "./ai-novel-client-model-selection.ts";
@@ -137,13 +139,16 @@ export class AiNovelLlmService {
     private readonly contentSafetyService?: ContentSafetyService,
     private readonly conversationRecordService?: AiNovelConversationRecordService,
     readonly webSearch?: WebSearchService,
+    private readonly compactionCounters?: CompactionCounters,
   ) {}
 
   async createChatCompletion(
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): Promise<AiNovelChatResponse> {
-    return this.creditsFlow.complete(body, options, (measured) => this.executeChatCompletion(body, measured));
+    return this.creditsFlow.complete(body, options, (measured) =>
+      new CompactionRecovery(this.contentSafetyService, this.logger, this.compactionCounters).complete(body, measured,
+        messages => this.executeChatCompletion(body, measured, messages)));
   }
 
   async getPublicModels() {
@@ -156,6 +161,7 @@ export class AiNovelLlmService {
   private async executeChatCompletion(
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
+    history?: LLMMessage[],
   ): Promise<AiNovelChatResponse> {
     assertNoClientModelSelection(body);
     const modelSelection = parseAiNovelClientModelSelection(body.modelSelection);
@@ -169,10 +175,10 @@ export class AiNovelLlmService {
     }
     const sceneRouteKey = scene.sceneKey;
     const agentProtocol = optionalAiNovelAgentProtocol(body.agentProtocol);
-    const messages = normalizeMessages(body.messages);
+    const messages = history ?? normalizeMessages(body.messages);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     let serverCompacted = false, usage: LLMUsage | undefined;
     let conversationDebug: AiNovelConversationDebugMetadata | undefined;
     const conversationContext = {
@@ -274,6 +280,9 @@ export class AiNovelLlmService {
               })
             : await this.llmManager.complete(llmRequest);
       usage = result.usage;
+      if (history && result.finishReason === "content_filter") {
+        throw new ApplicationError(422, "AI_INPUT_CONTENT_SENSITIVE", "Compaction filtered");
+      }
       const completionContent = resolvePromptAssemblyCompletionText(
         providerRequestPlan.forcedToolName,
         result,
@@ -344,12 +353,15 @@ export class AiNovelLlmService {
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): AsyncIterable<AiNovelChatStreamChunk> {
-    yield* this.creditsFlow.stream(body, options, (measured) => this.executeChatCompletionStream(body, measured));
+    yield* this.creditsFlow.stream(body, options, (measured) =>
+      new CompactionRecovery(this.contentSafetyService, this.logger, this.compactionCounters).stream(body, measured,
+        messages => this.executeChatCompletionStream(body, measured, messages)));
   }
 
   private async *executeChatCompletionStream(
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
+    history?: LLMMessage[],
   ): AsyncIterable<AiNovelChatStreamChunk> {
     assertNoClientModelSelection(body);
     const modelSelection = parseAiNovelClientModelSelection(body.modelSelection);
@@ -360,10 +372,10 @@ export class AiNovelLlmService {
     }
     const sceneRouteKey = scene.sceneKey;
     const agentProtocol = optionalAiNovelAgentProtocol(body.agentProtocol);
-    const messages = normalizeMessages(body.messages);
+    const messages = history ?? normalizeMessages(body.messages);
+    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     const userText = latestUserMessageText(messages);
     const conversationRecordIds = extractAiNovelConversationRecordIds(body);
-    await this.assertLatestUserInputAllowed(options, messages, scene.sceneKey);
     const temperature =
       optionalNumber(body.temperature, "temperature") ??
       scene.defaultTemperature;
@@ -469,6 +481,9 @@ export class AiNovelLlmService {
         },
       });
       for await (const chunk of stream) {
+        if (history && chunk.type === "done" && chunk.completion.finishReason === "content_filter") {
+          throw new ApplicationError(422, "AI_INPUT_CONTENT_SENSITIVE", "Compaction filtered");
+        }
         if (chunk.type === "usage" || chunk.type === "done") usage = chunk.usage ?? usage;
         if (chunk.type === "done" && !didRecordConversation) {
           await recordAiNovelConversationResult({
@@ -649,7 +664,7 @@ export class AiNovelLlmService {
   }
 
   private async assertLatestUserInputAllowed(
-    options: Pick<AiNovelRequestOptions, "userId" | "requestId">,
+    options: Pick<AiNovelRequestOptions, "userId" | "requestId" | "routingIdentity">,
     messages: LLMMessage[],
     sceneKey: string,
   ): Promise<void> {
@@ -664,10 +679,11 @@ export class AiNovelLlmService {
     await this.contentSafetyService.assertUserInputAllowed({
       appId: AI_NOVEL_APP_ID,
       userId: options.userId,
+      did: options.routingIdentity?.did,
       requestId: options.requestId,
-      sceneKey,
+      taskType: sceneKey,
       text: content,
-    });
+    }, isHistory(sceneKey, content) ? (masked) => { latestUserMessage!.content = masked; void this.compactionCounters?.record("keywordMasked"); } : undefined);
   }
 
   private resolveImportContextBudget(sceneKey: string): Promise<number> | undefined {

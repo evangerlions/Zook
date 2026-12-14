@@ -23,6 +23,7 @@ import { handleKnowledgeGraphRequest, handleReflectionAssistRequest } from "./li
 import { handleGoalWorkspaceRequest, handleAiEvidenceRequest } from "./lighttick-workspace-evidence-routes.ts";
 import { handleStudyNotesRequest } from "./lighttick-study-routes.ts";
 import { handleContinuationRequest } from './lighttick-continuation-routes.ts';
+import { handleGoalAgreementRequest } from './lighttick-goal-agreement-routes.ts';
 import { handleReflectionRequest } from "./lighttick-reflection-routes.ts";
 import { LIGHTTICK_APP_ID } from "../modules/lighttick/lighttick-app.ts";
 import type { LightTickRuntime } from "../modules/lighttick/lighttick-runtime.ts";
@@ -153,6 +154,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if(knowledgeResult!==undefined)return response(context,request,knowledgeResult);
   const continuationResult=await handleContinuationRequest(runtime.repository,owner,request,assertActive,() => runtime.today.now());
   if(continuationResult!==undefined)return response(context,request,continuationResult);
+  const agreementResult=await handleGoalAgreementRequest(runtime.repository,owner,request,assertActive,() => runtime.today.now());
+  if(agreementResult!==undefined)return response(context,request,agreementResult);
   const nextWeekAdvice = await handleLightTickNextWeekAdvice(context, runtime, owner, request, assertActive);
   if (nextWeekAdvice) return nextWeekAdvice;
   const manualResult=await handleManualRequest(runtime.repository,owner,request,assertActive);
@@ -347,11 +350,11 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
     });
     return response(context, request, data);
   }
-  const taskMatch = request.path.match(/^\/api\/v1\/lighttick\/tasks\/([^/]+)\/(start|complete|skip|defer|cancel|reschedule)$/);
+  const taskMatch = request.path.match(/^\/api\/v1\/lighttick\/tasks\/([^/]+)\/(start|complete|undo-complete|skip|defer|cancel|reschedule)$/);
   if (taskMatch && request.method === "POST") {
     const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const action = taskMatch[2]!; const command: any = action === "complete"
       ? { action, actualMinutes: body.actual_duration_minutes, actualMinutesIncremental: body.actual_duration_incremental === true,
-        difficulty: body.difficulty, notes: body.note,
+        difficulty: body.difficulty, notes: body.note, durationSource: body.duration_source,
           ...(body.learning_completion ? { learningCompletion: { contentVersion: (body.learning_completion as any).content_version,
             baseRevision: (body.learning_completion as any).base_revision } } : {}) }
       : action === "skip" ? { action, reason: body.reason_code === "no_longer_relevant" ? "not_relevant" : body.reason_code, notes: body.reason_note }
@@ -359,8 +362,12 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
       : action === "defer" ? { action, scheduledFor: `${stringOf(body.target_date, "target_date")}T12:00:00.000Z`, notes: body.reason_note }
       : action === "cancel" ? { action, notes: body.note }
       : { action };
+    if (action === "undo-complete" && Object.keys(body).some(key => key !== "base_version"))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "Use the completed task version for undo.");
     if (action === "complete" && body.actual_duration_incremental !== undefined && typeof body.actual_duration_incremental !== "boolean")
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "actual_duration_incremental is invalid.");
+    if (action === "complete" && body.duration_source !== undefined && !["timer", "manual", "estimate"].includes(body.duration_source))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "duration_source is invalid.");
     const data = await idempotent(runtime, owner, request, "task", taskMatch[1]!, action, async () => {
       const task = await runtime.tasks.command(owner, taskMatch[1]!, numberOf(body.base_version, "base_version"), command);
       const rendered = taskData(task, await runtime.repository.listTaskSteps(owner, task.id));
@@ -371,7 +378,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
             evidence_count: feedback.evidenceCount, data_range: feedback.dataRange, confident: false };
         }
       }
-      return rendered;
+      const expiresAt = action === "complete" ? await runtime.tasks.completionUndoExpiry(owner, task) : undefined;
+      return { ...rendered, ...(expiresAt ? { completion_undo_expires_at: expiresAt } : {}) };
     });
     const event = ({ start: "lighttick_task_started", complete: "lighttick_task_completed", skip: "lighttick_task_skipped",
       defer: "lighttick_task_deferred" } as const)[action as "start" | "complete" | "skip" | "defer"];
@@ -459,23 +467,41 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   }
   if (request.path === `${PREFIX}change-proposals` && request.method === "GET") {
     const planId = request.query?.plan_id?.trim() || undefined;
-    return response(context, request, { items: (await runtime.repository.listProposals(owner, planId)).map(proposalData), next_cursor: null });
+    const proposals = await runtime.repository.listProposals(owner, planId);
+    const items = await Promise.all(proposals.map(async proposal =>
+      proposalData(proposal, await runtime.proposals.undoAvailability(owner, proposal))));
+    return response(context, request, { items, next_cursor: null });
   }
   const proposalMatch = request.path.match(/^\/api\/v1\/lighttick\/change-proposals\/([^/]+)$/);
   if (proposalMatch && request.method === "GET") {
     const proposal = await runtime.repository.getProposal(owner, proposalMatch[1]!);
     if (!proposal) throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "Change proposal was not found.");
-    return response(context, request, proposalData(proposal));
+    return response(context, request, proposalData(proposal, await runtime.proposals.undoAvailability(owner, proposal)));
+  }
+  const proposalUndo = request.path.match(/^\/api\/v1\/lighttick\/change-proposals\/([^/]+)\/undo$/);
+  if (proposalUndo && request.method === "POST") {
+    const body = bodyOf(request); const operationId = idempotencyKeyOf(request);
+    const data = await idempotent(runtime, owner, request, "change_proposal", proposalUndo[1]!, "undo", async () => {
+      // 两套撤销实现合并后统一返回 { proposal, tasks }；工时回滚无任务列表，回空数组。
+      const { proposal } = await runtime.proposals.undo(owner, proposalUndo[1]!, numberOf(body.base_version, "base_version"));
+      return proposalData(proposal, await runtime.proposals.undoAvailability(owner, proposal));
+    });
+    await recordFact(runtime, request, auth.userId, "lighttick_proposal_undo", operationId, "coach",
+      { operation_id: operationId, proposal_id: proposalUndo[1], status: (data as any).status });
+    return response(context, request, data);
   }
   const decisionMatch = request.path.match(/^\/api\/v1\/lighttick\/change-proposals\/([^/]+)\/(accept|reject)$/);
   if (decisionMatch && request.method === "POST") {
-    const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const action = decisionMatch[2]!; const data = await idempotent(runtime, owner, request,
-      "change_proposal", decisionMatch[1]!, action, async () => action === "accept"
-        ? proposalData((await runtime.proposals.accept(owner, decisionMatch[1]!, numberOf(body.base_version, "base_version"), {
-          acceptedDiffIndices: body.accepted_diff_indices as number[] | undefined,
-          editedDiffs: body.edited_diff as unknown[] | undefined,
-        })).proposal)
-        : proposalData(await runtime.proposals.reject(owner, decisionMatch[1]!, numberOf(body.base_version, "base_version"))));
+    const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const action = decisionMatch[2]!;
+    const data = await idempotent(runtime, owner, request, "change_proposal", decisionMatch[1]!, action, async () => {
+      const version = numberOf(body.base_version, "base_version");
+      if (action === "reject") return proposalData(await runtime.proposals.reject(owner, decisionMatch[1]!, version));
+      const { proposal } = await runtime.proposals.accept(owner, decisionMatch[1]!, version, {
+        acceptedDiffIndices: body.accepted_diff_indices as number[] | undefined,
+        editedDiffs: body.edited_diff as unknown[] | undefined,
+      });
+      return proposalData(proposal, await runtime.proposals.undoAvailability(owner, proposal));
+    });
     await recordFact(runtime, request, auth.userId,
       action === "accept" ? "lighttick_proposal_accepted" : "lighttick_proposal_rejected", operationId, "coach",
       { operation_id: operationId, proposal_id: decisionMatch[1], status: (data as any).status });

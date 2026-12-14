@@ -63,6 +63,7 @@ export async function handlePlanningExecutionReadRequest(
       const continuedFrom = today.learningContinuedFrom?.get(task.id);
       const prerequisite = today.taskPrerequisites?.get(task.id);
       return { ...taskData(task, today.taskSteps.filter(step => step.taskId === task.id)),
+        completion_undo_supported: !task.lessonSource && ["pending", "in_progress"].includes(task.status),
         ...today.planSubjects?.get(task.planId),
         ...(prerequisite && { task_prerequisite: prerequisite }),
         ...(continuedFrom ? { learning_continued_from: continuedFrom } : {}) };

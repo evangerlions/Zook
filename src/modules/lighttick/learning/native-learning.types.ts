@@ -1,3 +1,4 @@
+import type { CourseOutcomesRecord } from "./course-outcomes.ts";
 import type {
   LightTickOperationRow,
   LightTickOwner,
@@ -82,6 +83,7 @@ export interface LessonIssueReportRecord extends LightTickOwner {
   status: "open" | "resolved";
   createdAt: string;
 }
+/** 课程目标草案与逐项确认记录（AINovel 借鉴批次 3）。 */
 export interface LearningAnswer {
   id: string;
   prompt: string;
@@ -322,6 +324,12 @@ export interface NativeLearningRepository {
     appId: "lighttick",
     lessonId: string,
   ): Promise<number>;
+  /** 课程目标草案（每个课程一份，逐项确认在 answers 里按序留痕）。 */
+  getCourseOutcomes(
+    owner: LightTickOwner,
+    routeId: string,
+  ): Promise<CourseOutcomesRecord | undefined>;
+  saveCourseOutcomes(row: CourseOutcomesRecord): Promise<CourseOutcomesRecord>;
   getNativePrivateState(
     owner: LightTickOwner,
     lessonId: string,

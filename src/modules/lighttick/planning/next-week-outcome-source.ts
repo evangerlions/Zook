@@ -3,6 +3,7 @@ import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickGoalRow, LightTickOwner } from "../lighttick.types.ts";
 import { findGoalRoadmapStage } from "./goal-roadmap.ts";
 import type { StageOutcomeValue } from "./stage-outcome-evidence-store.ts";
+import { criterionRevision } from "./structured-stage-evidence.ts";
 
 export const NEXT_WEEK_EXCERPT_LIMIT = 500;
 
@@ -39,10 +40,13 @@ export async function readNextWeekOutcomeSource(repository: LightTickRepository,
   goal: LightTickGoalRow, source: NextWeekOutcomeSource, startsOn: string, endsOn: string) {
   const row = (await repository.stageOutcomeEvidence.list(owner, goal.id, { startsOn, endsOn }))
     .find(item => item.id === source.evidence_id);
-  if (!row || !findGoalRoadmapStage(goal, row.stageId))
+  const stage = row && findGoalRoadmapStage(goal, row.stageId);
+  if (!row || !stage || row.structure?.role === "baseline")
     throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "The stage outcome was not found for this goal and review window.");
-  if (!row.isCurrent)
-    throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "The selected stage outcome was corrected. Review the current outcome.");
+  if (!row.isCurrent || (row.structure && row.structure.criterionRevision !== criterionRevision(stage)))
+    throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "The selected stage outcome or its criterion changed. Review the current outcome.");
+  if (row.structure && !await repository.getRecordVersion(owner, row.structure.recordId, row.structure.recordVersion))
+    throw new ApplicationError(404, "LIGHTTICK_RESOURCE_NOT_FOUND", "The selected result record version is unavailable.");
   let outcome: SelectedOutcome;
   if (row.kind === "text") {
     if (source.excerpt === undefined || !row.value.value.includes(source.excerpt))

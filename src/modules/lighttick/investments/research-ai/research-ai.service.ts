@@ -13,9 +13,11 @@ import {
 import { researchId } from "../research/research.validation.ts";
 import {
   RESEARCH_AI_SCENE,
+  STOCK_EVIDENCE_SCENE,
   publicWork,
   type ResearchAIWork,
 } from "./research-ai.types.ts";
+import { freezeMarketEvidence, stockEvidenceContext } from "./stock-evidence.ts";
 export const RESEARCH_AI_JOB = "lighttick.research.ai";
 export class ResearchAIService extends InvestmentService {
   constructor(
@@ -72,11 +74,12 @@ export class ResearchAIService extends InvestmentService {
     researchId(b.research_id);
     const base = integer(b.base_revision, 1, 99);
     if (
-      !["analysis", "guide", "report"].includes(String(b.kind)) ||
+      typeof b.kind !== "string" || !["analysis", "guide", "report", "evidence_review"].includes(b.kind) ||
       b.consent !== true
     )
       fail(422, "Explicit reviewed source/model consent required");
     const id = "researchai-" + digest([o, key]).slice(0, 40);
+    const evidenceReview = b.kind === "evidence_review";
     await this.command(o, key, "research_ai", id, "create", b, async (now) => {
       const research = await this.repo.investments.research.get(
         o,
@@ -113,6 +116,7 @@ export class ResearchAIService extends InvestmentService {
       );
       if (!instrument || instrument.archived)
         fail(409, "Instrument unavailable");
+      if (evidenceReview && instrument.kind !== "stock") fail(422, "Evidence review requires a stock.");
       const materials = await resolveMaterials(
         this.repo,
         o,
@@ -121,14 +125,23 @@ export class ResearchAIService extends InvestmentService {
         research,
       );
       const frozen = {
-        scene: RESEARCH_AI_SCENE,
+        scene: evidenceReview ? STOCK_EVIDENCE_SCENE : RESEARCH_AI_SCENE,
         instrument,
         research,
-        markets,
+        markets: evidenceReview ? [] : markets,
         model,
+        ...(evidenceReview ? { market_evidence: markets.map(freezeMarketEvidence).filter(value => value !== undefined) } : {}),
         ...(materials.length ? { materials } : {}),
       };
-      if (Buffer.byteLength(JSON.stringify(frozen)) > 18000)
+      const input = { ...frozen, digest: digest(frozen) };
+      if (evidenceReview) {
+        const { sources } = stockEvidenceContext(input, now);
+        if (!sources.length) fail(422, "Attach a reviewed market snapshot or source document first.");
+        const cutoff = Date.parse(now);
+        if (sources.some(source => !Number.isFinite(Date.parse(source.available_at)) || Date.parse(source.available_at) > cutoff))
+          fail(422, "Only sources available at the review cutoff can be used.");
+      }
+      if (Buffer.byteLength(JSON.stringify(frozen)) > frozen.scene.max_input_bytes)
         fail(
           413,
           "Reviewed sources exceed scene budget; use a smaller research entry",
@@ -139,7 +152,7 @@ export class ResearchAIService extends InvestmentService {
         revision: 1,
         kind: b.kind as ResearchAIWork["kind"],
         request_key: key,
-        input: { ...frozen, digest: digest(frozen) },
+        input,
         status: "queued",
         attempt: 0,
         fence: null,

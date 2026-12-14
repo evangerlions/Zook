@@ -48,7 +48,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
     if (order.status === "paid") {
       // Trusted local refund facts converge even without another provider notification.
       if ((!order.membershipApplied && !order.accountDeletedAt && !revoked.has(id)) ||
-          (order.membershipApplied && revoked.has(id))) await commitAlipayOrder(d.database, order, d.now());
+          (order.membershipApplied && revoked.has(id))) await commitAlipayOrder(d.database, order, d.now(), d.logger);
       continue;
     }
     if (order.status !== "pending" || !d.available || !sameMerchant(order, d.options)) continue;
@@ -63,7 +63,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
         if (evidence.code === "40004" && evidence.sub_code === "ACQ.TRADE_NOT_EXIST" && order.expiresAt <= d.now().toISOString()) {
           await d.database.withExclusiveSession(async () => {
             const current = await d.database.findAiNovelAlipayOrder(id);
-            if (current?.status === "pending") await commitAlipayOrder(d.database, { ...current, status: "closed" }, d.now());
+            if (current?.status === "pending") await commitAlipayOrder(d.database, { ...current, status: "closed" }, d.now(), d.logger);
           });
         }
         continue;
@@ -74,7 +74,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
       continue;
     }
     // Evidence rejection is pending; database errors must propagate, not masquerade as a timeout.
-    try { await confirmAlipayOrder(d.database, d.options, evidence, "query", d.now()); }
+    try { await confirmAlipayOrder(d.database, d.options, evidence, "query", d.now(), d.logger); }
     catch (error) {
       if (!(error instanceof ApplicationError) || error.code !== "BILLING_EVIDENCE_MISMATCH") throw error;
       d.logger.warn("membership order evidence rejected", { orderId: id, requestId: input.requestId });
@@ -87,7 +87,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
   const target = reference ? await d.database.findAiNovelAlipayOrder(reference.id) : undefined;
   const targetPurchase: TargetPurchase | null = target && reference ? {
     reference, status: target.status,
-    entitlementStatus: target.status === "paid" ? revoked.has(target.orderId) ? "blocked" : target.membershipApplied ? "applied" : target.conflict || target.accountDeletedAt ? "blocked" : "pending"
+    entitlementStatus: target.status === "paid" ? revoked.has(target.orderId) ? "blocked" : target.membershipApplied ? "applied" : target.upgradeBlocked || target.conflict || target.accountDeletedAt ? "blocked" : "pending"
       : target.status === "pending" ? "pending" : "not_applicable",
   } : null;
   const result: MembershipSyncResult = { syncStatus: pendingOrderCount ? "pending" : "complete", targetPurchase,
@@ -95,11 +95,11 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
   d.logger.info("membership sync completed", { requestId: input.requestId, userId: input.userId, provider: "alipay", syncStatus: result.syncStatus, pendingOrderCount });
   return result;
 }
-function sameMerchant(order: AlipayOrder, options: AlipayOptions) {
+export function sameMerchant(order: AlipayOrder, options: AlipayOptions) {
   return order.environment === options.environment && order.merchantAppId === options.appId && order.sellerId === (options.sellerId?.trim() || "");
 }
 
 function needsConfirmation(order: AlipayOrder, revoked: Set<string>) {
   return order.status === "pending" || (order.status === "paid" && !order.membershipApplied &&
-    !order.accountDeletedAt && !revoked.has(order.orderId));
+    !order.upgradeBlocked && !order.accountDeletedAt && !revoked.has(order.orderId));
 }

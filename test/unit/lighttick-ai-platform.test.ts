@@ -57,7 +57,7 @@ test("onboarding plan prompt prohibits invented dates when no period was request
 });
 
 test("scene registry defines bounded routes, budgets, versions, and fallback policies", () => {
-  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 23);
+  assert.equal(Object.keys(LIGHTTICK_AI_SCENES).length, 24);
   assert.equal(LIGHTTICK_AI_SCENES.household_finance_review.fallback, "facts_only");
   assert.equal(LIGHTTICK_AI_SCENES.household_finance_review.maxOutputTokens, 160);
   // 课节盲解检查与 learning_lesson 同模型，输出与超时都更小，且不做模板兜底。

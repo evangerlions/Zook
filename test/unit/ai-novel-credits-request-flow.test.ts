@@ -181,3 +181,31 @@ test("known cancellation before usage callback is not charged", async () => {
   });
   assert.equal((await credits.balanceMicros("u")).remainingMicros, "200000000");
 });
+
+for (const tier of ["plus", "pro"] as const) {
+  test(`exhausted ${tier} changes only the notice and preserves the existing membership action`, async () => {
+    const credits = new AiNovelCreditsService(new InMemoryAiNovelCreditsStore(), async () => tier);
+    const flow = new AiNovelCreditsRequestFlow(credits);
+    await credits.begin("u", "consume", "r0");
+    await credits.record("u", "consume", "r0", { callId: "cost", modelKey: "m", usage, pricing, pointMicros: "4000000000" });
+    await credits.releaseRequest("u", "consume", "r0");
+    const options = { ...opts, appVersion: "1.9.0" };
+    const events = await collect(flow.stream(request, options, async function* () { assert.fail("unexpected AI call"); }));
+    const action = events.find(e => e.type === "client_action");
+    assert.equal(events.at(-1)?.type, "done");
+    const expected = quotaReply("zh-CN", options.requestId!);
+    const notice = tier === "pro" ? "创作点已用完，请等待额度刷新后继续创作。" : expected.text;
+    assert.deepEqual(action?.action, expected.action);
+    assert.equal(events.filter(e => e.type === "content_delta").map(e => e.text).join(""), notice);
+    if (tier === "pro") {
+      const legacy = await collect(flow.stream({ ...request, sceneKey: "import_book_agent" }, opts, async function* () { assert.fail(); }));
+      assert.deepEqual(legacy[0], { type: "tool_call_delta", text: notice });
+    }
+    await assert.rejects(flow.complete(request, options, async () => response), (error: any) => {
+      assert.equal(error.code, "AINOVEL_QUOTA_INSUFFICIENT");
+      assert.equal(error.message, notice);
+      assert.deepEqual(error.details.clientAction, expected.action);
+      return true;
+    });
+  });
+}

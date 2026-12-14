@@ -1,3 +1,5 @@
+import { sha256 } from "../../../shared/utils.ts";
+import type { PairedLessonCompletion } from "../lighttick-task.service.ts";
 import type { ManagedPublication } from "../github/managed-content-archive.ts";
 import { NativePrivateLearning } from "./native-learning.private.ts";
 import { NativeLearningCompatibility } from "./native-learning.compatibility.ts";
@@ -40,6 +42,15 @@ export class NativeLearningService {
   privateState(owner: LightTickOwner, id: string, v: string) {
     return this.privateLearning.privateState(owner, id, v);
   }
+  mayUndoLessonCompletion(owner: LightTickOwner, id: string, v: string) {
+    return this.privateLearning.canUndoCompletion(owner, id, v);
+  }
+  undoPairedCompletion(owner: LightTickOwner, taskId: string, lesson: PairedLessonCompletion) {
+    return this.privateCommand(owner, lesson.lessonId, {
+      action: "undo_complete", content_version: lesson.contentVersion, base_revision: lesson.completionRevision,
+      completion_key: lesson.completionKey,
+    }, "joint-undo-" + sha256(lesson.completionKey).slice(0, 40), undefined, false, taskId);
+  }
   async privateCommand(
     owner: LightTickOwner,
     id: string,
@@ -47,6 +58,7 @@ export class NativeLearningService {
     key: string,
     authorize?: () => Promise<void>,
     compat = false,
+    pairedTaskId?: string,
   ) {
     const result = await this.privateLearning.privateCommand(
       owner,
@@ -55,6 +67,7 @@ export class NativeLearningService {
       key,
       authorize,
       compat,
+      pairedTaskId,
     );
     if (b.action === "complete" && this.completionSink)
       await this.completionSink(owner, id, String(b.content_version)).catch(() => {});
@@ -199,6 +212,7 @@ export class NativeLearningService {
       ),
       operationId = (compat ? "learning-compat:" : "learning:") + key;
     return this.repository.transaction(owner, async () => {
+      if (kind === "private:complete" || kind === "private:undo_complete") await this.repository.lockPlanningOwner(owner);
       await authorize();
       if (kind !== "consent") {
         const access = await this.authority(owner);
@@ -230,7 +244,7 @@ export class NativeLearningService {
       const authority = await this.requireActive(owner),
         result = await perform(authority),
         now = this.clock().toISOString();
-      if ((!kind.startsWith("private:") && kind !== "consent") || kind === "private:complete") {
+      if ((!kind.startsWith("private:") && kind !== "consent") || kind === "private:complete" || kind === "private:undo_complete") {
         const latest = (await this.repository.getLearningAuthority(owner))!;
         await this.repository.saveLearningAuthority(
           { ...latest, revision: latest.revision + 1, updatedAt: now },

@@ -31,6 +31,8 @@ const port = Number(process.env.LIGHTTICK_LLM_MOCK_PORT ?? 8091);
 const mode = process.env.LIGHTTICK_LLM_MOCK_MODE ?? "ok";
 const publicReadingFixtures = process.argv.includes("--public-reading-fixtures");
 const recommendationShape = process.env.LIGHTTICK_LLM_MOCK_RECOMMENDATIONS ?? "mixed";
+// 响应延迟（毫秒）：用于验证等待/超时退路。设为高于该工种超时预算即可触发服务端 LEARNING_TIMEOUT。
+const delayMs = Number(process.env.LIGHTTICK_LLM_MOCK_DELAY_MS ?? 0);
 let requestCount = 0;
 
 const PUBLIC_READING_FIXTURES = [
@@ -253,6 +255,8 @@ function classify(prompt) {
   // 变更提案的上下文里也带 tasks/estimated_minutes；必须先按 diff+impact 判定，
   // 否则会被计划分支截走，返回 tasks 形状，提案校验必然失败。
   if (prompt.includes('"diff"') && prompt.includes('"impact"')) return "change_proposal";
+  // 下周建议：schema 里 decision+evidence_ids 同现，必须先于计划分支（计划上下文也带 tasks/estimated_minutes）。
+  if (prompt.includes('"decision"') && prompt.includes('"evidence_ids"')) return "next_week_advice";
   if (prompt.includes('"tasks"') && prompt.includes('"estimated_minutes"')) return "plan";
   return "coach";
 }
@@ -436,6 +440,49 @@ function bodyFor(kind, prompt = "") {
   if (kind === "learning_lesson") return lessonFor(prompt);
   if (kind === "lesson_solvability") return SOLVABILITY_OUTPUT;
   if (kind === "review") return REVIEW_OUTPUT;
+  if (kind === "next_week_advice") {
+    // 只输出合同允许的字段：decision/summary/tasks；evidence_ids 必须来自 INPUT_JSON 的 facts。
+    // 无事实可引用时按合同只能 keep（证据必须非空且是已知事实 id）。
+    const input = lessonInputFrom(prompt);
+    const factIds = (Array.isArray(input.facts) ? input.facts : [])
+      .map((fact) => fact && fact.id).filter((id) => typeof id === "string");
+    const start = String(input.next_period_start ?? "");
+    const end = String(input.next_period_end ?? "");
+    const dayAfter = (date, n) => {
+      const d = new Date(`${date}T00:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + n);
+      return d.toISOString().slice(0, 10);
+    };
+    // 日期夹到 [max(start, 今天), end]：建议不应排在过去的日子。
+    const today = new Date().toISOString().slice(0, 10);
+    const firstDate = start && end ? (start > today ? start : (today <= end ? today : start)) : start;
+    const second = firstDate && end && dayAfter(firstDate, 2) <= end ? dayAfter(firstDate, 2) : null;
+    if (!start || !end || factIds.length === 0) {
+      return { decision: "keep", summary: "mock 下周建议：本周没有可引用事实，建议维持原安排。", tasks: [] };
+    }
+    return {
+      decision: "adjust",
+      summary: "mock 下周建议：保留本周节奏，安排两个小步。",
+      tasks: [
+        {
+          title: "完成一次 30 分钟的专注练习",
+          scheduled_for: firstDate,
+          estimated_minutes: 30,
+          completion_criteria: "有可检查的产出",
+          reason: "承接本周已开始的行动",
+          evidence_ids: factIds.slice(0, 2),
+        },
+        ...(second ? [{
+          title: "做一次 15 分钟的回顾整理",
+          scheduled_for: second,
+          estimated_minutes: 15,
+          completion_criteria: "写一条可回看的记录",
+          reason: "补一条复盘节奏",
+          evidence_ids: [factIds[factIds.length - 1]],
+        }] : []),
+      ],
+    };
+  }
   if (kind === "plan") {
     // 计划场景带上 scheduled_for 与 steps：steps 只有在 AI 提案落计划时才会被创建
     // （lighttick-plan.service.ts 按 output.tasks[].steps 建 step 行），
@@ -466,6 +513,16 @@ function bodyFor(kind, prompt = "") {
     const open = tasks.filter(task => task && typeof task.id === "string" &&
       ["pending", "in_progress", "deferred"].includes(task.status));
     const first = open[0] ?? tasks.find(task => task && typeof task.id === "string");
+    if (process.env.LIGHTTICK_LLM_MOCK_PROPOSAL_DEFER === "1" && first) {
+      // G7 撤销走查用：产出 defer_task 排期调整类提案（撤销 v1 白名单动作）。
+      const scheduled = typeof first.scheduled_for === "string" && !Number.isNaN(Date.parse(first.scheduled_for))
+        ? new Date(first.scheduled_for) : new Date();
+      scheduled.setDate(scheduled.getDate() + 7);
+      return {
+        diff: [{ action: "defer_task", task_id: first.id, scheduled_for: scheduled.toISOString() }],
+        impact: { summary: "mock 上游把一项任务推迟一周" },
+      };
+    }
     return {
       diff: first ? [{
         action: "update_task",
@@ -661,6 +718,10 @@ const server = createServer((request, response) => {
     };
     if (kind === "learning_tutor") {
       setTimeout(reply, 1200);
+      return;
+    }
+    if (delayMs > 0) {
+      setTimeout(reply, delayMs);
       return;
     }
     reply();

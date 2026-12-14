@@ -17,7 +17,7 @@ const shanghai = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
 });
 const critical = new Set(["service"]);
-const knownSignals = new Set(["service", "sql", "llm", "moderation", "feedback", "opsAccess"]);
+const knownSignals = new Set(["service", "sql", "llm", "moderation", "compaction", "feedback", "opsAccess"]);
 export const deliveryChannels = incident => incident.severity === "critical" ? ["lark", "email"] : ["lark"];
 
 export class Incidents {
@@ -40,10 +40,16 @@ export class Incidents {
         const id = join(year.name, entry.name);
         const status = await getJson(join(parent, entry.name, "status.json"), null);
         if (status?.id === id && knownSignals.has(status.signal)) {
-          this.records.set(id, { ...status, directory: join(this.root, id) });
+          // Legacy backlog alerts have no individual submission to investigate.
+          if (status.signal === "feedback" && !status.feedbackId) continue;
+          this.records.set(id, { ...status, directory: this.directoryFor(id, status.feedbackId) });
         }
       }
     }
+  }
+
+  directoryFor(id, feedbackId) {
+    return feedbackId ? join(this.root, "..", "feedback", id) : join(this.root, id);
   }
 
   active(signal) {
@@ -67,17 +73,17 @@ export class Incidents {
     }
   }
 
-  async open(signal, sample, now) {
+  async open(signal, sample, now, feedbackId) {
     const date = shanghai.format(now);
     const suffix = `${date.slice(5)}-${signal}-${randomUUID().slice(0, 8)}`;
     const id = `${date.slice(0, 4)}/${suffix}`;
-    const directory = join(this.root, id), severity = critical.has(signal) ? "critical" : "warning";
-    const incident = { id, directory, signal, severity, state: "open", openedAt: now, lastEvidenceAt: now,
+    const directory = this.directoryFor(id, feedbackId), severity = critical.has(signal) ? "critical" : "warning";
+    const incident = { id, directory, signal, severity, feedbackId, state: "open", openedAt: now, lastEvidenceAt: now,
       lastEvidenceKey: null, investigation: "pending", deliveries: {} };
     await mkdir(join(directory, "context"), { recursive: true, mode: 0o700 });
     await mkdir(join(this.stateRoot, id, "context"), { recursive: true, mode: 0o700 });
     await writeFile(join(directory, "alert.md"),
-      `# Zook ${signal} alert\n\nSeverity: ${severity}\nOpened: ${new Date(now).toISOString()}\n\nRead the redacted measurements in context/. Write findings to result.md. Recovery is verified by the monitor.\n`,
+      feedbackId ? `# AINovel feedback\n\nFeedback ID: ${feedbackId}\n` : `# Zook ${signal} alert\n\nSeverity: ${severity}\nOpened: ${new Date(now).toISOString()}\n\nRead the redacted measurements in context/. Write findings to result.md. Recovery is verified by the monitor.\n`,
       { mode: 0o600 });
     await this.addContext(incident, sample, now, true);
     this.records.set(id, incident);

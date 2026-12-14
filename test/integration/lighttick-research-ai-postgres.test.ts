@@ -53,7 +53,8 @@ test("PG research AI atomic receipt, reconnect, expired lease recovery, adopt CA
         title: "Synthetic",
         horizon: "short",
         market_sources: [],
-        evidence: [],
+        evidence: [{ title: "Synthetic quarterly disclosure", content: "One quarter of reported revenue.",
+          source_url: null, locator: "Page 4", available_at: "2026-01-10T05:00:00Z", contrary_evidence: "" }],
         ...Object.fromEntries(researchFields.map((k) => [k, ""])),
       },
       "research-original",
@@ -112,6 +113,7 @@ test("PG research AI atomic receipt, reconnect, expired lease recovery, adopt CA
       ),
     );
     let calls = 0;
+    let completingEvidenceReview = false;
     const dispatcher = new PersonalModelDispatcher(
       new PersonalModelService(other, crypto, async () => "fixture", queue),
       {
@@ -126,7 +128,9 @@ test("PG research AI atomic receipt, reconnect, expired lease recovery, adopt CA
             choices: [
               {
                 message: {
-                  content: JSON.stringify({
+                  content: JSON.stringify(completingEvidenceReview ? {
+                    supporting: [], contrary: [], missing: ["缺少可对比的现金流资料"], review_triggers: [], limitations: "资料不足。",
+                  } : {
                     text: "Synthetic report",
                     citations: ["research:" + id + ":1"],
                     limitations: "Missing live quotes",
@@ -163,6 +167,15 @@ test("PG research AI atomic receipt, reconnect, expired lease recovery, adopt CA
     );
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
     assert.equal((await other.investments.research.get(o, id))?.revision, 1);
+    completingEvidenceReview = true;
+    const evidence = await restart.create(o, { ...body, kind: "evidence_review" }, "pg-create-evidence");
+    await runner.execute(o, evidence.id);
+    const persisted = await s.readWork(o, evidence.id);
+    assert.equal(persisted.status, "succeeded");
+    assert.deepEqual(persisted.output?.citations, []);
+    assert.deepEqual(persisted.output?.evidence_review?.missing, ["缺少可对比的现金流资料"]);
+    const adopted = await s.mutate(o, evidence.id, "adopt", { base_revision: persisted.revision }, "pg-adopt-evidence");
+    assert.ok(adopted.adopted_at);
     await other.deleteOwnerData(o);
     assert.equal(
       (

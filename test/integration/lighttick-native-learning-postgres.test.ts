@@ -167,6 +167,31 @@ test("native learning CAS, immutable publications, private history and original 
       undefined,
     );
     repo.saveOperation = original;
+    const completion = await service.privateCommand(owner, p.id, {
+      content_version: next.content_version, base_revision: 0, action: "complete",
+    }, "native-complete-reversible");
+    assert.equal(completion.completion_undo_key, "native-complete-reversible");
+    await fresh.privateCommand(owner, p.id, {
+      content_version: next.content_version, base_revision: 0, action: "save", answers: [], notes: "Saved from another device",
+    }, "native-newer-note");
+    const undoBody = { content_version: next.content_version, base_revision: completion.completion_revision,
+      completion_key: completion.completion_undo_key, action: "undo_complete" };
+    const undone = await fresh.privateCommand(owner, p.id, undoBody, "native-undo-reversible");
+    assert.equal(undone.completed, false);
+    assert.equal(undone.notes, "Saved from another device");
+    assert.deepEqual(await service.privateCommand(owner, p.id, undoBody, "native-undo-reversible"), undone);
+    await assert.rejects(service.privateCommand(owner, p.id, undoBody, "native-undo-duplicate"), { statusCode: 409 });
+    const legacyBase = { content_version: next.content_version, revision: undone.revision, notes: "", answers: [], position: 0 };
+    const legacyDone = await fresh.legacy(owner, p.id, { ...legacyBase, id: "native-ios-complete", action: "complete" }) as any;
+    const nativeReceipt = legacyDone.operations.find((operation: any) => operation.id === "native-ios-complete");
+    assert.ok(nativeReceipt.completion_undo_expires_at);
+    await fresh.legacy(owner, p.id, {
+      ...legacyBase, id: "native-android-undo", action: "undo_complete", completion_key: nativeReceipt.id,
+      completion_base_revision: nativeReceipt.completion_revision,
+    });
+    const legacyRead = await fresh.legacyPrivate(owner, p.id);
+    assert.equal(legacyRead.state?.completed, false);
+    assert.equal(legacyRead.state?.notes, "Saved from another device");
     const records = new LightTickRecordService(repo),
       record = await records.mutate(
         owner,

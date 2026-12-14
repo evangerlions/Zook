@@ -1,3 +1,4 @@
+import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 import type { ApplicationDatabase } from "../infrastructure/database/application-database.ts";
 import type { AlipayOrder } from "../modules/billing/alipay-models.ts";
 import { billingEnvironment } from "../modules/billing/billing-environment.ts";
@@ -15,7 +16,7 @@ export async function* userAlipayOrders(database: ApplicationDatabase, userId: s
   }
 }
 /** Called only inside the canonical settlement transaction. Never contacts a provider. */
-export async function rebuildAlipayEntitlements(database: ApplicationDatabase, userId: string, now: Date) {
+export async function rebuildAlipayEntitlements(database: ApplicationDatabase, userId: string, now: Date, logger: StructuredLogger | undefined) {
   const account = await database.findAppUser("ai_novel", userId);
   const current = await database.findAiNovelBillingMembership("ai_novel", userId);
   const transactions = (await database.listAiNovelBillingTransactions("ai_novel", userId))
@@ -25,7 +26,8 @@ export async function rebuildAlipayEntitlements(database: ApplicationDatabase, u
   for await (const order of userAlipayOrders(database, userId, now.toISOString())) {
     if (order.status === "paid" && order.paidAt) paid.push(order);
   }
-  paid.sort((a,b) => a.paidAt!.localeCompare(b.paidAt!) || a.orderId.localeCompare(b.orderId));
+  paid.sort((a,b) => a.paidAt!.localeCompare(b.paidAt!) || Number(!!a.upgrade) - Number(!!b.upgrade) || a.orderId.localeCompare(b.orderId));
+  const plusExpiry = new Map<string, string>();
   const ends = new Map<string, string>();
   for (const order of paid) {
     const previous = JSON.stringify(order);
@@ -34,15 +36,28 @@ export async function rebuildAlipayEntitlements(database: ApplicationDatabase, u
     // An existing authorized payment stays authorized even after provider configuration changes.
     const conflict = order.membershipApplied ? null : membershipConflict(current, order.productKey, now);
     order.conflict = conflict;
-    if (deleted || revoked.has(order.orderId) || conflict) {
+    const tier = order.productKey.split("_")[0];
+    const start = new Date(Math.max(Date.parse(order.paidAt!), Date.parse(ends.get(tier) ?? order.paidAt!)));
+    const upgradeEnd = order.upgrade && upgradeExpiry(order, plusExpiry, start);
+    if (order.upgrade) {
+      const blocked = !upgradeEnd || upgradeEnd <= start.toISOString();
+      if (blocked && !order.upgradeBlocked && !deleted && !revoked.has(order.orderId)) {
+        logger?.error("Alipay paid upgrade blocked", {
+          appId: "ai_novel", provider: "alipay", environment: order.environment, userId,
+          orderId: order.orderId, productKey: order.productKey, amountMinor: order.amountMinor,
+          plusOrderIds: order.upgrade.plusOrderIds, failureReason: "upgrade_credit_unavailable",
+        });
+      }
+      order.upgradeBlocked = blocked;
+    }
+    if (deleted || revoked.has(order.orderId) || conflict || order.upgradeBlocked) {
       order.membershipApplied = false;
       order.membershipStartsAt = null;
       order.membershipExpiresAt = null;
     } else {
-      const tier = order.productKey.split("_")[0];
-      const start = new Date(Math.max(Date.parse(order.paidAt!), Date.parse(ends.get(tier) ?? order.paidAt!)));
       order.membershipStartsAt = start.toISOString();
-      order.membershipExpiresAt = addMembershipPeriod(start, order.productKey);
+      order.membershipExpiresAt = upgradeEnd ?? addMembershipPeriod(start, order.productKey);
+      if (tier === "plus") plusExpiry.set(order.orderId, order.membershipExpiresAt);
       order.membershipApplied = true;
       ends.set(tier, order.membershipExpiresAt);
     }
@@ -60,4 +75,21 @@ export async function rebuildAlipayEntitlements(database: ApplicationDatabase, u
   if (!local) return;
   const merged = (await database.listAiNovelBillingTransactions("ai_novel", userId)).filter(t => t.isSandbox === (billingEnvironment() === "sandbox"));
   await database.upsertAiNovelBillingMembership(anchorMembershipCredits(current, { ...local, lastSyncedAt: now.toISOString() }, merged));
+}
+
+function upgradeExpiry(order: AlipayOrder, ends: Map<string, string>, start: Date) {
+  const upgrade = order.upgrade!;
+  const end = survivingExpiry(upgrade, ends);
+  if (upgrade.creditMinor === undefined) return end;
+  // The full new term requires every payment used for the credit.
+  if (end !== upgrade.membershipExpiresAt || !upgrade.plusOrderIds.every(id => ends.has(id)) ||
+      start.toISOString() >= end) return undefined;
+  return addMembershipPeriod(start, order.productKey);
+}
+
+// Rebuild only the Plus orders that were actually upgraded. Refunding one
+// renewal must not erase the upgrade on other, still-paid periods.
+function survivingExpiry(upgrade: NonNullable<AlipayOrder["upgrade"]>, ends: Map<string, string>) {
+  const last = upgrade.plusOrderIds.map(id => ends.get(id)).filter(Boolean).sort().at(-1);
+  return last && last > upgrade.membershipExpiresAt ? upgrade.membershipExpiresAt : last;
 }

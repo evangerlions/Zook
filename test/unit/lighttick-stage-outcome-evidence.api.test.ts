@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import addFormats from "ajv-formats";
-import { LightTickStageOutcomeEvidenceListEnvelopeSchema, LightTickStageOutcomeEvidenceWriteEnvelopeSchema,
+import { LightTickStageArchiveEnvelopeSchema, LightTickStageOutcomeEvidenceListEnvelopeSchema, LightTickStageOutcomeEvidenceWriteEnvelopeSchema,
   LightTickStageOutcomeEvidenceWriteRequestSchema } from "../../src/generated/openapi/public-contracts.generated.ts";
 import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { LightTickTaskService } from "../../src/modules/lighttick/lighttick-task.service.ts";
@@ -174,4 +174,64 @@ test("corrections append one branch and apply across month filters, keeping resu
   assert.equal((await write(status)).code, "LIGHTTICK_STATE_TRANSITION_INVALID");
   assert.deepEqual((await read({ stage_id: "result-only" })).data.items.map((row: { value: { value: string } }) => row.value.value).sort(),
     ["submitted", "unknown"]);
+});
+
+test("structured evidence uses a fixed record version and separates the four stage decisions", async () => {
+  const { call, goalRoute, read, write } = await fixture();
+  const stageId = "reading";
+  const archivePath = goalRoute + "/roadmap/stages/" + stageId + "/archive";
+  const readArchive = async () => (await call(archivePath)).data.structured_evidence;
+  const criterion = (await readArchive()).criterion_revision;
+  const saved = await call("records/source-evidence", "PUT", { base_version: 0, record_date: today, raw_text: "Original worked example" });
+  assert.equal(saved.statusCode, 200, JSON.stringify(saved.body));
+  await call("records/source-evidence", "PUT", { base_version: 1, record_date: today, raw_text: "Revised source record" });
+  await call("records/foreign-evidence", "PUT", { base_version: 0, record_date: today, raw_text: "Other account" }, { userId: "user_bob" });
+  const input = { stage_id: stageId, metric: "Examples", occurred_on: today, kind: "number", value: { value: 1, unit: "examples" },
+    structured: { role: "baseline", criterion_revision: criterion, source: { record_id: "source-evidence", version: 1 } } };
+  assert.equal((await write({ ...input, structured: { ...input.structured, source: { record_id: "foreign-evidence", version: 1 } } })).statusCode, 422);
+  assert.equal((await write({ ...input, structured: { ...input.structured, criterion_revision: "0".repeat(64) } })).statusCode, 409);
+  const baseline = await write(input, "structured-baseline-original");
+  assert.equal(baseline.statusCode, 200, JSON.stringify(baseline.body));
+  assert.deepEqual((await write(input, "structured-baseline-original")).data, baseline.data);
+  assert.equal((await write(input)).statusCode, 409);
+  let state = await readArchive();
+  assert.equal(state.items[0].source.excerpt, "Original worked example");
+  assert.equal(state.items[0].source.version, 1);
+  assert.equal(state.evidence_attached, false);
+  assert.equal(state.pending_verification, true);
+  const selected = await read({ stage_id: stageId, include_record_choices: "true", record_q: "revised" });
+  assert.deepEqual(selected.data.record_choices.map((row: { version: number }) => row.version), [2]);
+  const result = await write({ ...input, value: { value: 2, unit: "examples" },
+    structured: { ...input.structured, role: "result", source: { record_id: "source-evidence", version: 2 } } });
+  assert.equal(result.statusCode, 200, JSON.stringify(result.body));
+  state = await readArchive();
+  assert.equal(state.evidence_attached, true);
+  assert.equal(state.outcome_confirmed, false);
+  assert.equal(state.pending_verification, true);
+  const corrected = await write({ ...input, structured: undefined, value: { value: 3, unit: "examples" },
+    corrects: { id: result.data.evidence.id, version: result.data.evidence.version } });
+  assert.equal(corrected.statusCode, 200, JSON.stringify(corrected.body));
+  const confirmed = await call(goalRoute + "/roadmap/stages/" + stageId + "/outcome", "POST",
+    { base_version: 1, state: "achieved", note: "Checked the worked examples." });
+  assert.equal(confirmed.statusCode, 200, JSON.stringify(confirmed.body));
+  const archive = await call(archivePath);
+  const ajv = new Ajv2020({ strict: false });
+  addFormats(ajv);
+  const validate = ajv.compile(LightTickStageArchiveEnvelopeSchema);
+  assert.equal(validate(JSON.parse(JSON.stringify(archive.body))), true, JSON.stringify(validate.errors));
+  state = archive.data.structured_evidence;
+  assert.equal(state.goal_ended, false);
+  assert.equal(state.outcome_confirmed, true);
+  assert.equal(state.pending_verification, false);
+  assert.equal(state.attached_result_count, 1);
+  assert.equal(state.items.find((row: any) => row.id === corrected.data.evidence.id).source.version, 2);
+  assert.equal(state.items.find((row: any) => row.id === result.data.evidence.id).is_current, false);
+  const goal = await call(goalRoute);
+  assert.equal((await call(goalRoute + "/lifecycle", "POST", { base_version: goal.data.version, action: "archive" })).statusCode, 200);
+  state = await readArchive();
+  assert.equal(state.goal_ended, true);
+  assert.equal(state.writable, false);
+  assert.equal(state.outcome_confirmed, true);
+  assert.equal((await write(input)).statusCode, 409);
+  assert.equal((await call(archivePath, "GET", undefined, { userId: "user_bob" })).statusCode, 404);
 });

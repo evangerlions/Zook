@@ -87,7 +87,9 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   listTaskSteps(owner: LightTickOwner, taskId?: string): Promise<LightTickTaskStepRow[]>;
   getTaskStep(owner: LightTickOwner, taskId: string, id: string): Promise<LightTickTaskStepRow | undefined>;
   saveTaskStep(row: LightTickTaskStepRow, expectedVersion?: number): Promise<LightTickTaskStepRow>;
+  getTaskExecutionEvent(owner: LightTickOwner, taskId: string, version: number): Promise<LightTickExecutionEventRow | undefined>;
   listExecutionEvents(owner: LightTickOwner, from?: string, to?: string, goalId?: string): Promise<LightTickExecutionEventRow[]>;
+  saveExecutionEvents(rows: LightTickExecutionEventRow[]): Promise<void>;
   appendInsightAudit(row: LightTickInsightAuditRow): Promise<LightTickInsightAuditRow>;
   listInsightAudits(owner: LightTickOwner, from?: string, to?: string): Promise<LightTickInsightAuditRow[]>;
   saveChatMessage(row: LightTickChatMessageRow): Promise<LightTickChatMessageRow>;
@@ -138,7 +140,7 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   searchTasks(owner: LightTickOwner, q: string, limit: number): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickSearchHit[]>;
   searchArticles(owner: LightTickOwner, q: string, limit: number): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickSearchHit[]>;
   searchCourses(owner: LightTickOwner, q: string, limit: number): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickSearchHit[]>;
-  listTimeline(owner: LightTickOwner, limit: number, cursor?: import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').TimelineCursor): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickTimelineRow[]>;
+  listTimeline(...args: Parameters<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').PostgresSearchStore['listTimeline']>): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickTimelineRow[]>;
   saveBehaviorApplication(owner: LightTickOwner, app: import('./lighttick-behavior.service.ts').BehaviorApplication): Promise<void>;
   listBehaviorApplications(owner: LightTickOwner, query: { date_from?: string; date_to?: string; module_id?: import('./lighttick-behavior.service.ts').BehaviorModule }): Promise<import('./lighttick-behavior.service.ts').BehaviorApplication[]>;
   getBehaviorApplication(owner: LightTickOwner, id: string): Promise<import('./lighttick-behavior.service.ts').BehaviorApplication | undefined>;

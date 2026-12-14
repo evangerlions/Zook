@@ -1,3 +1,4 @@
+import type { CourseOutcomesRecord } from "../modules/lighttick/learning/course-outcomes.ts";
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type {
   LearningAuthority,
@@ -274,6 +275,14 @@ export class InMemoryNativeLearningStore implements Omit<
     return new Set([...this.issueReports.values()]
       .filter(r => r.appId === appId && r.lessonId === lessonId)
       .map(r => r.userId)).size;
+  }
+  private courseOutcomes = new Map<string, CourseOutcomesRecord>();
+  async getCourseOutcomes(o: LightTickOwner, routeId: string) {
+    return copy(this.courseOutcomes.get(key(o, routeId)));
+  }
+  async saveCourseOutcomes(row: CourseOutcomesRecord) {
+    this.courseOutcomes.set(key(row, row.routeId), copy(row));
+    return copy(row);
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return copy(this.states.get(key(o, id, v)));

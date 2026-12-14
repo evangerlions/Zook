@@ -26,6 +26,8 @@ JWKS 本地验证 ID token 的 PS256/RS256 签名、issuer、audience、nonce �
 
 Zook 提供静态场景合同、冻结的单次生成包、结果回传、取消和回执查询。PostgreSQL 119 迁移保存尝试状态并纳入账号清理。通用计划、对话规划及学习作业共用平台生成的消息构建、校验和草案落库。浏览器仅执行到个人模型的调用，现有平台与服务端个人模型沿用原队列。详见 [接口文档](../README_API.md#lighttick-浏览器个人模型生成)。
 
+普通新课程大纲可通过现有 LightTick 搜索上游检索公开课和教学大纲。平台模型、服务端个人模型和浏览器个人模型共用同一生成与引用校验，按学习者确认的目标、基础和时间安排取舍课程内容。结果记录采用的搜索来源，搜索不可用时仍可按学习需求起草。详见 [学习任务接口](../README_API.md#lighttick-学习任务与资料-worker)。
+
 ## LightTick 家教首课（本地候选）
 
 经审阅的结构化思维首课使用既有课程准备、发布和 LearningWork 队列。即时课内帮助和显式作答反馈绑定本人授权、正文版本和已保存答案修订，使用单独的私有回合。课程日期和学完状态沿各自原写入确认。迁移 121 为发布物添加可空教学主题并索引私有回合。接口见 [README_API](../README_API.md#lighttick-tutor-first-lesson)。
@@ -957,6 +959,14 @@ Node 参考实现 HPKE 资源版本钥、离线恢复 vault、HTTPS/nonce/30 秒
 目标 constraints 中保存版本化 confirmed_planning_conditions 审计；持续/临时每日可用分钟按所选窗口解析，更正/撤销保留历史，临时条件不永久化。已有事实不删除，未知投入保持未知；手动确认、旧计划/提案接受和任务强度变更共用容量规则与 owner 锁。私人条件原因/历史不自动进入 AI。生命周期阻止暂停、达成、结束目标的旧任务及定向通知恢复执行，达成与未达成结束分开记录。
 
 接口与关闭恢复见 README_API，固定合同由 api-contracts 生成供双端消费；无新表迁移。真实 PG 专项命令：`LIGHTTICK_TEST_DATABASE_URL=postgresql://... node --experimental-transform-types --test test/integration/lighttick-native-continuation-postgres.test.ts`（仅可丢弃数据库，独立 schema）。双端本机 UI 验证不代表真机、真实通知 provider、dev/online 或商店发布完成。
+
+#### LightTick G3 跨期约定（2026-12-13）
+
+目标 constraints 中新增版本化 `confirmed_coach_agreements` 审计：本人确认的跨期经验条目带来源（下周建议/复盘/条件）、适用窗（持续/临时）、更正链（`corrects_revision`）与撤回（保留原文与窗口，仅影响未来草案，历史可读）。本人逐条确认是否允许未来沿用；AI 解读需单独授权、单独标识，永不进入规划上下文。来源失效（复盘被删改、条件被失效）在读取时判 `source_revoked` 并停止沿用。规划草稿生成自动继承合格约定（`carried_agreements`），支持 `excluded_agreement_ids` 逐条勾除与 `agreement_refs` 版本钉住——被更正/撤回/过期/来源失效的引用显式 409/422，不静默绕过。已确认预算仍走条件命令，通用目标 PATCH 不得伪造或删除该审计域。合同与 README_API 同步，无新表迁移；`test/unit/lighttick-goal-agreements.test.ts` 覆盖跨两业务周继承、临时到期、撤回历史可读、来源撤权、目标隔离与幂等重放。
+
+#### LightTick G7 提案撤销与 G8 必要事件（2026-12-13）
+
+`POST /api/v1/lighttick/change-proposals/{id}/undo` 落地提案撤销：v1 仅对排期调整（`defer_task`）类、带接受快照的 `accepted` 提案开放，24 小时窗口、受影响任务均未开始、规划条件未变化、生效计划仍是接受时生成的计划——任一不满足返回带中文原因与反向提案出路的 `409`，缺快照的历史提案同样明确拒绝；`base_version` 版本校验、`Idempotency-Key` 同键重放复用结果不二次撤销。撤销按快照原子回退受影响任务 status/scheduledFor/title/estimatedMinutes，提案状态机新增终态 `undone`（`accepted → undone`），计划谱系与账本全保留。快照存于接受时创建计划行的 `proposal.application` jsonb（before 快照＋applied_at＋conditions_fingerprint），无新表迁移。G8 事件账本补齐提案闭环四类足迹事件（payload 带 `event`/`actor`）：`proposal_generated`（ai）、`proposal_confirmed`（user，accepted|rejected）、`proposal_applied`（user）、`proposal_undone`（user，proposal 级＋task 级），时间线读取时经 `LightTickTimelineItem.event/actor` 暴露。`test/unit/lighttick-proposal-undo.test.ts`＋`lighttick-proposal-undo.api.test.ts` 覆盖恢复回退、白名单、超窗、任务已开始、条件变化、计划被 supersede、缺快照、合同形状与幂等重放。
 
 #### 原生可选规划增强 N4
 PlanningSession 新增同一 AI 草案逐项编辑（PATCH draft），保留会话/计划版本、已确认总投入与当前每日容量校验；显式确认再校验持久提案。开关关闭仍支持已有会话读取和已接受请求回执恢复，不重新调度生成。原生手动链与网页 C05 可选增强独立，网页复用 canonical manual-plans，不新增第二份计划主数据。工程回归不代替真实 provider 或上线外部门禁。

@@ -1,3 +1,4 @@
+import type { CourseOutcomesRecord } from "../../../modules/lighttick/learning/course-outcomes.ts";
 import type {
   LightTickOperationRow,
   LightTickOwner,
@@ -305,6 +306,29 @@ export class PostgresNativeLearningStore implements NativeLearningRepository {
       [appId, lessonId],
     );
     return Number(r.rows[0].count);
+  }
+  async getCourseOutcomes(o: LightTickOwner, routeId: string) {
+    return this.one<CourseOutcomesRecord>(
+      "SELECT * FROM zook_lighttick_course_outcomes WHERE app_id=$1 AND user_id=$2 AND route_id=$3",
+      [o.appId, o.userId, routeId],
+    );
+  }
+  async saveCourseOutcomes(row: CourseOutcomesRecord) {
+    const saved = await this.one<CourseOutcomesRecord>(
+      `INSERT INTO zook_lighttick_course_outcomes
+         (app_id,user_id,route_id,revision,audience,prerequisites,outcomes,answers,status,created_at,updated_at,confirmed_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       ON CONFLICT (app_id,user_id,route_id) DO UPDATE SET
+         revision=EXCLUDED.revision, audience=EXCLUDED.audience, prerequisites=EXCLUDED.prerequisites,
+         outcomes=EXCLUDED.outcomes, answers=EXCLUDED.answers, status=EXCLUDED.status,
+         updated_at=EXCLUDED.updated_at, confirmed_at=EXCLUDED.confirmed_at
+       RETURNING *`,
+      [row.appId, row.userId, row.routeId, row.revision, row.audience, row.prerequisites,
+        JSON.stringify(row.outcomes), JSON.stringify(row.answers), row.status,
+        row.createdAt, row.updatedAt, row.confirmedAt],
+    );
+    if (!saved) throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "Course outcomes were not saved.");
+    return saved;
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return this.one<NativePrivateState>(

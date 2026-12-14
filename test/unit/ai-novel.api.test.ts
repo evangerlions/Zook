@@ -5351,3 +5351,103 @@ test("tool usage ingestion authenticates, deduplicates and filters Admin totals 
   assert.equal(other.totalSkillLoads, 0);
   assert.equal((await report({ range: "invalid" })).statusCode, 400);
 });
+
+test("encrypted compaction masks history then uses recent history on explicit content filter", async () => {
+  const upstream: string[] = [];
+  const { runtime, aiKey } = await createAiNovelRuntime({
+    llmProvider: {
+      async complete(request): Promise<LLMCompletionResult> {
+        upstream.push(request.messages.at(-1)!.content);
+        return {
+          provider: request.model.provider,
+          modelKey: request.model.modelKey,
+          providerModel: request.model.providerModel,
+          text: "正常历史摘要",
+          finishReason: "stop",
+        };
+      },
+      async *stream(request): AsyncIterable<LLMStreamEvent> {
+        upstream.push(request.messages.at(-1)!.content);
+        yield { type: "content_delta", text: "partial" };
+        yield { type: "done", finishReason: "content_filter" };
+      },
+    },
+  });
+  const token = runtime.services.tokenService.issueAccessToken(
+    "user_alice",
+    "ai_novel",
+  );
+  const safety = runtime.services.commonContentSafetyConfigService;
+  const config = await safety.getCurrentConfig();
+  await safety.updateConfig({
+    ...config,
+    enabled: true,
+    keyword: {
+      enabled: true,
+      rules: [{ id: "test", term: "禁止发送", enabled: true }],
+    },
+    llm: { ...config.llm, enabled: false },
+    aliyun: { ...config.aliyun, enabled: false },
+  });
+  const content =
+    "<conversation>\n[User]: 禁止发送" +
+    "旧".repeat(4000) +
+    "\n\n[User]: 请介绍主角\n</conversation>\n\nSummarize";
+  const response = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/ai_novel/ai/chat-completions",
+    headers: { authorization: `Bearer ${token}`, "X-App-Id": "ai_novel", "X-Did": "web_AbC-123" },
+    body: encryptAiPayload(
+      {
+        scene_key: "chat_compaction",
+        stream: true,
+        messages: [{ role: "user", content }],
+      },
+      aiKey,
+    ),
+  });
+  const events = (await collectSseEvents(response.streamBody)).map((e) =>
+    decryptAiPayload(e, aiKey),
+  );
+  assert.deepEqual(
+    upstream.map((t) => t.includes("**") && !t.includes("禁止发送")),
+    [true],
+  );
+  assert.match(JSON.stringify(events), /请介绍主角/);
+  assert.doesNotMatch(JSON.stringify(events), /partial|禁止发送/);
+
+  const actions = runtime.logger.records.filter((r) =>
+    ["chat_compaction.keyword_masked", "chat_compaction.hard_trim"].includes(r.message),
+  );
+  assert.equal(actions.length, 2);
+  assert.ok(actions[0]?.requestId);
+  for (const action of actions) {
+    assert.equal(action.uid, "user_alice");
+    assert.equal(action.did, "web_AbC-123");
+    assert.equal(action.requestId, actions[0].requestId);
+    assert.doesNotMatch(JSON.stringify(action), /禁止发送|请介绍主角/);
+  }
+  const summary = await runtime.app.handle({
+    method: "POST",
+    path: "/api/v1/ai_novel/ai/chat-completions",
+    headers: { authorization: `Bearer ${token}`, "X-App-Id": "ai_novel" },
+    body: encryptAiPayload(
+      {
+        scene_key: "chat_compaction",
+        stream: false,
+        messages: [{ role: "user", content }],
+      },
+      aiKey,
+    ),
+  });
+  assert.equal(summary.statusCode, 200);
+  assert.match(
+    JSON.stringify(
+      decryptAiPayload(summary.body as Record<string, unknown>, aiKey),
+    ),
+    /正常历史摘要/,
+  );
+  assert.equal(runtime.logger.records.findLast(r => r.message === "chat_compaction.keyword_masked")?.did, undefined);
+  assert.equal(upstream.length, 2);
+  assert.equal(upstream[1], upstream[0]);
+});
