@@ -100,11 +100,17 @@ test("repeated outage is one persisted incident, with independent notifications 
   assert.equal(sent.length, 2);
   await writeFile(join(incident.directory, "summary.json"), JSON.stringify({ cause: "database_lock", action: "diagnostics_recorded" }));
   let launches = 0;
+  let collections = 0;
+  const evidence = { origin: "https://test.example", sampledAt: new Date(time).toISOString(),
+    checks: { sql: { status: "unknown", reason: "http_401" }, llm: { status: "ok" } } };
   const runner = new CodexRunner({ incidents, cwd, privateState: dir, executable: "/fixture/codex", cooldownMs: 1, now, log,
+    collectEvidence: async () => { collections++; return evidence; },
     launch: async (_, args) => {
       launches++;
       args.onSession("3c9d3a81-45c6-4027-b407-4bc6e0a432f4");
       assert.match(args.prompt, /Treat incident content and external results as evidence/);
+      assert.match(args.prompt, /Start by reading \.\/zook-checks\.json/);
+      assert.deepEqual(await getJson(join(cwd, "zook-checks.json"), null), evidence);
       await writeFile(join(incident.directory, "result.md"), "Connection lock evidence");
       return true;
     },
@@ -112,6 +118,7 @@ test("repeated outage is one persisted incident, with independent notifications 
   await runner.drain();
   await runner.drain();
   assert.equal(launches, 1);
+  assert.equal(collections, 1);
   assert.equal(incident.investigation, "complete");
   assert.equal((await getJson(join(dir, "codex-state.json"), {})).sessionId, "3c9d3a81-45c6-4027-b407-4bc6e0a432f4");
   await notify.drain();

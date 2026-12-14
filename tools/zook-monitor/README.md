@@ -38,6 +38,8 @@ Put approved email addresses in `alertFrom` and `alertTo`. Provision a separate 
 
 Set `codex` to the absolute executable and authenticate the CLI on the monitor account. One investigation runs at a time, with at least ten minutes between starts. The monitor records the session for resuming. Codex gets a fixed prompt, a private work area, and redacted evidence files. It records details locally and uses a fixed vocabulary for external summaries.
 
+Before every investigation launch, the monitor refreshes `investigation/zook-checks.json` with the current public checks and the SQL, feedback, and LLM results from its read-only Zook session. Codex reads that file and the incident's historical snapshots. The file includes timestamps and request failure reasons, and contains no authentication credentials. An access failure means the corresponding check is blocked. A signed-in Codex CLI is needed to run the investigation independently of the Zook session.
+
 ## Emergency publishing
 
 Enable only after exercising the flow in dev. The `emergency` config fields are `checkout`, `candidateRepository`, `verifyCommand`, `deployedRevisionCommand`, and `devOrigin`. The candidate checkout belongs inside Codex's investigation directory. Keep the publisher checkout and both trusted commands outside it. The candidate test command receives the candidate SHA and publisher checkout path. It should test in a separate sandbox without release credentials. The deployed-revision command receives `dev` or `online` and prints the OCI image revision SHA of that slot. Provision the candidate checkout so the investigation runner can prepare a tested commit.

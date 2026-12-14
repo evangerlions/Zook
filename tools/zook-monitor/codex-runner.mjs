@@ -34,8 +34,8 @@ export function runCodex(executable, { cwd, sessionId, prompt, onSession, timeou
 }
 
 export class CodexRunner {
-  constructor({ incidents, cwd, privateState, executable, cooldownMs, log, now = Date.now, launch = runCodex }) {
-    Object.assign(this, { incidents, cwd, executable, cooldownMs, log, now, launch });
+  constructor({ incidents, cwd, privateState, executable, cooldownMs, log, collectEvidence, now = Date.now, launch = runCodex }) {
+    Object.assign(this, { incidents, cwd, executable, cooldownMs, log, collectEvidence, now, launch });
     this.statePath = join(privateState, "codex-state.json");
   }
 
@@ -59,6 +59,8 @@ export class CodexRunner {
       } else queue.push(item);
     }
     if (!queue.length || (state.startedAt !== undefined && now - state.startedAt < this.cooldownMs)) return;
+    const evidence = await this.collectEvidence();
+    await atomicJson(join(this.cwd, "zook-checks.json"), evidence);
     state.startedAt = now;
     await atomicJson(this.statePath, state);
     for (const item of queue) {
