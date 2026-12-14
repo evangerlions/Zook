@@ -30,6 +30,8 @@ test("task commands atomically persist status, event facts, and change feed", as
   assert.equal(events.length, 3);
   assert.equal(events.at(-1)?.payload.actual_minutes, 55);
   assert.equal(events.at(-1)?.payload.difficulty, "medium");
+  assert.equal(events.at(-1)?.payload.actual_minutes_delta, 55, "总量口径按全量差额落逐笔账");
+  assert.equal(events.at(-1)?.payload.duration_source, "manual", "缺省来源按手填落逐笔账");
   assert.equal((await repository.pullChanges(owner, 0, 10)).length, 3);
 });
 

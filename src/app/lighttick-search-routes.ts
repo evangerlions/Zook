@@ -31,6 +31,7 @@ export async function handleSearchRequest(
       limit: query.limit === undefined ? undefined : Number(query.limit),
       cursor: query.cursor,
       filter: query.filter,
+      aggregate: query.aggregate,
     });
   }
   return undefined;

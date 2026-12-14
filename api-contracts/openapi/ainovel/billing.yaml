@@ -35,14 +35,62 @@ tags:
   - name: ainovel-billing
     description: Authenticated client billing and membership operations.
 paths:
+  /api/v1/ai_novel/billing/alipay/upgrade-quote:
+    get:
+      operationId: quoteAiNovelAlipayUpgrade
+      summary: Quote all remaining Alipay Plus periods in CNY for immediate Pro access
+      tags: [ainovel-billing]
+      parameters:
+        - { name: includeLonger, in: query, schema: { type: boolean, default: false }, description: Include eligible longer Pro terms starting at payment. }
+        - $ref: "#/components/parameters/XAppId"
+        - $ref: "#/components/parameters/XBillingEnvironment"
+        - { name: platform, in: query, required: true, schema: { type: string, enum: [android, web, windows] } }
+        - { name: distribution, in: query, required: true, schema: { type: string, enum: [china_android_store, direct_android, web, windows] } }
+      responses:
+        "200":
+          description: Private, uncached quote. The current partial hour counts as a full hour.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data, requestId]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    type: object
+                    required: [quoteId, productKey, amountMinor, remainingHours, membershipExpiresAt, validUntil]
+                    properties:
+                      quoteId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                      productKey: { type: string, enum: [pro_monthly, pro_quarterly, pro_yearly] }
+                      amountMinor: { type: integer, minimum: 1 }
+                      remainingHours: { type: integer, minimum: 1 }
+                      unusedPlusMinor: { type: integer, minimum: 0, description: Unused Plus value in fen across all covered orders. Add to amountMinor for the Pro subtotal before credit. }
+                      creditMinor: { type: integer, minimum: 0, description: Unused Plus credit on a resumed longer-term checkout. }
+                      longerTerms:
+                        type: array
+                        description: Submit the selected quoteId and productKey. Original membershipExpiresAt refers to Plus only.
+                        items:
+                          type: object
+                          required: [quoteId, productKey, amountMinor, creditMinor]
+                          properties:
+                            quoteId: { type: string, pattern: "^[a-f0-9]{64}$" }
+                            productKey: { type: string, enum: [pro_quarterly, pro_yearly] }
+                            amountMinor: { type: integer, minimum: 1 }
+                            creditMinor: { type: integer, minimum: 0 }
+                      membershipExpiresAt: { type: string, format: date-time }
+                      validUntil: { type: string, format: date-time }
+        "409":
+          description: No eligible Plus term or conflicting unconfirmed checkout.
   /api/v1/ai_novel/billing/alipay/orders:
     post:
       operationId: createAiNovelAlipayOrder
       summary: Create or replay an owned CN one-off Alipay checkout
       description: |
         Persisted idempotency is scoped by user and payment environment, then binds product, platform, distribution and merchant. Production and sandbox may independently use the same key.
-        Only server prices apply. Active RevenueCat access returns 409. A new intent may coexist
-        with older pending checkouts after client cancellation; idempotency prevents retry duplicates.
+        Only server prices apply. Active RevenueCat access returns 409. An ordinary intent may coexist
+        with older ordinary checkouts after client cancellation; idempotency prevents retry duplicates.
         New orders require a complete Admin price catalog and merchant configuration, without a separate enablement or price-approval flag. Existing orders retain their frozen amount after price edits/removal and remain replayable and confirmable.
         payment is null for terminal or expired orders; clients must not relaunch checkout on recovery.
       tags: [ainovel-billing]
@@ -252,6 +300,10 @@ components:
           type: [string, 'null']
           enum: [xiaomi, vivo, oppo, huawei, honor, direct, null]
           description: Optional distribution-market attribution frozen with the order; it never changes payment authorization or price. Generic Android store builds may omit it. Web/Windows/direct Android accept only direct.
+        upgradeQuoteId:
+          type: string
+          pattern: "^[a-f0-9]{64}$"
+          description: Omit for ordinary purchases. Use the quote ID as the idempotency key and submit its quoted product for the entire prepaid term. Stale quotes and concurrent upgrades return 409. Replay with the original key.
         idempotencyKey: { type: string, pattern: "^[A-Za-z0-9_-]{8,128}$" }
         checkoutMode: { type: string, enum: [mobile_web, desktop_web], description: "Mobile Web uses mobile_web; desktop Web and Windows use desktop_web (signed page.pay URL embedded in the client). Required for Web and Windows; Windows accepts only desktop_web. Omit for native Android." }
     AlipayOrder:

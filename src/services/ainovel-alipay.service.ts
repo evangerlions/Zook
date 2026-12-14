@@ -1,3 +1,5 @@
+import { closePlusRenewals } from "./ainovel-alipay-close.ts";
+import { quoteUpgrade, checkUpgrade, checkCheckoutAccess, pendingUpgrade } from "./ainovel-alipay-upgrade.ts";
 import { billingMarket } from "../modules/billing/billing-market.ts";
 import { billingEnvironment, inBillingEnvironment } from "../modules/billing/billing-environment.ts";
 import { ALIPAY_ORDER_ID_PATTERN, createAlipayOrderId } from "../modules/billing/alipay-order-id.ts";
@@ -15,6 +17,8 @@ import type { MembershipSyncInput } from "../modules/billing/membership-sync.ts"
 import { alipayTransaction } from "./ainovel-alipay-projection.ts";
 import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
 
+const ALIPAY_ORDER_TTL_MS = 6 * 60_000;
+
 export class AiNovelAlipayService {
   private readonly gateway;
   private readonly now;
@@ -30,44 +34,33 @@ export class AiNovelAlipayService {
     return { available: !!prices, prices };
   }
   private configured() { if (!this.available) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay is not fully configured."); }
+  async upgradeQuote(user: string, includeLonger = false) {
+    this.configured();
+    const prices = await this.readPrices();
+    if (!prices) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay price is not configured.");
+    const { plusOrderIds, ...quote } = await quoteUpgrade(this.database, user, this.now(), prices, includeLonger);
+    return quote;
+  }
   async create(userId: string, region: string, input: AlipayCreateInput, requestId?: string) {
     const log = (status: string, order?: AlipayOrder) => this.log(status, order, userId, undefined, requestId);
     log("create_start");
     this.configured(); assertAlipayChannel(region, input.platform, input.distribution);
-    const now = this.now();
-    const order = await this.database.withExclusiveSession(async () => {
-      const account = await this.database.findAppUser("ai_novel", userId);
-      if (!account || account.status === "DELETED") throw new ApplicationError(403, "BILLING_ACCOUNT_UNAVAILABLE", "Account is unavailable.");
-      const existing = await this.database.findAiNovelAlipayIdempotency(userId, input.idempotencyKey);
-      if (existing) {
-        log("create_replay", existing);
-        if (billingMarket(existing) !== billingMarket(input) || existing.productKey !== input.productKey || existing.platform !== input.platform || existing.distribution !== input.distribution ||
-          existing.checkoutMode !== input.checkoutMode ||
-          existing.merchantAppId !== this.options.appId || existing.sellerId !== (this.options.sellerId?.trim() || "") || existing.environment !== this.options.environment)
-          throw new ApplicationError(409, "BILLING_IDEMPOTENCY_CONFLICT", "Idempotency key belongs to different order inputs.");
-        return existing;
-      }
-      if (membershipConflict(await this.database.findAiNovelBillingMembership("ai_novel", userId), input.productKey, now))
-        throw new ApplicationError(409, "BILLING_PROVIDER_CONFLICT", "An active store membership prevents Alipay checkout.");
-      const prices = await this.readPrices();
-      if (!prices) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay price is not configured.");
-      const amountMinor = prices[input.productKey];
-      const created: AlipayOrder = { ...input, market: billingMarket(input), orderId: createAlipayOrderId(input.platform, input.productKey, userId), appId: "ai_novel", userId,
-        provider: "alipay", merchantAppId: this.options.appId!, sellerId: this.options.sellerId?.trim() || "", environment: this.options.environment!,
-        status: "pending", amountMinor, currency: "CNY", createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 30 * 60_000).toISOString(),
-        paidAt: null, providerTransactionId: null, membershipApplied: false, membershipExpiresAt: null, conflict: null, accountDeletedAt: null };
-      await this.database.saveAiNovelAlipayOrder(created);
-      await this.database.upsertAiNovelBillingTransaction(alipayTransaction(created, now.toISOString()));
-      log("order_persisted", created);
-      return created;
-    });
-    if (order.status !== "pending" || order.expiresAt <= now.toISOString()) return { order: publicAlipayOrder(order), payment: null };
+    let order = await this.reserve(userId, input, requestId);
+    if (Array.isArray(order)) {
+      // Never hold a DB transaction over provider I/O. Revalidate under the same
+      // lock after settlement, including any payments or new orders that raced us.
+      const unresolved = await closePlusRenewals(this.database, this.options, this.gateway, order, this.now, this.logger);
+      if (unresolved.length) await this.syncAlipayMembership({ userId, provider: "alipay", reason: "retry", requestId: requestId ?? "upgrade-close" }, unresolved);
+      order = await this.reserve(userId, input, requestId);
+      if (Array.isArray(order)) pendingUpgrade();
+    }
+    if (order.status !== "pending" || order.expiresAt <= this.now().toISOString()) return { order: publicAlipayOrder(order), payment: null };
     try { const payment = await this.gateway.payment(order); log("checkout_prepared", order); return { order: publicAlipayOrder(order), payment }; }
     catch {
       log("checkout_preparation_failed", order);
       // Checkout preparation failure is not evidence of provider cancellation.
       // Retain identity and pending state for idempotent recovery and queries.
-      if (order.platform !== "android") throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay checkout could not be prepared.");
+      if (order.upgrade || order.platform !== "android") throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay checkout could not be prepared.");
       await this.database.withExclusiveSession(async () => {
         const current = await this.database.findAiNovelAlipayOrder(order.orderId);
         if (current?.status === "pending") { current.status = "failed"; await this.database.saveAiNovelAlipayOrder(current);
@@ -75,6 +68,41 @@ export class AiNovelAlipayService {
       });
       throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay checkout could not be prepared.");
     }
+  }
+  private reserve(userId: string, input: AlipayCreateInput, requestId?: string) {
+    return this.database.withExclusiveSession(async () => {
+      const now = this.now();
+      const account = await this.database.findAppUser("ai_novel", userId);
+      if (!account || account.status === "DELETED") throw new ApplicationError(403, "BILLING_ACCOUNT_UNAVAILABLE", "Account is unavailable.");
+      const existing = await this.database.findAiNovelAlipayIdempotency(userId, input.idempotencyKey);
+      if (existing) {
+        this.log("create_replay", existing, userId, undefined, requestId);
+        if (billingMarket(existing) !== billingMarket(input) || existing.productKey !== input.productKey || existing.platform !== input.platform || existing.distribution !== input.distribution ||
+          existing.upgradeQuoteId !== input.upgradeQuoteId || existing.checkoutMode !== input.checkoutMode ||
+          existing.merchantAppId !== this.options.appId || existing.sellerId !== (this.options.sellerId?.trim() || "") || existing.environment !== this.options.environment)
+          throw new ApplicationError(409, "BILLING_IDEMPOTENCY_CONFLICT", "Idempotency key belongs to different order inputs.");
+        if (existing.status !== "pending" || existing.expiresAt <= now.toISOString()) return existing;
+      }
+      if (membershipConflict(await this.database.findAiNovelBillingMembership("ai_novel", userId), input.productKey, now))
+        throw new ApplicationError(409, "BILLING_PROVIDER_CONFLICT", "An active store membership prevents Alipay checkout.");
+      await checkCheckoutAccess(this.database, userId, input.productKey, now, existing);
+      if (existing) return existing;
+      const prices = await this.readPrices();
+      if (!prices) throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay price is not configured.");
+      const decision = await checkUpgrade(this.database, userId, now, prices, input);
+      if (decision.renewals) return decision.renewals;
+      const upgrade = decision.upgrade;
+      const amountMinor = upgrade?.amountMinor ?? prices[input.productKey];
+      const deadline = Math.min(now.getTime() + ALIPAY_ORDER_TTL_MS, upgrade ? Date.parse(upgrade.membershipExpiresAt) : Infinity);
+      const created: AlipayOrder = { ...input, market: billingMarket(input), orderId: createAlipayOrderId(input.platform, input.productKey, userId), appId: "ai_novel", userId,
+        provider: "alipay", merchantAppId: this.options.appId!, sellerId: this.options.sellerId?.trim() || "", environment: this.options.environment!,
+        status: "pending", amountMinor, currency: "CNY", createdAt: now.toISOString(), expiresAt: new Date(deadline).toISOString(), ...(upgrade && { upgrade }),
+        paidAt: null, providerTransactionId: null, membershipApplied: false, membershipExpiresAt: null, conflict: null, accountDeletedAt: null };
+      await this.database.saveAiNovelAlipayOrder(created);
+      await this.database.upsertAiNovelBillingTransaction(alipayTransaction(created, now.toISOString()));
+      this.log("order_persisted", created, userId, undefined, requestId);
+      return created;
+    });
   }
   async readOrder(userId: string, orderId: string) {
     return { order: publicAlipayOrder(await this.ownedOrder(userId, orderId)), membership: await this.getMembership(userId) };
@@ -114,7 +142,7 @@ export class AiNovelAlipayService {
     if (!verified) { log("notify_signature_rejected"); throw new ApplicationError(401, "BILLING_NOTIFY_UNAUTHORIZED", "Alipay signature verification failed."); }
     log("notify_verified");
     let order: AlipayOrder;
-    try { order = await settleAlipayNotification(this.database, this.options, fields, this.now); }
+    try { order = await settleAlipayNotification(this.database, this.options, fields, this.now, this.logger); }
     catch (error) { log("notify_settlement_rejected"); throw error; }
     log("notify_settled", order);
     return "success";

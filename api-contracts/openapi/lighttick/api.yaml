@@ -5655,6 +5655,19 @@ paths:
           type: string
           enum: [all, ai, mine]
           default: all
+      - in: query
+        name: aggregate
+        required: false
+        description: >
+          none keeps one row per proposal transition for older clients. proposals folds
+          each proposal lifecycle (generated, confirmed, applied, undone) into a single
+          card positioned at the proposal's latest transition matching the filter,
+          carrying the complete step history, so pagination never splits or duplicates
+          one proposal. Cursors from none and proposals are not interchangeable.
+        schema:
+          type: string
+          enum: [none, proposals]
+          default: none
       responses:
         '200':
           description: Timeline page with optional next cursor.
@@ -9358,6 +9371,8 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
+        actual_duration_source:
+          $ref: '#/components/schemas/LightTickActualDurationSource'
         lesson_source:
           $ref: '#/components/schemas/LightTickLearningLessonSource'
         id:
@@ -12620,6 +12635,14 @@ components:
         base_version:
           $ref: '#/components/schemas/LightTickVersion'
       additionalProperties: false
+    LightTickActualDurationSource:
+      type: string
+      description: 'Where recorded actual duration comes from (G5a). Writes use timer (timed sessions), manual (hand-entered) or estimate (estimate carried as actual). Reads may return unknown for effort recorded before source attribution; unknown is never accepted on writes. When a task mixes sources, the strongest wins: timer over manual over estimate.'
+      enum:
+      - timer
+      - manual
+      - estimate
+      - unknown
     LightTickTaskCompleteRequest:
       type: object
       required:
@@ -12634,6 +12657,13 @@ components:
         actual_duration_incremental:
           type: boolean
           description: Set true when actual_duration_minutes adds to recorded effort. Legacy submissions provide a total. Omission of minutes preserves logged effort.
+        duration_source:
+          type: string
+          enum:
+          - timer
+          - manual
+          - estimate
+          description: Source of the submitted actual duration. Omitted submissions with minutes are treated as manual. Ignored when no minutes are submitted.
         difficulty:
           $ref: '#/components/schemas/LightTickTaskDifficulty'
         note:
@@ -22218,6 +22248,8 @@ components:
           type: integer
           minimum: 0
           maximum: 1440
+        actual_duration_source:
+          $ref: '#/components/schemas/LightTickActualDurationSource'
         note:
           type: string
         execution_progress:
@@ -22309,6 +22341,13 @@ components:
             minimum: 1
             maximum: 1440
             description: Additional minutes in this record. Omission leaves recorded actual effort unchanged.
+          duration_source:
+            type: string
+            enum:
+            - timer
+            - manual
+            - estimate
+            description: Source of the submitted minutes. Omitted submissions are treated as manual. Ignored when no minutes are submitted.
           remaining_estimated_minutes:
             $ref: '#/components/schemas/LightTickTaskRemainingEstimate'
       - type: object
@@ -25033,6 +25072,58 @@ components:
             maintenance. Optional for backward compatibility; readers display missing
             values as system, matching entries written before this field existed.
           enum: [user, ai, system]
+        proposal:
+          $ref: '#/components/schemas/LightTickTimelineProposalCard'
+    LightTickTimelineProposalStep:
+      type: object
+      additionalProperties: false
+      required: [event_id, occurred_at, event, actor, title]
+      properties:
+        event_id:
+          type: string
+          description: Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.
+          minLength: 1
+          maxLength: 160
+        occurred_at:
+          type: string
+          format: date-time
+        event:
+          type: string
+          enum: [generated, confirmed, modified, undone, applied]
+        actor:
+          type: string
+          enum: [user, ai, system]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LightTickTimelineProposalCard:
+      type: object
+      additionalProperties: false
+      required: [proposal_id, state, plan_id, steps]
+      description: >
+        Aggregated proposal lifecycle card, present only with aggregate=proposals. The
+        card is positioned at the proposal's latest transition matching the filter while
+        steps keep the complete lifecycle regardless of filter. state reflects the
+        proposal's newest transition, independent of the filter.
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/LightTickId'
+        state:
+          type: string
+          enum: [generated, confirmed, applied, undone]
+        plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        applied_plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        goal_id:
+          $ref: '#/components/schemas/LightTickId'
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/LightTickTimelineProposalStep'
     LightTickTimelineEnvelopeData:
       type: object
       additionalProperties: false

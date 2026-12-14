@@ -4,12 +4,13 @@ import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { KeychainVault } from "../zook-cli/keychain.mjs";
+import { FileVault } from "../zook-cli/file-vault.mjs";
 import { ZookClient, serverOrigin } from "../zook-cli/client.mjs";
 import { dashboard } from "./http.mjs";
 import { Incidents, getJson } from "./incidents.mjs";
 import { Monitor, defaults } from "./monitor.mjs";
 import { Notifications, larkTransport, emailTransport, smtpOptions } from "./notifications.mjs";
+import { FeedbackInbox } from "./feedback.mjs";
 import { CodexRunner } from "./codex-runner.mjs";
 import { EmergencyPublisher } from "./emergency-publisher.mjs";
 import { ReleaseAdapter } from "./release-adapter.mjs";
@@ -24,12 +25,13 @@ async function main() {
   const config = await getJson(join(cwd, "config.json"), {});
   const origin = serverOrigin(config.origin ?? "https://app.youwoai.net");
   const policy = { ...defaults, ...config.policy };
+  delete policy.feedbackAgeMs; // Ignore retired thresholds in existing installations.
   for (const [key, value] of Object.entries(policy)) {
     if (!(key in defaults) || !Number.isFinite(value) || value <= 0 || (key === "llmErrorFraction" && value > 1)) {
       throw new Error("Invalid monitoring policy.");
     }
   }
-  const vault = config.profile && new KeychainVault({ origin, name: config.profile,
+  const vault = config.profile && new FileVault({ origin, name: config.profile,
     directory: process.env.ZOOK_CLI_STATE ?? join(homedir(), ".zook", "cli") });
   // Restrict the unattended service to a read-only token even if a wrong profile name is configured.
   const cli = vault && new ZookClient({ origin, vault: {
@@ -63,6 +65,9 @@ async function main() {
   }
   const notifications = new Notifications({ incidents, transports, log });
   const runner = new CodexRunner({ incidents, cwd: investigation, privateState: cwd, executable: config.codex, cooldownMs: policy.codexCooldownMs, log });
+  const inbox = config.codex && cli && origin === "https://app.youwoai.net"
+    ? new FeedbackInbox({ incidents, origin, log }) : null;
+  let nextFeedbackPoll = 0;
   if (config.emergency) {
     const underInvestigation = path => typeof path === "string" && resolve(path).startsWith(resolve(investigation) + sep);
     if (!underInvestigation(config.emergency.candidateRepository) ||
@@ -92,6 +97,13 @@ async function main() {
     const started = performance.now();
     await monitor.tick().catch(() => log("monitor_sample_error"));
     background("notification", () => notifications.drain());
+    if (inbox && Date.now() >= nextFeedbackPoll) {
+      nextFeedbackPoll = Date.now() + policy.businessIntervalMs;
+      background("feedback", async () => {
+        await inbox.poll();
+        await runner.drain();
+      });
+    }
     background("codex", () => runner.drain());
     background("emergency", async () => publish?.drain());
     await sleep(Math.max(0, policy.intervalMs - (performance.now() - started)));

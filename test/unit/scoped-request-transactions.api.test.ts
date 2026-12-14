@@ -200,9 +200,9 @@ test("a late quota denial cannot recreate a conversation after account deletion"
   try {
     const headers = await signedInAiNovelHeaders(runtime);
     const pause = pausePoint();
-    t.mock.method(runtime.services.aiNovelLlmService.creditsFlow.credits, "begin", async () => {
+    t.mock.method(runtime.services.aiNovelLlmService.creditsFlow.credits, "beginWithTier", async () => {
       await pause.wait();
-      return "quota_insufficient";
+      return { status: "quota_insufficient", tier: "free" };
     });
     const pending = runtime.app.handle({
       method: "POST", path: `${appRoot}/ai/chat-completions`, headers,

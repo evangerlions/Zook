@@ -354,7 +354,7 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if (taskMatch && request.method === "POST") {
     const body = bodyOf(request); const operationId = idempotencyKeyOf(request); const action = taskMatch[2]!; const command: any = action === "complete"
       ? { action, actualMinutes: body.actual_duration_minutes, actualMinutesIncremental: body.actual_duration_incremental === true,
-        difficulty: body.difficulty, notes: body.note,
+        difficulty: body.difficulty, notes: body.note, durationSource: body.duration_source,
           ...(body.learning_completion ? { learningCompletion: { contentVersion: (body.learning_completion as any).content_version,
             baseRevision: (body.learning_completion as any).base_revision } } : {}) }
       : action === "skip" ? { action, reason: body.reason_code === "no_longer_relevant" ? "not_relevant" : body.reason_code, notes: body.reason_note }
@@ -366,6 +366,8 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "Use the completed task version for undo.");
     if (action === "complete" && body.actual_duration_incremental !== undefined && typeof body.actual_duration_incremental !== "boolean")
       throw new ApplicationError(400, "REQ_FIELD_INVALID", "actual_duration_incremental is invalid.");
+    if (action === "complete" && body.duration_source !== undefined && !["timer", "manual", "estimate"].includes(body.duration_source))
+      throw new ApplicationError(400, "REQ_FIELD_INVALID", "duration_source is invalid.");
     const data = await idempotent(runtime, owner, request, "task", taskMatch[1]!, action, async () => {
       const task = await runtime.tasks.command(owner, taskMatch[1]!, numberOf(body.base_version, "base_version"), command);
       const rendered = taskData(task, await runtime.repository.listTaskSteps(owner, task.id));

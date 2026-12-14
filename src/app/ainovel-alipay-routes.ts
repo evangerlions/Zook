@@ -2,7 +2,7 @@ import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import type { BackendRouteContext } from "./backend-route-context.ts";
 import { getHeader } from "../shared/utils.ts";
 import { ApplicationError } from "../shared/errors.ts";
-import { parseAlipayCreate } from "../modules/billing/alipay-policy.ts";
+import { assertAlipayChannel, parseAlipayCreate } from "../modules/billing/alipay-policy.ts";
 import { BILLING_BENEFITS_CONFIG_KEY } from "../modules/billing/ainovel-billing-benefits.ts";
 import { billingCheckoutDisplay, billingAmountText } from "../modules/billing/ainovel-billing-display.ts";
 const ORDERS = "/api/v1/ai_novel/billing/alipay/orders";
@@ -14,6 +14,14 @@ export async function tryHandleAlipayRoutes(this: BackendRouteContext, request: 
     const acknowledgement = await this.aiNovelBillingService.alipay.notify(request.body, request.requestId);
     return { statusCode: 200, contentType: "text/plain; charset=utf-8", body: this.ok({ received: true }, request.requestId!).body, rawBody: acknowledgement };
   }
+  if (request.path === "/api/v1/ai_novel/billing/alipay/upgrade-quote" && request.method === "GET") {
+    const auth = await this.authenticateProductRequest(request, "ai_novel");
+    const region = await this.resolveAccountRegion(request, "ai_novel", auth.userId);
+    assertAlipayChannel(region, String(request.query?.platform), String(request.query?.distribution));
+    const response = this.ok(await this.aiNovelBillingService.alipay.upgradeQuote(auth.userId, request.query?.includeLonger === "true"), request.requestId!);
+    response.headers = { ...response.headers, "cache-control": "private, no-store" };
+    return response;
+  }
   if (request.path === ORDERS && request.method === "POST") {
     const auth = await this.authenticateProductRequest(request, "ai_novel");
     const region = await this.resolveAccountRegion(request, "ai_novel", auth.userId);
@@ -23,6 +31,7 @@ export async function tryHandleAlipayRoutes(this: BackendRouteContext, request: 
     const checkoutCopy = billingCheckoutDisplay(input.productKey, this.resolveRequestLocale(request), config?.configValue);
     const result = await this.aiNovelBillingService.alipay.create(auth.userId, region, input, request.requestId);
     return this.ok({ ...result, display: { ...checkoutCopy,
+      ...(input.upgradeQuoteId && { productName: "Plus → Pro" }),
       amountText: billingAmountText(result.order.amountMinor, this.resolveRequestLocale(request)) } }, request.requestId!);
   }
   if (request.path.startsWith(ORDERS + "/") && request.method === "GET") {
