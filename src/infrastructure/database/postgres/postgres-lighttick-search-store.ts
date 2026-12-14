@@ -348,7 +348,29 @@ export class PostgresSearchStore {
             WHEN 'goal_condition_confirmed' THEN '确认每日时间上限'
             ELSE '撤回每日时间上限'
           END,
-          g.id, NULL::text, NULL::text, g.id,
+          g.id, NULL::text,
+          -- L2.2b 跨期约定/每日上限按关联版本补内容：只读目标约束历史里的本人确认正文
+          -- （statement / 上限值），不联查来源（周复盘/反思/建议）正文——来源撤权不泄露历史正文，
+          -- 已确认历史仍可回看；查不到对应版本则退回无 snippet 的旧行为。
+          CASE WHEN e.event_type IN ('review_agreement_confirmed', 'review_agreement_withdrawn') THEN (
+              SELECT elem->>'statement'
+              FROM jsonb_array_elements(COALESCE(g.constraints->'review_agreements', '[]'::jsonb)) elem
+              WHERE elem->>'id' = e.payload->>'agreement_id'
+                AND (elem->>'version') = e.payload->>'agreement_version'
+              LIMIT 1)
+            ELSE (
+              SELECT CASE WHEN elem->>'daily_minutes' IS NULL THEN '不设每日上限'
+                          ELSE '每天 ' || (elem->>'daily_minutes') || ' 分钟' END
+                || CASE WHEN elem->>'scope' = 'temporary'
+                        THEN '（' || (elem->>'starts_on') || ' 至 ' || COALESCE(elem->>'ends_on', '') || '）'
+                        ELSE '' END
+                || CASE WHEN COALESCE(elem->>'reason', '') <> '' THEN '；' || (elem->>'reason') ELSE '' END
+              FROM jsonb_array_elements(COALESCE(g.constraints->'confirmed_planning_conditions'->'revisions', '[]'::jsonb)) elem
+              WHERE elem->>'id' = e.payload->>'condition_id'
+                AND (elem->>'revision') = e.payload->>'condition_version'
+              LIMIT 1)
+          END,
+          g.id,
           CASE
             WHEN e.event_type IN ('review_agreement_withdrawn', 'goal_condition_invalidated') THEN 'undone'
             WHEN COALESCE(e.payload->>'agreement_version', e.payload->>'condition_version') = '1' THEN 'confirmed'
