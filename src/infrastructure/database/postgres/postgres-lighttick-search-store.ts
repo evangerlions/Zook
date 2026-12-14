@@ -242,12 +242,16 @@ export class PostgresSearchStore {
         LEFT JOIN zook_lighttick_plan_cycles applied ON
           applied.id=p.impact->>'applied_plan_id' AND applied.app_id=p.app_id AND applied.user_id=p.user_id
           AND applied.source='proposal:' || p.id
-        LEFT JOIN zook_lighttick_execution_events undone ON
-          undone.aggregate_id=applied.id AND undone.app_id=p.app_id AND undone.user_id=p.user_id
-          AND undone.aggregate_type='plan' AND undone.event_type='plan_proposal_undone'
+        LEFT JOIN LATERAL (
+          SELECT u.occurred_at FROM zook_lighttick_execution_events u
+          WHERE u.aggregate_id IN (applied.id, p.id) AND u.app_id=p.app_id AND u.user_id=p.user_id
+            AND ((u.aggregate_type='plan' AND u.aggregate_id=applied.id AND u.event_type='plan_proposal_undone')
+              OR (u.aggregate_type='proposal' AND u.aggregate_id=p.id AND u.event_type='proposal_undone'))
+          ORDER BY u.occurred_at ASC LIMIT 1
+        ) undone ON true
         CROSS JOIN LATERAL (VALUES
           (p.created_at, '1', 'generated', CASE WHEN p.impact ? 'ai_run_id' THEN 'ai' ELSE 'system' END, '生成调整提案'),
-          (CASE WHEN p.status='accepted' THEN p.decided_at END, '2', 'confirmed', 'user', '确认调整提案'),
+          (CASE WHEN p.status IN ('accepted','undone') THEN p.decided_at END, '2', 'confirmed', 'user', '确认调整提案'),
           (CASE WHEN applied.id IS NOT NULL THEN p.decided_at END, '3', 'applied', 'system', '应用计划调整'),
           (undone.occurred_at, '4', 'undone', 'user', '撤销计划调整')
         ) AS transition(occurred_at, rank, event, actor, title)
