@@ -159,3 +159,31 @@ test("encodeCursor/decodeCursor round-trips", () => {
   const original: TimelineCursor = { occurred_at: "2026-11-14T10:00:00.000Z", kind: "task", id: "t-42" };
   assert.deepEqual(decodeCursor(encodeCursor(original)), original);
 });
+
+test("timeline validates and forwards aggregate mode", async () => {
+  const service = new LightTickSearchService(buildRepo() as LightTickRepository);
+  await assert.rejects(service.timeline(owner, { aggregate: "bogus" }), /aggregate must be none or proposals/);
+
+  let seen: unknown;
+  const repo = buildRepo({
+    listTimeline: async (_o, _limit, _cursor, _filter, aggregate) => {
+      seen = aggregate;
+      return [{
+        occurred_at: "2026-12-10T04:00:00.000Z", cursor_occurred_at: "2026-12-10T04:00:00.000Z",
+        kind: "proposal" as const, id: "prop-1:4", title: "撤销计划调整", resource_id: "prop-1",
+        event: "undone" as const, actor: "user" as const,
+        proposal: {
+          proposal_id: "prop-1", state: "undone" as const, plan_id: "base-1", applied_plan_id: "applied-1",
+          steps: [
+            { event_id: "prop-1:1", occurred_at: "2026-12-10T02:00:00.000Z", event: "generated" as const, actor: "ai" as const, title: "生成调整提案" },
+            { event_id: "prop-1:4", occurred_at: "2026-12-10T04:00:00.000Z", event: "undone" as const, actor: "user" as const, title: "撤销计划调整" },
+          ],
+        },
+      }];
+    },
+  });
+  const page = await new LightTickSearchService(repo as LightTickRepository).timeline(owner, { aggregate: "proposals" });
+  assert.equal(seen, "proposals");
+  assert.equal(page.items[0]?.proposal?.state, "undone", "聚合卡随行输出，state 取最新转变");
+  assert.equal(page.items[0]?.proposal?.steps.length, 2);
+});

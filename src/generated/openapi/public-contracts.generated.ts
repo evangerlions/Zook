@@ -89203,6 +89203,103 @@ export const LightTickTimelineItemSchema = {
         "ai",
         "system"
       ]
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "state",
+        "plan_id",
+        "steps"
+      ],
+      "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "generated",
+            "confirmed",
+            "applied",
+            "undone"
+          ]
+        },
+        "plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "applied_plan_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "goal_id": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "event_id",
+              "occurred_at",
+              "event",
+              "actor",
+              "title"
+            ],
+            "properties": {
+              "event_id": {
+                "type": "string",
+                "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "occurred_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "event": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "modified",
+                  "undone",
+                  "applied"
+                ]
+              },
+              "actor": {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "ai",
+                  "system"
+                ]
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              }
+            }
+          }
+        }
+      }
     }
   }
 } as const;
@@ -89218,6 +89315,22 @@ export type LightTickTimelineItem = {
   "resource_id"?: string;
   "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
   "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 };
 
 export const LightTickTimelineEnvelopeDataSchema = {
@@ -89302,6 +89415,103 @@ export const LightTickTimelineEnvelopeDataSchema = {
               "ai",
               "system"
             ]
+          },
+          "proposal": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "proposal_id",
+              "state",
+              "plan_id",
+              "steps"
+            ],
+            "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+            "properties": {
+              "proposal_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "generated",
+                  "confirmed",
+                  "applied",
+                  "undone"
+                ]
+              },
+              "plan_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "applied_plan_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "goal_id": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+              },
+              "steps": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "event_id",
+                    "occurred_at",
+                    "event",
+                    "actor",
+                    "title"
+                  ],
+                  "properties": {
+                    "event_id": {
+                      "type": "string",
+                      "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                      "minLength": 1,
+                      "maxLength": 160
+                    },
+                    "occurred_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "event": {
+                      "type": "string",
+                      "enum": [
+                        "generated",
+                        "confirmed",
+                        "modified",
+                        "undone",
+                        "applied"
+                      ]
+                    },
+                    "actor": {
+                      "type": "string",
+                      "enum": [
+                        "user",
+                        "ai",
+                        "system"
+                      ]
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       },
@@ -89327,6 +89537,22 @@ export type LightTickTimelineEnvelopeData = {
   "resource_id"?: string;
   "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
   "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 }
 )[];
   "next_cursor"?: string;
@@ -89433,6 +89659,103 @@ export const LightTickTimelineEnvelopeSchema = {
                   "ai",
                   "system"
                 ]
+              },
+              "proposal": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "proposal_id",
+                  "state",
+                  "plan_id",
+                  "steps"
+                ],
+                "description": "Aggregated proposal lifecycle card, present only with aggregate=proposals. The card is positioned at the proposal's latest transition matching the filter while steps keep the complete lifecycle regardless of filter. state reflects the proposal's newest transition, independent of the filter.\n",
+                "properties": {
+                  "proposal_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "generated",
+                      "confirmed",
+                      "applied",
+                      "undone"
+                    ]
+                  },
+                  "plan_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "applied_plan_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "goal_id": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]+$"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "event_id",
+                        "occurred_at",
+                        "event",
+                        "actor",
+                        "title"
+                      ],
+                      "properties": {
+                        "event_id": {
+                          "type": "string",
+                          "description": "Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "occurred_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "event": {
+                          "type": "string",
+                          "enum": [
+                            "generated",
+                            "confirmed",
+                            "modified",
+                            "undone",
+                            "applied"
+                          ]
+                        },
+                        "actor": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "ai",
+                            "system"
+                          ]
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -89466,6 +89789,22 @@ export type LightTickTimelineEnvelope = {
   "resource_id"?: string;
   "event"?: "generated" | "confirmed" | "modified" | "undone" | "applied";
   "actor"?: "user" | "ai" | "system";
+  "proposal"?: {
+  "proposal_id": string;
+  "state": "generated" | "confirmed" | "applied" | "undone";
+  "plan_id": string;
+  "applied_plan_id"?: string;
+  "goal_id"?: string;
+  "steps": (
+{
+  "event_id": string;
+  "occurred_at": string;
+  "event": "generated" | "confirmed" | "modified" | "undone" | "applied";
+  "actor": "user" | "ai" | "system";
+  "title": string;
+}
+)[];
+};
 }
 )[];
   "next_cursor"?: string;

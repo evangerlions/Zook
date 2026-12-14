@@ -5655,6 +5655,19 @@ paths:
           type: string
           enum: [all, ai, mine]
           default: all
+      - in: query
+        name: aggregate
+        required: false
+        description: >
+          none keeps one row per proposal transition for older clients. proposals folds
+          each proposal lifecycle (generated, confirmed, applied, undone) into a single
+          card positioned at the proposal's latest transition matching the filter,
+          carrying the complete step history, so pagination never splits or duplicates
+          one proposal. Cursors from none and proposals are not interchangeable.
+        schema:
+          type: string
+          enum: [none, proposals]
+          default: none
       responses:
         '200':
           description: Timeline page with optional next cursor.
@@ -25059,6 +25072,58 @@ components:
             maintenance. Optional for backward compatibility; readers display missing
             values as system, matching entries written before this field existed.
           enum: [user, ai, system]
+        proposal:
+          $ref: '#/components/schemas/LightTickTimelineProposalCard'
+    LightTickTimelineProposalStep:
+      type: object
+      additionalProperties: false
+      required: [event_id, occurred_at, event, actor, title]
+      properties:
+        event_id:
+          type: string
+          description: Stable per-transition trace ID (proposal id plus transition rank), identical to the non-aggregated row id.
+          minLength: 1
+          maxLength: 160
+        occurred_at:
+          type: string
+          format: date-time
+        event:
+          type: string
+          enum: [generated, confirmed, modified, undone, applied]
+        actor:
+          type: string
+          enum: [user, ai, system]
+        title:
+          type: string
+          minLength: 1
+          maxLength: 500
+    LightTickTimelineProposalCard:
+      type: object
+      additionalProperties: false
+      required: [proposal_id, state, plan_id, steps]
+      description: >
+        Aggregated proposal lifecycle card, present only with aggregate=proposals. The
+        card is positioned at the proposal's latest transition matching the filter while
+        steps keep the complete lifecycle regardless of filter. state reflects the
+        proposal's newest transition, independent of the filter.
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/LightTickId'
+        state:
+          type: string
+          enum: [generated, confirmed, applied, undone]
+        plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        applied_plan_id:
+          $ref: '#/components/schemas/LightTickId'
+        goal_id:
+          $ref: '#/components/schemas/LightTickId'
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/LightTickTimelineProposalStep'
     LightTickTimelineEnvelopeData:
       type: object
       additionalProperties: false

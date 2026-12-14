@@ -83,13 +83,13 @@ test("footprint proposal transition chain survives undo and reads both undone ev
     createdAt: "2026-12-12T02:00:00.000Z", decidedAt: "2026-12-12T03:00:00.000Z",
     undoneEvent: "plan-level", undoneAt: "2026-12-12T04:00:00.000Z" });
 
-  const readTimeline = async (filter?: string) => {
+  const readTimeline = async (filter?: string, aggregate?: string, limit = 20) => {
     const items: LightTickTimelinePage["items"] = [];
     let cursor: string | undefined;
     for (let page = 0; page < 10; page++) {
       const result = await application.app.handle({
         method: "GET", path: "/api/v1/lighttick/timeline",
-        query: { limit: "20", ...(filter ? { filter } : {}), ...(cursor ? { cursor } : {}) },
+        query: { limit: String(limit), ...(filter ? { filter } : {}), ...(aggregate ? { aggregate } : {}), ...(cursor ? { cursor } : {}) },
         headers: {
           authorization: "Bearer " + application.services.tokenService.issueAccessToken(owner.userId, owner.appId),
           "x-app-id": owner.appId, "x-lighttick-task-schema": "2",
@@ -139,6 +139,43 @@ test("footprint proposal transition chain survives undo and reads both undone ev
     .map(item => item.snippet);
   assert.ok(snippets.length > 0 && snippets.every(snippet => snippet === "low_energy"),
     `提案行 snippet 应为 reason，实际 ${JSON.stringify(snippets)}`);
+
+  // L2.2 对象聚合：提案生命周期折叠为一张卡，steps 全量留痕，按提案分页不重不漏
+  const cardsOf = (items: LightTickTimelinePage["items"]) =>
+    items.filter(item => item.proposal).map(item => item.proposal!);
+
+  const aggregated = await readTimeline(undefined, "proposals");
+  assert.deepEqual(cardsOf(aggregated).map(c => c.proposal_id).sort(),
+    ["prop-accepted", "prop-defer-undo", "prop-plan-undo"], "聚合后每个提案恰好一张卡");
+  const rowA = aggregated.find(item => item.resource_id === "prop-defer-undo")!;
+  assert.equal(rowA.id, "prop-defer-undo:4", "卡片锚定最新转变，留痕编号与逐行模式一致");
+  assert.equal(rowA.event, "undone");
+  const cardA = rowA.proposal!;
+  assert.equal(cardA.state, "undone");
+  assert.deepEqual(cardA.steps.map(s => s.event), ["generated", "confirmed", "applied", "undone"]);
+  assert.deepEqual(cardA.steps.map(s => s.event_id),
+    ["prop-defer-undo:1", "prop-defer-undo:2", "prop-defer-undo:3", "prop-defer-undo:4"], "步骤留痕编号与逐行模式同形");
+  assert.equal(cardA.steps.at(-1)?.actor, "user");
+  assert.equal(cardA.applied_plan_id, "applied-a", "卡片带计划/目标入口所需 id");
+  assert.equal(cardA.plan_id, "base-a");
+  assert.equal(cardsOf(aggregated).find(c => c.proposal_id === "prop-accepted")!.steps.length, 3,
+    "未撤销提案没有撤销步");
+
+  const mineRows = await readTimeline("mine", "proposals");
+  const mineBRow = mineRows.find(item => item.resource_id === "prop-accepted")!;
+  assert.equal(mineBRow.id, "prop-accepted:2", "我的决定筛选锚定最新匹配转变（确认），不落在系统应用行");
+  assert.equal(mineBRow.proposal?.state, "applied", "state 反映真实生命周期，不受筛选影响");
+  assert.equal(mineBRow.proposal?.steps.length, 3, "步骤保留全量生命周期不受筛选裁剪");
+
+  const aiRows = await readTimeline("ai", "proposals");
+  assert.equal(aiRows.find(item => item.resource_id === "prop-defer-undo")!.id, "prop-defer-undo:1",
+    "AI 筛选锚定生成行");
+
+  // ai 筛选下事件快照行（actor 为空）全部排除，流内只剩三张卡——正好验证 limit=1 按提案分页
+  const paged = await readTimeline("ai", "proposals", 1);
+  assert.deepEqual(cardsOf(paged).map(c => c.proposal_id).sort(),
+    ["prop-accepted", "prop-defer-undo", "prop-plan-undo"], "limit=1 按提案分页：三张卡不重复、不丢失");
+  assert.equal(new Set(paged.map(item => item.id)).size, paged.length);
 
   await pool.end();
 });

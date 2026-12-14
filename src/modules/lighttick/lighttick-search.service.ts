@@ -20,6 +20,7 @@ export interface LightTickTimelineQuery {
   limit?: number;
   cursor?: string;
   filter?: string;
+  aggregate?: string;
 }
 
 export interface LightTickTimelinePage {
@@ -83,6 +84,9 @@ export class LightTickSearchService {
 
     const filter = query.filter ?? 'all';
     if (!isFilter(filter)) throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'filter must be all, ai, or mine.');
+    const aggregate = query.aggregate ?? 'none';
+    if (aggregate !== 'none' && aggregate !== 'proposals')
+      throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'aggregate must be none or proposals.');
     let cursor: TimelineCursor | undefined;
     if (query.cursor !== undefined && query.cursor !== '') {
       cursor = decodeCursor(query.cursor);
@@ -90,8 +94,7 @@ export class LightTickSearchService {
         throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'Use a cursor from the same footprint filter.');
     }
 
-    const rows = filter === 'all' ? await this.repository.listTimeline(owner, limit + 1, cursor)
-      : await this.repository.listTimeline(owner, limit + 1, cursor, filter);
+    const rows = await this.repository.listTimeline(owner, limit + 1, cursor, filter, aggregate);
     const page = rows.slice(0, limit);
     const items = page.map(({ cursor_occurred_at: _cursor, ...item }) => item);
     const hasMore = rows.length > limit;
