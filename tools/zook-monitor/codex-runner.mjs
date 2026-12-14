@@ -52,19 +52,46 @@ export class CodexRunner {
     finally { this.running = false; }
   }
 
+  async investigateFeedback(item) {
+    const prompt = await readFile(new URL("./feedback-prompt.txt", import.meta.url), "utf8");
+    item.investigation = "running";
+    await this.incidents.save(item);
+    this.log("feedback_started", { id: item.id });
+    let sessionWrite;
+    const success = await this.launch(this.executable, {
+      cwd: item.directory, prompt,
+      onSession: id => {
+        item.sessionId = id;
+        sessionWrite = this.incidents.save(item);
+      },
+    }).catch(() => false);
+    await sessionWrite;
+    if (!await this.recordResult(item)) {
+      item.investigation = "needs_action";
+      await this.incidents.save(item);
+    }
+    this.log("feedback_finished", { id: item.id, success, investigation: item.investigation });
+  }
+
   async runPending() {
     const state = await getJson(this.statePath, {});
     const now = this.now();
     const pending = [...this.incidents.records.values()].filter(item => ["pending", "running"].includes(item.investigation));
     const queue = [];
+    let feedback;
     for (const item of pending) {
       if (await this.recordResult(item)) continue;
       if (item.investigation === "running") {
         item.investigation = "needs_action";
         await this.incidents.save(item);
+      } else if (item.feedbackId) {
+        if (!feedback || item.openedAt < feedback.openedAt) feedback = item;
       } else queue.push(item);
     }
-    if (!queue.length || (state.startedAt !== undefined && now - state.startedAt < this.cooldownMs)) return;
+    if (!queue.length || (state.startedAt !== undefined && now - state.startedAt < this.cooldownMs)) {
+      if (feedback) await this.investigateFeedback(feedback);
+      return;
+    }
     state.startedAt = now;
     await atomicJson(this.statePath, state);
     for (const item of queue) {
@@ -81,7 +108,7 @@ export class CodexRunner {
       },
     }).catch(() => false);
     await sessionWrite;
-    for (const item of this.incidents.records.values()) {
+    for (const item of queue) {
       if (await this.recordResult(item)) continue;
       if (item.investigation !== "running") continue;
       item.investigation = "needs_action";
@@ -96,6 +123,10 @@ export class CodexRunner {
     const available = await access(path).then(() => true, () => false);
     if (!available) return false;
     item.investigation = "complete";
+    if (item.feedbackId) {
+      item.state = "resolved";
+      item.resolvedAt = this.now();
+    }
     await this.incidents.save(item);
     return true;
   }

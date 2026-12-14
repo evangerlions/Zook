@@ -6,7 +6,6 @@ const causeLabels = Object.freeze(Object.assign(Object.create(null), {
   database_pool: "Application database connection pool unavailable.",
   network: "Network connectivity issue.",
   upstream: "LLM upstream failure or timeout.",
-  feedback_backlog: "Feedback response backlog.",
   unknown: "Root cause still needs evidence.",
 }));
 const actionLabels = Object.freeze(Object.assign(Object.create(null), {
@@ -56,7 +55,7 @@ export class Notifications {
 
   async drain() {
     for (const incident of this.incidents.records.values()) {
-      const phases = ["opened", ...(incident.state === "resolved" ? ["resolved"] : []),
+      const phases = ["opened", ...(incident.state === "resolved" && !incident.feedbackId ? ["resolved"] : []),
         ...(["complete", "needs_action"].includes(incident.investigation) ? ["investigated"] : [])];
       const release = await getJson(join(this.incidents.stateRoot, incident.id, "emergency-attempt", "status.json"), null);
       if (["verified", "stopped", "needs_action"].includes(release?.stage)) phases.push("emergency");

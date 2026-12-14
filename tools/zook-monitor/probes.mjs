@@ -78,11 +78,9 @@ export function databaseBlocking(fast) {
     && sql.data?.blockers?.requestLockWaiters >= 3 && sql.data.blockers.requestLockOldestIdleMs >= 15_000;
 }
 
-export function calculateSignals(readings, policy, now) {
-  const { process, appConfig, sql, feedback, llm } = readings;
+export function calculateSignals(readings, policy) {
+  const { process, appConfig, sql, llm } = readings;
   const liveness = process.status === "down" || appConfig.status === "down" ? "down" : "ok";
-  const pending = feedback?.data?.oldestPendingAt;
-  const ageMs = pending ? now - Date.parse(pending) : 0;
   const unhealthyLlm = counts => {
     if (!counts) return "unknown";
     const errors = counts.failure + counts.timeout, total = counts.success + errors;
@@ -93,7 +91,6 @@ export function calculateSignals(readings, policy, now) {
     service: liveness,
     sql: sql.status === "ok" && sql.data?.blockers?.blockedSessions >= policy.sqlBlockedSessions
       && sql.data.blockers.oldestIdleTransactionMs >= policy.sqlIdleTransactionMs ? "down" : sql.status,
-    feedback: feedback?.status === "ok" ? ageMs >= policy.feedbackAgeMs ? "down" : "ok" : "unknown",
     opsAccess: ["http_401", "http_403", "monitor_profile_required"].includes(sql.reason) ? "down"
       : sql.status === "ok" || sql.status === "down" ? "ok" : "unknown",
     llm: unhealthyLlm(llm?.data?.business),
