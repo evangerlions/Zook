@@ -1,12 +1,18 @@
 import { spawn } from "node:child_process";
 import { access, readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { atomicJson, getJson } from "./incidents.mjs";
 
 export function runCodex(executable, { cwd, sessionId, prompt, onSession, timeoutMs = 12 * 60_000 }) {
-  const options = ["--json", "--skip-git-repo-check"];
-  const args = sessionId ? ["exec", "--sandbox", "workspace-write", "resume", ...options, sessionId, prompt]
-    : ["exec", ...options, "--sandbox", "workspace-write", prompt];
+  const bridge = fileURLToPath(new URL("./investigation-cli.mjs", import.meta.url));
+  const args = ["exec", "--sandbox", "workspace-write",
+    "-c", `mcp_servers.zook_cli.command=${JSON.stringify(process.execPath)}`,
+    "-c", `mcp_servers.zook_cli.args=${JSON.stringify([bridge])}`];
+  if (sessionId) args.push("resume");
+  args.push("--json", "--skip-git-repo-check");
+  if (sessionId) args.push(sessionId);
+  args.push(prompt);
   const env = Object.fromEntries(["HOME", "PATH", "USER", "LOGNAME", "TMPDIR", "LANG"].map(key => [key, process.env[key]]));
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, { cwd, env, stdio: ["ignore", "pipe", "ignore"], detached: true });
@@ -34,8 +40,8 @@ export function runCodex(executable, { cwd, sessionId, prompt, onSession, timeou
 }
 
 export class CodexRunner {
-  constructor({ incidents, cwd, privateState, executable, cooldownMs, log, collectEvidence, now = Date.now, launch = runCodex }) {
-    Object.assign(this, { incidents, cwd, executable, cooldownMs, log, collectEvidence, now, launch });
+  constructor({ incidents, cwd, privateState, executable, cooldownMs, log, now = Date.now, launch = runCodex }) {
+    Object.assign(this, { incidents, cwd, executable, cooldownMs, log, now, launch });
     this.statePath = join(privateState, "codex-state.json");
   }
 
@@ -59,8 +65,6 @@ export class CodexRunner {
       } else queue.push(item);
     }
     if (!queue.length || (state.startedAt !== undefined && now - state.startedAt < this.cooldownMs)) return;
-    const evidence = await this.collectEvidence();
-    await atomicJson(join(this.cwd, "zook-checks.json"), evidence);
     state.startedAt = now;
     await atomicJson(this.statePath, state);
     for (const item of queue) {

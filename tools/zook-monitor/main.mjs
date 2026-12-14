@@ -13,7 +13,7 @@ import { Notifications, larkTransport, emailTransport, smtpOptions } from "./not
 import { CodexRunner } from "./codex-runner.mjs";
 import { EmergencyPublisher } from "./emergency-publisher.mjs";
 import { ReleaseAdapter } from "./release-adapter.mjs";
-import { sampleBusiness, sampleFast } from "./probes.mjs";
+import { sampleFast } from "./probes.mjs";
 
 const log = (event, fields = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...fields }));
 
@@ -62,15 +62,7 @@ async function main() {
     transports.email = emailTransport(config.alertFrom, config.alertTo, smtp);
   }
   const notifications = new Notifications({ incidents, transports, log });
-  const runner = new CodexRunner({
-    incidents, cwd: investigation, privateState: cwd, executable: config.codex, cooldownMs: policy.codexCooldownMs, log,
-    collectEvidence: async () => {
-      const [fast, business] = await Promise.all([
-        sampleFast(origin, cli, { deadlineMs: policy.deadlineMs }), sampleBusiness(cli),
-      ]);
-      return { origin, sampledAt: new Date().toISOString(), checks: { ...fast, ...business } };
-    },
-  });
+  const runner = new CodexRunner({ incidents, cwd: investigation, privateState: cwd, executable: config.codex, cooldownMs: policy.codexCooldownMs, log });
   if (config.emergency) {
     const underInvestigation = path => typeof path === "string" && resolve(path).startsWith(resolve(investigation) + sep);
     if (!underInvestigation(config.emergency.candidateRepository) ||

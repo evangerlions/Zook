@@ -38,7 +38,7 @@ Put approved email addresses in `alertFrom` and `alertTo`. Provision a separate 
 
 Set `codex` to the absolute executable and authenticate the CLI on the monitor account. One investigation runs at a time, with at least ten minutes between starts. The monitor records the session for resuming. Codex gets a fixed prompt, a private work area, and redacted evidence files. It records details locally and uses a fixed vocabulary for external summaries.
 
-Before every investigation launch, the monitor refreshes `investigation/zook-checks.json` with the current public checks and the SQL, feedback, and LLM results from its read-only Zook session. Codex reads that file and the incident's historical snapshots. The file includes timestamps and request failure reasons, and contains no authentication credentials. An access failure means the corresponding check is blocked. A signed-in Codex CLI is needed to run the investigation independently of the Zook session.
+The investigator uses zook-cli directly. The runner registers a local zook_cli MCP tool for new and resumed investigations. Install the Mac mini login helper at ~/.codex/skills/zook-operations/scripts/investigation-login.py. It takes a profile name and signs in through the installed CLI using local credentials on stdin. The investigation-read profile uses the monitor role. The investigation-operator profile uses the operator role for Admin reads and authorized writes. Both use separate Keychain entries from the daemon. The tool runs alongside the sandbox so the CLI can refresh Keychain entries. It accepts structured commands for the online Zook origin only.
 
 ## Emergency publishing
 
