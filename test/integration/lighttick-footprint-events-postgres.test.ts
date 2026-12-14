@@ -134,5 +134,11 @@ test("footprint proposal transition chain survives undo and reads both undone ev
   assert.ok(c.includes("确认调整提案"), "C：plan 级撤销同样保留确认行");
   assert.equal(titlesOf(mine, "prop-plan-undo").filter(title => title === "撤销计划调整").length, 1);
 
+  // L2 人话摘要数据源：提案转变行带 reason 作 snippet，前端据此生成「发生了什么」一句话
+  const snippets = all.filter(item => item.kind === "proposal" && item.resource_id === "prop-defer-undo")
+    .map(item => item.snippet);
+  assert.ok(snippets.length > 0 && snippets.every(snippet => snippet === "low_energy"),
+    `提案行 snippet 应为 reason，实际 ${JSON.stringify(snippets)}`);
+
   await pool.end();
 });

@@ -234,8 +234,9 @@ export class PostgresSearchStore {
         FROM zook_lighttick_tasks
         WHERE app_id=$1 AND user_id=$2 AND ${readableTask}
         UNION ALL
+        -- 提案转变行以 reason 作 snippet：足迹「人话摘要」的内容来源（contract 内已有可选 snippet 字段，不改形状）
         SELECT transition.occurred_at, 3, p.id || ':' || transition.rank,
-               transition.title, source_plan.goal_id, NULL::text, NULL::text, p.id, transition.event, transition.actor
+               transition.title, source_plan.goal_id, NULL::text, p.reason, p.id, transition.event, transition.actor
         FROM zook_lighttick_change_proposals p
         JOIN zook_lighttick_plan_cycles source_plan ON
           source_plan.id=p.plan_id AND source_plan.app_id=p.app_id AND source_plan.user_id=p.user_id
