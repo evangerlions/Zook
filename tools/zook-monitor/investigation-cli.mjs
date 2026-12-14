@@ -22,6 +22,8 @@ const writeTool = {
   } },
 };
 
+const tools = process.argv.includes("--read-only") ? [tool] : [tool, writeTool];
+
 // MCP stdio uses one JSON-RPC message per line. Never forward child stderr or login output.
 for await (const line of createInterface({ input: process.stdin })) {
   let request;
@@ -33,8 +35,8 @@ for await (const line of createInterface({ input: process.stdin })) {
     response.result = { protocolVersion: params.protocolVersion, capabilities: { tools: {} },
       serverInfo: { name: "zook-cli", version: "1" } };
   } else if (method === "ping") response.result = {};
-  else if (method === "tools/list") response.result = { tools: [tool, writeTool] };
-  else if (method === "tools/call" && [tool.name, writeTool.name].includes(params?.name)) {
+  else if (method === "tools/list") response.result = { tools };
+  else if (method === "tools/call" && tools.some(entry => entry.name === params?.name)) {
     try {
       const args = params.arguments ?? {};
       if (params.name === writeTool.name) {

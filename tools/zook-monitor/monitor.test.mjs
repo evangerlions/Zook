@@ -232,7 +232,13 @@ test("new feedback gets a dedicated conversation per ID across polls and restart
   const launches = [];
   const launch = async (_, args) => {
     assert.equal(args.sessionId, undefined);
-    assert.match(args.prompt, /反馈ID/);
+    assert.equal(args.readOnly, true);
+    const alert = await readFile(join(args.cwd, "alert.md"), "utf8");
+    const id = alert.match(/Feedback ID: (\w+)/)[1];
+    assert.ok(args.prompt.includes("/api/v1/admin/apps/ai_novel/feedback/" + id));
+    assert.match(args.prompt, /investigation-operator/);
+    assert.match(args.prompt, /禁止自动回复/);
+    assert.doesNotMatch(args.prompt, /\{反馈ID\}/);
     launches.push(args.cwd);
     args.onSession("session-" + launches.length);
     await writeFile(join(args.cwd, "result.md"), "Verified");

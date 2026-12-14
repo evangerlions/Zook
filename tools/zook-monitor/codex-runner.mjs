@@ -4,11 +4,12 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { atomicJson, getJson } from "./incidents.mjs";
 
-export function runCodex(executable, { cwd, sessionId, prompt, onSession, timeoutMs = 12 * 60_000 }) {
+export function runCodex(executable, { cwd, sessionId, prompt, onSession, readOnly = false, timeoutMs = 12 * 60_000 }) {
   const bridge = fileURLToPath(new URL("./investigation-cli.mjs", import.meta.url));
+  const bridgeArgs = readOnly ? [bridge, "--read-only"] : [bridge];
   const args = ["exec", "--sandbox", "workspace-write",
     "-c", `mcp_servers.zook_cli.command=${JSON.stringify(process.execPath)}`,
-    "-c", `mcp_servers.zook_cli.args=${JSON.stringify([bridge])}`];
+    "-c", `mcp_servers.zook_cli.args=${JSON.stringify(bridgeArgs)}`];
   if (sessionId) args.push("resume");
   args.push("--json", "--skip-git-repo-check");
   if (sessionId) args.push(sessionId);
@@ -53,13 +54,14 @@ export class CodexRunner {
   }
 
   async investigateFeedback(item) {
-    const prompt = await readFile(new URL("./feedback-prompt.txt", import.meta.url), "utf8");
+    const template = await readFile(new URL("./feedback-prompt.txt", import.meta.url), "utf8");
     item.investigation = "running";
     await this.incidents.save(item);
     this.log("feedback_started", { id: item.id });
     let sessionWrite;
     const success = await this.launch(this.executable, {
-      cwd: item.directory, prompt,
+      cwd: item.directory, readOnly: true,
+      prompt: template.replaceAll("{反馈ID}", item.feedbackId),
       onSession: id => {
         item.sessionId = id;
         sessionWrite = this.incidents.save(item);

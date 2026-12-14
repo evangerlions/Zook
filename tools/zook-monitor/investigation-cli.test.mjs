@@ -24,3 +24,15 @@ test("the read-only investigation tool rejects write calls before running the CL
     assert.match(result.content[0].text, /Read-only tool/);
   }
 });
+
+test("feedback investigations neither advertise nor dispatch the write tool", () => {
+  const bridge = fileURLToPath(new URL("./investigation-cli.mjs", import.meta.url));
+  const input = [
+    { id: 1, method: "tools/list" },
+    { id: 2, method: "tools/call", params: { name: "zook_cli_write", arguments: {} } },
+  ].map(request => JSON.stringify(request)).join("\n");
+  const output = execFileSync(process.execPath, [bridge, "--read-only"], { input, encoding: "utf8" });
+  const [list, call] = output.trim().split("\n").map(line => JSON.parse(line));
+  assert.deepEqual(list.result.tools.map(tool => tool.name), ["zook_cli"]);
+  assert.equal(call.error.code, -32601);
+});
