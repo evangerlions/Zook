@@ -343,6 +343,7 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
 
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 
@@ -1595,6 +1596,7 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
 
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 

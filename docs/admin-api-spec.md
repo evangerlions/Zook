@@ -252,6 +252,8 @@ local/dev/online 的后台配置独立，不跨部署同步价格。
 }
 ```
 
+macOS 单独配置 `macos-app-store`，使用 `platform=macos`、`channel=app-store`、`delivery=store` 和 `https://apps.apple.com/app/id6777703659`（橘子写作）。确认 Mac 版本上架后再更新，不能直接沿用 iOS 版本。
+
 `platform + channel` 在同一产品内必须唯一。`download` target 必须有 HTTPS/HTTP
 下载地址，`store` target 必须有商店地址；版本号使用 `x.y.z`，build number 为正整数。
 Android 商店地址除 HTTP(S) 外，还支持指定渠道的原生跳转：OPPO 使用

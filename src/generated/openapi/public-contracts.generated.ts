@@ -77792,6 +77792,7 @@ export const AINovelPublicConfigSchema = {
                 "enum": [
                   "android",
                   "ios",
+                  "macos",
                   "ohos",
                   "windows",
                   "web"
@@ -78129,7 +78130,7 @@ export type AINovelPublicConfig = {
   "targets": (
 {
   "id": string;
-  "platform": "android" | "ios" | "ohos" | "windows" | "web";
+  "platform": "android" | "ios" | "macos" | "ohos" | "windows" | "web";
   "channel": string;
   "delivery": "download" | "store";
   "enabled": boolean;
@@ -78606,6 +78607,7 @@ export const PublicConfigDataSchema = {
                     "enum": [
                       "android",
                       "ios",
+                      "macos",
                       "ohos",
                       "windows",
                       "web"
@@ -78953,7 +78955,7 @@ export type PublicConfigData = {
   "targets": (
 {
   "id": string;
-  "platform": "android" | "ios" | "ohos" | "windows" | "web";
+  "platform": "android" | "ios" | "macos" | "ohos" | "windows" | "web";
   "channel": string;
   "delivery": "download" | "store";
   "enabled": boolean;
@@ -79257,6 +79259,7 @@ export const ReleaseUpdateTargetSchema = {
       "enum": [
         "android",
         "ios",
+        "macos",
         "ohos",
         "windows",
         "web"
@@ -79453,7 +79456,7 @@ export const ReleaseUpdateTargetSchema = {
 
 export type ReleaseUpdateTarget = {
   "id": string;
-  "platform": "android" | "ios" | "ohos" | "windows" | "web";
+  "platform": "android" | "ios" | "macos" | "ohos" | "windows" | "web";
   "channel": string;
   "delivery": "download" | "store";
   "enabled": boolean;
@@ -79539,6 +79542,7 @@ export const PublicReleaseUpdateConfigSchema = {
             "enum": [
               "android",
               "ios",
+              "macos",
               "ohos",
               "windows",
               "web"
@@ -79741,7 +79745,7 @@ export type PublicReleaseUpdateConfig = {
   "targets": (
 {
   "id": string;
-  "platform": "android" | "ios" | "ohos" | "windows" | "web";
+  "platform": "android" | "ios" | "macos" | "ohos" | "windows" | "web";
   "channel": string;
   "delivery": "download" | "store";
   "enabled": boolean;
@@ -79841,6 +79845,7 @@ export const PublicReleaseUpdateDataSchema = {
                 "enum": [
                   "android",
                   "ios",
+                  "macos",
                   "ohos",
                   "windows",
                   "web"
@@ -80051,7 +80056,7 @@ export type PublicReleaseUpdateData = {
   "targets": (
 {
   "id": string;
-  "platform": "android" | "ios" | "ohos" | "windows" | "web";
+  "platform": "android" | "ios" | "macos" | "ohos" | "windows" | "web";
   "channel": string;
   "delivery": "download" | "store";
   "enabled": boolean;

@@ -1,6 +1,6 @@
 import type { AdminAppSummary, ConfigRevisionMeta } from "./admin-core.ts";
 
-export type ReleaseUpdatePlatform = "android" | "ios" | "ohos" | "windows" | "web";
+export type ReleaseUpdatePlatform = "android" | "ios" | "macos" | "ohos" | "windows" | "web";
 export type ReleaseUpdateDelivery = "download" | "store";
 
 export interface ReleaseVersion {

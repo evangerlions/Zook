@@ -131,7 +131,7 @@ components:
           pattern: '^[a-z0-9][a-z0-9_-]*$'
         platform:
           type: string
-          enum: [android, ios, ohos, windows, web]
+          enum: [android, ios, macos, ohos, windows, web]
         channel:
           type: string
           pattern: '^[a-z0-9][a-z0-9_-]*$'

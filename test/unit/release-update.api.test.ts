@@ -72,6 +72,21 @@ const releaseConfig = {
           experiments: [],
         },
         {
+          id: "macos-app-store",
+          platform: "macos",
+          channel: "app-store",
+          delivery: "store",
+          enabled: true,
+          mandatory: false,
+          latest: {
+            version: "1.5.2",
+            buildNumber: 1050002,
+            storeUrl: "https://apps.apple.com/app/id123456789",
+          },
+          reminder: { maxCount: 1, intervalSeconds: 86400 },
+          experiments: [],
+        },
+        {
           id: "windows-direct",
           platform: "windows",
           channel: "direct",
@@ -144,7 +159,7 @@ test("release update admin config is revisioned and public output is product-sco
   assert.equal(ainovel.body.data.appId, "ai_novel");
   assert.deepEqual(
     ainovel.body.data.config.targets.map((target: { id: string }) => target.id),
-    ["android-direct", "ios-app-store"],
+    ["android-direct", "ios-app-store", "macos-app-store"],
   );
   assert.deepEqual(
     ainovel.body.data.config.targets[0].experiments.map((item: { id: string }) => item.id),
@@ -291,6 +306,27 @@ test("release update accepts native links for the matching Android stores", asyn
     { ...oppo, latest: { ...oppo.latest, downloadUrl: oppo.latest.storeUrl } },
   ]) {
     const response = await update([invalid]);
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.body.code, "REQ_INVALID_BODY");
+  }
+});
+
+test("macOS updates only accept Mac App Store delivery and Apple links", async () => {
+  const runtime = await createApplication({
+    adminBasicAuth: { username: "admin", password: "AdminPass123!" },
+  });
+  const mac = releaseConfig.products.ai_novel.targets.find((target) => target.platform === "macos")!;
+  for (const patch of [
+    { channel: "direct" },
+    { delivery: "download", latest: { ...mac.latest, downloadUrl: "https://example.com/app.dmg" } },
+    { latest: { ...mac.latest, storeUrl: "https://apps.apple.com.example.com/app/id123" } },
+  ]) {
+    const response = await runtime.app.handle({
+      method: "PUT",
+      path: "/api/v1/admin/apps/common/release-updates",
+      headers: { authorization: adminHeader() },
+      body: { schemaVersion: 1, products: { ai_novel: { targets: [{ ...mac, ...patch }] } } },
+    });
     assert.equal(response.statusCode, 400);
     assert.equal(response.body.code, "REQ_INVALID_BODY");
   }
