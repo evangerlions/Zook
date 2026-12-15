@@ -20335,6 +20335,12 @@ components:
                 - 'null'
               completed:
                 type: boolean
+              mastery:
+                type: string
+                enum:
+                - practiced
+                - independent
+                - needs_review
     LightTickNativeLearningRouteEnvelope:
       type: object
       additionalProperties: false
@@ -22933,6 +22939,9 @@ components:
           - learn
           - review
           - apply
+        concept_id:
+          type: string
+          pattern: ^con-[a-f0-9]{40}$
     LightTickLearningScheduleItem:
       type: object
       additionalProperties: false
@@ -22965,6 +22974,9 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
+        concept_id:
+          type: string
+          pattern: ^con-[a-f0-9]{40}$
         source_task_id:
           $ref: '#/components/schemas/LightTickId'
     LightTickLearningScheduleReplacement:
@@ -23137,6 +23149,11 @@ components:
             $ref: '#/components/schemas/LightTickLearningScheduleItem'
           minItems: 1
           maxItems: 50
+        review_backlog:
+          type: integer
+          minimum: 0
+          maximum: 364
+          description: Due review concepts deferred to the next window; the UI says "还有 N 项待复习".
     LightTickLearningScheduleSuggestion:
       type: object
       additionalProperties: false
@@ -23368,6 +23385,11 @@ components:
               type: integer
               minimum: 1
               maximum: 10080
+        review_backlog:
+          type: integer
+          minimum: 0
+          maximum: 364
+          description: Due review concepts deferred to the next window; the UI says "还有 N 项待复习".
     LightTickLearningScheduledLessonData:
       type: object
       additionalProperties: false

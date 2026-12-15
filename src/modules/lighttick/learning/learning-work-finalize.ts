@@ -4,6 +4,8 @@ import type { LearningWork } from "./learning-work.types.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
 import { validateScheduleSuggestion } from "./learning-schedule-suggestion.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
+import { recordConceptResult } from "./concept-ledger.ts";
+import { businessDateAt } from "../lighttick-today.service.ts";
 
 export async function finalizeLearningWork(
   service: LearningWorkService,
@@ -52,6 +54,27 @@ export async function finalizeLearningWork(
       updatedAt: native.clock().toISOString(),
     };
     await store.save(next, current.revision);
+    // AINovel 借鉴批次 4：练习判定落账（概念状态机 + 复习阶梯）。业务规则冲突不吞判定
+    // 回执、不回滚工作状态（缺一次落账只是少一次练习事件，不产生误判）；基础设施错误
+    // 原样抛出，随 finalize 事务一起重试。
+    if (next.status === "succeeded" && work.kind === "report_review" && output?.verdict &&
+      typeof work.input.lesson_number === "number") {
+      try {
+        const timezone = (await repo.getProfile(owner))?.timezone ?? "UTC";
+        await recordConceptResult(repo, owner, {
+          routeId: work.routeId,
+          lessonNumber: work.input.lesson_number,
+          contentVersion: work.input.content_version,
+          design: work.input.lesson_design,
+          result: output.verdict,
+          assisted: typeof work.input.assisted === "boolean" ? work.input.assisted : null,
+          at: native.clock().toISOString(),
+          date: businessDateAt(native.clock(), timezone),
+        });
+      } catch (error) {
+        if (!(error instanceof ApplicationError)) throw error;
+      }
+    }
     return next;
   });
 }

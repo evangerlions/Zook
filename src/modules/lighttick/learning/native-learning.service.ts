@@ -3,6 +3,7 @@ import type { PairedLessonCompletion } from "../lighttick-task.service.ts";
 import type { ManagedPublication } from "../github/managed-content-archive.ts";
 import { NativePrivateLearning } from "./native-learning.private.ts";
 import { NativeLearningCompatibility } from "./native-learning.compatibility.ts";
+import { captureLessonLedger, type LedgerDesign } from "./concept-ledger.ts";
 import type { LightTickRepository } from "../lighttick.repository.ts";
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type {
@@ -499,6 +500,18 @@ export class NativeLearningService {
             lessonId: id,
             contentVersion,
             design: design as unknown as Record<string, unknown>,
+            createdAt: now,
+          });
+        }
+        // AINovel 借鉴批次 4：发布态 design 同步冻结概念账本（概念行 + 课节项目行，不可变）。
+        if (design && routeContext?.routeId) {
+          await captureLessonLedger(this.repository, owner, {
+            routeId: routeContext.routeId,
+            routeVersion: formalRoute?.publishedVersion ?? 1,
+            lessonId: id,
+            lessonNumber: number,
+            contentVersion,
+            design: design as unknown as LedgerDesign,
             createdAt: now,
           });
         }

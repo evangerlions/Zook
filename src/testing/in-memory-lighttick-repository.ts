@@ -127,6 +127,15 @@ export class InMemoryLightTickRepository implements LightTickRepository {
   countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
   getCourseOutcomes=this.nativeLearning.getCourseOutcomes.bind(this.nativeLearning);
   saveCourseOutcomes=this.nativeLearning.saveCourseOutcomes.bind(this.nativeLearning);
+  insertCourseConcept=this.nativeLearning.insertCourseConcept.bind(this.nativeLearning);
+  getCourseConcepts=this.nativeLearning.getCourseConcepts.bind(this.nativeLearning);
+  insertLessonItems=this.nativeLearning.insertLessonItems.bind(this.nativeLearning);
+  listLessonItems=this.nativeLearning.listLessonItems.bind(this.nativeLearning);
+  getConceptState=this.nativeLearning.getConceptState.bind(this.nativeLearning);
+  saveConceptState=this.nativeLearning.saveConceptState.bind(this.nativeLearning);
+  getConceptStates=this.nativeLearning.getConceptStates.bind(this.nativeLearning);
+  saveReviewQueue=this.nativeLearning.saveReviewQueue.bind(this.nativeLearning);
+  listReviewQueue=this.nativeLearning.listReviewQueue.bind(this.nativeLearning);
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=this.nativeLearning.saveNativePrivateState.bind(this.nativeLearning);

@@ -5,6 +5,7 @@ import {
   LEARNING_WORK_LIMITS,
 } from "./learning-work.service.ts";
 import { captureModel } from "../personal-model/personal-model.service.ts";
+import { quotesReferenceAnalysis, recordConceptSubmission } from "./concept-ledger.ts";
 import {
   object,
   text,
@@ -337,6 +338,9 @@ export class WorkReportPracticeService {
             o,
             p.lesson.collectionId,
           );
+        // AINovel 借鉴批次 4：独立性判定交给代码——订正后再交（用过反馈）或成段抄「参考分析」
+        // 视为 assisted；两者皆无视为独立完成。证据不可得的旧任务留档 unverified（input 无 assisted 字段）。
+        const assisted = parent !== null || quotesReferenceAnalysis(submission, p.publication.content);
         const now = this.work.native.clock().toISOString();
         const w: LearningWork = {
           ...o,
@@ -349,9 +353,11 @@ export class WorkReportPracticeService {
           baseRouteRevision: route?.revision ?? 0,
           input: {
             lesson_id: lessonId,
+            lesson_number: p.lesson.number,
             content_version: version,
             submission,
             parent_id: parent,
+            assisted,
             rubric: structuredClone(rubric),
             ...(lessonDesign ? { lesson_design: structuredClone(lessonDesign.design) } : {}),
             model_selection: model,
@@ -366,6 +372,14 @@ export class WorkReportPracticeService {
           updatedAt: now,
         };
         await this.work.store.save(w, 0);
+        // AINovel 借鉴批次 4：提交即入账（exposure+1，untouched→practiced）。
+        await recordConceptSubmission(this.work.native.repository, o, {
+          routeId: p.lesson.collectionId,
+          lessonNumber: p.lesson.number,
+          contentVersion: version,
+          design: lessonDesign?.design,
+          at: now,
+        });
         return this.work.data(w);
       },
       authorize,
