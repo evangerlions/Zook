@@ -82126,6 +82126,201 @@ export type ErrorResponse = {
   "requestId": string;
 };
 
+export const InvitationRedemptionRequestSchema = {
+  "type": "object",
+  "required": [
+    "code"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "Six letters or digits, case insensitive"
+    }
+  }
+} as const;
+
+export type InvitationRedemptionRequest = {
+  "code": string;
+};
+
+export const InvitationStatusSchema = {
+  "type": "object",
+  "required": [
+    "enabled"
+  ],
+  "properties": {
+    "enabled": {
+      "type": "boolean"
+    },
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "requiredBinding": {
+      "enum": [
+        "phone",
+        "email",
+        null
+      ]
+    },
+    "redeemCooldownSeconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "canRedeem": {
+      "type": "boolean",
+      "description": "Eligible to redeem a friend code"
+    },
+    "canRedeemPromotion": {
+      "type": "boolean",
+      "description": "May submit promotion codes even after a friend redemption"
+    },
+    "rewardType": {
+      "type": "string",
+      "description": "Open-ended reward identifier on redemption success"
+    },
+    "rewardText": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Localized redemption result to display verbatim"
+    },
+    "inviterRewardText": {
+      "type": "string",
+      "description": "Optional localized second line for the inviter reward"
+    },
+    "promotionPoints": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Present only on promotion success. Takes precedence over any historical friend receipt."
+    },
+    "showSignupPrompt": {
+      "type": "boolean"
+    },
+    "completedTasks": {
+      "type": "integer"
+    },
+    "earnedPoints": {
+      "type": "integer"
+    },
+    "newUserPoints": {
+      "type": "integer"
+    },
+    "inviterRedeemPoints": {
+      "type": "integer"
+    },
+    "inviterChapterPoints": {
+      "type": "integer"
+    },
+    "redeemed": {
+      "type": "boolean"
+    },
+    "redeemedNewUserPoints": {
+      "type": "integer"
+    },
+    "redeemedInviterPoints": {
+      "type": "integer"
+    },
+    "milestones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tasks",
+          "points",
+          "earned"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "integer"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "earned": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type InvitationStatus = {
+  "enabled": boolean;
+  "code"?: string | null;
+  "requiredBinding"?: "phone" | "email" | null;
+  "redeemCooldownSeconds"?: number;
+  "canRedeem"?: boolean;
+  "canRedeemPromotion"?: boolean;
+  "rewardType"?: string;
+  "rewardText"?: string;
+  "inviterRewardText"?: string;
+  "promotionPoints"?: number;
+  "showSignupPrompt"?: boolean;
+  "completedTasks"?: number;
+  "earnedPoints"?: number;
+  "newUserPoints"?: number;
+  "inviterRedeemPoints"?: number;
+  "inviterChapterPoints"?: number;
+  "redeemed"?: boolean;
+  "redeemedNewUserPoints"?: number;
+  "redeemedInviterPoints"?: number;
+  "milestones"?: (
+{
+  "tasks": number;
+  "points": number;
+  "earned": boolean;
+}
+)[];
+};
+
+export const InvitationRedemptionRecordSchema = {
+  "type": "object",
+  "required": [
+    "code",
+    "rewardType",
+    "rewardText",
+    "redeemedAt"
+  ],
+  "properties": {
+    "code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Null if the inviter was deleted"
+    },
+    "rewardType": {
+      "type": "string",
+      "description": "Open-ended reward identifier"
+    },
+    "rewardText": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Localized compact label to display verbatim"
+    },
+    "points": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Only for credit rewards"
+    },
+    "redeemedAt": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+} as const;
+
+export type InvitationRedemptionRecord = {
+  "code": string | null;
+  "rewardType": string;
+  "rewardText": string;
+  "points"?: number;
+  "redeemedAt": string;
+};
+
 export const CreditMicrosSchema = {
   "type": "integer",
   "minimum": 0,
@@ -219308,6 +219503,9 @@ export const GeneratedPublicContractNames = [
   "IdentityCompleteRequest",
   "IdentityCurrentProofRequest",
   "IdentityTargetProof",
+  "InvitationRedemptionRecord",
+  "InvitationRedemptionRequest",
+  "InvitationStatus",
   "KickoffPublicConfig",
   "LightTickAccountDeletionData",
   "LightTickAccountDeletionEnvelope",

@@ -1,3 +1,4 @@
+import { tryHandleAiNovelInvitationRoutes } from "./ai-novel-invitation-routes.ts";
 import { handleAiNovelToolUsage } from "./ai-novel-tool-usage-route.ts";
 import { tryHandleAiNovelWebSearchRoutes } from "./ai-novel-web-search-routes.ts";
 import { ApplicationError, isApplicationError } from "../shared/errors.ts";
@@ -46,6 +47,8 @@ export async function tryHandleAiNovelRoutes(
   }
   const searchResponse = await tryHandleAiNovelWebSearchRoutes.call(this, request);
   if (searchResponse) return searchResponse;
+  const invitationResponse = await tryHandleAiNovelInvitationRoutes.call(this, request);
+  if (invitationResponse) return invitationResponse;
   const creditsResponse = await tryHandleAiNovelCreditsRoutes.call(this, request);
   if (creditsResponse) return creditsResponse;
   const billingResponse = await tryHandleAiNovelBillingRoutes.call(

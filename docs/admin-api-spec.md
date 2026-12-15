@@ -921,3 +921,17 @@ Authenticated Admin routes under `/api/v1/admin/apps/ai_novel/web-search`:
 All actions use existing Admin authentication and audit. Search moderation retains the existing protected audit and diagnostic behavior. Disabled/missing credentials hide tools and prevent execution. Semantic moderation must actually be enabled for applicable text length; existing global fail-open policy is unchanged, while this search path fails closed.
 
 Search credits use the existing account transaction, periodic-first/gift-second debit and credit usage events (`source: web_search`). They count toward usage totals and weekly consumption, but not model-call rankings or token invoices. No new balance or member-only search gate is added. Confirmed insufficient balance, failed billing admission, and conflicting tool IDs return `CREDITS_INSUFFICIENT`, `BILLING_UNAVAILABLE`, and `CALL_CONFLICT`, respectively. If settlement errors or reaches its deadline after moderation passes, search returns the results. Admin records `settlement_unconfirmed` and omits `chargedPoints` because a debit that reached the database may still commit.
+
+### OrangeWrite invitation rewards
+
+Use the existing ai_novel versioned `admin.delivery_config` for invitation rules. Merge an `invitations` field into the existing JSON and retain the other fields. The feature defaults off. To enable it, set `invitations.enabled` and an `eligibleFrom` timestamp for new OrangeWrite accounts. The starting reward values are 200 points for each person at redemption and 400 for the inviter at the first successful chapter generation. Optional overrides are `newUserPoints`, `inviterRedeemPoints`, `inviterChapterPoints`, `redeemCooldownSeconds` (default 5), and `milestones`.
+
+Default `milestones` entries use `{ "tasks": 5, "points": 500 }` as their shape. The remaining pairs are 10/1,000, 20/3,000, 30/5,000, 50/15,000, and 100/50,000. The six defaults total 74,500 points. Status returns the amount actually paid for each delivered tier and the configured amount for unearned tiers. Keep task thresholds stable when repricing, as they identify grants. Tasks accumulate over the lifetime of the program. Saved rewards keep their original amounts and can be retried from the invitation status endpoint if credit settlement was interrupted.
+
+### OrangeWrite invitation management
+
+Use an authenticated Admin session in the OrangeWrite workspace. All operations use the current billing environment and are audited.
+
+- GET `/api/v1/admin/apps/ai_novel/invitations` accepts `type=friend|promotion`, optional `search` (code, owner UID or note) and zero-based `offset`. For promotions, `availableOnly=true` excludes revoked and exhausted codes before counting and pagination. Returns environment, up to 25 records and filtered totals for codes, used codes, redemptions, qualified invitees and available uses.
+- POST `/api/v1/admin/apps/ai_novel/invitations/promotions` accepts positive integers `points` per redemption and `maxUses`, plus an optional string `note`. Returns the six-character code. Each verified account may redeem once per promotion, including accounts older than seven days.
+- POST `/api/v1/admin/apps/ai_novel/invitations/promotions/revoke` accepts `code` and disables the remaining uses of an active promotion. Previous redemptions and credits remain intact.

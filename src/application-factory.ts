@@ -1,4 +1,7 @@
 import { CompactionCounters } from "./modules/ops/compaction-counters.ts";
+import { AuthIdentityDirectory } from "./modules/auth/identity/auth-identity-directory.ts";
+import { InvitationRedeemLimiter } from "./modules/ai-novel/invitations/invitation-redeem-limiter.ts";
+import { AiNovelInvitationService } from "./modules/ai-novel/invitations/invitation-service.ts";
 import { createIdentityAuthRuntime } from "./modules/auth/identity/identity-auth-runtime.ts";
 import { createFeishuServices } from "./application-feishu-services.ts";
 import { createWebSearchService } from "./modules/ai-novel/search/search-factory.ts";
@@ -397,6 +400,10 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     createWebSearchService({ appConfigService, secrets: secretReferenceResolver, kv: kvManager, credits: aiNovelCreditsService,
       safety: contentSafetyService, safetyConfig: commonContentSafetyConfigService, logger }),
     new CompactionCounters(kvManager, logger),
+    database.aiNovelInvitationStore
+      ? new AiNovelInvitationService(database, database.aiNovelInvitationStore, appConfigService, aiNovelCreditsService,
+        new AuthIdentityDirectory(database), new InvitationRedeemLimiter(kvManager), logger)
+      : undefined,
   );
   const storageService = new StorageService(database);
   const persistentFileStore = new PersistentFileStore(options.fileStorageRoot);
