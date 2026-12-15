@@ -58,11 +58,43 @@ export interface LightTickTimelineRow extends LightTickTimelineItem {
   cursor_occurred_at: string;
 }
 
+/** F4 筛选范围：kind/q/from/to 归一化后既构建 SQL 谓词，又随游标绑定（翻页期间不得漂移）。 */
+export interface TimelineScope {
+  kind?: TimelineKind;
+  q?: string;
+  from?: string;
+  to?: string;
+}
+
 export interface TimelineCursor {
   occurred_at: string;
   kind: TimelineKind;
   id: string;
   filter?: TimelineFilter;
+  scope?: TimelineScope;
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export interface TimelineBound {
+  /** 传给 PG 的时刻（ISO，毫秒精度） */
+  iso: string;
+  /** true＝开区间上界（<），false＝闭区间上界（<=） */
+  exclusiveUpper: boolean;
+}
+
+/** from 归一化：YYYY-MM-DD＝该 UTC 日 0 点起（含）；RFC3339＝该时刻起（含）。非法返回 null。 */
+export function timelineLowerBound(value: string): TimelineBound | null {
+  const ms = DAY_RE.test(value) ? Date.parse(`${value}T00:00:00Z`) : Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return { iso: new Date(ms).toISOString(), exclusiveUpper: false };
+}
+
+/** to 归一化：YYYY-MM-DD＝含整天（上界取次日 0 点开区间）；RFC3339＝该时刻（含）。非法返回 null。 */
+export function timelineUpperBound(value: string): TimelineBound | null {
+  const ms = DAY_RE.test(value) ? Date.parse(`${value}T00:00:00Z`) + 86_400_000 : Date.parse(value);
+  if (!Number.isFinite(ms)) return null;
+  return { iso: new Date(ms).toISOString(), exclusiveUpper: DAY_RE.test(value) };
 }
 
 const KIND_ORDER: Record<TimelineKind, number> = { record: 0, goal: 1, task: 2, proposal: 3 };
@@ -198,23 +230,52 @@ export class PostgresSearchStore {
   }
 
   async listTimeline(owner: LightTickOwner, limit: number, cursor?: TimelineCursor, filter: TimelineFilter = 'all',
-    aggregate: TimelineAggregate = 'none'): Promise<LightTickTimelineRow[]> {
+    aggregate: TimelineAggregate = 'none', scope: TimelineScope = {}): Promise<LightTickTimelineRow[]> {
+    // 占位符按 SQL 文本出现顺序编号：proposalCte 锚定谓词 → combined WHERE → LIMIT。
     const values: unknown[] = [owner.appId, owner.userId];
+    const addParam = (value: unknown): string => { values.push(value); return `$${values.length}`; };
     const conditions: string[] = [];
+    const scopeFrom = scope.from ? timelineLowerBound(scope.from) : undefined;
+    const scopeTo = scope.to ? timelineUpperBound(scope.to) : undefined;
+    if (scope.from && !scopeFrom) throw new Error('timeline scope from is not a valid date or instant');
+    if (scope.to && !scopeTo) throw new Error('timeline scope to is not a valid date or instant');
+    // 聚合卡锚定与逐行共用同一套 q/日期谓词（kind 只在 combined 层过滤），
+    // 保证 aggregate=proposals 与逐行模式的筛选语义一致。
+    const anchorScope: string[] = [];
+    if (aggregate === 'proposals') {
+      if (scope.q) {
+        const pq = addParam(scope.q);
+        anchorScope.push(`(strpos(lower(COALESCE(title, '')), lower(${pq})) > 0 OR strpos(lower(COALESCE(reason, '')), lower(${pq})) > 0)`);
+      }
+      if (scopeFrom) anchorScope.push(`occurred_at >= ${addParam(scopeFrom.iso)}::timestamptz`);
+      if (scopeTo) anchorScope.push(`occurred_at ${scopeTo.exclusiveUpper ? '<' : '<='} ${addParam(scopeTo.iso)}::timestamptz`);
+    }
     if (cursor) {
-      values.push(cursor.occurred_at, KIND_ORDER[cursor.kind], cursor.id);
-      conditions.push(`(occurred_at < $3::timestamptz OR (
-            occurred_at = $3::timestamptz AND (
-              kind_rank > $4::int OR (kind_rank = $4::int AND id COLLATE "C" < $5::text COLLATE "C")
+      const pAt = addParam(cursor.occurred_at);
+      const pRank = addParam(KIND_ORDER[cursor.kind]);
+      const pId = addParam(cursor.id);
+      conditions.push(`(occurred_at < ${pAt}::timestamptz OR (
+            occurred_at = ${pAt}::timestamptz AND (
+              kind_rank > ${pRank}::int OR (kind_rank = ${pRank}::int AND id COLLATE "C" < ${pId}::text COLLATE "C")
             )
           ))`);
     }
     if (filter === 'ai') conditions.push("actor='ai'");
     if (filter === 'mine') conditions.push("actor='user' AND event IN ('confirmed', 'modified', 'undone')");
+    if (scope.kind) conditions.push(`kind_rank = ${addParam(KIND_ORDER[scope.kind])}::int`);
+    if (scope.q) {
+      const pq = addParam(scope.q);
+      conditions.push(`(strpos(lower(COALESCE(title, '')), lower(${pq})) > 0 OR strpos(lower(COALESCE(snippet, '')), lower(${pq})) > 0)`);
+    }
+    if (scopeFrom) conditions.push(`occurred_at >= ${addParam(scopeFrom.iso)}::timestamptz`);
+    if (scopeTo) conditions.push(`occurred_at ${scopeTo.exclusiveUpper ? '<' : '<='} ${addParam(scopeTo.iso)}::timestamptz`);
     // L2.2 聚合：每个提案只出一张卡，锚定在与筛选匹配的最新转变上（与逐行模式的筛选语义一致），
     // steps 保留全量转变；卡片按提案为单位分页，同一提案跨页不重复、不丢失。
-    const anchorMatch = filter === 'ai' ? "WHERE actor='ai'"
-      : filter === 'mine' ? "WHERE actor='user' AND event IN ('confirmed','modified','undone')" : '';
+    const anchorParts: string[] = [];
+    if (filter === 'ai') anchorParts.push("actor='ai'");
+    if (filter === 'mine') anchorParts.push("actor='user' AND event IN ('confirmed','modified','undone')");
+    anchorParts.push(...anchorScope);
+    const anchorMatch = anchorParts.length ? 'WHERE ' + anchorParts.join(' AND ') : '';
     const proposalCte = aggregate === 'proposals' ? `
       proposal_transitions AS (
         SELECT p.id AS proposal_id, p.reason, p.plan_id,
@@ -388,9 +449,8 @@ export class PostgresSearchStore {
       FROM combined
       ${conditions.length ? 'WHERE ' + conditions.join(' AND ') : ''}
       ORDER BY occurred_at DESC, kind_rank ASC, id COLLATE "C" DESC
-      LIMIT $${values.length + 1}
+      LIMIT ${addParam(limit)}
     `;
-    values.push(limit);
     const result = await this.query(sql, values);
     return result.rows.map(r => {
       const kind = TIMELINE_KINDS[Number(r.kind_rank)];

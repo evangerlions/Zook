@@ -5627,7 +5627,7 @@ paths:
     get:
       operationId: listLightTickTimeline
       summary: Owner activity timeline
-      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter apply before pagination. Stable event IDs distinguish multiple decisions on the same proposal.
+      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter scope (filter, kind, q, from, to) apply before pagination, and cursors are bound to that scope. Stable event IDs distinguish multiple decisions on the same proposal.
       tags:
       - lighttick-search
       parameters:
@@ -5642,7 +5642,7 @@ paths:
       - in: query
         name: cursor
         required: false
-        description: Opaque base64url cursor returned from a previous response with the same filter.
+        description: Opaque base64url cursor returned from a previous response with the same filter scope (filter, kind, q, from, to).
         schema:
           type: string
           minLength: 1
@@ -5655,6 +5655,43 @@ paths:
           type: string
           enum: [all, ai, mine]
           default: all
+      - in: query
+        name: kind
+        required: false
+        description: >
+          Restricts rows to one object kind. course and article have no timeline rows
+          yet and are rejected until real data exists.
+        schema:
+          type: string
+          enum: [record, goal, task, proposal]
+      - in: query
+        name: q
+        required: false
+        description: Case-insensitive containment keyword matched against the row title and snippet.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+      - in: query
+        name: from
+        required: false
+        description: >
+          Inclusive lower bound for occurred_at. Accepts an RFC3339 instant or a
+          YYYY-MM-DD UTC date, where a date means the start of that UTC day.
+        schema:
+          type: string
+          minLength: 10
+          maxLength: 40
+      - in: query
+        name: to
+        required: false
+        description: >
+          Inclusive upper bound for occurred_at. Accepts an RFC3339 instant or a
+          YYYY-MM-DD UTC date, where a date means through the end of that UTC day.
+        schema:
+          type: string
+          minLength: 10
+          maxLength: 40
       - in: query
         name: aggregate
         required: false
