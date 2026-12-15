@@ -54,3 +54,40 @@ test("AI may recommend keeping the schedule", () => {
   assert.equal(output.no_change, true);
   assert.equal(output.suggestion, undefined);
 });
+
+// AINovel 借鉴批次 4（§8.3）：复习项按 concept_id 身份去重，同课次多概念互不冲突；
+// 到期复习项超出窗口的顺延数量记 review_backlog（UI 说明「还有 N 项待复习」）。
+const conceptA = "con-" + "a".repeat(40), conceptB = "con-" + "b".repeat(40);
+const reviewRows = [
+  { lesson_number: 1, purpose: "review", concept_id: conceptA, scheduled_for: "2026-11-25", estimated_minutes: 8 },
+  { lesson_number: 1, purpose: "review", concept_id: conceptB, scheduled_for: "2026-11-26", estimated_minutes: 8 },
+];
+const reviewWork: LearningWork = {
+  ...work,
+  id: "work-review-test",
+  input: { consent_revision: 1, schedule: {
+    options: { route_id: "plan-a", route_version: 1, goal_id: "goal-schedule", goal_base_version: 2,
+      available_daily_minutes: 30, available_weekly_minutes: 120, period_start: "2026-11-24", period_end: "2026-11-28" },
+    selected: [], pins: {}, reviewDue: 3,
+    modelInput: { catalog: reviewRows, editing_selected_tasks: false, business_date: "2026-11-23" },
+  } },
+};
+function reviewResult(items: unknown[]) {
+  const preparedReview = prepareLearningGeneration(reviewWork, [], LIGHTTICK_AI_SCENES.learning_schedule);
+  return validateLearningGeneration(preparedReview, {
+    text: JSON.stringify({ items }), provider: "fixture", providerModel: "schedule-fixture", finishReason: "stop",
+  });
+}
+
+test("review items carry concept identity and the same lesson may host two concept reviews", () => {
+  const output = reviewResult(reviewRows) as { suggestion: { items: { id: string }[]; review_backlog: number } };
+  assert.equal(output.suggestion.items.length, 2);
+  assert.equal(new Set(output.suggestion.items.map(item => item.id)).size, 2);
+  assert.equal(output.suggestion.review_backlog, 1, "3 项到期复习只排 2 项，余 1 项顺延并提示待复习");
+});
+
+test("review items without a concept identity or with duplicated concepts are rejected", () => {
+  assert.throws(() => reviewResult([{ lesson_number: 1, purpose: "review", scheduled_for: "2026-11-25", estimated_minutes: 8 }]),
+    /valid schedule suggestion/);
+  assert.throws(() => reviewResult([reviewRows[0], { ...reviewRows[1], concept_id: conceptA }]), /exactly once/);
+});

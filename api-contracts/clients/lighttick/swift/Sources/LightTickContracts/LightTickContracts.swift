@@ -602,6 +602,7 @@ public struct LightTickLearningLessonSource: Codable, Equatable, Sendable {
     public var lesson_id: String
     public var content_version: String
     public var purpose: String
+    public var concept_id: String?
 }
 public struct LightTickTaskLearningTarget: Codable, Equatable, Sendable {
     public var kind: String
