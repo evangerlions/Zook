@@ -10,6 +10,7 @@ import type { LightTickOwner, LightTickTaskRow, LightTickTaskStepRow, LightTickT
 import type { LightTickTaskStatus } from "./lighttick-state-machines.ts";
 import { transitionTask } from "./lighttick-state-machines.ts";
 import { ApplicationError } from "../../shared/errors.ts";
+import { applyActualDelta } from "./lighttick-effort-breakdown.ts";
 import { randomId } from "../../shared/utils.ts";
 import { taskAwaitingExternalInput, taskExecutionProgressData, taskRemainingEstimate } from "./lighttick-task-progress.ts";
 import { cumulativeTaskMinutes, mergeActualDurationSource, runTaskProgressCommand, taskPlanningDate, type ActualDurationSource, type TaskProgressCommand } from "./lighttick-task-progress-command.ts";
@@ -21,7 +22,7 @@ export interface PairedLessonCompletion {
   completionRevision: number;
   completionKey: string;
 }
-type CompletionPreimage = Pick<LightTickTaskRow, "status" | "notes" | "completedAt" | "actualMinutes" | "actualDurationSource" | "commitmentSatisfied"> & {
+type CompletionPreimage = Pick<LightTickTaskRow, "status" | "notes" | "completedAt" | "actualMinutes" | "actualDurationSource" | "actualMinutesBySource" | "commitmentSatisfied"> & {
   lesson?: PairedLessonCompletion;
 };
 
@@ -156,12 +157,15 @@ export class LightTickTaskService {
         throw new ApplicationError(503, "LIGHTTICK_APP_DISABLED", "Learning completion is unavailable; the arrangement was not completed.");
     }
     let actualMinutes = current.actualMinutes;
+    let actualMinutesDelta: number | undefined;
     if (command.action === "complete") {
       if (command.actualMinutesIncremental) {
         actualMinutes = cumulativeTaskMinutes(current.actualMinutes, command.actualMinutes);
+        actualMinutesDelta = command.actualMinutes;
       } else if (command.actualMinutes !== undefined) {
         if (current.executionProgress && command.actualMinutes < (current.actualMinutes ?? 0))
           throw new ApplicationError(409, "LIGHTTICK_PLAN_CONSTRAINT_FAILED", "The total cannot be below the effort already recorded.");
+        actualMinutesDelta = command.actualMinutes - (current.actualMinutes ?? 0);
         actualMinutes = command.actualMinutes;
       }
     }
@@ -169,6 +173,10 @@ export class LightTickTaskService {
     const actualDurationSource = command.action === "complete" && command.actualMinutes !== undefined
       ? mergeActualDurationSource(current.actualDurationSource, command.durationSource ?? "manual")
       : current.actualDurationSource;
+    // G5b 投入分账：本次增量按来源落桶，与 actual_minutes 恒等；撤销随前值整体恢复。
+    const actualMinutesBySource = command.action === "complete" && command.actualMinutes !== undefined
+      ? applyActualDelta(current.actualMinutesBySource, command.durationSource ?? "manual", actualMinutesDelta, actualMinutes)
+      : current.actualMinutesBySource;
     const executionProgress = current.executionProgress && taskAwaitingExternalInput(current) &&
       (command.action === "cancel" || command.action === "skip") ? { ...current.executionProgress, waiting: undefined } : current.executionProgress;
     const selectedVariant = current.selectedVariant ?? "standard";
@@ -177,7 +185,7 @@ export class LightTickTaskService {
         : command.action === "defer" ? new Date(command.scheduledFor).toISOString() : current.scheduledFor,
       startedAt: command.action === "start" ? timestamp : current.startedAt,
       completedAt: command.action === "complete" ? timestamp : current.completedAt,
-      actualMinutes, actualDurationSource, executionProgress,
+      actualMinutes, actualDurationSource, actualMinutesBySource, executionProgress,
       commitmentSatisfied: command.action === "complete" ? selectedVariant === "standard" : current.commitmentSatisfied,
       updatedAt: timestamp };
     const payload: Record<string, unknown> = { action: command.action, client_base_version: baseVersion };
@@ -186,7 +194,7 @@ export class LightTickTaskService {
       payload.actual_duration_source = actualDurationSource ?? "unknown";
       if (command.actualMinutes !== undefined) {
         // G5b 逐笔落账：增量口径下提交值即本次增量；总量口径下记相对已记录用时的差额。duration_source 为本次写入来源，区别于归并结果 actual_duration_source。
-        payload.actual_minutes_delta = (actualMinutes ?? command.actualMinutes) - (current.actualMinutes ?? 0);
+        payload.actual_minutes_delta = actualMinutesDelta ?? 0;
         payload.duration_source = command.durationSource ?? "manual";
       }
       payload.difficulty = command.difficulty;
@@ -225,6 +233,7 @@ export class LightTickTaskService {
         const before: CompletionPreimage = {
           status: current.status, notes: current.notes, completedAt: current.completedAt,
           actualMinutes: current.actualMinutes, actualDurationSource: current.actualDurationSource,
+          actualMinutesBySource: current.actualMinutesBySource,
           commitmentSatisfied: current.commitmentSatisfied,
           lesson: pairedLesson,
         };
@@ -284,7 +293,7 @@ export class LightTickTaskService {
     const { lesson, ...fields } = before;
     const timestamp = now.toISOString();
     const restored = { ...current, notes: undefined, completedAt: undefined, actualMinutes: undefined,
-      actualDurationSource: undefined, commitmentSatisfied: undefined, ...fields, updatedAt: timestamp };
+      actualDurationSource: undefined, actualMinutesBySource: undefined, commitmentSatisfied: undefined, ...fields, updatedAt: timestamp };
     const tasks = await this.repository.listTasks(owner);
     if (tasks.some(task => task.prerequisiteTaskId === current.id && ["in_progress", "completed"].includes(task.status)))
       throw unavailable();

@@ -9410,6 +9410,11 @@ components:
           maximum: 1440
         actual_duration_source:
           $ref: '#/components/schemas/LightTickActualDurationSource'
+        actual_minutes_by_source:
+          description: 'G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.'
+          anyOf:
+          - $ref: '#/components/schemas/LightTickActualMinutesBySource'
+          - type: 'null'
         lesson_source:
           $ref: '#/components/schemas/LightTickLearningLessonSource'
         id:
@@ -12616,6 +12621,9 @@ components:
           type: integer
           minimum: 0
           maximum: 1440
+        actual_minutes_by_source:
+          description: 'G5b per-source breakdown summing to actual_duration_minutes; omitted when no effort is recorded. Pre-G5b records read back entirely under unknown.'
+          $ref: '#/components/schemas/LightTickActualMinutesBySource'
         priority:
           type: integer
           minimum: 0
@@ -12805,6 +12813,55 @@ components:
         variant:
           $ref: '#/components/schemas/LightTickTaskVariant'
       additionalProperties: false
+    LightTickActualMinutesBySource:
+      type: object
+      description: 'G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.'
+      properties:
+        timer:
+          type: integer
+          minimum: 0
+        manual:
+          type: integer
+          minimum: 0
+        estimate:
+          type: integer
+          minimum: 0
+        unknown:
+          type: integer
+          minimum: 0
+    LightTickEffortSummary:
+      type: object
+      description: 'G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks'' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.'
+      required:
+      - recorded_minutes
+      - timer_minutes
+      - manual_minutes
+      - unknown_minutes
+      - carried_estimate_minutes
+      - estimated_minutes
+      - unrecorded_tasks
+      properties:
+        recorded_minutes:
+          type: integer
+          minimum: 0
+        timer_minutes:
+          type: integer
+          minimum: 0
+        manual_minutes:
+          type: integer
+          minimum: 0
+        unknown_minutes:
+          type: integer
+          minimum: 0
+        carried_estimate_minutes:
+          type: integer
+          minimum: 0
+        estimated_minutes:
+          type: integer
+          minimum: 0
+        unrecorded_tasks:
+          type: integer
+          minimum: 0
     LightTickGrowthDay:
       type: object
       required:
@@ -12812,6 +12869,7 @@ components:
       - completed
       - minutes
       - planned
+      - effort
       properties:
         date:
           type: string
@@ -12825,6 +12883,8 @@ components:
         planned:
           type: integer
           minimum: 0
+        effort:
+          $ref: '#/components/schemas/LightTickEffortSummary'
     LightTickGrowthHeatmapDay:
       type: object
       required:
@@ -12849,6 +12909,7 @@ components:
       - planned
       - completed
       - minutes
+      - effort
       - days
       properties:
         start:
@@ -12866,6 +12927,8 @@ components:
         minutes:
           type: integer
           minimum: 0
+        effort:
+          $ref: '#/components/schemas/LightTickEffortSummary'
         days:
           type: array
           items:
@@ -12877,6 +12940,7 @@ components:
       - end
       - completed
       - minutes
+      - effort
       - days
       properties:
         start:
@@ -12891,6 +12955,8 @@ components:
         minutes:
           type: integer
           minimum: 0
+        effort:
+          $ref: '#/components/schemas/LightTickEffortSummary'
         days:
           type: array
           items:
@@ -13615,6 +13681,7 @@ components:
       required:
       - completed
       - minutes
+      - effort
       - active_days
       - current_streak
       - longest_streak
@@ -13625,6 +13692,8 @@ components:
         minutes:
           type: integer
           minimum: 0
+        effort:
+          $ref: '#/components/schemas/LightTickEffortSummary'
         active_days:
           type: integer
           minimum: 0
@@ -22287,6 +22356,9 @@ components:
           maximum: 1440
         actual_duration_source:
           $ref: '#/components/schemas/LightTickActualDurationSource'
+        actual_minutes_by_source:
+          description: 'G5b per-source breakdown summing to actual_duration_minutes; omitted when no effort is recorded. Pre-G5b records read back entirely under unknown.'
+          $ref: '#/components/schemas/LightTickActualMinutesBySource'
         note:
           type: string
         execution_progress:
@@ -25197,7 +25269,7 @@ components:
     LightTickWeeklyStats:
       type: object
       additionalProperties: false
-      required: [record_count, task_completed_count, task_pending_count, reflection_count, action_days, loop_days]
+      required: [record_count, task_completed_count, task_pending_count, reflection_count, action_days, loop_days, effort]
       properties:
         record_count: { type: integer, minimum: 0 }
         task_completed_count: { type: integer, minimum: 0 }
@@ -25205,6 +25277,9 @@ components:
         reflection_count: { type: integer, minimum: 0 }
         action_days: { type: integer, minimum: 0 }
         loop_days: { type: integer, minimum: 0 }
+        effort:
+          description: 'G5b three-column effort accounting over this week''s completed tasks.'
+          $ref: '#/components/schemas/LightTickEffortSummary'
     LightTickWeeklyRecord:
       type: object
       additionalProperties: false
@@ -25226,6 +25301,9 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
+        actual_minutes_by_source:
+          description: 'G5b per-source breakdown summing to actual_duration_minutes; omitted when no effort is recorded. Pre-G5b records read back entirely under unknown.'
+          $ref: '#/components/schemas/LightTickActualMinutesBySource'
         id: { type: string, minLength: 1, maxLength: 128 }
         title: { type: string, maxLength: 500 }
         status: { type: string, enum: [pending, in_progress, completed, cancelled] }

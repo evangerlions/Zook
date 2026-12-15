@@ -72,6 +72,7 @@ export async function tryHandleLightTickGrowthRoutes(
         completedAt: task.completedAt,
         estimatedMinutes: task.estimatedMinutes,
         actualMinutes: task.actualMinutes,
+        actualMinutesBySource: task.actualMinutesBySource,
       })),
       { today, timezone, heatmapDays },
     ),

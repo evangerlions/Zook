@@ -612,10 +612,17 @@ public struct LightTickTaskLearningTarget: Codable, Equatable, Sendable {
     public var content_version: String
     public var purpose: String
 }
+public struct LightTickActualMinutesBySource: Codable, Equatable, Sendable {
+    public var timer: Int?
+    public var manual: Int?
+    public var estimate: Int?
+    public var unknown: Int?
+}
 public struct LightTickManualTask: Codable, Equatable, Sendable, Identifiable {
     public var execution_progress: LightTickTaskExecutionProgress?
     public var actual_duration_minutes: Int?
     public var actual_duration_source: String?
+    public var actual_minutes_by_source: LightTickActualMinutesBySource?
     public var lesson_source: LightTickLearningLessonSource?
     public var id: String
     public var goal_id: String
@@ -635,6 +642,7 @@ public struct LightTickManualTask: Codable, Equatable, Sendable, Identifiable {
         case execution_progress
         case actual_duration_minutes
         case actual_duration_source
+        case actual_minutes_by_source
         case lesson_source
         case id
         case goal_id
@@ -656,6 +664,7 @@ public struct LightTickManualTask: Codable, Equatable, Sendable, Identifiable {
         try values.encodeIfPresent(execution_progress, forKey: .execution_progress)
         try values.encodeIfPresent(actual_duration_minutes, forKey: .actual_duration_minutes)
         try values.encodeIfPresent(actual_duration_source, forKey: .actual_duration_source)
+        try values.encodeIfPresent(actual_minutes_by_source, forKey: .actual_minutes_by_source)
         try values.encodeIfPresent(lesson_source, forKey: .lesson_source)
         try values.encode(id, forKey: .id)
         try values.encode(goal_id, forKey: .goal_id)
