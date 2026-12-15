@@ -127,6 +127,8 @@ export interface LightTickTaskRow extends LightTickOwner, LightTickVersioned {
   guidance?: LightTickTaskGuidance;
   completionCriteria?: string; actualMinutes?: number;
   actualDurationSource?: "timer" | "manual" | "estimate";
+  /** G5b 投入分账：逐笔来源累计（timer/manual/estimate/unknown），总和恒等 actualMinutes；旧账缺省。 */
+  actualMinutesBySource?: import("./lighttick-effort-breakdown.ts").ActualMinutesBySource;
   commitmentSatisfied?: boolean;
   learningTarget?: LightTickTaskLearningTarget | null;
   executionProgress?: LightTickTaskExecutionProgress;

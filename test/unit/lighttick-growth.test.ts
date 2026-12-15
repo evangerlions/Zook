@@ -32,6 +32,15 @@ test("an empty account still returns a well-formed zeroed overview", () => {
   assert.deepEqual(overview.totals, {
     completed: 0,
     minutes: 0,
+    effort: {
+      recorded_minutes: 0,
+      timer_minutes: 0,
+      manual_minutes: 0,
+      unknown_minutes: 0,
+      carried_estimate_minutes: 0,
+      estimated_minutes: 0,
+      unrecorded_tasks: 0,
+    },
     active_days: 0,
     current_streak: 0,
     longest_streak: 0,
@@ -132,4 +141,61 @@ test("heatmap length is bounded and only covers the requested window", () => {
   assert.equal(overview.heatmap.days.at(-1)?.date, today);
   assert.equal(overview.totals.completed, 1, "窗口外的完成不计入总量");
   assert.equal(overview.heatmap.days.filter((day) => day.completed > 0).length, 1);
+});
+
+// —— G5b 投入分账 ——
+
+test("G5b 三栏：混合来源分列、按预估记单列、缺失单列（同批任务新旧数字可对账）", () => {
+  const overview = build([
+    // A：手填 20＋计时 10 的混合记账（新账，逐笔分账可还原）
+    {
+      status: "completed", scheduledFor: "2026-11-13", completedAt: "2026-11-13T02:00:00.000Z",
+      estimatedMinutes: 60, actualMinutes: 30, actualMinutesBySource: { manual: 20, timer: 10 },
+    },
+    // B：旧账（无分账记录）整笔归「来源未知」
+    {
+      status: "completed", scheduledFor: "2026-11-13", completedAt: "2026-11-13T03:00:00.000Z",
+      estimatedMinutes: 20, actualMinutes: 40,
+    },
+    // C：完成但没有任何记账 —— 缺失单列，预估不冒充实际
+    {
+      status: "completed", scheduledFor: "2026-11-13", completedAt: "2026-11-13T04:00:00.000Z",
+      estimatedMinutes: 25, actualMinutes: undefined,
+    },
+    // D：按预估记 15 分钟 —— 不进实际记录，归预估栏
+    {
+      status: "completed", scheduledFor: "2026-11-13", completedAt: "2026-11-13T05:00:00.000Z",
+      estimatedMinutes: 30, actualMinutes: 15, actualMinutesBySource: { estimate: 15 },
+    },
+  ]);
+  const day = overview.week.days.find((item) => item.date === "2026-11-13")!;
+  assert.equal(day.effort.timer_minutes, 10);
+  assert.equal(day.effort.manual_minutes, 20);
+  assert.equal(day.effort.unknown_minutes, 40, "旧账整笔归来源未知");
+  assert.equal(day.effort.carried_estimate_minutes, 15, "按预估记单列");
+  assert.equal(day.effort.recorded_minutes, 70, "实际记录＝计时＋手填＋来源未知，不含按预估记");
+  assert.equal(day.effort.estimated_minutes, 135, "预估独立：4 件任务预估合计");
+  assert.equal(day.effort.unrecorded_tasks, 1, "缺失记录单列");
+  // 旧混合口径 vs 新分账口径的数字差异（发布说明「口径变更」的证据）：
+  // 旧 minutes 把预估冒充实测（A 30＋B 40＋C 预估 25＋D 15 ＝ 110）；新实际记录 70，差 40
+  // ＝ C 无记账补预估 25＋D 按预估记 15，恰为被剔除的"估算冒充实测"部分。
+  assert.equal(day.minutes, 110, "旧口径混合值保留兼容");
+  assert.equal(day.minutes - day.effort.recorded_minutes, 40, "新旧数字差异可核对：估算不再冒充实测");
+  assert.equal(day.minutes - day.effort.recorded_minutes, 25 + 15, "差异＝无记账补预估 25＋按预估记 15");
+  assert.deepEqual(overview.week.effort, day.effort, "周汇总与逐日可对账");
+  assert.deepEqual(overview.totals.effort, day.effort, "总量与逐日可对账");
+});
+
+test("G5b 旧账任务的预估不再混入实际记录（来源未知承接）", () => {
+  const overview = build([
+    {
+      status: "completed", scheduledFor: "2026-11-12", completedAt: "2026-11-12T02:00:00.000Z",
+      estimatedMinutes: 50, actualMinutes: undefined,
+    },
+  ]);
+  const day = overview.week.days.find((item) => item.date === "2026-11-12")!;
+  assert.equal(day.effort.recorded_minutes, 0, "无记账任务不进实际记录");
+  assert.equal(day.effort.estimated_minutes, 50);
+  assert.equal(day.effort.unrecorded_tasks, 1);
+  assert.equal(day.minutes, 50, "旧口径仍把预估当分钟（兼容字段不改语义）");
 });
