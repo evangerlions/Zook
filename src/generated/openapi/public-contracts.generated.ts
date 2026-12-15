@@ -92419,6 +92419,10 @@ export const LightTickContinuationContextSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -92995,6 +92999,7 @@ export type LightTickContinuationContext = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -96668,6 +96673,10 @@ export const LightTickConditionReviewApplyDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -96859,6 +96868,7 @@ export type LightTickConditionReviewApplyData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -97600,6 +97610,10 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -97799,6 +97813,7 @@ export type LightTickConditionReviewApplyEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -98511,6 +98526,10 @@ export const LightTickContinuationContextEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -99096,6 +99115,7 @@ export type LightTickContinuationContextEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -101225,6 +101245,10 @@ export const LightTickManualTaskSchema = {
             "review",
             "apply"
           ]
+        },
+        "concept_id": {
+          "type": "string",
+          "pattern": "^con-[a-f0-9]{40}$"
         }
       }
     },
@@ -101384,6 +101408,7 @@ export type LightTickManualTask = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -101805,6 +101830,10 @@ export const LightTickManualPlanSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -102097,6 +102126,10 @@ export const LightTickManualPlanSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -102509,6 +102542,10 @@ export const LightTickManualPlanSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -102717,6 +102754,7 @@ export type LightTickManualPlan = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -102772,6 +102810,7 @@ export type LightTickManualPlan = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -102848,6 +102887,7 @@ export type LightTickManualPlan = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -103286,6 +103326,10 @@ export const LightTickManualPlanEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -103578,6 +103622,10 @@ export const LightTickManualPlanEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -103990,6 +104038,10 @@ export const LightTickManualPlanEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -104206,6 +104258,7 @@ export type LightTickManualPlanEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -104261,6 +104314,7 @@ export type LightTickManualPlanEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -104337,6 +104391,7 @@ export type LightTickManualPlanEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -104786,6 +104841,10 @@ export const LightTickManualListEnvelopeSchema = {
                             "review",
                             "apply"
                           ]
+                        },
+                        "concept_id": {
+                          "type": "string",
+                          "pattern": "^con-[a-f0-9]{40}$"
                         }
                       }
                     },
@@ -105078,6 +105137,10 @@ export const LightTickManualListEnvelopeSchema = {
                             "review",
                             "apply"
                           ]
+                        },
+                        "concept_id": {
+                          "type": "string",
+                          "pattern": "^con-[a-f0-9]{40}$"
                         }
                       }
                     },
@@ -105490,6 +105553,10 @@ export const LightTickManualListEnvelopeSchema = {
                             "review",
                             "apply"
                           ]
+                        },
+                        "concept_id": {
+                          "type": "string",
+                          "pattern": "^con-[a-f0-9]{40}$"
                         }
                       }
                     },
@@ -105711,6 +105778,7 @@ export type LightTickManualListEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -105766,6 +105834,7 @@ export type LightTickManualListEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -105842,6 +105911,7 @@ export type LightTickManualListEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -119706,6 +119776,10 @@ export const LightTickLearningLessonSourceSchema = {
         "review",
         "apply"
       ]
+    },
+    "concept_id": {
+      "type": "string",
+      "pattern": "^con-[a-f0-9]{40}$"
     }
   }
 } as const;
@@ -119717,6 +119791,7 @@ export type LightTickLearningLessonSource = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
 
 export const LightTickLearningScheduleDraftSchema = {
@@ -119899,6 +119974,10 @@ export const LightTickLearningScheduleDraftSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "concept_id": {
+            "type": "string",
+            "pattern": "^con-[a-f0-9]{40}$"
+          },
           "source_task_id": {
             "type": "string",
             "minLength": 8,
@@ -119909,6 +119988,12 @@ export const LightTickLearningScheduleDraftSchema = {
       },
       "minItems": 1,
       "maxItems": 50
+    },
+    "review_backlog": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 364,
+      "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
     }
   }
 } as const;
@@ -119944,9 +120029,11 @@ export type LightTickLearningScheduleDraft = {
   "purpose": "learn" | "review" | "apply";
   "scheduled_for": string;
   "estimated_minutes": number;
+  "concept_id"?: string;
   "source_task_id"?: string;
 }
 )[];
+  "review_backlog"?: number;
 };
 
 export const LightTickLearningScheduleStopSchema = {
@@ -120252,6 +120339,10 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                           "review",
                           "apply"
                         ]
+                      },
+                      "concept_id": {
+                        "type": "string",
+                        "pattern": "^con-[a-f0-9]{40}$"
                       }
                     }
                   },
@@ -120498,6 +120589,10 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -120790,6 +120885,10 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -121082,6 +121181,10 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -121231,6 +121334,12 @@ export const LightTickLearningScheduleEnvelopeSchema = {
               "maximum": 10080
             }
           }
+        },
+        "review_backlog": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 364,
+          "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
         }
       }
     },
@@ -121283,6 +121392,7 @@ export type LightTickLearningScheduleEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "source_task_id"?: string;
 }
@@ -121329,6 +121439,7 @@ export type LightTickLearningScheduleEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -121384,6 +121495,7 @@ export type LightTickLearningScheduleEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -121439,6 +121551,7 @@ export type LightTickLearningScheduleEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -121468,6 +121581,7 @@ export type LightTickLearningScheduleEnvelope = {
   "available_daily_minutes": number;
   "available_weekly_minutes": number;
 };
+  "review_backlog"?: number;
 };
   "requestId"?: string;
 };
@@ -121583,6 +121697,10 @@ export const LightTickLearningScheduleUpcomingEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               }
@@ -121614,6 +121732,7 @@ export type LightTickLearningScheduleUpcomingEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
 }
 )[];
@@ -121803,6 +121922,10 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
                     "review",
                     "apply"
                   ]
+                },
+                "concept_id": {
+                  "type": "string",
+                  "pattern": "^con-[a-f0-9]{40}$"
                 }
               }
             },
@@ -121975,6 +122098,10 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
                 "review",
                 "apply"
               ]
+            },
+            "concept_id": {
+              "type": "string",
+              "pattern": "^con-[a-f0-9]{40}$"
             }
           }
         },
@@ -122022,6 +122149,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -122053,6 +122181,7 @@ export type LightTickLearningScheduledLessonEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "completion_undo_supported"?: boolean;
 };
@@ -122242,6 +122371,10 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
                     "review",
                     "apply"
                   ]
+                },
+                "concept_id": {
+                  "type": "string",
+                  "pattern": "^con-[a-f0-9]{40}$"
                 }
               }
             },
@@ -122434,6 +122567,7 @@ export type LightTickLearningScheduleCompletionEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -128392,6 +128526,10 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                       "minimum": 1,
                                       "maximum": 1440
                                     },
+                                    "concept_id": {
+                                      "type": "string",
+                                      "pattern": "^con-[a-f0-9]{40}$"
+                                    },
                                     "source_task_id": {
                                       "type": "string",
                                       "minLength": 8,
@@ -128402,6 +128540,12 @@ export const LightTickTutorTurnsEnvelopeSchema = {
                                 },
                                 "minItems": 1,
                                 "maxItems": 50
+                              },
+                              "review_backlog": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 364,
+                                "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
                               }
                             }
                           },
@@ -131152,6 +131296,10 @@ export const LightTickLearningScheduleSuggestionOutputSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
+              },
               "source_task_id": {
                 "type": "string",
                 "minLength": 8,
@@ -131162,6 +131310,12 @@ export const LightTickLearningScheduleSuggestionOutputSchema = {
           },
           "minItems": 1,
           "maxItems": 50
+        },
+        "review_backlog": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 364,
+          "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
         }
       }
     },
@@ -134592,6 +134746,10 @@ export const LightTickNativeLearningWorkSchema = {
                         "minimum": 1,
                         "maximum": 1440
                       },
+                      "concept_id": {
+                        "type": "string",
+                        "pattern": "^con-[a-f0-9]{40}$"
+                      },
                       "source_task_id": {
                         "type": "string",
                         "minLength": 8,
@@ -134602,6 +134760,12 @@ export const LightTickNativeLearningWorkSchema = {
                   },
                   "minItems": 1,
                   "maxItems": 50
+                },
+                "review_backlog": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 364,
+                  "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
                 }
               }
             },
@@ -136633,6 +136797,10 @@ export const LightTickNativeLearningWorkPageSchema = {
                               "minimum": 1,
                               "maximum": 1440
                             },
+                            "concept_id": {
+                              "type": "string",
+                              "pattern": "^con-[a-f0-9]{40}$"
+                            },
                             "source_task_id": {
                               "type": "string",
                               "minLength": 8,
@@ -136643,6 +136811,12 @@ export const LightTickNativeLearningWorkPageSchema = {
                         },
                         "minItems": 1,
                         "maxItems": 50
+                      },
+                      "review_backlog": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 364,
+                        "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
                       }
                     }
                   },
@@ -139213,6 +139387,10 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                             "minimum": 1,
                             "maximum": 1440
                           },
+                          "concept_id": {
+                            "type": "string",
+                            "pattern": "^con-[a-f0-9]{40}$"
+                          },
                           "source_task_id": {
                             "type": "string",
                             "minLength": 8,
@@ -139223,6 +139401,12 @@ export const LightTickNativeLearningWorkEnvelopeSchema = {
                       },
                       "minItems": 1,
                       "maxItems": 50
+                    },
+                    "review_backlog": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 364,
+                      "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
                     }
                   }
                 },
@@ -141237,6 +141421,10 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                                   "minimum": 1,
                                   "maximum": 1440
                                 },
+                                "concept_id": {
+                                  "type": "string",
+                                  "pattern": "^con-[a-f0-9]{40}$"
+                                },
                                 "source_task_id": {
                                   "type": "string",
                                   "minLength": 8,
@@ -141247,6 +141435,12 @@ export const LightTickNativeLearningWorkPageEnvelopeSchema = {
                             },
                             "minItems": 1,
                             "maxItems": 50
+                          },
+                          "review_backlog": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 364,
+                            "description": "Due review concepts deferred to the next window; the UI says \"还有 N 项待复习\"."
                           }
                         }
                       },
@@ -158092,6 +158286,14 @@ export const LightTickNativeLearningRouteProgressSchema = {
           },
           "completed": {
             "type": "boolean"
+          },
+          "mastery": {
+            "type": "string",
+            "enum": [
+              "practiced",
+              "independent",
+              "needs_review"
+            ]
           }
         }
       }
@@ -158134,6 +158336,7 @@ export type LightTickNativeLearningRouteProgress = {
   "lesson_id": string | null;
   "content_version": string | null;
   "completed": boolean;
+  "mastery"?: "practiced" | "independent" | "needs_review";
 }
 )[];
 };
@@ -159374,6 +159577,14 @@ export const LightTickNativeLearningRouteProgressEnvelopeSchema = {
               },
               "completed": {
                 "type": "boolean"
+              },
+              "mastery": {
+                "type": "string",
+                "enum": [
+                  "practiced",
+                  "independent",
+                  "needs_review"
+                ]
               }
             }
           }
@@ -159424,6 +159635,7 @@ export type LightTickNativeLearningRouteProgressEnvelope = {
   "lesson_id": string | null;
   "content_version": string | null;
   "completed": boolean;
+  "mastery"?: "practiced" | "independent" | "needs_review";
 }
 )[];
 };
@@ -175247,6 +175459,10 @@ export const LightTickFirstActionDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -175718,6 +175934,7 @@ export type LightTickFirstActionData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -176042,6 +176259,10 @@ export const LightTickFirstActionEnvelopeSchema = {
                       "review",
                       "apply"
                     ]
+                  },
+                  "concept_id": {
+                    "type": "string",
+                    "pattern": "^con-[a-f0-9]{40}$"
                   }
                 }
               },
@@ -176520,6 +176741,7 @@ export type LightTickFirstActionEnvelope = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -182183,6 +182405,10 @@ export const LightTickCaseAdoptionSchema = {
                           "review",
                           "apply"
                         ]
+                      },
+                      "concept_id": {
+                        "type": "string",
+                        "pattern": "^con-[a-f0-9]{40}$"
                       }
                     }
                   },
@@ -182475,6 +182701,10 @@ export const LightTickCaseAdoptionSchema = {
                           "review",
                           "apply"
                         ]
+                      },
+                      "concept_id": {
+                        "type": "string",
+                        "pattern": "^con-[a-f0-9]{40}$"
                       }
                     }
                   },
@@ -182887,6 +183117,10 @@ export const LightTickCaseAdoptionSchema = {
                           "review",
                           "apply"
                         ]
+                      },
+                      "concept_id": {
+                        "type": "string",
+                        "pattern": "^con-[a-f0-9]{40}$"
                       }
                     }
                   },
@@ -183106,6 +183340,7 @@ export type LightTickCaseAdoption = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -183161,6 +183396,7 @@ export type LightTickCaseAdoption = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -183237,6 +183473,7 @@ export type LightTickCaseAdoption = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "id": string;
   "goal_id": string;
@@ -194411,6 +194648,10 @@ export const LightTickPlanDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -194924,6 +195165,7 @@ export type LightTickPlanData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -195199,6 +195441,10 @@ export const LightTickTaskDataSchema = {
             "review",
             "apply"
           ]
+        },
+        "concept_id": {
+          "type": "string",
+          "pattern": "^con-[a-f0-9]{40}$"
         }
       }
     },
@@ -195633,6 +195879,7 @@ export type LightTickTaskData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -196039,6 +196286,10 @@ export const LightTickTaskDetailDataSchema = {
             "review",
             "apply"
           ]
+        },
+        "concept_id": {
+          "type": "string",
+          "pattern": "^con-[a-f0-9]{40}$"
         }
       }
     }
@@ -196107,6 +196358,7 @@ export type LightTickTaskDetailData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
 };
 
@@ -196465,6 +196717,10 @@ export const LightTickTaskDetailEnvelopeSchema = {
                     "review",
                     "apply"
                   ]
+                },
+                "concept_id": {
+                  "type": "string",
+                  "pattern": "^con-[a-f0-9]{40}$"
                 }
               }
             }
@@ -196548,6 +196804,7 @@ export type LightTickTaskDetailEnvelope = (
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
 };
 }
@@ -197022,6 +197279,10 @@ export const LightTickTaskProgressDataSchema = {
                 "review",
                 "apply"
               ]
+            },
+            "concept_id": {
+              "type": "string",
+              "pattern": "^con-[a-f0-9]{40}$"
             }
           }
         },
@@ -197589,6 +197850,10 @@ export const LightTickTaskProgressDataSchema = {
                 "review",
                 "apply"
               ]
+            },
+            "concept_id": {
+              "type": "string",
+              "pattern": "^con-[a-f0-9]{40}$"
             }
           }
         },
@@ -198026,6 +198291,7 @@ export type LightTickTaskProgressData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -198136,6 +198402,7 @@ export type LightTickTaskProgressData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -198700,6 +198967,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -199271,6 +199542,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -199849,6 +200124,10 @@ export const LightTickTodayDataSchema = {
                 "review",
                 "apply"
               ]
+            },
+            "concept_id": {
+              "type": "string",
+              "pattern": "^con-[a-f0-9]{40}$"
             }
           }
         },
@@ -200418,6 +200697,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -200988,6 +201271,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -201568,6 +201855,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -202139,6 +202430,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -202710,6 +203005,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -203346,6 +203645,10 @@ export const LightTickTodayDataSchema = {
                   "review",
                   "apply"
                 ]
+              },
+              "concept_id": {
+                "type": "string",
+                "pattern": "^con-[a-f0-9]{40}$"
               }
             }
           },
@@ -203808,6 +204111,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -203920,6 +204224,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204033,6 +204338,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204144,6 +204450,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204256,6 +204563,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204370,6 +204678,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204482,6 +204791,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204594,6 +204904,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";
@@ -204721,6 +205032,7 @@ export type LightTickTodayData = {
   "lesson_id": string;
   "content_version": string;
   "purpose": "learn" | "review" | "apply";
+  "concept_id"?: string;
 };
   "learning_continued_from"?: string;
   "learning_adjustment_reason"?: "overdue" | "already_continued" | "missed_next_day" | "outside_plan" | "route_paused" | "goal_paused" | "source_unavailable" | "prerequisite_incomplete" | "capacity";

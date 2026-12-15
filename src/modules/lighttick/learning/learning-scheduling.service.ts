@@ -12,6 +12,7 @@ import { nextBusinessDay, type LearningContinuationPreference } from "./learning
 import type { LearningWorkService } from "./learning-work.service.ts";
 import type { LearningRoute, LearningRouteRepository } from "./learning-route.types.ts";
 import { TutorObservations } from "./tutor-observations.ts";
+import { reviewBacklog } from "./concept-ledger.ts";
 
 export interface LearningScheduleObservationSource {
   lesson_id: string;
@@ -36,7 +37,11 @@ export interface LearningScheduleDraft extends LearningScheduleBudget {
     scheduled_for: string;
     estimated_minutes: number;
     source_task_id?: string;
+    /** §8.3：复习项携带概念身份键，同课次的多个概念各自成复习项。 */
+    concept_id?: string;
   }[];
+  /** §8.3 ②：本窗口未安排、顺延下一窗口的到期复习项数量（UI 说明「还有 N 项待复习」）。 */
+  review_backlog?: number;
 }
 export interface LearningScheduleCompletion {
   base_version: number;
@@ -92,7 +97,9 @@ export class LearningSchedulingService {
       ...(observation ? { observation_source: observation } : {}) },
       replaced_tasks: data.replaced_tasks.filter(withinSchedule),
       preserved_tasks: data.preserved_tasks.filter(task => task.status !== "cancelled" && withinSchedule(task)),
-      budget: plan.proposal.learning_budget as unknown as LearningScheduleBudget };
+      budget: plan.proposal.learning_budget as unknown as LearningScheduleBudget,
+      ...(typeof plan.proposal.learning_review_backlog === "number"
+        ? { review_backlog: plan.proposal.learning_review_backlog } : {}) };
   }
 
   private async assertObservation(owner: LightTickOwner, draft: ManualDraft, source?: LearningScheduleObservationSource) {
@@ -151,8 +158,16 @@ export class LearningSchedulingService {
   private async prepare(owner: LightTickOwner, key: string, input: LearningScheduleDraft) {
       await this.access(owner, true);
       const { draft, budget } = await this.review(owner, input);
+      // §8.3 ②：到期复习项中本草案未安排、也没有在途复习安排的数量——顺延下一窗口。
+      const scheduledConcepts = draft.tasks.flatMap(item => item.lesson_source?.concept_id ? [item.lesson_source.concept_id] : []);
+      const pendingConcepts = (await this.repo.listTasks(owner)).flatMap(task =>
+        task.status !== "completed" && task.lessonSource?.route_id === input.route_id &&
+          task.lessonSource.purpose === "review" && task.lessonSource.concept_id
+          ? [task.lessonSource.concept_id] : []);
+      const backlog = await reviewBacklog(this.repo, owner, input.route_id, input.period_end, scheduledConcepts, pendingConcepts);
       const saved = await this.manual.create(owner, "schedule-draft-" + sha256(key).slice(0, 48), draft, {
         learning_budget: budget,
+        learning_review_backlog: backlog,
         ...(input.observation_source ? { learning_observation: input.observation_source } : {}),
         ...(input.learning_continuation ? { learning_continuation: input.learning_continuation } : {}),
       });
@@ -171,6 +186,8 @@ export class LearningSchedulingService {
       const outline = await this.repo.learningRoutes.getLearningRouteVersion(owner, route.id, input.route_version);
       if (!outline) missing("Published course version was not found.");
       const links = await this.repo.learningRoutes.listRouteLessonLinks(owner, route.id);
+      const conceptNames = new Map((await this.repo.getCourseConcepts(owner, route.id))
+        .map(concept => [concept.conceptId, concept.name] as const));
       const actions: ManualAction[] = [];
       for (const item of input.items) {
         const spec = outline.document.lessons[item.lesson_number - 1];
@@ -180,17 +197,21 @@ export class LearningSchedulingService {
         const source: LightTickLessonSource = {
           route_id: route.id, route_version: input.route_version, lesson_number: item.lesson_number,
           lesson_id: link.lessonId, content_version: publication.contentVersion, purpose: item.purpose,
+          ...(item.purpose === "review" && item.concept_id ? { concept_id: item.concept_id } : {}),
         };
+        // 复习项按概念命名：任务标题直接说出复习哪个概念。
+        const subject = source.concept_id ? conceptNames.get(source.concept_id) ?? spec.topic : spec.topic;
         actions.push({
-          id: item.id, title: (item.purpose === "learn" ? spec.topic : purposeLabel[item.purpose] + " · " + spec.topic).slice(0, 200),
+          id: item.id, title: (item.purpose === "learn" ? spec.topic : purposeLabel[item.purpose] + " · " + subject).slice(0, 200),
           scheduled_for: item.scheduled_for, estimated_minutes: item.estimated_minutes,
           completion_criteria: spec.assessment.slice(0, 1000), guidance: spec.exercise.slice(0, 1000), lesson_source: source,
           ...(item.source_task_id ? { source_task_id: item.source_task_id } : {}),
         });
       }
-      // 5.2 依赖：排期必须保持课程顺序，后面的课不能排到更早的日期。
+      // 5.2 依赖：排期必须保持课程顺序，后面的课不能排到更早的日期（复习项豁免）。
       assertLessonOrder(actions.flatMap(action => action.lesson_source
-        ? [{ lesson_number: action.lesson_source.lesson_number, scheduled_for: action.scheduled_for }] : []));
+        ? [{ lesson_number: action.lesson_source.lesson_number, scheduled_for: action.scheduled_for,
+          purpose: action.lesson_source.purpose }] : []));
       const draft = validateManualDraft({
         goal_id: goal.id, title: route.brief.title, completion_criteria: "", period_start: input.period_start,
         period_end: input.period_end, tasks: actions,
@@ -352,8 +373,12 @@ export class LearningSchedulingService {
       if (date < today) invalid("Schedule lessons from the account's current business day onward.");
       const { publication } = await this.native.publication(owner, source.lesson_id);
       if (publication.contentVersion !== source.content_version) conflict("The lesson body changed. Review a new preview.");
-      const identity = source.lesson_id + ":" + source.purpose;
-      if (seen.has(identity) || retained.some(task => task.lessonSource?.lesson_id === source.lesson_id && task.lessonSource.purpose === source.purpose)) {
+      // §8.3 ③：复习项身份键是 concept_id——同一课次的多个概念复习互不冲突。
+      const clash = (other?: LightTickLessonSource) => !!other && (source.concept_id
+        ? other.concept_id === source.concept_id
+        : other.lesson_id === source.lesson_id && other.purpose === source.purpose);
+      const identity = source.concept_id ?? source.lesson_id + ":" + source.purpose;
+      if (seen.has(identity) || retained.some(task => clash(task.lessonSource))) {
         conflict("This lesson and purpose already have an outstanding arrangement.");
       }
       seen.add(identity);

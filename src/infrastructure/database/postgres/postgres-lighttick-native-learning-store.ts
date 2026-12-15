@@ -1,5 +1,11 @@
 import type { CourseOutcomesRecord } from "../../../modules/lighttick/learning/course-outcomes.ts";
 import type {
+  ConceptStateRecord,
+  CourseConceptRecord,
+  LessonItemRecord,
+  ReviewQueueRecord,
+} from "../../../modules/lighttick/learning/concept-ledger.types.ts";
+import type {
   LightTickOperationRow,
   LightTickOwner,
 } from "../../../modules/lighttick/lighttick.types.ts";
@@ -329,6 +335,77 @@ export class PostgresNativeLearningStore implements NativeLearningRepository {
     );
     if (!saved) throw new ApplicationError(409, "LIGHTTICK_VERSION_CONFLICT", "Course outcomes were not saved.");
     return saved;
+  }
+  async insertCourseConcept(row: CourseConceptRecord) {
+    await this.query(
+      "INSERT INTO zook_lighttick_course_concept (app_id,user_id,route_id,concept_id,version,name,definition,first_lesson,objective_ids,source_lesson_id,content_version,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING",
+      [row.appId, row.userId, row.routeId, row.conceptId, row.version, row.name, row.definition,
+        row.firstLesson, JSON.stringify(row.objectiveIds), row.sourceLessonId, row.contentVersion, row.createdAt],
+    );
+  }
+  async getCourseConcepts(o: LightTickOwner, routeId: string) {
+    return this.query(
+      "SELECT * FROM zook_lighttick_course_concept WHERE app_id=$1 AND user_id=$2 AND route_id=$3 ORDER BY first_lesson, concept_id COLLATE \"C\"",
+      [o.appId, o.userId, routeId],
+    ).then(r => r.rows.map(row => mapRow<CourseConceptRecord>(row)));
+  }
+  async insertLessonItems(rows: LessonItemRecord[]) {
+    for (const r of rows) {
+      await this.query(
+        "INSERT INTO zook_lighttick_lesson_item (app_id,user_id,lesson_id,content_version,item_id,kind,objective_id,minutes,payload,created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING",
+        [r.appId, r.userId, r.lessonId, r.contentVersion, r.itemId, r.kind, r.objectiveId,
+          r.minutes, JSON.stringify(r.payload), r.createdAt],
+      );
+    }
+  }
+  async listLessonItems(o: LightTickOwner, lessonId: string, contentVersion: string) {
+    return this.query(
+      "SELECT * FROM zook_lighttick_lesson_item WHERE app_id=$1 AND user_id=$2 AND lesson_id=$3 AND content_version=$4 ORDER BY item_id COLLATE \"C\"",
+      [o.appId, o.userId, lessonId, contentVersion],
+    ).then(r => r.rows.map(row => mapRow<LessonItemRecord>(row)));
+  }
+  async getConceptState(o: LightTickOwner, routeId: string, conceptId: string) {
+    return this.one<ConceptStateRecord>(
+      "SELECT * FROM zook_lighttick_concept_state WHERE app_id=$1 AND user_id=$2 AND route_id=$3 AND concept_id=$4",
+      [o.appId, o.userId, routeId, conceptId],
+    );
+  }
+  async saveConceptState(row: ConceptStateRecord) {
+    await this.query(
+      `INSERT INTO zook_lighttick_concept_state
+         (app_id,user_id,route_id,concept_id,level,independence,last_result,last_practiced_at,exposure_count,next_review_at,interval_step,updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+       ON CONFLICT (app_id,user_id,route_id,concept_id) DO UPDATE SET
+         level=EXCLUDED.level, independence=EXCLUDED.independence, last_result=EXCLUDED.last_result,
+         last_practiced_at=EXCLUDED.last_practiced_at, exposure_count=EXCLUDED.exposure_count,
+         next_review_at=EXCLUDED.next_review_at, interval_step=EXCLUDED.interval_step, updated_at=EXCLUDED.updated_at`,
+      [row.appId, row.userId, row.routeId, row.conceptId, row.level, row.independence, row.lastResult,
+        row.lastPracticedAt, row.exposureCount, row.nextReviewAt, row.intervalStep, row.updatedAt],
+    );
+  }
+  async getConceptStates(o: LightTickOwner, routeId: string) {
+    return this.query(
+      "SELECT * FROM zook_lighttick_concept_state WHERE app_id=$1 AND user_id=$2 AND route_id=$3",
+      [o.appId, o.userId, routeId],
+    ).then(r => r.rows.map(row => mapRow<ConceptStateRecord>(row)));
+  }
+  async saveReviewQueue(row: ReviewQueueRecord) {
+    await this.query(
+      `INSERT INTO zook_lighttick_review_queue
+         (app_id,user_id,route_id,concept_id,due_on,source_lesson,source_content_version,reason,updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       ON CONFLICT (app_id,user_id,route_id,concept_id) DO UPDATE SET
+         due_on=EXCLUDED.due_on, source_lesson=EXCLUDED.source_lesson,
+         source_content_version=EXCLUDED.source_content_version, reason=EXCLUDED.reason, updated_at=EXCLUDED.updated_at`,
+      [row.appId, row.userId, row.routeId, row.conceptId, row.dueOn, row.sourceLesson,
+        row.sourceContentVersion, row.reason, row.updatedAt],
+    );
+  }
+  async listReviewQueue(o: LightTickOwner, routeId: string) {
+    return this.query(
+      "SELECT * FROM zook_lighttick_review_queue WHERE app_id=$1 AND user_id=$2 AND route_id=$3 ORDER BY due_on, concept_id COLLATE \"C\"",
+      [o.appId, o.userId, routeId],
+    ).then(r => r.rows.map(row => mapRow<ReviewQueueRecord>(row)));
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return this.one<NativePrivateState>(

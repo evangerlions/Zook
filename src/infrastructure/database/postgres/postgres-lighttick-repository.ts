@@ -88,6 +88,15 @@ export class PostgresLightTickRepository implements LightTickRepository {
   countLessonIssueReporters=this.nativeLearning.countLessonIssueReporters.bind(this.nativeLearning);
   getCourseOutcomes=this.nativeLearning.getCourseOutcomes.bind(this.nativeLearning);
   saveCourseOutcomes=(...args:Parameters<PostgresNativeLearningStore["saveCourseOutcomes"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveCourseOutcomes(...args));
+  insertCourseConcept=(...args:Parameters<PostgresNativeLearningStore["insertCourseConcept"]>)=>this.transaction(args[0],()=>this.nativeLearning.insertCourseConcept(...args));
+  getCourseConcepts=this.nativeLearning.getCourseConcepts.bind(this.nativeLearning);
+  insertLessonItems=(rows:Parameters<PostgresNativeLearningStore["insertLessonItems"]>[0])=>rows.length?this.transaction(rows[0]!,()=>this.nativeLearning.insertLessonItems(rows)):Promise.resolve();
+  listLessonItems=this.nativeLearning.listLessonItems.bind(this.nativeLearning);
+  getConceptState=this.nativeLearning.getConceptState.bind(this.nativeLearning);
+  saveConceptState=(...args:Parameters<PostgresNativeLearningStore["saveConceptState"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveConceptState(...args));
+  getConceptStates=this.nativeLearning.getConceptStates.bind(this.nativeLearning);
+  saveReviewQueue=(...args:Parameters<PostgresNativeLearningStore["saveReviewQueue"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveReviewQueue(...args));
+  listReviewQueue=this.nativeLearning.listReviewQueue.bind(this.nativeLearning);
   getNativePrivateState=this.nativeLearning.getNativePrivateState.bind(this.nativeLearning);
   listCompletedLessons=this.nativeLearning.listCompletedLessons.bind(this.nativeLearning);
   saveNativePrivateState=(...args:Parameters<PostgresNativeLearningStore["saveNativePrivateState"]>)=>this.transaction(args[0],()=>this.nativeLearning.saveNativePrivateState(...args));

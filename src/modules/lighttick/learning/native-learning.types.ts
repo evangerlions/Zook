@@ -1,5 +1,11 @@
 import type { CourseOutcomesRecord } from "./course-outcomes.ts";
 import type {
+  ConceptStateRecord,
+  CourseConceptRecord,
+  LessonItemRecord,
+  ReviewQueueRecord,
+} from "./concept-ledger.types.ts";
+import type {
   LightTickOperationRow,
   LightTickOwner,
 } from "../lighttick.types.ts";
@@ -330,6 +336,33 @@ export interface NativeLearningRepository {
     routeId: string,
   ): Promise<CourseOutcomesRecord | undefined>;
   saveCourseOutcomes(row: CourseOutcomesRecord): Promise<CourseOutcomesRecord>;
+  /** 概念账本（AINovel 借鉴批次 4）：概念与课节项目不可变，insert-on-conflict-do-nothing。 */
+  insertCourseConcept(row: CourseConceptRecord): Promise<void>;
+  getCourseConcepts(
+    owner: LightTickOwner,
+    routeId: string,
+  ): Promise<CourseConceptRecord[]>;
+  insertLessonItems(rows: LessonItemRecord[]): Promise<void>;
+  listLessonItems(
+    owner: LightTickOwner,
+    lessonId: string,
+    contentVersion: string,
+  ): Promise<LessonItemRecord[]>;
+  getConceptState(
+    owner: LightTickOwner,
+    routeId: string,
+    conceptId: string,
+  ): Promise<ConceptStateRecord | undefined>;
+  saveConceptState(row: ConceptStateRecord): Promise<void>;
+  getConceptStates(
+    owner: LightTickOwner,
+    routeId: string,
+  ): Promise<ConceptStateRecord[]>;
+  saveReviewQueue(row: ReviewQueueRecord): Promise<void>;
+  listReviewQueue(
+    owner: LightTickOwner,
+    routeId: string,
+  ): Promise<ReviewQueueRecord[]>;
   getNativePrivateState(
     owner: LightTickOwner,
     lessonId: string,
