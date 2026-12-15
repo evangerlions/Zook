@@ -1,4 +1,5 @@
 import { businessDateAt } from "../lighttick-today.service.ts";
+import { effortSplits, type ActualMinutesBySource } from "../lighttick-effort-breakdown.ts";
 
 /**
  * 成长总览聚合。
@@ -23,6 +24,24 @@ export interface GrowthTaskInput {
   completedAt?: string;
   estimatedMinutes: number | null;
   actualMinutes?: number;
+  /** G5b 投入分账：逐笔来源累计；旧账缺省，读取按「来源未知」入账。 */
+  actualMinutesBySource?: ActualMinutesBySource;
+}
+
+/**
+ * G5b 三栏口径（估算不再冒充实测，旧 `minutes` 混合字段保留兼容）：
+ *   实际记录 recorded_minutes ＝ 计时＋手填＋来源未知（仅计时可标「实测」）；
+ *   预估 estimated_minutes ＝ 任务预估合计，carried_estimate_minutes 为「按预估记」的记账（单列不进实际）；
+ *   缺失 unrecorded_tasks ＝ 无任何记账的任务数（不拿预估顶实际）。
+ */
+export interface GrowthEffortSummary {
+  recorded_minutes: number;
+  timer_minutes: number;
+  manual_minutes: number;
+  unknown_minutes: number;
+  carried_estimate_minutes: number;
+  estimated_minutes: number;
+  unrecorded_tasks: number;
 }
 
 export interface GrowthDayBucket {
@@ -30,6 +49,7 @@ export interface GrowthDayBucket {
   completed: number;
   minutes: number;
   planned: number;
+  effort: GrowthEffortSummary;
 }
 
 export interface GrowthOverview {
@@ -41,6 +61,7 @@ export interface GrowthOverview {
     planned: number;
     completed: number;
     minutes: number;
+    effort: GrowthEffortSummary;
     days: GrowthDayBucket[];
   };
   recent: {
@@ -48,6 +69,7 @@ export interface GrowthOverview {
     end: string;
     completed: number;
     minutes: number;
+    effort: GrowthEffortSummary;
     days: GrowthDayBucket[];
   };
   heatmap: {
@@ -58,6 +80,7 @@ export interface GrowthOverview {
   totals: {
     completed: number;
     minutes: number;
+    effort: GrowthEffortSummary;
     active_days: number;
     current_streak: number;
     longest_streak: number;
@@ -86,8 +109,23 @@ export function startOfWeek(day: string): string {
   return addDays(day, -((weekday + 6) % 7));
 }
 
+function emptyEffort(): GrowthEffortSummary {
+  return { recorded_minutes: 0, timer_minutes: 0, manual_minutes: 0, unknown_minutes: 0,
+    carried_estimate_minutes: 0, estimated_minutes: 0, unrecorded_tasks: 0 };
+}
+
+function addEffort(target: GrowthEffortSummary, source: GrowthEffortSummary) {
+  target.recorded_minutes += source.recorded_minutes;
+  target.timer_minutes += source.timer_minutes;
+  target.manual_minutes += source.manual_minutes;
+  target.unknown_minutes += source.unknown_minutes;
+  target.carried_estimate_minutes += source.carried_estimate_minutes;
+  target.estimated_minutes += source.estimated_minutes;
+  target.unrecorded_tasks += source.unrecorded_tasks;
+}
+
 function emptyDay(date: string): GrowthDayBucket {
-  return { date, completed: 0, minutes: 0, planned: 0 };
+  return { date, completed: 0, minutes: 0, planned: 0, effort: emptyEffort() };
 }
 
 export function buildGrowthOverview(
@@ -103,6 +141,7 @@ export function buildGrowthOverview(
   const planned = new Map<string, number>();
   const completed = new Map<string, number>();
   const minutes = new Map<string, number>();
+  const effortByDay = new Map<string, GrowthEffortSummary>();
 
   for (const task of tasks) {
     if (task.status === "cancelled") continue;
@@ -117,6 +156,17 @@ export function buildGrowthOverview(
       doneDay,
       (minutes.get(doneDay) ?? 0) + (task.actualMinutes ?? task.estimatedMinutes ?? 0),
     );
+    // G5b 三栏：实际记录按逐笔来源分桶（旧账归来源未知），预估独立，缺失（无任何记账）单列。
+    const splits = effortSplits(task.actualMinutesBySource, task.actualMinutes);
+    const effort = effortByDay.get(doneDay) ?? emptyEffort();
+    effort.timer_minutes += splits.timerMinutes;
+    effort.manual_minutes += splits.manualMinutes;
+    effort.unknown_minutes += splits.unknownMinutes;
+    effort.carried_estimate_minutes += splits.carriedEstimateMinutes;
+    effort.recorded_minutes += splits.timerMinutes + splits.manualMinutes + splits.unknownMinutes;
+    effort.estimated_minutes += task.estimatedMinutes ?? 0;
+    if (task.actualMinutes === undefined || task.actualMinutes === null) effort.unrecorded_tasks += 1;
+    effortByDay.set(doneDay, effort);
   }
 
   const dayBucket = (date: string): GrowthDayBucket => ({
@@ -124,6 +174,7 @@ export function buildGrowthOverview(
     completed: completed.get(date) ?? 0,
     minutes: minutes.get(date) ?? 0,
     planned: planned.get(date) ?? 0,
+    effort: effortByDay.get(date) ?? emptyEffort(),
   });
   const range = (start: string, end: string): string[] => {
     const days: string[] = [];
@@ -155,6 +206,12 @@ export function buildGrowthOverview(
   const sum = (map: Map<string, number>, days: string[]) =>
     days.reduce((total, day) => total + (map.get(day) ?? 0), 0);
 
+  const sumEffort = (days: string[]): GrowthEffortSummary => {
+    const total = emptyEffort();
+    for (const day of days) addEffort(total, effortByDay.get(day) ?? emptyEffort());
+    return total;
+  };
+
   return {
     today: input.today,
     timezone: input.timezone,
@@ -164,6 +221,7 @@ export function buildGrowthOverview(
       planned: sum(planned, range(weekStart, weekEnd)),
       completed: sum(completed, range(weekStart, weekEnd)),
       minutes: sum(minutes, range(weekStart, weekEnd)),
+      effort: sumEffort(range(weekStart, weekEnd)),
       days: weekDays,
     },
     recent: {
@@ -171,6 +229,7 @@ export function buildGrowthOverview(
       end: input.today,
       completed: sum(completed, range(recentStart, input.today)),
       minutes: sum(minutes, range(recentStart, input.today)),
+      effort: sumEffort(range(recentStart, input.today)),
       days: recentDays,
     },
     heatmap: {
@@ -185,6 +244,7 @@ export function buildGrowthOverview(
     totals: {
       completed: sum(completed, heatmapRange),
       minutes: sum(minutes, heatmapRange),
+      effort: sumEffort(heatmapRange),
       active_days: heatmapRange.filter((day) => (completed.get(day) ?? 0) > 0).length,
       current_streak: currentStreak,
       longest_streak: longestStreak,

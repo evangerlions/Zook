@@ -6,6 +6,7 @@ import { assertTaskPrerequisiteSatisfied } from "./planning/task-prerequisite.ts
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import { copyRemainingActionSteps, remainingActionBrief } from "./lighttick-task-details.ts";
 import { isOrdinaryTaskMissingEstimate, taskExecutionProgressData, taskRemainingEstimate } from "./lighttick-task-progress.ts";
+import { applyActualDelta } from "./lighttick-effort-breakdown.ts";
 import { businessDateAt } from "./lighttick-today.service.ts";
 import type { LightTickGoalRow, LightTickTaskRow } from "./lighttick.types.ts";
 
@@ -177,6 +178,10 @@ export async function runTaskProgressCommand(repository: LightTickRepository, cu
       next.actualMinutes = cumulativeTaskMinutes(current.actualMinutes, command.actualMinutes);
       next.actualDurationSource = mergeActualDurationSource(current.actualDurationSource,
         command.actualMinutes === undefined ? undefined : command.durationSource ?? "manual");
+      // G5b 投入分账：本次增量按来源落桶（缺省手填），与 actual_minutes 恒等。
+      if (command.actualMinutes !== undefined)
+        next.actualMinutesBySource = applyActualDelta(current.actualMinutesBySource,
+          command.durationSource ?? "manual", command.actualMinutes, next.actualMinutes);
       progress.outcome = command.outcome;
       if (command.remainingWork !== undefined) progress.remainingWork = command.remainingWork;
       progress.remainingEstimatedMinutes = command.estimate === undefined

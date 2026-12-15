@@ -89827,7 +89827,8 @@ export const LightTickWeeklyStatsSchema = {
     "task_pending_count",
     "reflection_count",
     "action_days",
-    "loop_days"
+    "loop_days",
+    "effort"
   ],
   "properties": {
     "record_count": {
@@ -89853,6 +89854,49 @@ export const LightTickWeeklyStatsSchema = {
     "loop_days": {
       "type": "integer",
       "minimum": 0
+    },
+    "effort": {
+      "type": "object",
+      "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+      "required": [
+        "recorded_minutes",
+        "timer_minutes",
+        "manual_minutes",
+        "unknown_minutes",
+        "carried_estimate_minutes",
+        "estimated_minutes",
+        "unrecorded_tasks"
+      ],
+      "properties": {
+        "recorded_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timer_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carried_estimate_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded_tasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 } as const;
@@ -89864,6 +89908,15 @@ export type LightTickWeeklyStats = {
   "reflection_count": number;
   "action_days": number;
   "loop_days": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 };
 
 export const LightTickWeeklyRecordSchema = {
@@ -89985,6 +90038,28 @@ export const LightTickWeeklyTaskSchema = {
       "minimum": 1,
       "maximum": 1440
     },
+    "actual_minutes_by_source": {
+      "type": "object",
+      "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+      "properties": {
+        "timer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "id": {
       "type": "string",
       "minLength": 1,
@@ -90027,6 +90102,12 @@ export type LightTickWeeklyTask = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "id": string;
   "title": string;
   "status": "pending" | "in_progress" | "completed" | "cancelled";
@@ -90108,7 +90189,8 @@ export const LightTickWeeklyReviewDataSchema = {
         "task_pending_count",
         "reflection_count",
         "action_days",
-        "loop_days"
+        "loop_days",
+        "effort"
       ],
       "properties": {
         "record_count": {
@@ -90134,6 +90216,49 @@ export const LightTickWeeklyReviewDataSchema = {
         "loop_days": {
           "type": "integer",
           "minimum": 0
+        },
+        "effort": {
+          "type": "object",
+          "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+          "required": [
+            "recorded_minutes",
+            "timer_minutes",
+            "manual_minutes",
+            "unknown_minutes",
+            "carried_estimate_minutes",
+            "estimated_minutes",
+            "unrecorded_tasks"
+          ],
+          "properties": {
+            "recorded_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timer_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carried_estimate_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimated_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unrecorded_tasks": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -90252,6 +90377,28 @@ export const LightTickWeeklyReviewDataSchema = {
             "minimum": 1,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "id": {
             "type": "string",
             "minLength": 1,
@@ -90324,6 +90471,15 @@ export type LightTickWeeklyReviewData = {
   "reflection_count": number;
   "action_days": number;
   "loop_days": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 };
   "records": (
 {
@@ -90348,6 +90504,12 @@ export type LightTickWeeklyReviewData = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "id": string;
   "title": string;
   "status": "pending" | "in_progress" | "completed" | "cancelled";
@@ -90426,7 +90588,8 @@ export const LightTickWeeklyReviewEnvelopeSchema = {
             "task_pending_count",
             "reflection_count",
             "action_days",
-            "loop_days"
+            "loop_days",
+            "effort"
           ],
           "properties": {
             "record_count": {
@@ -90452,6 +90615,49 @@ export const LightTickWeeklyReviewEnvelopeSchema = {
             "loop_days": {
               "type": "integer",
               "minimum": 0
+            },
+            "effort": {
+              "type": "object",
+              "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+              "required": [
+                "recorded_minutes",
+                "timer_minutes",
+                "manual_minutes",
+                "unknown_minutes",
+                "carried_estimate_minutes",
+                "estimated_minutes",
+                "unrecorded_tasks"
+              ],
+              "properties": {
+                "recorded_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "timer_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "manual_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknown_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "carried_estimate_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimated_minutes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unrecorded_tasks": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
             }
           }
         },
@@ -90570,6 +90776,28 @@ export const LightTickWeeklyReviewEnvelopeSchema = {
                 "minimum": 1,
                 "maximum": 1440
               },
+              "actual_minutes_by_source": {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
               "id": {
                 "type": "string",
                 "minLength": 1,
@@ -90650,6 +90878,15 @@ export type LightTickWeeklyReviewEnvelope = {
   "reflection_count": number;
   "action_days": number;
   "loop_days": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 };
   "records": (
 {
@@ -90674,6 +90911,12 @@ export type LightTickWeeklyReviewEnvelope = {
   "split_from_task_id"?: string;
 };
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "id": string;
   "title": string;
   "status": "pending" | "in_progress" | "completed" | "cancelled";
@@ -92103,6 +92346,36 @@ export const LightTickContinuationContextSchema = {
               "unknown"
             ]
           },
+          "actual_minutes_by_source": {
+            "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -92707,6 +92980,14 @@ export type LightTickContinuationContext = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -96314,6 +96595,36 @@ export const LightTickConditionReviewApplyDataSchema = {
               "unknown"
             ]
           },
+          "actual_minutes_by_source": {
+            "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -96533,6 +96844,14 @@ export type LightTickConditionReviewApplyData = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -97208,6 +97527,36 @@ export const LightTickConditionReviewApplyEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -97435,6 +97784,14 @@ export type LightTickConditionReviewApplyEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -98081,6 +98438,36 @@ export const LightTickContinuationContextEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -98694,6 +99081,14 @@ export type LightTickContinuationContextEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -100757,6 +101152,36 @@ export const LightTickManualTaskSchema = {
         "unknown"
       ]
     },
+    "actual_minutes_by_source": {
+      "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+          "properties": {
+            "timer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "lesson_source": {
       "type": "object",
       "additionalProperties": false,
@@ -100944,6 +101369,14 @@ export type LightTickManualTask = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -101299,6 +101732,36 @@ export const LightTickManualPlanSchema = {
               "unknown"
             ]
           },
+          "actual_minutes_by_source": {
+            "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -101559,6 +102022,36 @@ export const LightTickManualPlanSchema = {
               "manual",
               "estimate",
               "unknown"
+            ]
+          },
+          "actual_minutes_by_source": {
+            "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "lesson_source": {
@@ -101943,6 +102436,36 @@ export const LightTickManualPlanSchema = {
               "unknown"
             ]
           },
+          "actual_minutes_by_source": {
+            "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "lesson_source": {
             "type": "object",
             "additionalProperties": false,
@@ -102179,6 +102702,14 @@ export type LightTickManualPlan = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -102226,6 +102757,14 @@ export type LightTickManualPlan = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -102294,6 +102833,14 @@ export type LightTickManualPlan = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -102666,6 +103213,36 @@ export const LightTickManualPlanEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -102926,6 +103503,36 @@ export const LightTickManualPlanEnvelopeSchema = {
                   "manual",
                   "estimate",
                   "unknown"
+                ]
+              },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "lesson_source": {
@@ -103310,6 +103917,36 @@ export const LightTickManualPlanEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -103554,6 +104191,14 @@ export type LightTickManualPlanEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -103601,6 +104246,14 @@ export type LightTickManualPlanEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -103669,6 +104322,14 @@ export type LightTickManualPlanEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -104052,6 +104713,36 @@ export const LightTickManualListEnvelopeSchema = {
                         "unknown"
                       ]
                     },
+                    "actual_minutes_by_source": {
+                      "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                          "properties": {
+                            "timer": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "manual": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "estimate": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "unknown": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -104312,6 +105003,36 @@ export const LightTickManualListEnvelopeSchema = {
                         "manual",
                         "estimate",
                         "unknown"
+                      ]
+                    },
+                    "actual_minutes_by_source": {
+                      "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                          "properties": {
+                            "timer": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "manual": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "estimate": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "unknown": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
                       ]
                     },
                     "lesson_source": {
@@ -104696,6 +105417,36 @@ export const LightTickManualListEnvelopeSchema = {
                         "unknown"
                       ]
                     },
+                    "actual_minutes_by_source": {
+                      "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                          "properties": {
+                            "timer": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "manual": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "estimate": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "unknown": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          }
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "lesson_source": {
                       "type": "object",
                       "additionalProperties": false,
@@ -104945,6 +105696,14 @@ export type LightTickManualListEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -104992,6 +105751,14 @@ export type LightTickManualListEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -105060,6 +105827,14 @@ export type LightTickManualListEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -119650,6 +120425,36 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -119912,6 +120717,36 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                   "unknown"
                 ]
               },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "lesson_source": {
                 "type": "object",
                 "additionalProperties": false,
@@ -120172,6 +121007,36 @@ export const LightTickLearningScheduleEnvelopeSchema = {
                   "manual",
                   "estimate",
                   "unknown"
+                ]
+              },
+              "actual_minutes_by_source": {
+                "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                    "properties": {
+                      "timer": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "manual": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "estimate": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "lesson_source": {
@@ -120449,6 +121314,14 @@ export type LightTickLearningScheduleEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120496,6 +121369,14 @@ export type LightTickLearningScheduleEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120543,6 +121424,14 @@ export type LightTickLearningScheduleEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -120841,6 +121730,36 @@ export const LightTickLearningScheduledLessonEnvelopeSchema = {
                 "unknown"
               ]
             },
+            "actual_minutes_by_source": {
+              "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                  "properties": {
+                    "timer": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "manual": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "estimate": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unknown": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "lesson_source": {
               "type": "object",
               "additionalProperties": false,
@@ -121088,6 +122007,14 @@ export type LightTickLearningScheduledLessonEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -121240,6 +122167,36 @@ export const LightTickLearningScheduleCompletionEnvelopeSchema = {
                 "manual",
                 "estimate",
                 "unknown"
+              ]
+            },
+            "actual_minutes_by_source": {
+              "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                  "properties": {
+                    "timer": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "manual": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "estimate": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unknown": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "lesson_source": {
@@ -121462,6 +122419,14 @@ export type LightTickLearningScheduleCompletionEnvelope = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -174557,6 +175522,28 @@ export const LightTickFirstActionDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -174783,6 +175770,12 @@ export type LightTickFirstActionData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -175324,6 +176317,28 @@ export const LightTickFirstActionEnvelopeSchema = {
                 "minimum": 0,
                 "maximum": 1440
               },
+              "actual_minutes_by_source": {
+                "type": "object",
+                "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                "properties": {
+                  "timer": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimate": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
               "priority": {
                 "type": "integer",
                 "minimum": 0,
@@ -175557,6 +176572,12 @@ export type LightTickFirstActionEnvelope = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -181089,6 +182110,36 @@ export const LightTickCaseAdoptionSchema = {
                       "unknown"
                     ]
                   },
+                  "actual_minutes_by_source": {
+                    "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                        "properties": {
+                          "timer": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "manual": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "estimate": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unknown": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -181349,6 +182400,36 @@ export const LightTickCaseAdoptionSchema = {
                       "manual",
                       "estimate",
                       "unknown"
+                    ]
+                  },
+                  "actual_minutes_by_source": {
+                    "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                        "properties": {
+                          "timer": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "manual": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "estimate": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unknown": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   },
                   "lesson_source": {
@@ -181733,6 +182814,36 @@ export const LightTickCaseAdoptionSchema = {
                       "unknown"
                     ]
                   },
+                  "actual_minutes_by_source": {
+                    "description": "G5b per-source breakdown summing to actual_minutes; null when no effort is recorded. Pre-G5b records read back entirely under unknown.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+                        "properties": {
+                          "timer": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "manual": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "estimate": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "unknown": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "lesson_source": {
                     "type": "object",
                     "additionalProperties": false,
@@ -181980,6 +183091,14 @@ export type LightTickCaseAdoption = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -182027,6 +183146,14 @@ export type LightTickCaseAdoption = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -182095,6 +183222,14 @@ export type LightTickCaseAdoption = {
 };
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: (
+{
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+}
+) | unknown;
   "lesson_source"?: {
   "route_id": string;
   "route_version": number;
@@ -193551,6 +194686,28 @@ export const LightTickPlanDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -193819,6 +194976,12 @@ export type LightTickPlanData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -194311,6 +195474,28 @@ export const LightTickTaskDataSchema = {
       "minimum": 0,
       "maximum": 1440
     },
+    "actual_minutes_by_source": {
+      "type": "object",
+      "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+      "properties": {
+        "timer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "priority": {
       "type": "integer",
       "minimum": 0,
@@ -194500,6 +195685,12 @@ export type LightTickTaskData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -194695,6 +195886,28 @@ export const LightTickTaskDetailDataSchema = {
         "unknown"
       ]
     },
+    "actual_minutes_by_source": {
+      "type": "object",
+      "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+      "properties": {
+        "timer": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimate": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "note": {
       "type": "string"
     },
@@ -194861,6 +196074,12 @@ export type LightTickTaskDetailData = {
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -195093,6 +196312,28 @@ export const LightTickTaskDetailEnvelopeSchema = {
                 "unknown"
               ]
             },
+            "actual_minutes_by_source": {
+              "type": "object",
+              "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+              "properties": {
+                "timer": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "manual": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "estimate": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unknown": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
             "note": {
               "type": "string"
             },
@@ -195274,6 +196515,12 @@ export type LightTickTaskDetailEnvelope = (
   "completed_at"?: string;
   "actual_duration_minutes"?: number;
   "actual_duration_source"?: "timer" | "manual" | "estimate" | "unknown";
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "note"?: string;
   "execution_progress"?: {
   "outcome"?: string;
@@ -196050,6 +197297,28 @@ export const LightTickTaskProgressDataSchema = {
           "minimum": 0,
           "maximum": 1440
         },
+        "actual_minutes_by_source": {
+          "type": "object",
+          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+          "properties": {
+            "timer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "priority": {
           "type": "integer",
           "minimum": 0,
@@ -196595,6 +197864,28 @@ export const LightTickTaskProgressDataSchema = {
           "minimum": 0,
           "maximum": 1440
         },
+        "actual_minutes_by_source": {
+          "type": "object",
+          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+          "properties": {
+            "timer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "priority": {
           "type": "integer",
           "minimum": 0,
@@ -196787,6 +198078,12 @@ export type LightTickTaskProgressData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -196891,6 +198188,12 @@ export type LightTickTaskProgressData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -197672,6 +198975,28 @@ export const LightTickTodayDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -198220,6 +199545,28 @@ export const LightTickTodayDataSchema = {
             "type": "integer",
             "minimum": 0,
             "maximum": 1440
+          },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           },
           "priority": {
             "type": "integer",
@@ -198777,6 +200124,28 @@ export const LightTickTodayDataSchema = {
           "minimum": 0,
           "maximum": 1440
         },
+        "actual_minutes_by_source": {
+          "type": "object",
+          "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+          "properties": {
+            "timer": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimate": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "priority": {
           "type": "integer",
           "minimum": 0,
@@ -199323,6 +200692,28 @@ export const LightTickTodayDataSchema = {
             "type": "integer",
             "minimum": 0,
             "maximum": 1440
+          },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           },
           "priority": {
             "type": "integer",
@@ -199871,6 +201262,28 @@ export const LightTickTodayDataSchema = {
             "type": "integer",
             "minimum": 0,
             "maximum": 1440
+          },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           },
           "priority": {
             "type": "integer",
@@ -200430,6 +201843,28 @@ export const LightTickTodayDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -200979,6 +202414,28 @@ export const LightTickTodayDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -201527,6 +202984,28 @@ export const LightTickTodayDataSchema = {
             "type": "integer",
             "minimum": 0,
             "maximum": 1440
+          },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           },
           "priority": {
             "type": "integer",
@@ -202142,6 +203621,28 @@ export const LightTickTodayDataSchema = {
             "minimum": 0,
             "maximum": 1440
           },
+          "actual_minutes_by_source": {
+            "type": "object",
+            "description": "G5b effort breakdown of recorded actual duration by per-entry source (timer/manual/estimate/unknown); the sum equals actual_duration_minutes. Records booked before G5b carry no breakdown and read back entirely under unknown (the G5a unknown-source rule). Only timer minutes may be labelled measured.",
+            "properties": {
+              "timer": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
           "priority": {
             "type": "integer",
             "minimum": 0,
@@ -202359,6 +203860,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202465,6 +203972,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202572,6 +204085,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202677,6 +204196,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202783,6 +204308,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202891,6 +204422,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -202997,6 +204534,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -203103,6 +204646,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -203224,6 +204773,12 @@ export type LightTickTodayData = {
   "scheduled_date": string | null;
   "estimated_duration_minutes": number | null;
   "actual_duration_minutes"?: number;
+  "actual_minutes_by_source"?: {
+  "timer"?: number;
+  "manual"?: number;
+  "estimate"?: number;
+  "unknown"?: number;
+};
   "priority": number;
   "steps"?: (
 {
@@ -203280,6 +204835,7 @@ export const LightTickGrowthOverviewSchema = {
         "planned",
         "completed",
         "minutes",
+        "effort",
         "days"
       ],
       "properties": {
@@ -203303,6 +204859,49 @@ export const LightTickGrowthOverviewSchema = {
           "type": "integer",
           "minimum": 0
         },
+        "effort": {
+          "type": "object",
+          "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+          "required": [
+            "recorded_minutes",
+            "timer_minutes",
+            "manual_minutes",
+            "unknown_minutes",
+            "carried_estimate_minutes",
+            "estimated_minutes",
+            "unrecorded_tasks"
+          ],
+          "properties": {
+            "recorded_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timer_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carried_estimate_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimated_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unrecorded_tasks": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "days": {
           "type": "array",
           "items": {
@@ -203311,7 +204910,8 @@ export const LightTickGrowthOverviewSchema = {
               "date",
               "completed",
               "minutes",
-              "planned"
+              "planned",
+              "effort"
             ],
             "properties": {
               "date": {
@@ -203329,6 +204929,49 @@ export const LightTickGrowthOverviewSchema = {
               "planned": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "effort": {
+                "type": "object",
+                "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+                "required": [
+                  "recorded_minutes",
+                  "timer_minutes",
+                  "manual_minutes",
+                  "unknown_minutes",
+                  "carried_estimate_minutes",
+                  "estimated_minutes",
+                  "unrecorded_tasks"
+                ],
+                "properties": {
+                  "recorded_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "timer_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carried_estimate_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimated_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unrecorded_tasks": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
               }
             }
           }
@@ -203342,6 +204985,7 @@ export const LightTickGrowthOverviewSchema = {
         "end",
         "completed",
         "minutes",
+        "effort",
         "days"
       ],
       "properties": {
@@ -203361,6 +205005,49 @@ export const LightTickGrowthOverviewSchema = {
           "type": "integer",
           "minimum": 0
         },
+        "effort": {
+          "type": "object",
+          "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+          "required": [
+            "recorded_minutes",
+            "timer_minutes",
+            "manual_minutes",
+            "unknown_minutes",
+            "carried_estimate_minutes",
+            "estimated_minutes",
+            "unrecorded_tasks"
+          ],
+          "properties": {
+            "recorded_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timer_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carried_estimate_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimated_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unrecorded_tasks": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "days": {
           "type": "array",
           "items": {
@@ -203369,7 +205056,8 @@ export const LightTickGrowthOverviewSchema = {
               "date",
               "completed",
               "minutes",
-              "planned"
+              "planned",
+              "effort"
             ],
             "properties": {
               "date": {
@@ -203387,6 +205075,49 @@ export const LightTickGrowthOverviewSchema = {
               "planned": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "effort": {
+                "type": "object",
+                "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+                "required": [
+                  "recorded_minutes",
+                  "timer_minutes",
+                  "manual_minutes",
+                  "unknown_minutes",
+                  "carried_estimate_minutes",
+                  "estimated_minutes",
+                  "unrecorded_tasks"
+                ],
+                "properties": {
+                  "recorded_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "timer_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "manual_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unknown_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "carried_estimate_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "estimated_minutes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "unrecorded_tasks": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
               }
             }
           }
@@ -203441,6 +205172,7 @@ export const LightTickGrowthOverviewSchema = {
       "required": [
         "completed",
         "minutes",
+        "effort",
         "active_days",
         "current_streak",
         "longest_streak"
@@ -203453,6 +205185,49 @@ export const LightTickGrowthOverviewSchema = {
         "minutes": {
           "type": "integer",
           "minimum": 0
+        },
+        "effort": {
+          "type": "object",
+          "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+          "required": [
+            "recorded_minutes",
+            "timer_minutes",
+            "manual_minutes",
+            "unknown_minutes",
+            "carried_estimate_minutes",
+            "estimated_minutes",
+            "unrecorded_tasks"
+          ],
+          "properties": {
+            "recorded_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "timer_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "manual_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknown_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "carried_estimate_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "estimated_minutes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unrecorded_tasks": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         },
         "active_days": {
           "type": "integer",
@@ -203480,12 +205255,30 @@ export type LightTickGrowthOverview = {
   "planned": number;
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "days": (
 {
   "date": string;
   "completed": number;
   "minutes": number;
   "planned": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 }
 )[];
 };
@@ -203494,12 +205287,30 @@ export type LightTickGrowthOverview = {
   "end": string;
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "days": (
 {
   "date": string;
   "completed": number;
   "minutes": number;
   "planned": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 }
 )[];
 };
@@ -203517,6 +205328,15 @@ export type LightTickGrowthOverview = {
   "totals": {
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "active_days": number;
   "current_streak": number;
   "longest_streak": number;
@@ -203531,6 +205351,7 @@ export const LightTickGrowthWeekSchema = {
     "planned",
     "completed",
     "minutes",
+    "effort",
     "days"
   ],
   "properties": {
@@ -203554,6 +205375,49 @@ export const LightTickGrowthWeekSchema = {
       "type": "integer",
       "minimum": 0
     },
+    "effort": {
+      "type": "object",
+      "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+      "required": [
+        "recorded_minutes",
+        "timer_minutes",
+        "manual_minutes",
+        "unknown_minutes",
+        "carried_estimate_minutes",
+        "estimated_minutes",
+        "unrecorded_tasks"
+      ],
+      "properties": {
+        "recorded_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timer_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carried_estimate_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded_tasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "days": {
       "type": "array",
       "items": {
@@ -203562,7 +205426,8 @@ export const LightTickGrowthWeekSchema = {
           "date",
           "completed",
           "minutes",
-          "planned"
+          "planned",
+          "effort"
         ],
         "properties": {
           "date": {
@@ -203580,6 +205445,49 @@ export const LightTickGrowthWeekSchema = {
           "planned": {
             "type": "integer",
             "minimum": 0
+          },
+          "effort": {
+            "type": "object",
+            "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+            "required": [
+              "recorded_minutes",
+              "timer_minutes",
+              "manual_minutes",
+              "unknown_minutes",
+              "carried_estimate_minutes",
+              "estimated_minutes",
+              "unrecorded_tasks"
+            ],
+            "properties": {
+              "recorded_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "timer_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "carried_estimate_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unrecorded_tasks": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       }
@@ -203593,12 +205501,30 @@ export type LightTickGrowthWeek = {
   "planned": number;
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "days": (
 {
   "date": string;
   "completed": number;
   "minutes": number;
   "planned": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 }
 )[];
 };
@@ -203610,6 +205536,7 @@ export const LightTickGrowthRecentSchema = {
     "end",
     "completed",
     "minutes",
+    "effort",
     "days"
   ],
   "properties": {
@@ -203629,6 +205556,49 @@ export const LightTickGrowthRecentSchema = {
       "type": "integer",
       "minimum": 0
     },
+    "effort": {
+      "type": "object",
+      "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+      "required": [
+        "recorded_minutes",
+        "timer_minutes",
+        "manual_minutes",
+        "unknown_minutes",
+        "carried_estimate_minutes",
+        "estimated_minutes",
+        "unrecorded_tasks"
+      ],
+      "properties": {
+        "recorded_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timer_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carried_estimate_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded_tasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "days": {
       "type": "array",
       "items": {
@@ -203637,7 +205607,8 @@ export const LightTickGrowthRecentSchema = {
           "date",
           "completed",
           "minutes",
-          "planned"
+          "planned",
+          "effort"
         ],
         "properties": {
           "date": {
@@ -203655,6 +205626,49 @@ export const LightTickGrowthRecentSchema = {
           "planned": {
             "type": "integer",
             "minimum": 0
+          },
+          "effort": {
+            "type": "object",
+            "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+            "required": [
+              "recorded_minutes",
+              "timer_minutes",
+              "manual_minutes",
+              "unknown_minutes",
+              "carried_estimate_minutes",
+              "estimated_minutes",
+              "unrecorded_tasks"
+            ],
+            "properties": {
+              "recorded_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "timer_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "manual_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknown_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "carried_estimate_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "estimated_minutes": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unrecorded_tasks": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
           }
         }
       }
@@ -203667,12 +205681,30 @@ export type LightTickGrowthRecent = {
   "end": string;
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "days": (
 {
   "date": string;
   "completed": number;
   "minutes": number;
   "planned": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 }
 )[];
 };
@@ -203768,7 +205800,8 @@ export const LightTickGrowthDaySchema = {
     "date",
     "completed",
     "minutes",
-    "planned"
+    "planned",
+    "effort"
   ],
   "properties": {
     "date": {
@@ -203786,6 +205819,49 @@ export const LightTickGrowthDaySchema = {
     "planned": {
       "type": "integer",
       "minimum": 0
+    },
+    "effort": {
+      "type": "object",
+      "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+      "required": [
+        "recorded_minutes",
+        "timer_minutes",
+        "manual_minutes",
+        "unknown_minutes",
+        "carried_estimate_minutes",
+        "estimated_minutes",
+        "unrecorded_tasks"
+      ],
+      "properties": {
+        "recorded_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timer_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carried_estimate_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded_tasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 } as const;
@@ -203795,6 +205871,15 @@ export type LightTickGrowthDay = {
   "completed": number;
   "minutes": number;
   "planned": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
 };
 
 export const LightTickGrowthTotalsSchema = {
@@ -203802,6 +205887,7 @@ export const LightTickGrowthTotalsSchema = {
   "required": [
     "completed",
     "minutes",
+    "effort",
     "active_days",
     "current_streak",
     "longest_streak"
@@ -203814,6 +205900,49 @@ export const LightTickGrowthTotalsSchema = {
     "minutes": {
       "type": "integer",
       "minimum": 0
+    },
+    "effort": {
+      "type": "object",
+      "description": "G5b three-column effort accounting for an aggregate scope (completed tasks). Recorded column = timer + manual + unknown minutes (estimates never pose as measured). Estimated column is the tasks' planned estimate with carried_estimate_minutes annotated separately (estimate booked as actual). Unrecorded counts completed tasks with no recorded minutes at all.",
+      "required": [
+        "recorded_minutes",
+        "timer_minutes",
+        "manual_minutes",
+        "unknown_minutes",
+        "carried_estimate_minutes",
+        "estimated_minutes",
+        "unrecorded_tasks"
+      ],
+      "properties": {
+        "recorded_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timer_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "manual_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "carried_estimate_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "estimated_minutes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unrecorded_tasks": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     },
     "active_days": {
       "type": "integer",
@@ -203833,6 +205962,15 @@ export const LightTickGrowthTotalsSchema = {
 export type LightTickGrowthTotals = {
   "completed": number;
   "minutes": number;
+  "effort": {
+  "recorded_minutes": number;
+  "timer_minutes": number;
+  "manual_minutes": number;
+  "unknown_minutes": number;
+  "carried_estimate_minutes": number;
+  "estimated_minutes": number;
+  "unrecorded_tasks": number;
+};
   "active_days": number;
   "current_streak": number;
   "longest_streak": number;

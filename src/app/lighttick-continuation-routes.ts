@@ -1,3 +1,4 @@
+import { normalizeBreakdown } from "../modules/lighttick/lighttick-effort-breakdown.ts";
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats,{ type FormatsPlugin } from 'ajv-formats';
 import { LightTickConditionCommandSchema, LightTickReviewAgreementCommandSchema } from '../generated/openapi/public-contracts.generated.ts';
@@ -25,7 +26,8 @@ export async function handleContinuationRequest(repository: LightTickRepository,
       throw new ApplicationError(400,'REQ_FIELD_REQUIRED','An explicit review window is required.');
     const c=await service.context(owner,match[1],start,end);
     return {
-      continuation_enabled: process.env.LIGHTTICK_NATIVE_CONTINUATION_ENABLED!=='0',goal: continuationGoalData(c.goal),period_start: start,period_end: end,tasks: c.tasks.map(t => ({ ...manualTaskData(t,c.timezone),lineage_id: t.lineageId??t.id,actual_minutes: t.actualMinutes??null })),reflections: c.reflections.map(reflectionData),conditions: c.conditions,daily_limits: c.daily_limits,
+      continuation_enabled: process.env.LIGHTTICK_NATIVE_CONTINUATION_ENABLED!=='0',goal: continuationGoalData(c.goal),period_start: start,period_end: end,tasks: c.tasks.map(t => ({ ...manualTaskData(t,c.timezone),lineage_id: t.lineageId??t.id,actual_minutes: t.actualMinutes??null,// G5b 投入分账：逐笔来源累计（旧账按 G5a「来源未知」规则入账）。
+      actual_minutes_by_source: t.actualMinutes===undefined||t.actualMinutes===null?null:normalizeBreakdown(t.actualMinutesBySource,t.actualMinutes) })),reflections: c.reflections.map(reflectionData),conditions: c.conditions,daily_limits: c.daily_limits,
       ...(c.condition_adjustment ? { condition_adjustment: c.condition_adjustment } : {}),
       ...(c.agreements ? { agreements: c.agreements, applicable_agreement_ids: c.applicable_agreement_ids } : {}),
       plans: c.plans.map(p => { const d=p.proposal.draft as any; return { id: p.id,title: d?.title??c.goal.title,status: p.status,period_start: p.periodStart.slice(0,10),period_end: p.periodEnd.slice(0,10),source_reflection_id: d?.source_reflection_id??null,source_reflection_version: d?.source_reflection_version??null }; })
