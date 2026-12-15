@@ -32,6 +32,10 @@ export async function handleSearchRequest(
       cursor: query.cursor,
       filter: query.filter,
       aggregate: query.aggregate,
+      kind: query.kind,
+      q: query.q,
+      from: query.from,
+      to: query.to,
     });
   }
   return undefined;

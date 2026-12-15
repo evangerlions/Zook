@@ -187,3 +187,66 @@ test("timeline validates and forwards aggregate mode", async () => {
   assert.equal(page.items[0]?.proposal?.state, "undone", "聚合卡随行输出，state 取最新转变");
   assert.equal(page.items[0]?.proposal?.steps.length, 2);
 });
+
+// F4 筛选与搜索：范围校验、游标绑定、scope 透传
+
+test("timeline validates kind, q, from/to and their combination", async () => {
+  const service = new LightTickSearchService(buildRepo() as LightTickRepository);
+  await assert.rejects(service.timeline(owner, { kind: "course" }), /kind must be record, goal, task, or proposal/);
+  await assert.rejects(service.timeline(owner, { kind: "article" }), /kind must be record, goal, task, or proposal/);
+  await assert.rejects(service.timeline(owner, { q: "x".repeat(101) }), /q must be at most 100 characters/);
+  await assert.rejects(service.timeline(owner, { from: "2026-13-99" }), /from must be an RFC3339 instant or a YYYY-MM-DD date/);
+  await assert.rejects(service.timeline(owner, { to: "not-a-date" }), /to must be an RFC3339 instant or a YYYY-MM-DD date/);
+  await assert.rejects(service.timeline(owner, { from: "2026-12-05", to: "2026-12-04" }), /from must not be after to/);
+  // 同一天的日期区间是合法的（含整天）
+  await service.timeline(owner, { from: "2026-12-05", to: "2026-12-05" });
+});
+
+test("timeline normalizes and forwards the filter scope to the repository", async () => {
+  let seen: unknown;
+  const repo = buildRepo({
+    listTimeline: async (_o, _limit, _cursor, _filter, _aggregate, scope) => { seen = scope; return []; },
+  });
+  const service = new LightTickSearchService(repo as LightTickRepository);
+  await service.timeline(owner, { kind: "task", q: "  跑步  ", from: "2026-12-01", to: "2026-12-07" });
+  assert.deepEqual(seen, { kind: "task", q: "跑步", from: "2026-12-01", to: "2026-12-07" });
+  await service.timeline(owner, {});
+  assert.deepEqual(seen, {});
+});
+
+test("timeline cursor is bound to the filter scope and rejects drift", async () => {
+  const service = new LightTickSearchService(buildRepo() as LightTickRepository);
+  const cursor = encodeCursor({
+    occurred_at: "2026-12-05T10:00:00.000Z", kind: "record", id: "r-1",
+    scope: { kind: "record", q: "跑步" },
+  });
+  await assert.rejects(service.timeline(owner, { cursor, kind: "record", q: "游泳" }), /same footprint filter/);
+  await assert.rejects(service.timeline(owner, { cursor, kind: "record", q: "跑步", from: "2026-12-01" }), /same footprint filter/);
+  await assert.rejects(service.timeline(owner, { cursor, kind: "goal", q: "跑步" }), /same footprint filter/);
+  // 同范围翻页放行，且归一化后（q 去空白）视为同范围
+  await service.timeline(owner, { cursor, kind: "record", q: "  跑步  " });
+});
+
+test("next_cursor carries the filter scope for consistent paging", async () => {
+  const items = Array.from({ length: 2 }, (_, i) => ({
+    occurred_at: `2026-12-05T10:0${1 - i}:00.000Z`,
+    cursor_occurred_at: `2026-12-05T10:0${1 - i}:00.000Z`,
+    kind: "record" as const,
+    id: `r${i}`,
+    title: `跑步记录${i}`,
+  }));
+  const repo = buildRepo({ listTimeline: async (_o, limit) => items.slice(0, limit) });
+  const service = new LightTickSearchService(repo as LightTickRepository);
+  const page = await service.timeline(owner, { limit: 1, kind: "record", q: "跑步" });
+  const decoded = decodeCursor(page.next_cursor!);
+  assert.deepEqual(decoded.scope, { kind: "record", q: "跑步" });
+});
+
+test("cursor with malformed scope is rejected", () => {
+  const base = { occurred_at: "2026-12-05T10:00:00.000Z", kind: "record", id: "r-1" };
+  assert.throws(() => decodeCursor(encodeCursor({ ...base, scope: { kind: "course" } } as TimelineCursor)), /cursor is malformed/);
+  assert.throws(() => decodeCursor(encodeCursor({ ...base, scope: { q: "" } } as TimelineCursor)), /cursor is malformed/);
+  assert.throws(() => decodeCursor(encodeCursor({ ...base, scope: { from: "nope" } } as TimelineCursor)), /cursor is malformed/);
+  const ok = decodeCursor(encodeCursor({ ...base, scope: { from: "2026-12-01", to: "2026-12-07T23:59:59Z" } }));
+  assert.deepEqual(ok.scope, { from: "2026-12-01", to: "2026-12-07T23:59:59Z" });
+});
