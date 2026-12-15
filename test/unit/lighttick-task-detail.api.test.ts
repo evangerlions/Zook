@@ -80,7 +80,7 @@ test("task detail reads original same-owner facts and steps in the account calen
 
   assert.deepEqual(validateRead(await read(task.id, alice)), {
     id: task.id, plan_id: task.planId, goal_id: task.goalId, title: task.title, status: "completed",
-    scheduled_date: "2026-03-08", completed_at: now, actual_duration_minutes: 13, note: "Original completed work",
+    scheduled_date: "2026-03-08", completed_at: now, actual_duration_minutes: 13, actual_minutes_by_source: { unknown: 13 }, note: "Original completed work",
     estimated_duration_minutes: 15, version: 1,
     actual_duration_source: "unknown",
     execution_progress: { outcome: "Completed the first section", remaining_estimated_minutes: null },

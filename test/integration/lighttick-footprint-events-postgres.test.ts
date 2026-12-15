@@ -179,3 +179,114 @@ test("footprint proposal transition chain survives undo and reads both undone ev
 
   await pool.end();
 });
+
+/**
+ * L2.2b 跨期约定/每日上限内容补齐：
+ * 1. 事件行按关联版本补内容——同一约定 v1/v2 各显示当时的 statement，不取最新版（按版本区分）；
+ * 2. 每日上限行给出人话内容（值＋适用窗＋原因）；
+ * 3. 来源撤权不泄露历史正文：内容只来自目标约束历史里的本人确认正文，
+ *    来源反思正文（marker）不出现在足迹；来源已不可用时已确认历史仍可回看。
+ */
+test("footprint agreement and condition rows carry versioned content without leaking source bodies", async () => {
+  await runPostgresMigrations({ connectionString: dsn, log: () => {} });
+  const pool = new Pool({ connectionString: dsn });
+  const repository = new PostgresLightTickRepository(pool);
+  const seed = buildDefaultSeed(undefined, { includeLightTick: true });
+  seed.appUsers.push({ ...owner, id: "footprint-events-user_alice", status: "ACTIVE", accountRegion: "UNKNOWN", joinedAt: now });
+  const application = await createApplication({ seed, lighttickEnabled: true, lighttickRepository: repository });
+  await pool.query("DELETE FROM zook_lighttick_execution_events WHERE id LIKE 'ev-l22b-%'");
+  await pool.query("DELETE FROM zook_lighttick_reflections WHERE id LIKE 'refl-l22b%'");
+  await pool.query("DELETE FROM zook_lighttick_goals WHERE id LIKE 'goal-l22b%'");
+
+  // 来源反思正文带 marker：足迹读模型不得引用它
+  await repository.saveReflection({
+    ...owner, id: "refl-l22b", goalId: "goal-l22b", periodStart: "2026-12-01", periodEnd: "2026-12-07",
+    content: "SRC-LEAK-MARKER-9f3 本周反思原文", nextAction: "继续", version: 1, createdAt: now, updatedAt: now,
+  });
+
+  const statementV1 = "每周至少三次训练";
+  const statementV2 = "每周至少两次训练";
+  await repository.saveGoal({
+    ...owner, id: "goal-l22b", title: "体能目标", status: "active", version: 1,
+    constraints: {
+      review_agreements: [
+        { id: "agr-l22b", version: 1, source: { kind: "reflection", id: "refl-l22b", version: 1 },
+          scope: "ongoing", starts_on: "2026-12-15", ends_on: null, statement: statementV1, active: true, confirmed_at: "2026-12-14T02:00:00.000Z" },
+        { id: "agr-l22b", version: 2, source: { kind: "reflection", id: "refl-l22b", version: 1 },
+          scope: "ongoing", starts_on: "2026-12-15", ends_on: null, statement: statementV2, active: true, confirmed_at: "2026-12-14T03:00:00.000Z" },
+        { id: "agr-l22b", version: 3, source: { kind: "reflection", id: "refl-l22b", version: 1 },
+          scope: "ongoing", starts_on: "2026-12-15", ends_on: null, statement: statementV2, active: false, confirmed_at: "2026-12-14T04:00:00.000Z" },
+      ],
+      confirmed_planning_conditions: {
+        schema_version: 1,
+        revisions: [
+          { id: "cond-l22b", revision: 1, sequence: 1, scope: "temporary", starts_on: "2026-12-15", ends_on: "2026-12-21",
+            daily_minutes: 120, active: true, reason: "考试周", confirmed_at: "2026-12-14T05:00:00.000Z" },
+        ],
+      },
+    },
+    createdAt: now, updatedAt: now,
+  }, {
+    event: { ...owner, id: "ev-l22b-goal", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "goal_seeded", aggregateVersion: 1, payload: {}, occurredAt: now, createdAt: now },
+    change: { ...owner, entityType: "goal", entityId: "goal-l22b", entityVersion: 1, operation: "upsert",
+      snapshot: { id: "goal-l22b" }, changedAt: now },
+  });
+  await repository.saveExecutionEvents([
+    { ...owner, id: "ev-l22b-1", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "review_agreement_confirmed", aggregateVersion: 2,
+      payload: { agreement_id: "agr-l22b", agreement_version: 1 }, occurredAt: "2026-12-14T02:00:00.000Z", createdAt: "2026-12-14T02:00:00.000Z" },
+    { ...owner, id: "ev-l22b-2", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "review_agreement_confirmed", aggregateVersion: 3,
+      payload: { agreement_id: "agr-l22b", agreement_version: 2 }, occurredAt: "2026-12-14T03:00:00.000Z", createdAt: "2026-12-14T03:00:00.000Z" },
+    { ...owner, id: "ev-l22b-3", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "review_agreement_withdrawn", aggregateVersion: 4,
+      payload: { agreement_id: "agr-l22b", agreement_version: 3 }, occurredAt: "2026-12-14T04:00:00.000Z", createdAt: "2026-12-14T04:00:00.000Z" },
+    { ...owner, id: "ev-l22b-4", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "goal_condition_confirmed", aggregateVersion: 5,
+      payload: { condition_id: "cond-l22b", condition_version: 1, scope: "temporary" }, occurredAt: "2026-12-14T05:00:00.000Z", createdAt: "2026-12-14T05:00:00.000Z" },
+    { ...owner, id: "ev-l22b-5", aggregateType: "goal", aggregateId: "goal-l22b",
+      eventType: "goal_condition_invalidated", aggregateVersion: 6,
+      payload: { condition_id: "cond-l22b", condition_version: 1, scope: "temporary" }, occurredAt: "2026-12-14T06:00:00.000Z", createdAt: "2026-12-14T06:00:00.000Z" },
+  ]);
+
+  const items: LightTickTimelinePage["items"] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const result = await application.app.handle({
+      method: "GET", path: "/api/v1/lighttick/timeline",
+      query: { limit: "50", ...(cursor ? { cursor } : {}) },
+      headers: {
+        authorization: "Bearer " + application.services.tokenService.issueAccessToken(owner.userId, owner.appId),
+        "x-app-id": owner.appId, "x-lighttick-task-schema": "2",
+      },
+    });
+    assert.equal(result.statusCode, 200, JSON.stringify(result.body));
+    const body = result.body.data as LightTickTimelinePage;
+    items.push(...body.items);
+    if (!body.next_cursor) break;
+    cursor = body.next_cursor;
+  }
+  const rows = items.filter(item => item.goal_id === "goal-l22b");
+  const byTitle = (title: string) => rows.filter(item => item.title === title);
+
+  const confirms = byTitle("确认跨期约定");
+  assert.equal(confirms.length, 2, `约定确认应有 v1/v2 两行，实际 ${JSON.stringify(rows.map(i => i.title))}`);
+  const v1 = confirms.find(item => item.event === "confirmed")!;
+  const v2 = confirms.find(item => item.event === "modified")!;
+  assert.equal(v1.snippet, statementV1, "按关联版本补内容：v1 行显示 v1 的 statement（不取最新版）");
+  assert.equal(v2.snippet, statementV2, "v2 更新行显示 v2 的 statement");
+  assert.equal(byTitle("撤回跨期约定")[0].snippet, statementV2, "撤回行显示撤回那版的 statement");
+
+  const condition = byTitle("确认每日时间上限")[0];
+  assert.equal(condition.snippet, "每天 120 分钟（2026-12-15 至 2026-12-21）；考试周",
+    "每日上限行给出值＋适用窗＋原因的人话内容");
+  assert.equal(byTitle("撤回每日时间上限")[0].snippet, condition.snippet, "撤回行显示被撤回那版的内容");
+
+  // 来源撤权不泄露历史正文：来源反思正文不得出现在足迹任何字段
+  assert.ok(!JSON.stringify(items).includes("SRC-LEAK-MARKER"),
+    "足迹只带本人确认正文，来源反思正文不得泄露");
+  assert.ok(rows.every(item => (item.snippet ?? "").length > 0), "来源不可用不影响已确认历史回看");
+
+  await pool.end();
+});

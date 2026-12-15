@@ -1,7 +1,8 @@
 import type { LightTickOwner } from "./lighttick.types.ts";
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import { ApplicationError } from "../../shared/errors.ts";
-import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor, TimelineFilter } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
+import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor, TimelineFilter, TimelineScope } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
+import { timelineLowerBound, timelineUpperBound } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
 
 export type LightTickSearchScope = 'record' | 'goal' | 'task' | 'article' | 'course';
 
@@ -21,6 +22,10 @@ export interface LightTickTimelineQuery {
   cursor?: string;
   filter?: string;
   aggregate?: string;
+  kind?: string;
+  q?: string;
+  from?: string;
+  to?: string;
 }
 
 export interface LightTickTimelinePage {
@@ -32,6 +37,50 @@ const VALID_SCOPES: ReadonlySet<LightTickSearchScope> = new Set(['record', 'goal
 const timelineKinds = ['record', 'goal', 'task', 'proposal'] as const;
 const filters: readonly TimelineFilter[] = ['all', 'ai', 'mine'];
 const isFilter = (value: unknown): value is TimelineFilter => filters.some(filter => filter === value);
+const isTimelineKind = (value: unknown): value is TimelineScope['kind'] => timelineKinds.some(kind => kind === value);
+
+/** F4 筛选范围归一化：空值省略、q 去首尾空白，from/to 校验时刻或日期形态。 */
+function normalizeTimelineScope(query: { kind?: string; q?: string; from?: string; to?: string }): TimelineScope {
+  const scope: TimelineScope = {};
+  const kind = typeof query.kind === 'string' && query.kind !== '' ? query.kind : undefined;
+  if (kind !== undefined) {
+    if (!isTimelineKind(kind))
+      throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'kind must be record, goal, task, or proposal.');
+    scope.kind = kind;
+  }
+  const q = typeof query.q === 'string' ? query.q.trim() : '';
+  if (q !== '') {
+    if (q.length > 100) throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'q must be at most 100 characters.');
+    scope.q = q;
+  }
+  const from = typeof query.from === 'string' && query.from !== '' ? query.from : undefined;
+  const to = typeof query.to === 'string' && query.to !== '' ? query.to : undefined;
+  const lower = from !== undefined ? timelineLowerBound(from) : undefined;
+  const upper = to !== undefined ? timelineUpperBound(to) : undefined;
+  if (from !== undefined) {
+    if (!lower) throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'from must be an RFC3339 instant or a YYYY-MM-DD date.');
+    scope.from = from;
+  }
+  if (to !== undefined) {
+    if (!upper) throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'to must be an RFC3339 instant or a YYYY-MM-DD date.');
+    scope.to = to;
+  }
+  if (lower && upper) {
+    const upperInclusiveMs = Date.parse(upper.iso) - (upper.exclusiveUpper ? 1 : 0);
+    if (Date.parse(lower.iso) > upperInclusiveMs)
+      throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'from must not be after to.');
+  }
+  return scope;
+}
+
+function scopeEquals(a: TimelineScope | undefined, b: TimelineScope): boolean {
+  return (a?.kind ?? undefined) === b.kind && (a?.q ?? undefined) === b.q
+    && (a?.from ?? undefined) === b.from && (a?.to ?? undefined) === b.to;
+}
+
+function normalizeScopeField(scope: Partial<TimelineScope>): TimelineScope {
+  return normalizeTimelineScope({ kind: scope.kind, q: scope.q, from: scope.from, to: scope.to });
+}
 
 export class LightTickSearchService {
   constructor(private readonly repository: LightTickRepository) {}
@@ -87,20 +136,24 @@ export class LightTickSearchService {
     const aggregate = query.aggregate ?? 'none';
     if (aggregate !== 'none' && aggregate !== 'proposals')
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'aggregate must be none or proposals.');
+    const scope = normalizeTimelineScope(query);
     let cursor: TimelineCursor | undefined;
     if (query.cursor !== undefined && query.cursor !== '') {
       cursor = decodeCursor(query.cursor);
-      if ((cursor.filter ?? 'all') !== filter)
+      // 游标绑定完整筛选范围（filter＋kind/q/from/to）：翻页期间换了条件就拒绝，避免串页漏项。
+      if ((cursor.filter ?? 'all') !== filter || !scopeEquals(cursor.scope, scope))
         throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'Use a cursor from the same footprint filter.');
     }
 
-    const rows = await this.repository.listTimeline(owner, limit + 1, cursor, filter, aggregate);
+    const rows = await this.repository.listTimeline(owner, limit + 1, cursor, filter, aggregate, scope);
     const page = rows.slice(0, limit);
     const items = page.map(({ cursor_occurred_at: _cursor, ...item }) => item);
     const hasMore = rows.length > limit;
     const last = page.at(-1);
+    const hasScope = scope.kind !== undefined || scope.q !== undefined || scope.from !== undefined || scope.to !== undefined;
     const next_cursor = hasMore && last
-      ? encodeCursor({ occurred_at: last.cursor_occurred_at, kind: last.kind, id: last.id, ...(filter === 'all' ? {} : { filter }) })
+      ? encodeCursor({ occurred_at: last.cursor_occurred_at, kind: last.kind, id: last.id,
+        ...(filter === 'all' ? {} : { filter }), ...(hasScope ? { scope } : {}) })
       : undefined;
     return { items, next_cursor };
   }
@@ -118,12 +171,20 @@ export function decodeCursor(value: string): TimelineCursor {
       typeof parsed.occurred_at !== 'string' || !Number.isFinite(Date.parse(parsed.occurred_at)) ||
       typeof parsed.id !== 'string' || !parsed.id ||
       !timelineKinds.includes(parsed.kind as typeof timelineKinds[number]) ||
-      (parsed.filter !== undefined && !isFilter(parsed.filter))
+      (parsed.filter !== undefined && !isFilter(parsed.filter)) ||
+      (parsed.scope !== undefined && (
+        typeof parsed.scope !== 'object' || parsed.scope === null ||
+        (parsed.scope.kind !== undefined && !isTimelineKind(parsed.scope.kind)) ||
+        (parsed.scope.q !== undefined && (typeof parsed.scope.q !== 'string' || parsed.scope.q.trim() === '' || parsed.scope.q.length > 100)) ||
+        (parsed.scope.from !== undefined && (typeof parsed.scope.from !== 'string' || !timelineLowerBound(parsed.scope.from))) ||
+        (parsed.scope.to !== undefined && (typeof parsed.scope.to !== 'string' || !timelineUpperBound(parsed.scope.to)))
+      ))
     ) {
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');
     }
     return { occurred_at: parsed.occurred_at, kind: parsed.kind as TimelineCursor['kind'], id: parsed.id,
-      ...(parsed.filter ? { filter: parsed.filter } : {}) };
+      ...(parsed.filter ? { filter: parsed.filter } : {}),
+      ...(parsed.scope ? { scope: normalizeScopeField(parsed.scope as Partial<TimelineScope>) } : {}) };
   } catch (error) {
     if (error instanceof ApplicationError) throw error;
     throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');

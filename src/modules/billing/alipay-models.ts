@@ -1,8 +1,26 @@
+export interface LongerTerm {
+  quoteId: string;
+  productKey: "pro_quarterly" | "pro_yearly";
+  amountMinor: number;
+  creditMinor: number;
+}
+export interface UpgradeQuote {
+  unusedPlusMinor?: number;
+  /** Present only for a fresh term starting at payment. */
+  creditMinor?: number;
+  quoteId: string;
+  productKey: AlipayProductKey;
+  amountMinor: number;
+  remainingHours: number;
+  membershipExpiresAt: string;
+  validUntil: string;
+}
 
 export type AlipayProductKey = "plus_monthly" | "plus_quarterly" | "plus_yearly" | "pro_monthly" | "pro_quarterly" | "pro_yearly";
 export type AlipayPlatform = "android" | "web" | "windows";
 export type AlipayDistribution = "china_android_store" | "direct_android" | "web" | "windows";
 export interface AlipayCreateInput {
+  upgradeQuoteId?: string;
   market?: import("./billing-market.ts").BillingMarket | null;
   productKey: AlipayProductKey;
   platform: AlipayPlatform;
@@ -11,6 +29,8 @@ export interface AlipayCreateInput {
   checkoutMode?: "mobile_web" | "desktop_web";
 }
 export interface AlipayOrder extends AlipayCreateInput {
+  upgrade?: UpgradeQuote & { plusOrderIds: string[] };
+  upgradeBlocked?: boolean;
   orderId: string;
   appId: "ai_novel";
   userId: string;
@@ -40,6 +60,8 @@ export interface AlipayGateway {
   payment(order: AlipayOrder): Promise<AlipayPayment>;
   /** Must reject unverified responses. Normalized keys retain Alipay snake_case. */
   query(orderId: string, signal?: AbortSignal): Promise<Record<string, unknown>>;
+  /** Signed Alipay close response. Missing capability never authorizes local closure. */
+  close?(orderId: string, signal?: AbortSignal): Promise<Record<string, unknown>>;
   verifyNotify(fields: Record<string, string>): Promise<boolean>;
 }
 export interface AlipayOptions {

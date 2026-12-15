@@ -25,6 +25,10 @@ test("official SDK query rejects missing, invalid and modified signatures; accep
     await assert.rejects(() => gateway.query("alp_test"));
     response = `{"alipay_trade_query_response":${payload.replace("38.00", "0.01")},"sign":"${signature}"}`;
     await assert.rejects(() => gateway.query("alp_test"));
+    response = `{"alipay_trade_close_response":${payload},"sign":"${signature}"}`;
+    assert.equal((await gateway.close("alp_test")).out_trade_no, "alp_test");
+    response = `{"alipay_trade_close_response":${payload},"sign":"invalid"}`;
+    await assert.rejects(() => gateway.close("alp_test"));
     const fields = { app_id: "test_merchant", out_trade_no: "alp_test", total_amount: "38.00", sign_type: "RSA2" };
     const canonical = Object.entries(fields).filter(([key]) => key !== "sign_type").sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `${key}=${value}`).join("&");
     const notifySign = sign("RSA-SHA256", Buffer.from(canonical), keys.privateKey).toString("base64");

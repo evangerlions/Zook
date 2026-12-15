@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { ZookClient, serverOrigin } from "./client.mjs";
-import { KeychainVault } from "./keychain.mjs";
+import { FileVault } from "./file-vault.mjs";
 
 async function jsonInput() {
   const parts = [];
@@ -38,7 +38,7 @@ async function main() {
   }
   const origin = serverOrigin(values.origin);
   const directory = process.env.ZOOK_CLI_STATE ?? join(homedir(), ".zook", "cli");
-  const vault = new KeychainVault({ origin, name: values.profile, directory });
+  const vault = new FileVault({ origin, name: values.profile, directory });
   const cli = new ZookClient({ origin, vault });
   if (group === "auth" && action === "login") return cli.login(values.role, await jsonInput());
   if (group === "auth" && action === "status") return cli.describe(await vault.read());

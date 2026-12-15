@@ -1,6 +1,8 @@
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import type { LightTickOwner, LightTickRecordRow, LightTickTaskRow, LightTickReflectionRow } from "./lighttick.types.ts";
 import { ApplicationError } from "../../shared/errors.ts";
+import { effortSplits, normalizeBreakdown, type ActualMinutesBySource } from "./lighttick-effort-breakdown.ts";
+import type { GrowthEffortSummary } from "./growth/lighttick-growth.service.ts";
 import { taskAwaitingExternalInput, taskExecutionProgressData, taskHasTransferredRemainingWork } from "./lighttick-task-progress.ts";
 
 /**
@@ -26,6 +28,8 @@ export interface WeeklyTaskSummary {
   completed_at?: string;
   estimated_minutes: number | null;
   actual_duration_minutes?: number;
+  /** G5b 投入分账：逐笔来源累计（与 actual_duration_minutes 恒等）；旧账缺省按「来源未知」入账。 */
+  actual_minutes_by_source?: ActualMinutesBySource;
   execution_progress?: ReturnType<typeof taskExecutionProgressData>;
 }
 
@@ -42,6 +46,8 @@ export interface WeeklyStats {
   reflection_count: number;
   action_days: number;
   loop_days: number;
+  /** G5b 投入分账三栏（本周完成任务口径）：实际记录（计时/手填/来源未知）＋预估（含按预估记）＋缺失。 */
+  effort: GrowthEffortSummary;
 }
 
 export interface WeeklyReviewResult {
@@ -123,6 +129,19 @@ export class LightTickRhythmWeeklyService {
         reflection_count: weekReflections.length,
         action_days: actionDays.size,
         loop_days: loopDays.size,
+        // G5b 三栏（本周完成任务）：实际记录按逐笔来源分桶（旧账归来源未知），预估独立（含按预估记），缺失单列。
+        effort: completedTasks.reduce<GrowthEffortSummary>((effort, t) => {
+          const splits = effortSplits(t.actualMinutesBySource, t.actualMinutes);
+          effort.timer_minutes += splits.timerMinutes;
+          effort.manual_minutes += splits.manualMinutes;
+          effort.unknown_minutes += splits.unknownMinutes;
+          effort.carried_estimate_minutes += splits.carriedEstimateMinutes;
+          effort.recorded_minutes += splits.timerMinutes + splits.manualMinutes + splits.unknownMinutes;
+          effort.estimated_minutes += t.estimatedMinutes ?? 0;
+          if (t.actualMinutes === undefined || t.actualMinutes === null) effort.unrecorded_tasks += 1;
+          return effort;
+        }, { recorded_minutes: 0, timer_minutes: 0, manual_minutes: 0, unknown_minutes: 0,
+          carried_estimate_minutes: 0, estimated_minutes: 0, unrecorded_tasks: 0 }),
       },
       records: weekRecords.map(r => ({
         id: r.id,
@@ -140,7 +159,11 @@ export class LightTickRhythmWeeklyService {
           completed_at: t.completedAt,
           estimated_minutes: t.estimatedMinutes,
           ...(executionProgress ? { execution_progress: executionProgress } : {}),
-          ...(typeof t.actualMinutes === "number" ? { actual_duration_minutes: t.actualMinutes } : {}),
+          ...(typeof t.actualMinutes === "number" ? {
+            actual_duration_minutes: t.actualMinutes,
+            // G5b：逐笔来源累计；旧账无分账记录按 G5a「来源未知」规则入账。
+            actual_minutes_by_source: normalizeBreakdown(t.actualMinutesBySource, t.actualMinutes),
+          } : {}),
         };
       }),
       reflections: weekReflections.map(r => ({

@@ -1,45 +1,16 @@
-import { seedAlipayPrices } from "../support/alipay-pricing-fixture.ts";
+import { fixture, ORDERS, NOTIFY, NOW } from "../support/ainovel-alipay-fixture.ts";
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { inBillingEnvironment } from "../../src/modules/billing/billing-environment.ts";
 const test = (name: string, work: () => unknown) => baseTest(name, () => inBillingEnvironment("sandbox", work));
 const productionTest = baseTest;
 import { createServer } from "node:http";
-import { createApplication } from "../support/create-test-application.ts";
-import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { readRequestBody } from "../../src/infrastructure/http/request-body.ts";
 import { encodeHttpResponseBody } from "../../src/infrastructure/http/response-body.ts";
 import { AiNovelBillingAdminService } from "../../src/services/ainovel-billing-admin.service.ts";
 import type { AlipayGateway } from "../../src/modules/billing/alipay-models.ts";
 import { fixtureFetcher, snapshot } from "../support/revenuecat-v2-fixtures.ts";
 import { AiNovelBillingService } from "../../src/services/ainovel-billing.service.ts";
-
-const ORDERS = "/api/v1/ai_novel/billing/alipay/orders";
-const NOTIFY = "/api/v1/ai_novel/billing/webhooks/alipay";
-const NOW = new Date("2026-10-04T10:00:00Z");
-async function fixture(overrides: Record<string, unknown> = {}) {
-  const seed = buildDefaultSeed();
-  seedAlipayPrices(seed);
-  seed.appUsers!.push({ id: "alipay_alice", appId: "ai_novel", userId: "user_alice", status: "ACTIVE", accountRegion: "CN", joinedAt: NOW.toISOString() });
-  seed.appUsers!.push({ id: "alipay_bob", appId: "ai_novel", userId: "user_bob", status: "ACTIVE", accountRegion: "CN", joinedAt: NOW.toISOString() });
-  let response: Record<string, unknown> = { code: "40004" };
-  const gateway: AlipayGateway = { payment: async order => order.platform === "android" ? { type: "app", orderString: "secret_checkout_payload" } : { type: "page", url: "https://openapi-sandbox.dl.alipaydev.com/gateway.do?secret" },
-    query: async () => response, verifyNotify: async fields => fields.sign === "test_valid" };
-  const runtime = await createApplication({ seed, alipay: { sandbox: { appId: "merchant", sellerId: "seller", notifyUrl: "https://example.test/notify", returnUrl: "https://example.test/return", gateway, now: () => NOW, ...overrides } }, revenueCat: { now: () => NOW } });
-  const token = runtime.services.tokenService.issueAccessToken("user_alice", "ai_novel");
-  const headers = { "x-app-id": "ai_novel", authorization: `Bearer ${token}` };
-  const create = (body: Record<string, unknown> = { productKey: "plus_monthly", platform: "android", distribution: "direct_android", idempotencyKey: "test_key_0001" }) => runtime.app.handle({ method: "POST", path: ORDERS, headers, body });
-  const query = async (id: string) => {
-    const sync = await runtime.app.handle({ method: "POST", path: "/api/v1/ai_novel/billing/sync", headers,
-      body: { provider: "alipay", purchaseReference: { kind: "alipay_order", id } } });
-    if (sync.statusCode !== 200) return sync;
-    const read = await runtime.app.handle({ method: "GET", path: `${ORDERS}/${id}`, headers });
-    return { ...read, body: { ...read.body, data: { ...read.body.data, syncStatus: sync.body.data.syncStatus } } };
-  };
-  const fields = (id: string, extra: Record<string, string> = {}) => ({ out_trade_no: id, app_id: "merchant", seller_id: "seller", trade_no: "202610040000000001", total_amount: "38.00", trade_status: "TRADE_SUCCESS", gmt_payment: "2026-10-04 18:00:00", sign_type: "RSA2", sign: "test_valid", ...extra });
-  const notify = (id: string, extra?: Record<string, string>) => runtime.app.handle({ method: "POST", path: NOTIFY, headers: { "content-type": "application/x-www-form-urlencoded" }, body: Buffer.from(new URLSearchParams(fields(id, extra)).toString()) });
-  return { ...runtime, create, query, notify, fields, setResponse: (value: Record<string, unknown>) => { response = value; }, headers };
-}
 
 test("Alipay authenticated routes persist pending and replay owned idempotency without duplicate orders", async () => {
   const f = await fixture(); const first = await f.create(); const id = first.body.data.order.orderId;
@@ -301,7 +272,11 @@ test("Cashier preparation failure stays pending and mode belongs to idempotency 
 test("expired checkout replay has no payment; only a verified expired trade-not-exist query closes it", async () => {
   let time = new Date(NOW);
   const f = await fixture({ now: () => time }); const id = (await f.create()).body.data.order.orderId;
-  time = new Date(NOW.getTime() + 31 * 60000);
+  time = new Date(NOW.getTime() + 359_000);
+  const resumed = (await f.create()).body.data;
+  assert.ok(resumed.payment);
+  assert.equal(resumed.order.expiresAt, new Date(NOW.getTime() + 360_000).toISOString());
+  time = new Date(NOW.getTime() + 360_000);
   const replay = await f.create(); assert.equal(replay.body.data.order.orderId, id); assert.equal(replay.body.data.payment, null);
   assert.equal((await f.query(id)).body.data.order.status, "pending");
   f.setResponse({ code: "40004", sub_code: "ACQ.TRADE_NOT_EXIST" });
@@ -403,3 +378,178 @@ for (const platform of ["web", "windows"] as const) {
     assert.equal((await new AiNovelBillingAdminService(f.database).listOrders({ provider: "alipay" })).items.length, 0);
   });
 }
+
+test("whole-term upgrade preserves expiry and credit window across replay and a subsequent Pro renewal", async () => {
+  let now = NOW;
+  const f = await fixture({ now: () => now });
+  const quote = () => f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { platform: "android", distribution: "direct_android" } });
+  const input = { platform: "android", distribution: "direct_android" };
+  assert.equal((await quote()).statusCode, 409);
+  const plus = await f.create();
+  const id = plus.body.data.order.orderId;
+  await f.notify(id);
+  const first = (await quote()).body.data;
+  assert.equal(first.amountMinor, 5000);
+  now = new Date("2026-10-04T11:35:00Z");
+  const renewal = await f.create({ ...input, productKey: "plus_yearly", idempotencyKey: "renew_annual" });
+  assert.equal(renewal.body.data.order.expiresAt, new Date(now.getTime() + 360_000).toISOString());
+  await f.notify(renewal.body.data.order.orderId, { total_amount: "298.00", gmt_payment: "2026-10-04 19:35:00", trade_no: "202610040000000002" });
+  const q = (await quote()).body.data;
+  assert.equal(q.remainingHours, 396 * 24 - 1);
+  assert.equal(q.amountMinor, 30000 + Math.round(5000 * 743 / 744));
+  const request = { ...input, productKey: q.productKey, upgradeQuoteId: q.quoteId, idempotencyKey: "upgrade_1" };
+  assert.equal((await f.create({ ...request, upgradeQuoteId: first.quoteId })).statusCode, 409);
+  const created = (await f.create(request)).body.data.order;
+  assert.equal(created.expiresAt, new Date(now.getTime() + 360_000).toISOString());
+  assert.equal(created.amountMinor, q.amountMinor);
+  assert.equal((await f.create({ ...request, idempotencyKey: "upgrade_2" })).statusCode, 409);
+  assert.equal((await f.create(request)).body.data.order.orderId, created.orderId);
+  const payment = { total_amount: (q.amountMinor / 100).toFixed(2), gmt_payment: "2026-10-04 19:35:00", trade_no: "202610040000000003" };
+  await f.notify(created.orderId, payment);
+  await f.notify(created.orderId, payment);
+  const membership = () => f.database.findAiNovelBillingMembership("ai_novel", "user_alice");
+  assert.equal((await membership())?.tier, "pro");
+  assert.equal((await membership())?.creditWindowAnchorAt, NOW.toISOString());
+  assert.equal((await membership())?.expiresAt, q.membershipExpiresAt);
+  assert.equal((await quote()).statusCode, 409);
+  now = new Date("2026-10-04T12:00:00Z");
+  const pro = await f.create({ ...input, productKey: "pro_monthly", idempotencyKey: "renew_pro" });
+  assert.equal(pro.body.data.order.amountMinor, 8800);
+  await f.notify(pro.body.data.order.orderId, { total_amount: "88.00", gmt_payment: "2026-10-04 20:00:00", trade_no: "202610040000000004" });
+  assert.equal((await membership())?.expiresAt, "2027-12-04T10:00:00.000Z");
+});
+
+test("upgrade retries resume pending payment, block overlapping legacy orders and wait for verified closure", async () => {
+  let now = NOW;
+  let signingFails = false;
+  const gateway: AlipayGateway = {
+    payment: async () => {
+      if (signingFails) throw new Error("Signing failed");
+      return { type: "app", orderString: "test" };
+    },
+    query: async () => ({ code: "40004", sub_code: "ACQ.TRADE_NOT_EXIST" }),
+    verifyNotify: async fields => fields.sign === "test_valid",
+  };
+  const f = await fixture({ now: () => now, gateway });
+  const quote = () => f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { platform: "android", distribution: "direct_android" } });
+  const input = { platform: "android", distribution: "direct_android" };
+  await f.notify((await f.create()).body.data.order.orderId);
+  const q = (await quote()).body.data;
+  assert.equal(q.plusOrderIds, undefined);
+  const upgrade = { ...input, productKey: q.productKey, idempotencyKey: q.quoteId, upgradeQuoteId: q.quoteId };
+  const id = (await f.create(upgrade)).body.data.order.orderId;
+  assert.equal((await quote()).body.data.quoteId, q.quoteId);
+  assert.equal((await f.create(upgrade)).body.data.order.orderId, id);
+  signingFails = true;
+  assert.equal((await f.create(upgrade)).statusCode, 503);
+  assert.equal((await f.database.findAiNovelAlipayOrder(id))?.status, "pending");
+  signingFails = false;
+  const legacy = { ...input, productKey: "pro_yearly", idempotencyKey: "legacy_01" };
+  assert.equal((await f.create(legacy)).statusCode, 409);
+  now = new Date(NOW.getTime() + 31 * 60_000);
+  assert.equal((await quote()).statusCode, 409);
+  assert.equal((await f.create(legacy)).statusCode, 409);
+  await f.query(id);
+  const fresh = (await quote()).body.data;
+  assert.notEqual(fresh.quoteId, q.quoteId);
+  assert.equal((await f.create(legacy)).statusCode, 200);
+  assert.equal((await f.create({ ...upgrade, upgradeQuoteId: fresh.quoteId, idempotencyKey: fresh.quoteId })).statusCode, 409);
+});
+
+test("refund of a future quarterly renewal keeps Pro on the original paid month", async () => {
+  const f = await fixture();
+  const input = { platform: "android", distribution: "direct_android" };
+  await f.notify((await f.create()).body.data.order.orderId);
+  const future = (await f.create({ ...input, productKey: "plus_quarterly", idempotencyKey: "renew_03" })).body.data.order.orderId;
+  const paid = { total_amount: "98.00", trade_no: "202610040000000002", gmt_payment: "2026-10-04 18:00:01" };
+  await f.notify(future, paid);
+  const q = (await f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: input })).body.data;
+  assert.equal(q.amountMinor, 18000);
+  const id = (await f.create({ ...input, productKey: q.productKey, idempotencyKey: q.quoteId, upgradeQuoteId: q.quoteId })).body.data.order.orderId;
+  await f.notify(id, { total_amount: "180.00", trade_no: "202610040000000003", gmt_payment: "2026-10-04 18:00:02" });
+  await f.notify(future, { ...paid, trade_status: "TRADE_CLOSED", refund_fee: "98.00", gmt_refund: "2026-10-04 18:00:03", notify_id: "refund_quarter" });
+  assert.equal((await f.database.findAiNovelAlipayOrder(id))?.membershipExpiresAt, "2026-11-04T10:00:00.000Z");
+});
+
+test("hourly quote counts the partial hour, rejects stale prices and ends at exact expiry", async () => {
+  let now = NOW;
+  const f = await fixture({ now: () => now });
+  const input = { platform: "web", distribution: "web" };
+  const quote = () => f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote", headers: f.headers, query: input });
+  await f.notify((await f.create()).body.data.order.orderId);
+  now = new Date("2026-11-04T06:35:00Z");
+  const first = (await quote()).body.data;
+  assert.equal(first.remainingHours, 4);
+  assert.equal(first.validUntil, "2026-11-04T07:00:00.000Z");
+  now = new Date(first.validUntil);
+  assert.equal((await quote()).body.data.remainingHours, 3);
+  assert.equal((await f.create({ ...input, checkoutMode: "desktop_web", productKey: first.productKey,
+    idempotencyKey: first.quoteId, upgradeQuoteId: first.quoteId })).statusCode, 409);
+  now = new Date("2026-11-04T09:59:00Z");
+  assert.equal((await quote()).body.data.remainingHours, 1);
+  now = new Date(first.membershipExpiresAt);
+  assert.equal((await quote()).statusCode, 409);
+});
+
+test("quarterly Plus can start a full Pro year with unused credit, never a shorter term", async () => {
+  let now = NOW;
+  const f = await fixture({ now: () => now });
+  const channel = { platform: "android", distribution: "direct_android" };
+  const quote = (options = true) => f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { ...channel, ...(options && { includeLonger: "true" }) } });
+  const plus = await f.create({ ...channel, productKey: "plus_quarterly", idempotencyKey: "quarter_plus" });
+  await f.notify(plus.body.data.order.orderId, { total_amount: "98.00" });
+  const legacy = (await quote(false)).body.data;
+  assert.equal(legacy.amountMinor, 13000);
+  assert.equal(legacy.longerTerms, undefined);
+  const q = (await quote()).body.data;
+  assert.equal(q.quoteId, legacy.quoteId);
+  assert.equal(q.unusedPlusMinor, 9800);
+  assert.equal(q.creditMinor, undefined);
+  assert.equal(q.longerTerms.length, 1);
+  const year = q.longerTerms[0];
+  assert.equal(year.productKey, "pro_yearly");
+  assert.equal(year.amountMinor, 50000);
+  assert.equal(year.creditMinor, 9800);
+  const input = { ...channel, productKey: year.productKey, upgradeQuoteId: year.quoteId, idempotencyKey: year.quoteId };
+  assert.equal((await f.create({ ...input, productKey: "pro_monthly" })).statusCode, 409);
+  now = new Date(NOW.getTime() + 46 * 86400000);
+  assert.equal((await f.create(input)).statusCode, 409);
+  const partial = (await quote()).body.data;
+  assert.equal(partial.unusedPlusMinor, 4900);
+  assert.equal(partial.amountMinor, 6500);
+  const half = partial.longerTerms[0];
+  assert.equal(half.creditMinor, 4900);
+  assert.equal(half.amountMinor, 54900);
+  const order = (await f.create({ ...input, upgradeQuoteId: half.quoteId, idempotencyKey: half.quoteId })).body.data.order;
+  assert.equal(order.amountMinor, 54900);
+  assert.equal((await quote(false)).statusCode, 409);
+  assert.equal((await quote()).body.data.quoteId, half.quoteId);
+  now = new Date(now.getTime() + 60000);
+  const payment = { total_amount: "549.00", gmt_payment: "2026-11-19 18:01:00", trade_no: "202611190000000002" };
+  await f.notify(order.orderId, payment);
+  await f.notify(order.orderId, payment);
+  const membership = await f.database.findAiNovelBillingMembership("ai_novel", "user_alice");
+  assert.equal(membership?.tier, "pro");
+  assert.equal(membership?.expiresAt, "2027-11-19T10:01:00.000Z");
+});
+
+test("longer options include monthly to quarterly but never shorten prepaid renewals", async () => {
+  const f = await fixture();
+  const channel = { platform: "android", distribution: "direct_android" };
+  const quote = async () => (await f.app.handle({ method: "GET", path: "/api/v1/ai_novel/billing/alipay/upgrade-quote",
+    headers: f.headers, query: { ...channel, includeLonger: "true" } })).body.data;
+  await f.notify((await f.create()).body.data.order.orderId);
+  const monthly = await quote();
+  assert.deepEqual(monthly.longerTerms.map(({ productKey, amountMinor }) => [productKey, amountMinor]),
+    [["pro_quarterly", 19000], ["pro_yearly", 56000]]);
+  const extra = await f.create({ ...channel, productKey: "plus_yearly", idempotencyKey: "annual_renewal" });
+  await f.notify(extra.body.data.order.orderId, { total_amount: "298.00", trade_no: "202610040000000004" });
+  const prepaid = await quote();
+  assert.deepEqual(prepaid.longerTerms, []);
+  assert.equal(prepaid.amountMinor, 35000);
+  assert.equal(prepaid.unusedPlusMinor, 33600);
+});

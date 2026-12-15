@@ -279,7 +279,8 @@ export function buildEncryptedAiErrorPayload(this: BackendRouteContext,
   return {
     code: error.code,
     message: error.code === "AINOVEL_QUOTA_INSUFFICIENT"
-      ? quotaReply(this.resolveRequestLocale(request), requestId, !supportsModernAiStream(getHeader(request.headers, "x-app-version"))).text
+      ? quotaReply(this.resolveRequestLocale(request), requestId, !supportsModernAiStream(getHeader(request.headers, "x-app-version")),
+          details.quotaTier === "pro" ? "pro" : "free").text
       : localizePublicErrorMessage.call(this, error, request),
     data: shouldExposeLocalAiDebugFields.call(this, request)
       ? { ...buildLocalAiErrorDebugDetails.call(this, error), ...publicAction }

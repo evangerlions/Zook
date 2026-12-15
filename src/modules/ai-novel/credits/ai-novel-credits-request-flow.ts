@@ -1,3 +1,4 @@
+import type { CreditsTier } from "./ai-novel-credits-model.ts";
 import type { LlmCallObservationRecord } from "../../../infrastructure/database/llm-observability-store.ts";
 import type { AiNovelChatResponse, AiNovelChatStreamChunk, AiNovelEmbeddingsResponse } from "../ai-novel-llm-types.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
@@ -36,7 +37,7 @@ export class AiNovelCreditsRequestFlow {
 
   async embeddings<T extends CreditsRequestOptions>(body: Record<string, unknown>, options: T, execute: (options: T) => Promise<AiNovelEmbeddingsResponse>): Promise<AiNovelEmbeddingsResponse> {
     const context = await this.admit(body, options, true);
-    if (!context.allowed) throw this.denial(options);
+    if (!context.allowed) throw this.denial(options, context.tier);
     const lease = this.lease(options, context.jobId);
     const leasedOptions = { ...options, signal: lease.signal };
     let completed = false;
@@ -52,7 +53,7 @@ export class AiNovelCreditsRequestFlow {
     const context = await this.admit(body, options, false, free);
     if (!context.allowed) {
       await this.recordDenied(body, options);
-      throw this.denial(options);
+      throw this.denial(options, context.tier);
     }
     const lease = this.lease(options, context.jobId);
     const leasedOptions = { ...options, signal: lease.signal };
@@ -74,9 +75,9 @@ export class AiNovelCreditsRequestFlow {
       await this.recordDenied(body, options);
       const sceneKey = requireSceneKey(body);
       if (sceneKey === "import_book_agent" && !supportsModernAiStream(options.appVersion)) {
-        yield* legacyImportQuotaReply({ locale: options.locale, actionId: options.requestId!, signal: options.signal });
+        yield* legacyImportQuotaReply({ tier: context.tier, locale: options.locale, actionId: options.requestId!, signal: options.signal });
       } else {
-        yield* syntheticAiNovelReply({ locale: options.locale, sceneKey, actionId: options.requestId!, signal: options.signal, legacy: !supportsModernAiStream(options.appVersion) });
+        yield* syntheticAiNovelReply({ tier: context.tier, locale: options.locale, sceneKey, actionId: options.requestId!, signal: options.signal, legacy: !supportsModernAiStream(options.appVersion) });
       }
       return;
     }
@@ -115,11 +116,11 @@ export class AiNovelCreditsRequestFlow {
       : undefined;
     const sceneKeys = embedding ? AI_NOVEL_EMBEDDING_SCENE_KEYS : AI_NOVEL_CHAT_SCENE_KEYS;
     const normalizedSceneKey = sceneKey.toLowerCase();
-    const admission = await this.credits.begin(options.userId, jobId, options.requestId, {
+    const admission = await this.credits.beginWithTier(options.userId, jobId, options.requestId, {
       allowZeroBalance: free, coldBatchLimit,
       sceneKey: sceneKeys.includes(normalizedSceneKey) ? normalizedSceneKey : undefined,
     });
-    return { jobId, allowed: admission === "allowed" };
+    return { jobId, tier: admission.tier, allowed: admission.status === "allowed" };
   }
 
   private async freeAuto(body: Record<string, unknown>): Promise<boolean> {
@@ -159,9 +160,9 @@ export class AiNovelCreditsRequestFlow {
     });
   }
 
-  private denial(options: CreditsRequestOptions) {
-    const reply = quotaReply(options.locale, options.requestId!, !supportsModernAiStream(options.appVersion));
-    return new ApplicationError(402, "AINOVEL_QUOTA_INSUFFICIENT", reply.text, { clientAction: reply.action });
+  private denial(options: CreditsRequestOptions, tier: CreditsTier) {
+    const reply = quotaReply(options.locale, options.requestId!, !supportsModernAiStream(options.appVersion), tier);
+    return new ApplicationError(402, "AINOVEL_QUOTA_INSUFFICIENT", reply.text, { quotaTier: tier, clientAction: reply.action });
   }
 
   private lease(options: CreditsRequestOptions, jobId: string) {
