@@ -256,7 +256,7 @@
     "YaoheziHealthVerifyOperationRequestSchema",
     "YaoheziMeDataSchema"
   ],
-  "sha256": "615e139ba8571ccc02e37ca1d91cccc43504cb88dfd1fa1ef24f9e584a2482c7",
+  "sha256": "95e1e54e5f2c657f5a21b08abef88a0dc5f8cd31bc811bf9e6a9415a8595ff83",
   "admin_api_spec_sha256": "0dd173770ec8b8aa44e7293dad9e505aed646afd464bcbde53035f374ef6a0f4",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
@@ -275,5 +275,6 @@
   "huawei_identity_reconcile": "HarmonyOS Huawei account sign-in (4630f541, d2ca0f38) added huawei to the shared identity kind unions and documented it in the Admin API spec; the 250 non-LightTick schema names are unchanged and the reviewed LightTick prefix bytes still match, so only payload, admin-document and remaining-document hashes were refreshed. schema_count corrected from 236 to 250 to match schema_names.",
   "database_and_search_settlement_review": "Accept the documented Admin database 503 behavior (e12e422c) and AINovel search settlement behavior (02d76fa6). Preserve the exact LightTick prefix and non-LightTick schema checks.",
   "ainovel_notice_and_tool_usage_review": "Include the reviewed AINovel bookshelf notice (280c757a) and LLM tool usage (89c6f8de) contract and Admin API changes. The reviewed LightTick prefix is unchanged.",
-  "android_native_store_links_review": "Document the three supported Android native store links. The schema names and reviewed LightTick prefix are unchanged."
+  "android_native_store_links_review": "Document the three supported Android native store links. The schema names and reviewed LightTick prefix are unchanged.",
+  "billing_alipay_prepaid_upgrade_review": "Refresh the non-LightTick schema hash for the parallel billing line: AlipayCreateRequestSchema gains upgradeQuoteId (prepaid Alipay upgrades, ad0833a6/3c94dd7f). Schema names, count and the admin API document are unchanged; previous sha256 615e139ba8571ccc02e37ca1d91cccc43504cb88dfd1fa1ef24f9e584a2482c7. No behavior change here — keeps the baseline truthful on main."
 }

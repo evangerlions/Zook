@@ -186,7 +186,7 @@ export class LightTickTaskService {
       payload.actual_duration_source = actualDurationSource ?? "unknown";
       if (command.actualMinutes !== undefined) {
         // G5b 逐笔落账：增量口径下提交值即本次增量；总量口径下记相对已记录用时的差额。duration_source 为本次写入来源，区别于归并结果 actual_duration_source。
-        payload.actual_minutes_delta = actualMinutes - (current.actualMinutes ?? 0);
+        payload.actual_minutes_delta = (actualMinutes ?? command.actualMinutes) - (current.actualMinutes ?? 0);
         payload.duration_source = command.durationSource ?? "manual";
       }
       payload.difficulty = command.difficulty;
