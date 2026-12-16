@@ -41,6 +41,7 @@ export interface VerifiedThirdPartyIdentity {
   kind: ThirdPartyProvider;
   subject: string;
   displayName?: string;
+  authoritativeEmail?: string;
 }
 
 export interface ThirdPartyIdentityVerifier {

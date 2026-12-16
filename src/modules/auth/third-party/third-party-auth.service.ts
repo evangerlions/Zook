@@ -7,12 +7,13 @@ import type { PasswordHasher } from "../password-hasher.ts";
 import type { StructuredLogger } from "../../../infrastructure/logging/pino-logger.module.ts";
 import type { AuthContext } from "../../../shared/types.ts";
 import type { ThirdPartyAuthorizationRequest, ThirdPartyCredential } from "../../../generated/openapi/public-contracts.generated.ts";
-import { ApplicationError, badRequest, forbidden } from "../../../shared/errors.ts";
+import { ApplicationError, badRequest, forbidden, isApplicationError } from "../../../shared/errors.ts";
 import { createOpaqueToken, sha256 } from "../../../shared/utils.ts";
 import { AuthIdentityDirectory } from "../identity/auth-identity-directory.ts";
 import type { IdentityChangeService } from "../identity/identity-change.service.ts";
 import { supportsThirdParty, type AuthPlatform, type ProductRegion, type ThirdPartyAttempt, type ThirdPartyClient,
   type ThirdPartyClientSource, type ThirdPartyIdentityVerifier } from "./third-party-models.ts";
+import { normalizeAuthEmail } from "../identity/auth-identity-normalization.ts";
 import type { ThirdPartyProvider } from "../identity/auth-identity-models.ts";
 
 export interface ThirdPartyRequestContext {
@@ -100,9 +101,24 @@ export class ThirdPartyAuthService {
     const { identity, attempt } = await this.verify(appId, authorizationId, credential, context, "login");
     const { user } = await this.directory.resolveVerified({ appId, kind: identity.kind, subject: identity.subject,
       registry: this.deps.registry, hasher: this.deps.hasher, now: new Date(), displayName: identity.displayName });
+    const email = identity.kind === "google" ? identity.authoritativeEmail : undefined;
     const session = await this.deps.auth.issueSession(user.id, appId);
     this.deps.logger.info("auth.third_party.login_verified", { appId, userId: user.id, provider: identity.kind, platform: attempt.platform });
-    return { session, provider: identity.kind };
+    return {
+      session,
+      provider: identity.kind,
+      afterRegionApproval: email ? () => this.tryLinkGoogleEmail(appId, user.id, email) : undefined,
+    };
+  }
+
+  private async tryLinkGoogleEmail(appId: string, userId: string, email: string): Promise<void> {
+    try {
+      await this.directory.bind(appId, userId, "email", normalizeAuthEmail(email), undefined, "if-unclaimed");
+    } catch (error) {
+      this.deps.logger.warn("auth.third_party.google_email_link_failed", {
+        appId, userId, code: isApplicationError(error) ? error.code : "SYS_INTERNAL_ERROR",
+      });
+    }
   }
 
   private assertPolicy(appId: string, provider: ThirdPartyProvider, context: ThirdPartyRequestContext) {

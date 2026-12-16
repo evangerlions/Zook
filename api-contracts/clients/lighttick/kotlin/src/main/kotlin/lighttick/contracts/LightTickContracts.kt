@@ -352,6 +352,7 @@ data class LightTickLearningLessonSource(
     val lesson_id: String,
     val content_version: String,
     val purpose: String,
+    val concept_id: String? = null,
 )
 data class LightTickTaskLearningTarget(
     val kind: String,

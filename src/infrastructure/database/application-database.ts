@@ -91,6 +91,7 @@ export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
   abstract readonly llmObservabilityStore: LlmObservabilityStore;
   abstract readonly llmToolUsage: LlmToolUsageStore;
   abstract readonly aiNovelConversationStore: AiNovelConversationStore;
+  readonly aiNovelInvitationStore?: import("../../modules/ai-novel/invitations/invitation-store.ts").InvitationStore;
   abstract readonly aiNovelCreditsStore: AiNovelCreditsStore;
   abstract getSleepGuestStore(): SleepGuestStore;
   abstract getPersonalSyncRepository(): PersonalSyncRepository;

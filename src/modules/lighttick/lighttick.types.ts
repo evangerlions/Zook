@@ -105,6 +105,8 @@ export interface LightTickLessonSource {
   lesson_id: string;
   content_version: string;
   purpose: "learn" | "review" | "apply";
+  /** §8.3 复习项概念身份键：同一课次的多个概念各自成复习项；learn/apply 不携带。 */
+  concept_id?: string;
 }
 
 export interface LightTickTaskExecutionProgress {

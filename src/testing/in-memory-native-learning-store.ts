@@ -1,4 +1,10 @@
 import type { CourseOutcomesRecord } from "../modules/lighttick/learning/course-outcomes.ts";
+import type {
+  ConceptStateRecord,
+  CourseConceptRecord,
+  LessonItemRecord,
+  ReviewQueueRecord,
+} from "../modules/lighttick/learning/concept-ledger.types.ts";
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type {
   LearningAuthority,
@@ -283,6 +289,48 @@ export class InMemoryNativeLearningStore implements Omit<
   async saveCourseOutcomes(row: CourseOutcomesRecord) {
     this.courseOutcomes.set(key(row, row.routeId), copy(row));
     return copy(row);
+  }
+  private courseConcepts = new Map<string, CourseConceptRecord>();
+  async insertCourseConcept(row: CourseConceptRecord) {
+    const id = key(row, row.routeId, row.conceptId);
+    if (!this.courseConcepts.has(id)) this.courseConcepts.set(id, copy(row));
+  }
+  async getCourseConcepts(o: LightTickOwner, routeId: string) {
+    return copy([...this.courseConcepts.values()]
+      .filter(r => r.appId === o.appId && r.userId === o.userId && r.routeId === routeId)
+      .sort((a, b) => a.firstLesson - b.firstLesson || compare(a.conceptId, b.conceptId)));
+  }
+  async insertLessonItems(rows: LessonItemRecord[]) {
+    for (const r of rows) {
+      const id = key(r, r.lessonId, r.contentVersion, r.itemId);
+      if (!this.lessonItems.has(id)) this.lessonItems.set(id, copy(r));
+    }
+  }
+  async listLessonItems(o: LightTickOwner, lessonId: string, contentVersion: string) {
+    return copy([...this.lessonItems.values()]
+      .filter(r => r.appId === o.appId && r.userId === o.userId && r.lessonId === lessonId && r.contentVersion === contentVersion)
+      .sort((a, b) => compare(a.itemId, b.itemId)));
+  }
+  private lessonItems = new Map<string, LessonItemRecord>();
+  private conceptStates = new Map<string, ConceptStateRecord>();
+  async getConceptState(o: LightTickOwner, routeId: string, conceptId: string) {
+    return copy(this.conceptStates.get(key(o, routeId, conceptId)));
+  }
+  async saveConceptState(row: ConceptStateRecord) {
+    this.conceptStates.set(key(row, row.routeId, row.conceptId), copy(row));
+  }
+  async getConceptStates(o: LightTickOwner, routeId: string) {
+    return copy([...this.conceptStates.values()]
+      .filter(r => r.appId === o.appId && r.userId === o.userId && r.routeId === routeId));
+  }
+  private reviewQueue = new Map<string, ReviewQueueRecord>();
+  async saveReviewQueue(row: ReviewQueueRecord) {
+    this.reviewQueue.set(key(row, row.routeId, row.conceptId), copy(row));
+  }
+  async listReviewQueue(o: LightTickOwner, routeId: string) {
+    return copy([...this.reviewQueue.values()]
+      .filter(r => r.appId === o.appId && r.userId === o.userId && r.routeId === routeId)
+      .sort((a, b) => compare(a.dueOn, b.dueOn) || compare(a.conceptId, b.conceptId)));
   }
   async getNativePrivateState(o: LightTickOwner, id: string, v: string) {
     return copy(this.states.get(key(o, id, v)));
