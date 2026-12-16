@@ -129,5 +129,28 @@ test("timeline kind/q/from-to filters work with cursor paging and aggregate anch
   }
   assert.deepEqual(collected, full.map(r => r.id), "limit=2 带 scope 翻页与全量同序同集");
 
+  // —— 5. L3 event 过滤：逐行按转变类型命中；聚合卡锚定到匹配的转变（不是最新转变后再被过滤掉）——
+  const eventRows = async (event: string, aggregate: "none" | "proposals" = "none", filter: "all" | "ai" | "mine" = "all") =>
+    store.listTimeline(owner, 20, undefined, filter, aggregate, { kind: "proposal", event: event as TimelineScope["event"] });
+  assert.deepEqual((await eventRows("generated")).map(r => r.id), ["tl-filter-prop:1"]);
+  assert.deepEqual((await eventRows("confirmed")).map(r => r.id), ["tl-filter-prop:2"]);
+  assert.deepEqual((await eventRows("applied")).map(r => r.id), ["tl-filter-prop:3"]);
+  assert.deepEqual((await eventRows("undone")).map(r => r.id), ["tl-filter-prop:4"]);
+  const generatedCards = await eventRows("generated", "proposals");
+  assert.deepEqual(generatedCards.map(r => r.id), ["tl-filter-prop:1"],
+    "聚合模式 event=generated 锚定生成步，不因提案后来撤销而丢失");
+  assert.equal(generatedCards[0]?.proposal?.state, "undone", "state 仍反映提案当前生命周期（最新转变）");
+  assert.equal(generatedCards[0]?.proposal?.steps.length, 4, "steps 仍保留全量转变");
+  assert.deepEqual((await eventRows("generated", "proposals", "ai")).map(r => r.id), ["tl-filter-prop:1"],
+    "AI 新提案＝event=generated 且 filter=ai");
+  assert.deepEqual((await eventRows("confirmed", "proposals", "ai")), [],
+    "接受者是用户，与 filter=ai 组合为空");
+  assert.deepEqual((await eventRows("confirmed", "proposals", "mine")).map(r => r.id), ["tl-filter-prop:2"]);
+  const scopedEvent = await store.listTimeline(owner, 20, undefined, "all", "none", {
+    kind: "proposal", event: "generated", from: "2026-12-08", to: "2026-12-08" });
+  assert.deepEqual(scopedEvent.map(r => r.id), ["tl-filter-prop:1"], "event 与日期范围组合仍只出生成步");
+  const allWithEvent = await store.listTimeline(owner, 20, undefined, "all", "none", { event: "generated" });
+  assert.deepEqual(allWithEvent.map(r => r.id), ["tl-filter-prop:1"], "非 proposal 行无 event 不命中");
+
   await pool.end();
 });

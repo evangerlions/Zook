@@ -250,3 +250,56 @@ test("cursor with malformed scope is rejected", () => {
   const ok = decodeCursor(encodeCursor({ ...base, scope: { from: "2026-12-01", to: "2026-12-07T23:59:59Z" } }));
   assert.deepEqual(ok.scope, { from: "2026-12-01", to: "2026-12-07T23:59:59Z" });
 });
+
+// L3 足迹 event 过滤：范围校验、游标绑定、scope 透传
+
+test("timeline validates event and forwards it in the filter scope", async () => {
+  let seen: unknown;
+  const repo = buildRepo({
+    listTimeline: async (_o, _limit, _cursor, _filter, _aggregate, scope) => { seen = scope; return []; },
+  });
+  const service = new LightTickSearchService(repo as LightTickRepository);
+  await assert.rejects(service.timeline(owner, { event: "created" }), /event must be generated, confirmed, modified, undone, or applied/);
+  await service.timeline(owner, { kind: "proposal", event: "generated", from: "2026-12-14", to: "2026-12-20" });
+  assert.deepEqual(seen, { kind: "proposal", event: "generated", from: "2026-12-14", to: "2026-12-20" });
+  await service.timeline(owner, { event: "" });
+  assert.deepEqual(seen, {}, "空 event 省略");
+});
+
+test("timeline cursor binds event and rejects drift", async () => {
+  const service = new LightTickSearchService(buildRepo() as LightTickRepository);
+  const cursor = encodeCursor({
+    occurred_at: "2026-12-15T10:00:00.000Z", kind: "proposal", id: "p-1:1",
+    scope: { kind: "proposal", event: "generated" },
+  });
+  await assert.rejects(service.timeline(owner, { cursor, kind: "proposal", event: "undone" }), /same footprint filter/);
+  await assert.rejects(service.timeline(owner, { cursor, kind: "proposal" }), /same footprint filter/);
+  await service.timeline(owner, { cursor, kind: "proposal", event: "generated" });
+  assert.throws(() => decodeCursor(encodeCursor({
+    occurred_at: "2026-12-15T10:00:00.000Z", kind: "proposal", id: "p-1:1",
+    scope: { event: "bogus" },
+  } as unknown as TimelineCursor)), /cursor is malformed/);
+});
+
+test("next_cursor carries event for consistent paging", async () => {
+  const items = [
+    {
+      occurred_at: "2026-12-15T10:00:00.000Z",
+      cursor_occurred_at: "2026-12-15T10:00:00.000Z",
+      kind: "proposal" as const,
+      id: "p-1:1",
+      title: "生成调整提案",
+    },
+    {
+      occurred_at: "2026-12-15T09:00:00.000Z",
+      cursor_occurred_at: "2026-12-15T09:00:00.000Z",
+      kind: "proposal" as const,
+      id: "p-2:1",
+      title: "生成调整提案",
+    },
+  ];
+  const repo = buildRepo({ listTimeline: async (_o, limit) => items.slice(0, limit) });
+  const service = new LightTickSearchService(repo as LightTickRepository);
+  const page = await service.timeline(owner, { limit: 1, kind: "proposal", event: "generated" });
+  assert.deepEqual(decodeCursor(page.next_cursor!).scope, { kind: "proposal", event: "generated" });
+});

@@ -16,7 +16,7 @@ export interface LightTickSearchHit {
 
 const TIMELINE_KINDS = ['record', 'goal', 'task', 'proposal'] as const;
 export type TimelineKind = typeof TIMELINE_KINDS[number];
-type TimelineEvent = 'generated' | 'confirmed' | 'modified' | 'undone' | 'applied';
+export type TimelineEvent = 'generated' | 'confirmed' | 'modified' | 'undone' | 'applied';
 type TimelineActor = 'user' | 'ai' | 'system';
 export type TimelineFilter = 'all' | 'ai' | 'mine';
 
@@ -64,6 +64,8 @@ export interface TimelineScope {
   q?: string;
   from?: string;
   to?: string;
+  /** L3：按转变事件过滤（proposal 生命周期四步与目标确认类事件共用该词表；无 event 的行不命中）。 */
+  event?: TimelineEvent;
 }
 
 export interface TimelineCursor {
@@ -72,6 +74,13 @@ export interface TimelineCursor {
   id: string;
   filter?: TimelineFilter;
   scope?: TimelineScope;
+}
+
+/** L3：周复盘周区间 [from, to) 内的提案足迹计数（按提案去重）。 */
+export interface WeeklyProposalSummary {
+  ai_generated: number;
+  accepted: number;
+  undone: number;
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -243,6 +252,8 @@ export class PostgresSearchStore {
     // 保证 aggregate=proposals 与逐行模式的筛选语义一致。
     const anchorScope: string[] = [];
     if (aggregate === 'proposals') {
+      // event 必须参与锚定筛选：否则聚合卡锚在最新转变（如 undone），再按 event=generated 过滤会整卡丢失。
+      if (scope.event) anchorScope.push(`event = ${addParam(scope.event)}::text`);
       if (scope.q) {
         const pq = addParam(scope.q);
         anchorScope.push(`(strpos(lower(COALESCE(title, '')), lower(${pq})) > 0 OR strpos(lower(COALESCE(reason, '')), lower(${pq})) > 0)`);
@@ -263,6 +274,7 @@ export class PostgresSearchStore {
     if (filter === 'ai') conditions.push("actor='ai'");
     if (filter === 'mine') conditions.push("actor='user' AND event IN ('confirmed', 'modified', 'undone')");
     if (scope.kind) conditions.push(`kind_rank = ${addParam(KIND_ORDER[scope.kind])}::int`);
+    if (scope.event) conditions.push(`event = ${addParam(scope.event)}::text`);
     if (scope.q) {
       const pq = addParam(scope.q);
       conditions.push(`(strpos(lower(COALESCE(title, '')), lower(${pq})) > 0 OR strpos(lower(COALESCE(snippet, '')), lower(${pq})) > 0)`);
@@ -483,6 +495,49 @@ export class PostgresSearchStore {
         } : {}),
       };
     });
+  }
+
+  /**
+   * L3 周复盘足迹计数：与足迹提案转变同源（同一 CTE 四条转变、排除 learning_schedule 来源计划），
+   * 时间窗 [fromIso, toIso) 内按提案去重：AI 新提案（generated 且 actor=ai）/ 接受（confirmed）/ 撤销（undone）。
+   * 上周生成本周接受并撤销 → 本周 0/1/1；applied 是接受的派生不重复计；拒绝不产生 confirmed 不计。
+   */
+  async weeklyProposalSummary(owner: LightTickOwner, fromIso: string, toIso: string): Promise<WeeklyProposalSummary> {
+    const result = await this.query(
+      `WITH proposal_transitions AS (
+        SELECT p.id AS proposal_id, transition.occurred_at, transition.event, transition.actor
+        FROM zook_lighttick_change_proposals p
+        JOIN zook_lighttick_plan_cycles source_plan ON
+          source_plan.id=p.plan_id AND source_plan.app_id=p.app_id AND source_plan.user_id=p.user_id
+        LEFT JOIN zook_lighttick_plan_cycles applied ON
+          applied.id=p.impact->>'applied_plan_id' AND applied.app_id=p.app_id AND applied.user_id=p.user_id
+          AND applied.source='proposal:' || p.id
+        LEFT JOIN LATERAL (
+          SELECT u.occurred_at FROM zook_lighttick_execution_events u
+          WHERE u.aggregate_id IN (applied.id, p.id) AND u.app_id=p.app_id AND u.user_id=p.user_id
+            AND ((u.aggregate_type='plan' AND u.aggregate_id=applied.id AND u.event_type='plan_proposal_undone')
+              OR (u.aggregate_type='proposal' AND u.aggregate_id=p.id AND u.event_type='proposal_undone'))
+          ORDER BY u.occurred_at ASC LIMIT 1
+        ) undone ON true
+        CROSS JOIN LATERAL (VALUES
+          (p.created_at, '1', 'generated', CASE WHEN p.impact ? 'ai_run_id' THEN 'ai' ELSE 'system' END),
+          (CASE WHEN p.status IN ('accepted','undone') THEN p.decided_at END, '2', 'confirmed', 'user'),
+          (CASE WHEN applied.id IS NOT NULL THEN p.decided_at END, '3', 'applied', 'system'),
+          (undone.occurred_at, '4', 'undone', 'user')
+        ) AS transition(occurred_at, rank, event, actor)
+        WHERE p.app_id=$1 AND p.user_id=$2 AND source_plan.source <> 'learning_schedule'
+          AND transition.occurred_at IS NOT NULL
+      )
+      SELECT
+        COUNT(DISTINCT proposal_id) FILTER (WHERE event='generated' AND actor='ai') AS ai_generated,
+        COUNT(DISTINCT proposal_id) FILTER (WHERE event='confirmed') AS accepted,
+        COUNT(DISTINCT proposal_id) FILTER (WHERE event='undone') AS undone
+      FROM proposal_transitions
+      WHERE occurred_at >= $3::timestamptz AND occurred_at < $4::timestamptz`,
+      [owner.appId, owner.userId, fromIso, toIso],
+    );
+    const row = result.rows[0] ?? {};
+    return { ai_generated: Number(row.ai_generated ?? 0), accepted: Number(row.accepted ?? 0), undone: Number(row.undone ?? 0) };
   }
 }
 
