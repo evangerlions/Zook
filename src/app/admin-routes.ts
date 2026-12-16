@@ -1,3 +1,4 @@
+import { tryHandleAdminInvitationRoutes } from "./admin-ai-novel-invitation-routes.ts";
 import { tryHandleAdminAiNovelSearchRoutes } from "./admin-ai-novel-search-routes.ts";
 import { tryHandleAdminAiNovelCreditRoutes } from "./admin-ai-novel-credit-routes.ts";
 import { tryHandleFrogSleepAdminRoutes } from "./frogsleep-admin-routes.ts";
@@ -36,6 +37,7 @@ const adminRouteHandlers = [
   tryHandleAdminReleaseUpdateRoutes,
   tryHandleAdminBillingRoutes,
   tryHandleAdminAiNovelUsageRoutes,
+  tryHandleAdminInvitationRoutes,
   tryHandleAdminAiNovelCreditRoutes,
   tryHandleBodyLogCheckinAdminRoutes,
 ];

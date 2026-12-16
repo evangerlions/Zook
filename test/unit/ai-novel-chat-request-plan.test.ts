@@ -181,3 +181,15 @@ function toolNames(providerOptions: Record<string, unknown> | undefined) {
 function countOccurrences(value: string, needle: string) {
   return value.split(needle).length - 1;
 }
+
+test("chapter drafting requests low reasoning only for DeepSeek Flash", () => {
+  const plan = buildAiNovelStreamRequestPlan({
+    accountRegion: "CN",
+    agentProtocol: "pi-v1",
+    context: {},
+    messages: USER_MESSAGES,
+    scene: resolveAiNovelChatScene("chapter_draft"),
+  });
+  assert.equal(plan.providerOptions?.enable_thinking, true);
+  assert.equal(plan.providerOptions?.zookLowReasoning, "deepseek-v4-flash");
+});

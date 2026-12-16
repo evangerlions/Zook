@@ -28,11 +28,11 @@ const restored = { process: good, appConfig: good, sql: { status: "ok" } };
 const business = async () => ({ feedback: { status: "not configured" }, llm: { status: "not configured" } });
 const log = () => {};
 
-async function fixture(t) {
+async function fixture(t, options) {
   const dir = await mkdtemp(join(tmpdir(), "zook-ops-test-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const cwd = join(dir, "investigation");
-  const incidents = new Incidents(join(cwd, "zookAlert"), join(dir, "incident-state"));
+  const incidents = new Incidents(join(cwd, "zookAlert"), join(dir, "incident-state"), options);
   await incidents.load();
   return { dir, cwd, incidents };
 }
@@ -70,7 +70,7 @@ test("each check retains the timestamp of its latest recorded sample", async t =
 });
 
 test("repeated outage is one persisted incident, with independent notifications and recovery", async t => {
-  const { incidents, cwd, dir } = await fixture(t);
+  const { incidents, cwd, dir } = await fixture(t, { queueInvestigations: true });
   let reading = block, time = Date.UTC(2026, 11, 6);
   const now = () => time;
   const monitor = new Monitor({ origin: "https://test.example", incidents, now, log,
@@ -217,7 +217,7 @@ test("repeated compaction failures alert even with low LLM traffic; recoveries a
 });
 
 test("new feedback gets a dedicated conversation per ID across polls and restarts", async t => {
-  const { dir, cwd, incidents } = await fixture(t);
+  const { dir, cwd, incidents } = await fixture(t, { queueInvestigations: true });
   const items = [{ id: "old", createdAt: "2026-12-01T00:00:00Z" }];
   const now = () => Date.parse("2026-12-14T00:00:00Z");
   const options = { origin: "https://example.test", now, log, query: async () => JSON.stringify({ items }) };
@@ -258,4 +258,22 @@ test("new feedback gets a dedicated conversation per ID across polls and restart
   assert.equal((await getJson(join(dir, "codex-state.json"))).sessionId, "shared");
   const signals = calculateSignals({ ...restored, feedback: { status: "ok", data: { oldestPendingAt: items.at(-1).createdAt } } }, defaults);
   assert.equal(Object.hasOwn(signals, "feedback"), false);
+});
+
+test("monitor alerts and recovers without queueing Codex for incidents or feedback", async t => {
+  const { incidents } = await fixture(t);
+  const now = Date.now();
+  const alert = await incidents.open("llm", {}, now);
+  const feedback = await incidents.open("feedback", {}, now, "submission");
+  const sent = [];
+  const notify = new Notifications({ incidents, log, transports: {
+    lark: async message => sent.push(message.subject),
+  } });
+  await notify.drain();
+  assert.equal(alert.state, "open");
+  assert.equal(feedback.state, "resolved");
+  await incidents.resolve(alert, {}, now + 1000);
+  await notify.drain();
+  assert.deepEqual(sent, ["[Zook warning] llm opened", "[Zook warning] feedback opened", "[Zook warning] llm resolved"]);
+  assert.deepEqual(incidents.latest().map(item => item.investigation), ["disabled", "disabled"]);
 });

@@ -75,6 +75,7 @@ import type {
 } from "../../../shared/types.ts";
 import { ApplicationDatabase, type ManagedStateSnapshot } from "../application-database.ts";
 import { runPostgresMigrations } from "./migrate.ts";
+import { PostgresAiNovelInvitationStore } from "./postgres-ai-novel-invitations.ts";
 import { deletePostgresAppUserRuntimeData } from "./postgres-app-user-delete.ts";
 import { PostgresAiNovelStatisticsStore } from "./postgres-ai-novel-statistics.ts";
 import { PostgresAiNovelBillingStore } from "./postgres-ainovel-billing.ts";
@@ -139,6 +140,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   private readonly bodyLogChallenges: PostgresBodyLogChallengeStore;
   private readonly lightTick: PostgresLightTickRepository;
   readonly llmObservabilityStore: PostgresLlmObservabilityStore;
+  override readonly aiNovelInvitationStore: PostgresAiNovelInvitationStore;
   readonly aiNovelCreditsStore: PostgresAiNovelCreditsStore;
   private readonly bodyLogStores: BodyLogStores;
   private readonly bodyLogAdmin: PostgresBodyLogCheckinStore;
@@ -149,6 +151,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   ) {
     super();
     this.opsHealth = new PostgresOpsHealth(pool, opsDiagnostics);
+    this.aiNovelInvitationStore = new PostgresAiNovelInvitationStore(async () => this.pool.connect());
     this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect());
     this.appUsers = new PostgresAppUserStore(async (sql, values = []) => await this.query(sql, values));
     this.emailDeliveryEvents = new PostgresEmailDeliveryEventStore(async (sql, values = []) => await this.query(sql, values));

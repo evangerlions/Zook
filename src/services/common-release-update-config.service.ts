@@ -27,6 +27,7 @@ const DEFAULT_OPTIONAL_REMINDER_COUNT = 3;
 const SUPPORTED_PLATFORMS = new Set<ReleaseUpdatePlatform>([
   "android",
   "ios",
+  "macos",
   "ohos",
   "windows",
   "web",
@@ -224,6 +225,9 @@ export class CommonReleaseUpdateConfigService {
     const platform = this.requireEnum(source.platform, SUPPORTED_PLATFORMS, `${path}.platform`) as ReleaseUpdatePlatform;
     const channel = this.requireIdentifier(source.channel, `${path}.channel`);
     const delivery = this.requireEnum(source.delivery, SUPPORTED_DELIVERIES, `${path}.delivery`) as ReleaseUpdateDelivery;
+    if (platform === "macos" && (channel !== "app-store" || delivery !== "store")) {
+      badRequest("REQ_INVALID_BODY", `${path} requires app-store channel and store delivery on macOS.`);
+    }
     const enabled = this.requireBoolean(source.enabled, `${path}.enabled`, true);
     const mandatory = this.requireBoolean(source.mandatory, `${path}.mandatory`, false);
     const nativeStoreScheme = platform === "android" && delivery === "store"
@@ -314,6 +318,9 @@ export class CommonReleaseUpdateConfigService {
     const sha256 = this.optionalText(source.sha256, `${path}.sha256`);
     if (sha256 && !SHA256_PATTERN.test(sha256)) {
       badRequest("REQ_INVALID_BODY", `${path}.sha256 must be a 64-character hexadecimal digest.`);
+    }
+    if (platform === "macos" && storeUrl && new URL(storeUrl).origin !== "https://apps.apple.com") {
+      badRequest("REQ_INVALID_BODY", `${path}.storeUrl must link to the Mac App Store.`);
     }
     if (platform === "windows" && delivery === "download") {
       if (!fileName || !WINDOWS_SETUP_FILENAME_PATTERN.test(fileName)) {

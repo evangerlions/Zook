@@ -135,7 +135,7 @@ export async function handlePollQrLogin(
       return this.ok(
         {
           status: "CONFIRMED" as const,
-          ...(await this.toAuthPayload(result, "web", request, appId)),
+          ...(await this.toAuthPayload(result, "web", request, { appIdOverride: appId })),
         },
         request.requestId as string,
         this.buildAuthHeaders(result.refreshToken, "web"),
@@ -177,7 +177,7 @@ export async function handleRefresh(
     refreshToken: validated.refreshToken?.trim(),
     cookieRefreshToken: request.cookies?.refreshToken,
     lightTickWebRefreshAttempt,
-  }, candidate => this.toAuthPayload(candidate, clientType, request, undefined, false));
+  }, candidate => this.toAuthPayload(candidate, clientType, request, { revokeOnRegionDenied: false }));
 
   return this.ok(
     payload,

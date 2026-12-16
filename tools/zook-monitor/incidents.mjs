@@ -21,7 +21,8 @@ const knownSignals = new Set(["service", "sql", "llm", "moderation", "compaction
 export const deliveryChannels = incident => incident.severity === "critical" ? ["lark", "email"] : ["lark"];
 
 export class Incidents {
-  constructor(root, stateRoot = join(root, '..', 'incident-state')) {
+  constructor(root, stateRoot = join(root, '..', 'incident-state'), { queueInvestigations = false } = {}) {
+    this.queueInvestigations = queueInvestigations;
     this.root = root;
     this.stateRoot = stateRoot;
     this.records = new Map();
@@ -79,7 +80,12 @@ export class Incidents {
     const id = `${date.slice(0, 4)}/${suffix}`;
     const directory = this.directoryFor(id, feedbackId), severity = critical.has(signal) ? "critical" : "warning";
     const incident = { id, directory, signal, severity, feedbackId, state: "open", openedAt: now, lastEvidenceAt: now,
-      lastEvidenceKey: null, investigation: "pending", deliveries: {} };
+      lastEvidenceKey: null, investigation: this.queueInvestigations ? "pending" : "disabled", deliveries: {} };
+    // A feedback submission is a one-time notification with no recovery probe.
+    if (feedbackId && !this.queueInvestigations) {
+      incident.state = "resolved";
+      incident.resolvedAt = now;
+    }
     await mkdir(join(directory, "context"), { recursive: true, mode: 0o700 });
     await mkdir(join(this.stateRoot, id, "context"), { recursive: true, mode: 0o700 });
     await writeFile(join(directory, "alert.md"),

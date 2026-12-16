@@ -17,6 +17,7 @@ export default [
     route("bodylog/habit-templates", "routes/bodylog-habit-templates.tsx"),
     route("feedback", "routes/feedback.tsx"),
     route("billing", "routes/billing.tsx"),
+    route("ainovel-invitations", "routes/ainovel-invitations.tsx"),
     route("ainovel-credits", "routes/ainovel-credits.tsx"),
     route("ainovel-web-search", "routes/ainovel-web-search.tsx"),
     route("ainovel-usage", "routes/ainovel-usage.tsx"),
