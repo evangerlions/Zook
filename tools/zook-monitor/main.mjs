@@ -11,7 +11,6 @@ import { Incidents, getJson } from "./incidents.mjs";
 import { Monitor, defaults } from "./monitor.mjs";
 import { Notifications, larkTransport, emailTransport, smtpOptions } from "./notifications.mjs";
 import { FeedbackInbox } from "./feedback.mjs";
-import { CodexRunner } from "./codex-runner.mjs";
 import { EmergencyPublisher } from "./emergency-publisher.mjs";
 import { ReleaseAdapter } from "./release-adapter.mjs";
 import { sampleFast } from "./probes.mjs";
@@ -64,7 +63,7 @@ async function main() {
     transports.email = emailTransport(config.alertFrom, config.alertTo, smtp);
   }
   const notifications = new Notifications({ incidents, transports, log });
-  const runner = new CodexRunner({ incidents, cwd: investigation, privateState: cwd, executable: config.codex, cooldownMs: policy.codexCooldownMs, log });
+  // Preserve per-submission alerts for installations that previously enabled investigations.
   const inbox = config.codex && cli && origin === "https://app.youwoai.net"
     ? new FeedbackInbox({ incidents, origin, log }) : null;
   let nextFeedbackPoll = 0;
@@ -80,7 +79,7 @@ async function main() {
     release: new ReleaseAdapter({ ...config.emergency, onlineOrigin: origin, devOrigin: serverOrigin(config.emergency.devOrigin) }),
   }) : null;
   const readiness = () => ({ ops: Boolean(cli), lark: Boolean(transports.lark), email: Boolean(transports.email),
-    codex: Boolean(config.codex), emergency: Boolean(publish) });
+    codex: false, emergency: Boolean(publish) });
   const assets = config.assets ?? fileURLToPath(new URL("./dashboard/build/web", import.meta.url));
   const server = dashboard({ monitor, incidents, assets, readiness });
   const port = config.port ?? 18747;
@@ -99,12 +98,8 @@ async function main() {
     background("notification", () => notifications.drain());
     if (inbox && Date.now() >= nextFeedbackPoll) {
       nextFeedbackPoll = Date.now() + policy.businessIntervalMs;
-      background("feedback", async () => {
-        await inbox.poll();
-        await runner.drain();
-      });
+      background("feedback", () => inbox.poll());
     }
-    background("codex", () => runner.drain());
     background("emergency", async () => publish?.drain());
     await sleep(Math.max(0, policy.intervalMs - (performance.now() - started)));
   }
