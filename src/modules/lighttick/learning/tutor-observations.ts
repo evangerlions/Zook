@@ -5,7 +5,7 @@ import type { RouteRefinementObservationSource } from "./learning-route.types.ts
 import type { LearningWorkService } from "./learning-work.service.ts";
 import type { LearningWork, TutorObservation } from "./learning-work.types.ts";
 import { digest, fail, identity, integer, keys, text, version } from "./native-learning.validation.ts";
-import { tutorMaterial } from "./tutor-material.ts";
+import { publishedTutorMaterial, tutorMaterial } from "./tutor-material.ts";
 
 const observationLifetimeMs = 30 * 86_400_000;
 const observationRuleVersion = 1;
@@ -47,10 +47,13 @@ export class TutorObservations {
     const authority = await this.native.requireActive(owner);
     if (!authority.readingEnabled || !authority.privateEnabled) fail(403, "Private learning consent is required.");
     const { lesson, publication } = await this.native.publication(owner, lessonId, contentVersion);
-    if (!publication.tutorTopic) fail(404, "This lesson version has no tutor material.");
     const route = await this.work.routes.require(owner, lesson.collectionId);
     const state = await this.native.privateState(owner, lessonId, contentVersion);
-    const material = tutorMaterial(publication.tutorTopic);
+    const material = publication.tutorTopic
+      ? tutorMaterial(publication.tutorTopic)
+      : publishedTutorMaterial(publication,
+          (await this.native.repository.getLessonDesign(owner, lessonId, contentVersion))?.design,
+          lesson.collectionId);
     const publicationDigest = digest([publication.content, publication.references, publication.sourceUrl, publication.tutorTopic]);
     const consentRevision = authority.consentRevision ?? 0;
     const scope = await this.scope(owner, route.id);
