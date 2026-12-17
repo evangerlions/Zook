@@ -1066,3 +1066,15 @@ The course library reads owner modules and filters collections and lessons befor
 ### OrangeWrite invitation codes
 
 Friend and promotion codes share one namespace per billing environment and one redemption endpoint. The database enforces the 168-hour friend window. Promotions use a unique account redemption and a conditional counter update in the same transaction as the pending credit grant. Revocation only closes remaining uses. Promotion grants do not earn inviter tasks. See [Admin API](admin-api-spec.md#orangewrite-invitation-management).
+
+### LightTick 专注会话
+
+账户专注与休息复用 owner 事务和操作收据。PostgreSQL 部分唯一索引约束单个活动会话。保存的有效专注时长和休息历史分别统计，账户注销清理会话和偏好。
+
+### LightTick 独立阅读
+
+独立阅读使用按账户隔离的原文版本、私有状态、词汇和工作表。既有文章库的来源、正文和翻译继续使用现有表和接口。独立阅读支持来源采集、每日推荐、精读与翻译、冻结的分片备份和带回执的永久删除。模型与来源获取在账号事务外执行。共享 worker 通过进程会话限制并发，数据库保留工作版本和租约。
+
+### LightTick 账户备份与恢复
+
+账户备份冻结本人业务数据及已验证的学习来源文字，包含独立阅读与专注历史。恢复在同一 PostgreSQL 账号事务内重新验证预检后数据，替换业务记录，保存回滚副本和幂等收据。账户套餐、订单、凭证和共享发布配置继续由各自的服务维护。

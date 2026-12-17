@@ -25,6 +25,9 @@ export function restrictedRequest(r: Pick<HttpRequest, "path" | "method">): bool
   if (r.method === "POST" && /^(investments\/(work|market\/work|research-ai|screening\/runs|observations\/work|backtests|accounts\/[^/]+\/portfolio\/work)|learning\/work|ai\/model-settings\/tests|account\/github\/tests)\/[^/]+\/cancel$/.test(p)) return false;
   if (r.method === "POST" && /^investments\/observations\/monitors\/[^/]+\/stop$/.test(p)) return false;
   if (r.method === "DELETE" && ["ai/model-settings", "account/github"].includes(p)) return false;
+  if (p.startsWith("reading/independent/")) {
+    return !(r.method === "POST" && /^(?:backups(?:\/readbackup-[a-f0-9]{40}\/delete)?|preferences\/disable|schedule\/\d{4}-\d{2}-\d{2}\/stop|work\/readwork-[a-zA-Z0-9_-]+\/cancel)$/.test(p.slice("reading/independent/".length)));
+  }
   return /^(investments|household-finance|form-records|planning-sessions|ai\/model-settings|account\/github|study-notes)(\/|$)/.test(p)
     || /^(learning\/(work|routes|collections)(\/|$)|learning\/lessons\/[^/]+\/publications$)/.test(p)
     || /^(onboarding|plan-runs|coach-runs|review-runs|change-proposal-runs)$/.test(p)
