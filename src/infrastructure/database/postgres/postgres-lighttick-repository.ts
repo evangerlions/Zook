@@ -1,3 +1,4 @@
+import { PostgresLightTickBackupStore } from "./postgres-lighttick-backup-store.ts";
 import { PostgresIndependentReadingStore } from "./postgres-independent-reading-store.ts";
 import {PostgresReadingErasureStore} from "./postgres-reading-erasure-store.ts";
 import {PostgresReadingBackupStore} from "./postgres-reading-backup-store.ts";
@@ -58,6 +59,7 @@ export class PostgresLightTickRepository implements LightTickRepository {
   readonly readingBackups=new PostgresReadingBackupStore((sql,args)=>this.query(sql,args));
   readonly readingWork=new PostgresReadingWorkStore((sql,args)=>this.query(sql,args));
   readonly independentReading = new PostgresIndependentReadingStore((sql,values)=>this.query(sql,values));
+  readonly backups = new PostgresLightTickBackupStore((sql, values) => this.query(sql, values));
   readonly focus = new PostgresFocusStore((sql, values) => this.query(sql, values));
   readonly cases = new PostgresLightTickCaseStore((sql, args) => this.query(sql, args));
   readonly planningAvailability = new PostgresLightTickPlanningAvailabilityStore((sql, args) => this.query(sql, args));

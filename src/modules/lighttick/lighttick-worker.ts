@@ -85,7 +85,7 @@ export class LightTickWorker {
         const owner = { appId: "lighttick" as const, userId: String(job.payload.user_id) };
         const workId = String(job.payload.work_id);
         const execute = () => runner.execute(owner, workId);
-        if (session) launchReadingWork(session, `${owner.userId}:${workId}`, execute, error => this.recordTerminalFailure(job, error));
+        if (session) launchReadingWork(session, JSON.stringify([owner.userId, workId]), execute, error => this.recordTerminalFailure(job, error));
         else await execute();
         return;
       }

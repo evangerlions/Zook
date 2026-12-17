@@ -50,6 +50,16 @@ tags:
 - name: lighttick-cases
   description: Moderated course and plan sharing for registered members.
 paths:
+  /api/v1/lighttick/backups:
+    $ref: ./backups.yaml#/paths/~1api~1v1~1lighttick~1backups
+  /api/v1/lighttick/backups/export:
+    $ref: ./backups.yaml#/paths/~1api~1v1~1lighttick~1backups~1export
+  /api/v1/lighttick/backups/preflight:
+    $ref: ./backups.yaml#/paths/~1api~1v1~1lighttick~1backups~1preflight
+  /api/v1/lighttick/backups/restore:
+    $ref: ./backups.yaml#/paths/~1api~1v1~1lighttick~1backups~1restore
+  /api/v1/lighttick/backups/{backupId}:
+    $ref: ./backups.yaml#/paths/~1api~1v1~1lighttick~1backups~1{backupId}
   /api/v1/lighttick/reading/independent/articles/{articleId}:
     parameters:
     - name: articleId

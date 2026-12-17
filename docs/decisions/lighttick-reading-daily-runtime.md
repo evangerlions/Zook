@@ -1,6 +1,6 @@
 # Daily reading owner/date runtime
 
-Migration113 owns an independent owner/Shanghai-business-date state. Existing preference history111 remains the only editable configuration, and immutable work assets112 remain the source snapshots. The existing recovery tick admits at most20 due owners; source IO stays in the shared durable reading worker with bounded caller-owned execution.
+Migration 174 owns an independent owner/Shanghai-business-date state. Existing preference history (migration 172) remains the only editable configuration, and immutable work assets (migration 173) remain the source snapshots. The existing recovery tick admits at most20 due owners; source IO stays in the shared durable reading worker with bounded caller-owned execution.
 
 A day fixes one preference revision and goal, at most three work identities, partial adopted results, disclosed duplicate skips and next retry time. Only today's configured local time is eligible. Each retry waits15min and targets the remaining goal. Capacity delays consume no source attempt. No model is invoked by enablement, tick, retry or adoption. Unknown/interrupted source results stay historical evidence; no old private learning project is generated.
 

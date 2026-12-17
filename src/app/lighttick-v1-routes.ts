@@ -1,3 +1,4 @@
+import { handleBackupRequest } from "./lighttick-backup-routes.ts";
 import { handleFocusRequest } from "./lighttick-focus-routes.ts";
 import { handleConfirmedPlanReschedule } from "./lighttick-confirmed-plan-reschedule-routes.ts";
 import {
@@ -159,6 +160,12 @@ export async function tryHandleLightTickV1Routes(context: BackendRouteContext, e
   if(agreementResult!==undefined)return response(context,request,agreementResult);
   const nextWeekAdvice = await handleLightTickNextWeekAdvice(context, runtime, owner, request, assertActive);
   if (nextWeekAdvice) return nextWeekAdvice;
+  const backup = await handleBackupRequest(runtime, owner, request, assertActive);
+  if (backup !== undefined) {
+    const result = response(context, request, backup);
+    result.headers = { ...result.headers, "Cache-Control": "no-store" };
+    return result;
+  }
   const focus = await handleFocusRequest(runtime, owner, request, assertActive);
   if (focus) {
     const result = response(context, request, focus.data, focus.statusCode);

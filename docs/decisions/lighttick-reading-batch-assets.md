@@ -1,6 +1,6 @@
 # Reading batch assets and reviewed scope
 
-Use the existing PostgreSQL owner transaction and shared reading worker. New immutable assets belong to an existing work row through migration112, indexed by owner/work/stable digest ID. This keeps raw PDFs and independently acquired bodies out of batch work-list/receipt JSON. Raw bytes containing NUL use exact base64; editable JSONB-invalid text is rejected instead of rewritten. A content hash and a raw-byte hash have distinct documented meanings.
+Use the existing PostgreSQL owner transaction and shared reading worker. New immutable assets belong to an existing work row through migration 173, indexed by owner/work/stable digest ID. This keeps raw PDFs and independently acquired bodies out of batch work-list/receipt JSON. Raw bytes containing NUL use exact base64; editable JSONB-invalid text is rejected instead of rewritten. A content hash and a raw-byte hash have distinct documented meanings.
 
 Manual recommendation freezes reviewed preferences, source selection/revisions, Shanghai date, catalogue/ranking versions and bounded metadata-only feedback/history. Sources are explicit; classic references retain catalogue provenance without claiming live provider verification. Only independently acquired readable full text counts. Scope limits and timeout/attempt/concurrency bounds are product-owned code rules, not new environment settings.
 

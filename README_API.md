@@ -3820,3 +3820,9 @@ Friend redemption requires an account that joined OrangeWrite on or after the ca
 `POST /backups` 创建固定版本的分片阅读副本，随后从 `GET /backups/{backupId}` 读取清单，再从 `GET /backups/{backupId}/parts/{partIndex}` 逐片下载并校验摘要。`POST /articles/{articleId}/delete` 使用预览摘要确认永久删除，同时撤销含原文的阅读副本并对既有回执记录清除标记。账户删除清理独立阅读数据。
 
 知识条目、回顾来源和实践可引用 `kind=article` 及确切内容版本。回顾分别呈现 `article_saved` 和 `article_read`。删除原文后保留本人写下的知识和实践，原文摘录停止提供。账户数据导出含独立阅读内容。
+
+### LightTick 账户备份与恢复
+
+注册账号可在 `/api/v1/lighttick/backups` 管理本人备份。响应使用 `Cache-Control: no-store`。`POST /backups/export` 接收空对象，冻结并签名业务数据。`GET /backups` 返回清单，`GET /backups/{backupId}` 下载签名包，`DELETE /backups/{backupId}` 删除副本。每个账号最多保留 10 份备份或预检，单份归档至多 8 MiB。
+
+full 模式下，`POST /backups/preflight` 检查签名、账户、数据库结构和存储额度。预检有效期为 24 小时。确认后向 `POST /backups/restore` 发送 `{preview_id, mode:"replace", confirmed:true}`。预检后的数据变化会使替换返回 409。成功替换会同时保存可下载的回滚副本。导出、预检和恢复要求 `Idempotency-Key`，core 模式仍可重放已成功的请求。复用现有登录签名密钥轮换，恢复范围排除设备凭证、支付、套餐权益和运行时任务。阅读永久删除记录会阻止旧归档恢复已删除原文。

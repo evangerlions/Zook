@@ -188,6 +188,9 @@
     "IdentityCompleteRequestSchema",
     "IdentityCurrentProofRequestSchema",
     "IdentityTargetProofSchema",
+    "InvitationRedemptionRecordSchema",
+    "InvitationRedemptionRequestSchema",
+    "InvitationStatusSchema",
     "KickoffPublicConfigSchema",
     "LogAckRequestSchema",
     "LogFailDataSchema",
@@ -256,8 +259,8 @@
     "YaoheziHealthVerifyOperationRequestSchema",
     "YaoheziMeDataSchema"
   ],
-  "sha256": "95e1e54e5f2c657f5a21b08abef88a0dc5f8cd31bc811bf9e6a9415a8595ff83",
-  "admin_api_spec_sha256": "0dd173770ec8b8aa44e7293dad9e505aed646afd464bcbde53035f374ef6a0f4",
+  "sha256": "6060082250a8ab5f107810a8533218b6822e4a12760454d2362322367655e7be",
+  "admin_api_spec_sha256": "abcdfc5b91e8cd1ba42f3cb617d330105cef66323e4db19cf4686477c434e5c8",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -265,7 +268,7 @@
   "reviewed_lighttick_prefix": {
     "bytes": 3066,
     "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
-    "remaining_document_sha256": "18978b2d3456bce1df30eeecf87e555d2b39336f2c830106775be901e1405445"
+    "remaining_document_sha256": "cdd267c64bc86334a2e98c2ff4bdcf8ce96166ff9e0da87fab172ba2ee2de57c"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",

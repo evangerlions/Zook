@@ -27,8 +27,10 @@ const workerTickLogThrottle = new WorkerTickLogThrottle();
 const buddyCapabilities = resolveBuddyGrowthCapabilities();
 const HOUSEKEEPING_INTERVAL_MS = 60 * 1000;
 const QUEUE_DRAIN_INTERVAL_MS = 1000;
-const lightTickSession = createLightTickWorkerSession((_key, error) =>
-  runtime.logger.error("LightTick reading job failed", { jobName: "lighttick.reading.work", statusCode: 500, error }));
+const lightTickSession = createLightTickWorkerSession((key, error) => {
+  const [uid, jobId] = JSON.parse(key) as [string, string];
+  runtime.logger.error("LightTick reading job failed", { uid, jobId, jobName: "lighttick.reading.work", statusCode: 500, error });
+});
 let tickRunning = false;
 let drainRunning = false;
 let archiveRunning = false;
