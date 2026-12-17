@@ -1,3 +1,4 @@
+import { PostgresFocusStore } from "./postgres-focus-store.ts";
 import { PostgresLightTickLearningContinuationStore } from "./postgres-lighttick-learning-continuation-store.ts";
 import { PostgresLightTickLocalGenerationStore } from "./postgres-lighttick-local-generation-store.ts";
 import { PostgresLightTickAccountUpgradeStore } from "./postgres-lighttick-account-upgrade-store.ts";
@@ -49,6 +50,7 @@ import { taskExecutionProgressData } from "../../../modules/lighttick/lighttick-
 import { PostgresLightTickCaseStore } from "./postgres-lighttick-case-store.ts";
 
 export class PostgresLightTickRepository implements LightTickRepository {
+  readonly focus = new PostgresFocusStore((sql, values) => this.query(sql, values));
   readonly cases = new PostgresLightTickCaseStore((sql, args) => this.query(sql, args));
   readonly planningAvailability = new PostgresLightTickPlanningAvailabilityStore((sql, args) => this.query(sql, args));
   readonly stageOutcomeEvidence = new PostgresLightTickStageOutcomeStore((sql, args) => this.query(sql, args));

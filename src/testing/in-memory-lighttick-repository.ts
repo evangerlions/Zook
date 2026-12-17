@@ -1,3 +1,4 @@
+import { InMemoryFocusStore } from "./in-memory-focus-store.ts";
 import type { ArchiveEntry, ManagedArchiveStore } from "../modules/lighttick/github/managed-content-archive.ts";
 import { accountClock, type LearningContinuationRepository, type LearningContinuationRow } from "../modules/lighttick/learning/learning-continuation.types.ts";
 import { businessDateAt } from "../modules/lighttick/lighttick-today.service.ts";
@@ -38,6 +39,7 @@ const ownerKey = (owner: LightTickOwner) => `${owner.appId}:${owner.userId}`;
 const rowKey = (row: LightTickOwner & { id: string }) => `${ownerKey(row)}:${row.id}`;
 
 export class InMemoryLightTickRepository implements LightTickRepository {
+  readonly focus = new InMemoryFocusStore();
   private managedArchiveRows = new Map<string, ArchiveEntry & {
     due?: string; lease?: string; leaseUntil?: string; attempts: number;
   }>();
@@ -257,7 +259,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     },
   };
   private async runTransaction<T>(operation: () => Promise<T>): Promise<T> {
-    const snapshot = clone({ managedArchiveRows: [...this.managedArchiveRows], continuationRows: [...this.continuationRows], householdFinance:this.householdFinance.snapshot(), formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
+    const snapshot = clone({ focus: this.focus.snapshot(), managedArchiveRows: [...this.managedArchiveRows], continuationRows: [...this.continuationRows], householdFinance:this.householdFinance.snapshot(), formRecords:this.formRecords.snapshot(), researchAI:this.researchAI.snapshot(), github:this.github.snapshot(), personalModels:this.personalModels.snapshot(), investments:this.investments.snapshot(), knowledge:this.knowledge.snapshot(), learningRoutes:this.learningRoutes.snapshot(), nativeLearning:this.nativeLearning.snapshot(), localClaims:[...this.localClaims], learningPrivate:[...this.learningPrivate], learningLibraries:[...this.learningLibraries], recordTransfers:[...this.recordTransfers],recordTickets:[...this.recordTickets],sourceHistories:[...this.sourceHistories], records:[...this.records],recordHistory:[...this.recordHistory], actionWorkspaces:[...this.actionWorkspaces],actionTickets:[...this.actionTickets],actionLinks:[...this.actionLinks],planningSessions: [...this.planningSessions], profiles: [...this.profiles], goals: [...this.goals], plans: [...this.plans],
       tasks: [...this.tasks], taskSteps: [...this.taskSteps], reflections: [...this.reflections], reviews: [...this.reviews], proposals: [...this.proposals], aiRuns: [...this.aiRuns],
       localGenerationRows: [...this.localGenerationRows], operations: [...this.operations], devices: [...this.devices], guestIdentities: [...this.guestIdentities],
       weeklyPlanningBudgets: [...this.weeklyPlanningBudgets],
@@ -274,6 +276,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
       this.github.restore(snapshot.github);
       this.personalModels.restore(snapshot.personalModels);
       this.nativeLearning.restore(snapshot.nativeLearning);
+      this.focus.restore(snapshot.focus);
       this.investments.restore(snapshot.investments); this.knowledge.restore(snapshot.knowledge); this.learningRoutes.restore(snapshot.learningRoutes);
       this.planningAvailabilityByOwner = new Map(snapshot.planningAvailabilityByOwner);
       this.stageOutcomeRows = new Map(snapshot.stageOutcomeRows);
@@ -676,6 +679,7 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     this.devices.set(key, { ...row, active: false, deletedAt, updatedAt: deletedAt }); return true;
   }
   async deleteOwnerData(owner: LightTickOwner) {
+    this.focus.deleteOwner(owner);
     for (const [key, row] of this.managedArchiveRows)
       if (ownerKey(row) === ownerKey(owner)) this.managedArchiveRows.delete(key);
     for (const [key, row] of this.continuationRows)

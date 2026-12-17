@@ -1066,3 +1066,7 @@ The course library reads owner modules and filters collections and lessons befor
 ### OrangeWrite invitation codes
 
 Friend and promotion codes share one namespace per billing environment and one redemption endpoint. The database enforces the 168-hour friend window. Promotions use a unique account redemption and a conditional counter update in the same transaction as the pending credit grant. Revocation only closes remaining uses. Promotion grants do not earn inviter tasks. See [Admin API](admin-api-spec.md#orangewrite-invitation-management).
+
+### LightTick 专注会话
+
+账户专注与休息复用 owner 事务和操作收据。PostgreSQL 部分唯一索引约束单个活动会话。保存的有效专注时长和休息历史分别统计，账户注销清理会话和偏好。

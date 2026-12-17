@@ -10,6 +10,7 @@ export const LIGHTTICK_OWNED_TABLES = [
   "research_ai",
   "investment_material_versions", "investment_materials",
   "managed_archives",
+  "focus_sessions", "focus_preferences",
   "github_tests", "github_settings",
   "model_tests", "personal_model",
   "investment_research_versions", "investment_research",

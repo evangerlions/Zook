@@ -10,6 +10,7 @@ import yaml
 
 
 SPECS: dict[str, list[str]] = {
+    "lighttick/focus.yaml": ['LightTickFocusPreferences', 'LightTickFocusSession', 'LightTickFocusReceipt', 'LightTickFocusStart', 'LightTickFocusPreferencesWrite', 'LightTickFocusControl', 'LightTickFocusFinish', 'LightTickFocusCommand', 'LightTickFocusPage', 'LightTickFocusReceiptEnvelope', 'LightTickFocusPageEnvelope'],
     "lighttick/household-finance.yaml": [
         "LightTickHouseholdEnvelope", "LightTickHouseholdDecimal", "LightTickHouseholdNullableDecimal",
         "LightTickHouseholdCommand", "LightTickHouseholdReceipt", "LightTickHouseholdAccount", "LightTickHouseholdView", "LightTickHouseholdReport",
