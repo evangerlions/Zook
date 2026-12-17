@@ -1,3 +1,4 @@
+import { ReadingService } from "../independent-reading/reading.service.ts";
 import {exportInvestments} from "../investments/ledger.export.ts";
 import {digest} from "../learning/native-learning.validation.ts";
 import { createHash } from "node:crypto";
@@ -49,6 +50,7 @@ export async function exportReview(
             : {}),
         }),
       );
+    const reading = await new ReadingService(repo, authorize, clock).export(o, true);
     const investments=await exportInvestments(repo,o);
     const householdFinance = await repo.householdFinance.get(o);
     const form_records=await repo.formRecords.get(o) ?? null;
@@ -56,8 +58,9 @@ export async function exportReview(
       format_version: 1,
       owner_id: o.userId,
       exported_at: clock().toISOString(),
-      revision: digest({review:view.revision,investments,form_records, ...(householdFinance ? { household_finance: householdFinance } : {})}),
+      revision: digest({review:view.revision,investments,form_records,reading:reading.sha256, ...(householdFinance ? { household_finance: householdFinance } : {})}),
       form_records,
+      reading,
       ...(householdFinance ? { household_finance: householdFinance } : {}),
       investments,
       metrics_version: "confirmed-facts-v1",

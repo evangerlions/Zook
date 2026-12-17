@@ -32,6 +32,10 @@ export interface LightTickAtomicWrite {
 
 /** Product-owned persistence boundary; Common database services stay behavior-free. */
 export interface LightTickRepository extends NativeLearningRepository, ActionRepository, RecordTransferRepository, LocalAdoptionRepository {
+  readonly readingErasure: import("./independent-reading/reading-erasure.types.ts").ReadingErasureRepository;
+  readonly readingBackups:import("./independent-reading/reading-backup.types.ts").ReadingBackupRepository;
+  readonly readingWork: import("./independent-reading/reading-work.types.ts").ReadingWorkRepository;
+  readonly independentReading: import("./independent-reading/reading.types.ts").ReadingRepository;
   readonly focus: import("./focus/focus.types.ts").FocusRepository;
   readonly localGenerations: import("./personal-model/local-generation.types.ts").LocalGenerationRepository;
   getUserSubscription?(owner: LightTickOwner): Promise<import("./learning/native-learning.types.ts").UserSubscription | undefined>;

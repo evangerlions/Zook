@@ -3810,3 +3810,13 @@ Friend redemption requires an account that joined OrangeWrite on or after the ca
 - `POST /focus/sessions/{sessionId}/commands` 支持暂停、继续、提醒延后、关闭提醒、保存和作废。写入使用请求键和版本检查。`GET /focus/requests/{requestKey}` 可恢复原收据。
 
 业务日按会话开始时的账户时区确定。到时提示和显式保存是两步。专注历史计入已保存且大于零的专注时长，课程、行动和现有任务的完成仍由各自流程确认。
+
+### LightTick 独立阅读
+
+已注册 LightTick 账号通过 `/api/v1/lighttick/reading/independent` 访问自己的粘贴文章、阅读事实和任务。成功响应使用 `Cache-Control: no-store`。`GET /library` 和 `GET /catalog` 提供分页列表和分类。导入先用 `POST /import-preview` 核对重复来源，再用 `PUT /articles/{articleId}` 明确采用新文章或新版本。文章的版本、设备位置、私有反馈、归档和删除均可独立核对。写请求使用 `Idempotency-Key` 及合同要求的当前版本，`GET /receipts/{operationId}` 可读取原回执。
+
+`/vocabulary` 保存带原文版本的词条和复习记录。`/sources`、`/preferences`、`/recommendations`、`/schedule` 和 `/work` 管理阅读来源、每日推荐及采集、摘要、翻译和精读任务。任务结果固定原文版本，采纳后才写入阅读库。core 可读历史及回执，可取消任务、关闭推荐、停止指定日程或管理阅读备份。新建和编辑内容需要 full。
+
+`POST /backups` 创建固定版本的分片阅读副本，随后从 `GET /backups/{backupId}` 读取清单，再从 `GET /backups/{backupId}/parts/{partIndex}` 逐片下载并校验摘要。`POST /articles/{articleId}/delete` 使用预览摘要确认永久删除，同时撤销含原文的阅读副本并对既有回执记录清除标记。账户删除清理独立阅读数据。
+
+知识条目、回顾来源和实践可引用 `kind=article` 及确切内容版本。回顾分别呈现 `article_saved` 和 `article_read`。删除原文后保留本人写下的知识和实践，原文摘录停止提供。账户数据导出含独立阅读内容。

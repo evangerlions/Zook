@@ -1,3 +1,4 @@
+import { handleIndependentReadingRequest, INDEPENDENT_READING_ROOT } from "./lighttick-independent-reading-routes.ts";
 import { LIGHTTICK_APP_ID } from "../modules/lighttick/lighttick-app.ts";
 import { LIGHTTICK_AI_SCENES } from "../modules/lighttick/ai/lighttick-ai-scenes.ts";
 import { captureModel } from "../modules/lighttick/personal-model/personal-model.service.ts";
@@ -83,6 +84,16 @@ export async function tryHandleLightTickReadingRoutes(
   if (guest)
     throw new ApplicationError(403, "APP_SCOPE_FORBIDDEN", "Guest sessions cannot access this LightTick capability.");
 
+  if (request.path.startsWith(INDEPENDENT_READING_ROOT + "/")) {
+    const authorize = async () => {
+      await context.authenticateProductRequest(request, LIGHTTICK_APP_ID);
+      await runtime.scopePolicy.assertRequest(request);
+    };
+    const data = await handleIndependentReadingRequest(runtime.repository, owner, request, authorize, runtime.readingWork);
+    const response = context.ok(data, request.requestId as string);
+    response.headers = { ...response.headers, "Cache-Control": "no-store" };
+    return response;
+  }
   const service = new ReadingService(runtime.repository);
   const reply = (data: unknown, status?: number) => {
     const value = context.ok(data, request.requestId as string);

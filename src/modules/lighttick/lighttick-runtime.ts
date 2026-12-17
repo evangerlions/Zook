@@ -64,6 +64,7 @@ export interface LightTickRuntime {
   plans: LightTickPlanService;
   tasks: LightTickTaskService;
   focus: FocusService;
+  readingWork?: import("./independent-reading/reading-work.service.ts").ReadingWorkService;
   today: LightTickTodayService;
   reviews: LightTickReviewService;
   proposals: LightTickProposalService;

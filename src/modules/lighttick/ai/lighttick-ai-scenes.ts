@@ -77,6 +77,9 @@ export const LIGHTTICK_AI_SCENES = {
     modelAlias: "novel-structured", tiers: ["plus", "super_plus"], timeoutMs: 20_000, maxContextTokens: 8_000,
     maxOutputTokens: 2_000, maxEstimatedCostUsd: 0.04, fallback: "none" },
   // 阅读导读不做模板兜底：没有模型就不生成，界面上写「还没有导读」比给一份假导读诚实。
+  reading_english: { key: "lighttick.reading_english.v1", kind: "course", promptVersion: "1.1.0", schemaVersion: "1.0.0", modelAlias:"novel-structured", tiers:["free","plus","super_plus"],timeoutMs:30000,maxContextTokens:24000,maxOutputTokens:4000,maxEstimatedCostUsd:0.15,fallback:"none" },
+  reading_summary: { key: "lighttick.reading_summary.v1", kind: "course", promptVersion: "1.1.0", schemaVersion: "1.0.0", modelAlias:"novel-structured", tiers:["free","plus","super_plus"],timeoutMs:30000,maxContextTokens:24000,maxOutputTokens:4000,maxEstimatedCostUsd:0.15,fallback:"none" },
+  reading_translation: { key: "lighttick.reading_translation.v1", kind: "course", promptVersion: "1.1.0", schemaVersion: "1.0.0", modelAlias:"novel-structured", tiers:["free","plus","super_plus"],timeoutMs:30000,maxContextTokens:24000,maxOutputTokens:4000,maxEstimatedCostUsd:0.15,fallback:"none" },
   reading_guide: { key: "lighttick.reading_guide.v1", kind: "reading_guide", promptVersion: LIGHTTICK_PROMPT_VERSION, schemaVersion: "1.0.0",
     modelAlias: "novel-structured", tiers: ["free", "plus", "super_plus"], timeoutMs: 25_000, maxContextTokens: 24_000,
     maxOutputTokens: 2_500, maxEstimatedCostUsd: 0.06, fallback: "none" },

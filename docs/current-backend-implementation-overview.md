@@ -1070,3 +1070,7 @@ Friend and promotion codes share one namespace per billing environment and one r
 ### LightTick 专注会话
 
 账户专注与休息复用 owner 事务和操作收据。PostgreSQL 部分唯一索引约束单个活动会话。保存的有效专注时长和休息历史分别统计，账户注销清理会话和偏好。
+
+### LightTick 独立阅读
+
+独立阅读使用按账户隔离的原文版本、私有状态、词汇和工作表。既有文章库的来源、正文和翻译继续使用现有表和接口。独立阅读支持来源采集、每日推荐、精读与翻译、冻结的分片备份和带回执的永久删除。模型与来源获取在账号事务外执行。共享 worker 通过进程会话限制并发，数据库保留工作版本和租约。
