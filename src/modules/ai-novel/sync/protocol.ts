@@ -1,7 +1,14 @@
+import {
+  AiNovelCloudSyncCursorSchema,
+  AiNovelCloudSyncRequestSchema,
+} from "../../../generated/openapi/public-contracts.generated.ts";
 import { ApplicationError } from "../../../shared/errors.ts";
 
 export type Data = Record<string, unknown>;
-export const agreement = "cloud-v1";
+const fields = AiNovelCloudSyncRequestSchema.properties;
+const idPattern = new RegExp(fields.opId.pattern);
+const cursorPattern = new RegExp(AiNovelCloudSyncCursorSchema.pattern);
+export const agreement = fields.agreement.const;
 export function invalid(): never {
   throw new ApplicationError(400, "REQ_INVALID_BODY", "Invalid cloud sync request");
 }
@@ -10,11 +17,11 @@ export function record(value: unknown): Data {
   return value as Data;
 }
 export function id(value: unknown): string {
-  if (typeof value !== "string" || !/^[a-zA-Z0-9_.:-]{1,160}$/.test(value)) invalid();
+  if (typeof value !== "string" || !idPattern.test(value)) invalid();
   return value;
 }
 export function version(value: unknown): string {
-  if (typeof value !== "string" || !/^(0|[1-9][0-9]{0,17})$/.test(value)) invalid();
+  if (typeof value !== "string" || !cursorPattern.test(value)) invalid();
   return value;
 }
 export function policy(value: string | undefined, tier: string) {
