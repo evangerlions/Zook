@@ -1,0 +1,9 @@
+{
+  "tagOwners": {
+    "tag:viewer": [],
+    "tag:mini": []
+  },
+  "grants": [
+    {"src": ["tag:viewer"], "dst": ["tag:mini"], "ip": ["tcp:22"]}
+  ]
+}
