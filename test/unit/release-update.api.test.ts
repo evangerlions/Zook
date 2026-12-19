@@ -331,3 +331,41 @@ test("macOS updates only accept Mac App Store delivery and Apple links", async (
     assert.equal(response.body.code, "REQ_INVALID_BODY");
   }
 });
+
+test("only web downloads can omit the update URL", async () => {
+  const runtime = await createApplication({
+    adminBasicAuth: { username: "admin", password: "AdminPass123!" },
+  });
+  const web = {
+    id: "web-direct",
+    platform: "web",
+    channel: "direct",
+    delivery: "download",
+    enabled: true,
+    mandatory: false,
+    latest: { version: "1.9.2", buildNumber: 1090200 },
+  };
+  const save = (target: object) => runtime.app.handle({
+    method: "PUT",
+    path: "/api/v1/admin/apps/common/release-updates",
+    headers: { authorization: adminHeader() },
+    body: { schemaVersion: 1, products: { ai_novel: { targets: [target] } } },
+  });
+
+  assert.equal((await save(web)).statusCode, 200);
+  const result = await runtime.app.handle({
+    method: "GET",
+    path: "/api/v1/ai_novel/public/update",
+    headers: { "x-app-id": "ai_novel" },
+  });
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual(result.body.data.config.targets[0].latest, web.latest);
+  for (const invalid of [
+    { ...web, platform: "android" },
+    { ...web, platform: "windows" },
+    { ...web, delivery: "store" },
+    { ...web, latest: { ...web.latest, downloadUrl: "not-a-url" } },
+  ]) {
+    assert.equal((await save(invalid)).statusCode, 400);
+  }
+});

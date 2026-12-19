@@ -394,7 +394,8 @@ OrangeWrite telemetry 使用独立的 raw-body 网关，不进入 JSON 业务路
 配置中登记多个产品、多个平台和多个分发渠道；同一产品的 Android 直下载包、Google
 Play、App Store、OpenHarmony、Windows 直下载包等使用独立 target，因此各平台的最新
 版本可以不同。每个 target 的 `delivery` 为 `download` 或 `store`，分别要求
-`latest.downloadUrl` 或 `latest.storeUrl`；`mandatory` 与 `minimumSupported` 供客户端
+`latest.downloadUrl` 或 `latest.storeUrl`。Web 直连更新通过刷新当前页面完成，可省略
+`latest.downloadUrl`。`mandatory` 与 `minimumSupported` 供客户端
 决定普通升级还是强制升级，`reminder.maxCount` 与 `reminder.intervalSeconds` 控制同一
 已安装 build 的可选提醒次数和频率（`maxCount=0` 表示不限），`experiments` 用于配置可选实验包和灰度比例。产物可选提供 `messageI18n`，由客户端按当前语言显示更新消息；缺失时客户端不使用固定替代消息。
 

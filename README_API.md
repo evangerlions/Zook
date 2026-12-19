@@ -336,7 +336,7 @@ GET  /api/v1/my-todo/callbacks/oauth/google
 
 升级提醒使用独立的 `GET /api/v1/{productKey}/public/update`。它从公共
 `common.release_updates` 目录按产品 key 投影，只返回当前产品启用的 target；target
-用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址，
+用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址（Web 刷新当前页面，可省略 `downloadUrl`），
 `delivery=store` 提供商店地址。Android 的 OPPO、荣耀和 vivo target 可返回对应的原生商店地址。该接口不负责比较客户端版本、下载、安装或提交商店审核，
 这些动作由产品客户端完成。target 的 `reminder.maxCount`（0 表示不限）和
 `reminder.intervalSeconds` 提供可选升级提醒的次数与最小间隔；`mandatory` 强制升级不受
@@ -1591,7 +1591,7 @@ GET  /api/v1/my-todo/callbacks/oauth/google
 
 升级提醒使用独立的 `GET /api/v1/{productKey}/public/update`。它从公共
 `common.release_updates` 目录按产品 key 投影，只返回当前产品启用的 target；target
-用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址，
+用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址（Web 刷新当前页面，可省略 `downloadUrl`），
 `delivery=store` 提供商店地址。Android 的 OPPO、荣耀和 vivo target 可返回对应的原生商店地址。该接口不负责比较客户端版本、下载、安装或提交商店审核，
 这些动作由产品客户端完成。target 的 `reminder.maxCount`（0 表示不限）和
 `reminder.intervalSeconds` 提供可选升级提醒的次数与最小间隔；`mandatory` 强制升级不受
