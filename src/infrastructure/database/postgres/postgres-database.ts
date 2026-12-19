@@ -79,6 +79,7 @@ import type {
 } from "../../../shared/types.ts";
 import { ApplicationDatabase, type ManagedStateSnapshot } from "../application-database.ts";
 import { runPostgresMigrations } from "./migrate.ts";
+import { PostgresAiNovelInvitationStore } from "./postgres-ai-novel-invitations.ts";
 import { deletePostgresAppUserRuntimeData } from "./postgres-app-user-delete.ts";
 import { PostgresAiNovelStatisticsStore } from "./postgres-ai-novel-statistics.ts";
 import { PostgresAiNovelBillingStore } from "./postgres-ainovel-billing.ts";
@@ -143,6 +144,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   private readonly bodyLogChallenges: PostgresBodyLogChallengeStore;
   private readonly lightTick: PostgresLightTickRepository;
   readonly llmObservabilityStore: PostgresLlmObservabilityStore;
+  override readonly aiNovelInvitationStore: PostgresAiNovelInvitationStore;
   readonly aiNovelCreditsStore: PostgresAiNovelCreditsStore;
   private readonly bodyLogStores: BodyLogStores;
   private readonly bodyLogAdmin: PostgresBodyLogCheckinStore;
@@ -154,6 +156,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   ) {
     super();
     this.opsHealth = new PostgresOpsHealth(pool, opsDiagnostics);
+    this.aiNovelInvitationStore = new PostgresAiNovelInvitationStore(async () => this.pool.connect());
     this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect());
     this.appUsers = new PostgresAppUserStore(async (sql, values = []) => await this.query(sql, values));
     this.emailDeliveryEvents = new PostgresEmailDeliveryEventStore(async (sql, values = []) => await this.query(sql, values));
@@ -173,7 +176,7 @@ export class PostgresDatabase extends ApplicationDatabase {
     this.bodyLogLeaderboard = new PostgresBodyLogLeaderboardStore(async (sql, values = []) => await this.query(sql, values));
     this.bodyLogInvitations = new PostgresBodyLogInvitationStore(async (sql, values = []) => await this.query(sql, values));
     this.bodyLogChallenges = new PostgresBodyLogChallengeStore(async (sql, values = []) => await this.query(sql, values));
-    this.lightTick = new PostgresLightTickRepository({ query: async (sql, values = []) => await this.query(sql, values), connect: async () => await this.pool.connect() }, async operation => await this.withExclusiveSession(operation));
+    this.lightTick = new PostgresLightTickRepository({ query: async (sql, values = []) => await this.query(sql, values), connect: async () => await this.pool.connect() }, async operation => await this.withBoundTransaction(operation, false));
     this.llmObservabilityStore = new PostgresLlmObservabilityStore(async (sql, values = []) => await this.query(sql, values), async () => await this.pool.connect());
     this.bodyLogStores = createBodyLogPostgresStores(async (sql, values = []) => await this.query(sql, values), operation => this.withExclusiveSession(operation));
     this.bodyLogAdmin = new PostgresBodyLogCheckinStore(async (sql, values = []) => await this.query(sql, values));
@@ -238,12 +241,15 @@ export class PostgresDatabase extends ApplicationDatabase {
     });
   }
   override async withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T> {
+    return await this.withBoundTransaction(fn, true);
+  }
+  private async withBoundTransaction<T>(fn: () => Promise<T> | T, globallySerialized: boolean): Promise<T> {
     const existingClient = this.sessionContext.getStore();
     if (existingClient) return await fn();
     return await this.pool.withRequestClient(async client => {
       try {
         await client.query("BEGIN");
-        await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
+        if (globallySerialized) await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
         const result = await this.sessionContext.run(client, async () => await fn());
         await client.query("COMMIT");
         return result;

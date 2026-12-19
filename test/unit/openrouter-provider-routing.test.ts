@@ -67,9 +67,9 @@ for (const mode of ["complete", "stream"] as const) {
       const request = createRequest(model);
       request.model.provider = "backup";
       request.model.adapterType = "openrouter";
-      request.providerOptions = { ...request.providerOptions, zookImportLowReasoning: true };
+      request.providerOptions = { ...request.providerOptions, zookLowReasoning: true };
       const body = await captureBody(request);
-      assert.equal(body.zookImportLowReasoning, undefined);
+      assert.equal(body.zookLowReasoning, undefined);
       assert.deepEqual(body.reasoning, supportsLow ? { enabled: true, effort: "low" } : undefined);
       assert.deepEqual(body.tools, request.providerOptions.tools);
     }

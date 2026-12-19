@@ -1,4 +1,5 @@
 import { CompactionCounters } from "../modules/ops/compaction-counters.ts";
+import type { AiNovelInvitationService } from "../modules/ai-novel/invitations/invitation-service.ts";
 import type { WebSearchService } from "../modules/ai-novel/search/web-search.service.ts";
 import { AiNovelCreditAdminService } from "../services/ai-novel-credit-admin.service.ts";
 import { assertSleepGuestRequest } from "../modules/frogsleep/guest/guest-access.ts";
@@ -51,6 +52,7 @@ export interface ResolvedAdminBasicAuth {
 
 export class BackendRouteContext {
   public identityAuth?: import("../modules/auth/identity/identity-auth-runtime.ts").IdentityAuthRuntime;
+  public aiNovelInvitationService?: AiNovelInvitationService;
   public aiNovelWebSearchService?: WebSearchService;
   resolveNetworkCountry: (request: HttpRequest) => Promise<string | undefined> =
     async () => undefined;
@@ -68,7 +70,7 @@ export class BackendRouteContext {
     protected readonly appRegistryService: AppRegistryService,
     protected readonly adminBasicAuth: ResolvedAdminBasicAuth | null,
     protected readonly adminSessionStore: AdminSessionStore,
-    protected readonly publicApiMessageService: PublicApiMessageService,
+    public readonly publicApiMessageService: PublicApiMessageService,
     protected readonly tencentSesEmailCallbackService: TencentSesEmailCallbackService,
     protected readonly feedbackService: FeedbackService,
     public readonly feedbackConversationService: FeedbackConversationService,
@@ -174,6 +176,7 @@ export class BackendRouteContext {
   }
 
   public syncStorage(query: import("../modules/ai-novel/storage/report.ts").StorageQuery) { return this.database.syncStorage(query); }
+  public getInvitationStore() { return this.database.aiNovelInvitationStore; }
   public getLlmToolUsageStore() { return this.database.llmToolUsage; }
   public getFrogSleepAdminStore() { return this.database.getFrogSleepAdminStore(); }
   public getYaoheziHealthStore() { return this.database.getYaoheziHealthStore(); }
@@ -357,14 +360,16 @@ export class BackendRouteContext {
     },
     clientType: ClientType,
     request: HttpRequest,
-    appIdOverride?: string,
-    revokeOnRegionDenied = true,
+    options: {
+      appIdOverride?: string;
+      revokeOnRegionDenied?: boolean;
+      afterRegionApproval?: () => Promise<void>;
+    } = {},
   ): Promise<AuthSuccessPayload> {
-    const appId = session.appId ?? appIdOverride;
+    const appId = session.appId ?? options.appIdOverride;
     if (!appId) {
       throw new Error('Authenticated session is missing app scope.');
     }
-    const user = await this.userService.getProfile(session.userId, appId, getHeader(request.headers, "x-identity-schema-version"));
     let accountRegion: AccountRegion;
     try {
       accountRegion = await this.resolveAccountRegion(
@@ -373,11 +378,13 @@ export class BackendRouteContext {
         session.userId,
       );
     } catch (error) {
-      if (revokeOnRegionDenied && isApplicationError(error) && error.code === "AUTH_LOGIN_FORBIDDEN") {
+      if (options.revokeOnRegionDenied !== false && isApplicationError(error) && error.code === "AUTH_LOGIN_FORBIDDEN") {
         await this.authService.revokeIssuedSession(session.refreshToken);
       }
       throw error;
     }
+    await options.afterRegionApproval?.();
+    const user = await this.userService.getProfile(session.userId, appId, getHeader(request.headers, "x-identity-schema-version"));
     return clientType === "app"
       ? {
           accessToken: session.accessToken,

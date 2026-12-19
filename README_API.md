@@ -12,6 +12,9 @@
 | POST | `/api/v1/auth/login/third-party` | 用华为授权码校验身份并返回原有会话、`nextAction` |
 | POST | `/api/v1/auth/identity-changes` | `kind: huawei` 发起绑定/换绑，沿用 UID、revision 和现有身份验证规则 |
 | POST | `/api/v1/auth/identity-changes/{changeId}/complete` | 用 `proof.type: third_party` 完成同一登录方式变更 |
+
+After the account passes the region check, OrangeWrite Google sign-in attempts to link an available Gmail or verified Google Workspace address to the signed-in account if that account has no linked email. A conflicting or failed link leaves the Google session response unchanged. The Google subject remains the sign-in identifier.
+
 | GET | `/api/v1/users/me` | schema v2 所有平台均返回已绑定华为身份；旧 schema 投影兼容旧解码器 |
 
 客户端先取回 `authorizationId` 和公开参数 `clientId/nonce/state`，再调用 HarmonyOS
@@ -343,6 +346,7 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
 
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 
@@ -1595,6 +1599,7 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
+Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
 
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 
@@ -3778,6 +3783,49 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /api/v1/lighttick/change-proposals/{proposalId}/undo` 撤销已接受提案造成的排期变更，恢复接受前的排期。请求带 `Idempotency-Key`，请求体为 `LightTickVersionedCommandRequest`（含 `base_version`，取提案当前 `version`）。成功返回提案数据，`status` 进入新终态 `undone`（状态机 `accepted → undone`）。v1 硬边界：仅支持排期调整（`defer_task`）类提案一键撤销，diff 含其他动作返回 `409`；且要求提案带接受时写入的排期快照（功能上线前接受的历史提案缺快照，返回 `409`）。放行条件为全部满足：接受在 24 小时内、受影响任务均未开始（无执行进度且状态为 `pending`/`deferred`）、提案所依据的规划条件未变化、当前生效计划仍是接受时生成的计划。任一条件不满足返回 `409`，带客户端可直接展示的中文原因并引导生成反向提案；提案不存在返回 `404`。撤销按快照原子回退受影响任务的排期与状态，`accepted` 提案转 `undone`，计划谱系与账本全保留。成功撤销写入 `undone` 时间线事件并归属 `user`，足迹账本同时保留原变更与撤销记录。同键重放返回原结果，不二次撤销。
 
 `LightTickTimelineItem` 新增可选 `event`（`generated`、`confirmed`、`modified`、`undone`、`applied`）与 `actor`（`user`、`ai`、`system`）。缺省 `event` 视为普通状态快照，缺省 `actor` 按 `system` 显示，与旧条目兼容；字段随时间线读取返回。
+
+### OrangeWrite invitations
+
+These endpoints require the OrangeWrite Bearer session and `X-App-Id: ai_novel`. They use the same account-region and billing-environment rules as other OrangeWrite credit endpoints.
+
+| Method | Endpoint | Result |
+| --- | --- | --- |
+| GET | `/api/v1/ai_novel/invitations` | Own code, redemption eligibility, prompt visibility, and inviter progress. |
+| GET | `/api/v1/ai_novel/invitations/history` | Delivered redemptions for this account and billing environment, newest first. Each item includes code, redeemedAt, rewardType and localized rewardText. Credit rewards also include points. Revocation preserves prior rewards. |
+| POST | `/api/v1/ai_novel/invitations/redeem` | Body `{"code":"ABC234"}`. Returns the status and original reward amounts. Retrying the same code never grants again. |
+| POST | `/api/v1/ai_novel/invitations/dismiss` | Saves dismissal of the bookshelf prompt. Eligible users can still redeem through Account. |
+
+China accounts must have a linked phone number and other accounts a linked email address to retrieve their code or redeem. Status returns a null code and `requiredBinding` when contact verification is needed. The redeem endpoint returns HTTP 429 during the account cooldown, with `Retry-After` and `data.retryAfterSeconds`.
+
+The chapter task counts a successful `chapter_draft` LLM request started after redemption. Both the original redemption and this chapter task count once per invited account. See the [OpenAPI contract](api-contracts/openapi/ainovel/invitations.yaml) for response fields and errors.
+
+Friend redemption requires an account that joined OrangeWrite on or after the campaign start and less than 168 hours ago. Older accounts receive HTTP 403 `INVITATION_EXPIRED` when attempting a new friend redemption. `canRedeem` and the signup prompt concern friend codes. `canRedeemPromotion` keeps the same input available regardless of age or friend history. Each promotion can be redeemed once per account. On success display `rewardText` and the optional second line `inviterRewardText`. Promotions omit the second line even when status includes an earlier friend receipt. History returns a compact `rewardText` localized at read time. Both endpoints use `X-App-Locale`. Treat `rewardType` as an open string and display the text even when the type is unfamiliar or points are absent. Existing numeric credit fields remain available.
+
+### LightTick 专注与休息
+
+已注册账号可在 core 和 full 下使用 `/api/v1/lighttick/focus`。各端点使用 `Cache-Control: no-store`。
+
+- `GET /focus/current` 读取当前会话和偏好。`PUT /focus/preferences` 更新默认专注分钟、休息分钟和提醒偏好。
+- `POST /focus/sessions` 开始专注或休息。每个账户最多一场进行中或已暂停的会话。`GET /focus/sessions` 分页读取历史。`GET /focus/sessions/{sessionId}` 查询指定会话。
+- `POST /focus/sessions/{sessionId}/commands` 支持暂停、继续、提醒延后、关闭提醒、保存和作废。写入使用请求键和版本检查。`GET /focus/requests/{requestKey}` 可恢复原收据。
+
+业务日按会话开始时的账户时区确定。到时提示和显式保存是两步。专注历史计入已保存且大于零的专注时长，课程、行动和现有任务的完成仍由各自流程确认。
+
+### LightTick 独立阅读
+
+已注册 LightTick 账号通过 `/api/v1/lighttick/reading/independent` 访问自己的粘贴文章、阅读事实和任务。成功响应使用 `Cache-Control: no-store`。`GET /library` 和 `GET /catalog` 提供分页列表和分类。导入先用 `POST /import-preview` 核对重复来源，再用 `PUT /articles/{articleId}` 明确采用新文章或新版本。文章的版本、设备位置、私有反馈、归档和删除均可独立核对。写请求使用 `Idempotency-Key` 及合同要求的当前版本，`GET /receipts/{operationId}` 可读取原回执。
+
+`/vocabulary` 保存带原文版本的词条和复习记录。`/sources`、`/preferences`、`/recommendations`、`/schedule` 和 `/work` 管理阅读来源、每日推荐及采集、摘要、翻译和精读任务。任务结果固定原文版本，采纳后才写入阅读库。core 可读历史及回执，可取消任务、关闭推荐、停止指定日程或管理阅读备份。新建和编辑内容需要 full。
+
+`POST /backups` 创建固定版本的分片阅读副本，随后从 `GET /backups/{backupId}` 读取清单，再从 `GET /backups/{backupId}/parts/{partIndex}` 逐片下载并校验摘要。`POST /articles/{articleId}/delete` 使用预览摘要确认永久删除，同时撤销含原文的阅读副本并对既有回执记录清除标记。账户删除清理独立阅读数据。
+
+知识条目、回顾来源和实践可引用 `kind=article` 及确切内容版本。回顾分别呈现 `article_saved` 和 `article_read`。删除原文后保留本人写下的知识和实践，原文摘录停止提供。账户数据导出含独立阅读内容。
+
+### LightTick 账户备份与恢复
+
+注册账号可在 `/api/v1/lighttick/backups` 管理本人备份。响应使用 `Cache-Control: no-store`。`POST /backups/export` 接收空对象，冻结并签名业务数据。`GET /backups` 返回清单，`GET /backups/{backupId}` 下载签名包，`DELETE /backups/{backupId}` 删除副本。每个账号最多保留 10 份备份或预检，单份归档至多 8 MiB。
+
+full 模式下，`POST /backups/preflight` 检查签名、账户、数据库结构和存储额度。预检有效期为 24 小时。确认后向 `POST /backups/restore` 发送 `{preview_id, mode:"replace", confirmed:true}`。预检后的数据变化会使替换返回 409。成功替换会同时保存可下载的回滚副本。导出、预检和恢复要求 `Idempotency-Key`，core 模式仍可重放已成功的请求。复用现有登录签名密钥轮换，恢复范围排除设备凭证、支付、套餐权益和运行时任务。阅读永久删除记录会阻止旧归档恢复已删除原文。
 
 ## OrangeWrite 云同步（开发中）
 

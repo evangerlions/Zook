@@ -111,6 +111,108 @@ test('signed Google proof validates nonce/audience/expiry/signature and is singl
   assert.ok(!log.includes(proof) && !log.includes('provider-subject') && !log.includes(email));
 });
 
+async function signInWithGoogle(runtime: Runtime, subject: string, claims: object, platform = 'ios') {
+  const { body } = await authorization(runtime, 'google', platform);
+  const attempt = body.data;
+  return call(runtime, 'auth/login/third-party', {
+    authorizationId: attempt.authorizationId,
+    credential: { type: 'id_token', idToken: token(attempt.parameters.nonce, { sub: subject, ...claims }) },
+    clientType: 'app',
+  }, platform);
+}
+
+test('Google sign-in links an available authoritative email once and preserves an existing binding', async () => {
+  const runtime = await createApplication({ identityAuth: { clients, fetcher: keys } });
+  try {
+    const gmail = { email: 'New-Writer@gmail.com', email_verified: true };
+    const first = await signInWithGoogle(runtime, 'gmail-writer', gmail);
+    assert.equal(first.statusCode, 200);
+    const { user } = first.body.data;
+    assert.equal(user.email, 'new-writer@gmail.com');
+    assert.deepEqual(user.accountSecurity.bindings.map((binding: { kind: string }) => binding.kind).sort(), ['email', 'google']);
+
+    const repeat = await signInWithGoogle(runtime, 'gmail-writer', gmail);
+    assert.equal(repeat.body.data.user.id, user.id);
+    assert.equal(repeat.body.data.user.accountSecurity.revision, user.accountSecurity.revision);
+    const changed = await signInWithGoogle(runtime, 'gmail-writer', { ...gmail, email: 'different@gmail.com' });
+    assert.equal(changed.body.data.user.email, 'new-writer@gmail.com');
+
+    const workspace = await signInWithGoogle(runtime, 'workspace-writer', {
+      email: 'writer@example.test', email_verified: true, hd: 'example.test',
+    });
+    assert.equal(workspace.statusCode, 200);
+    assert.equal(workspace.body.data.user.email, 'writer@example.test');
+
+    const unverified = await signInWithGoogle(runtime, 'unverified-writer', {
+      email: 'unverified@gmail.com', email_verified: false,
+    });
+    assert.equal(unverified.statusCode, 200);
+    assert.ok(!unverified.body.data.user.email);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test('Google sign-in stays successful when an email is already owned or linking fails', async () => {
+  const runtime = await createApplication({ identityAuth: { clients, fetcher: keys } });
+  try {
+    await runtime.services.appRegistryService.ensureMembership('ai_novel', 'user_alice');
+    const alice = await runtime.database.findUserById('user_alice');
+    assert.ok(alice?.email);
+    const conflict = await signInWithGoogle(runtime, 'other-writer', {
+      email: alice.email, email_verified: true, hd: alice.email.split('@')[1],
+    });
+    assert.equal(conflict.statusCode, 200);
+    assert.equal(conflict.body.data.nextAction, 'none');
+    assert.notEqual(conflict.body.data.user.id, alice.id);
+    assert.ok(!conflict.body.data.user.email);
+    assert.equal((await runtime.database.authIdentityStore.findBinding('ai_novel', 'email', alice.email))?.userId, alice.id);
+
+    const store = runtime.database.authIdentityStore;
+    const saveBinding = store.saveBinding.bind(store);
+    store.saveBinding = async binding => {
+      if (binding.kind === 'email') throw new Error('Test email write failure');
+      await saveBinding(binding);
+    };
+    const failed = await signInWithGoogle(runtime, 'writer-with-failed-link', {
+      email: 'unlinked@gmail.com', email_verified: true,
+    });
+    assert.equal(failed.statusCode, 200);
+    assert.equal(failed.body.data.nextAction, 'none');
+    assert.ok(!failed.body.data.user.email);
+    assert.ok(failed.body.data.accessToken);
+    assert.ok(!JSON.stringify(runtime.logger.records).includes('unlinked@gmail.com'));
+  } finally {
+    await runtime.close();
+  }
+});
+
+test('a region-denied Google sign-in leaves the email binding untouched', async () => {
+  const runtime = await createApplication({ identityAuth: { clients, fetcher: keys } });
+  try {
+    const subject = 'regional-writer';
+    const userId = 'regional-user';
+    const email = 'regional-writer@gmail.com';
+    await runtime.database.insertUser({
+      id: userId, passwordHash: 'unused', passwordAlgo: 'test',
+      status: 'ACTIVE', createdAt: new Date().toISOString(),
+    });
+    await runtime.services.appRegistryService.ensureMembership('ai_novel', userId);
+    await runtime.database.finalizeAppUserAccountRegion('ai_novel', userId, 'CN');
+    const directory = runtime.app.identityAuth!.directory;
+    await directory.bind('ai_novel', userId, 'google', subject, email);
+
+    const denied = await signInWithGoogle(runtime, subject, {
+      email, email_verified: true,
+    }, 'android');
+    assert.equal(denied.statusCode, 403);
+    assert.equal(denied.body.code, 'AUTH_LOGIN_FORBIDDEN');
+    assert.deepEqual((await directory.bindings('ai_novel', userId)).map(binding => binding.kind), ['google']);
+  } finally {
+    await runtime.close();
+  }
+});
+
 test('CN mobile phone prompt is offered once and is scoped to the account', async () => {
   const verifier = {async verify(attempt:any) { return {kind:attempt.provider,subject:'stable-wechat-user'}; }};
   const runtime = await createApplication({identityAuth:{clients,verifiers:{google:verifier,apple:verifier,wechat:verifier,huawei:verifier}}});

@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export interface GrowStaticOptions { growEnabled?: boolean; growRoot?: string }
 const types: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const pages = new Set([
+  '/focus', '/backups',
   '/', '/today', '/learning', '/learning/new', '/learning/repository', '/study-notes', '/reading', '/content-modules', '/github-local',
   '/records', '/forms', '/plans', '/planning', '/coach', '/goals', '/actions',
   '/practice', '/review', '/investments', '/settings', '/cases', '/cases/new', '/cases/mine', '/cases/enrollments',

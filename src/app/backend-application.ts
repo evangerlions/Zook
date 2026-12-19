@@ -156,7 +156,7 @@ export class BackendApplication extends BackendRouteContext {
     private readonly failedEventRetryService: FailedEventRetryService,
     private readonly requestEmailContextService: RequestEmailContextService,
     private readonly requestLocaleService: RequestLocaleService,
-    private readonly publicApiMessageService: PublicApiMessageService,
+    publicApiMessageService: PublicApiMessageService,
     private readonly tencentSesEmailCallbackService: TencentSesEmailCallbackService,
     private readonly feedbackService: FeedbackService,
     feedbackConversationService: FeedbackConversationService,
@@ -205,6 +205,7 @@ export class BackendApplication extends BackendRouteContext {
       adminSensitiveOperationService,
       aiNovelBillingService,
     );
+    this.aiNovelInvitationService = aiNovelLlmService.invitations;
     this.aiNovelWebSearchService = aiNovelLlmService.webSearch;
     this.resolveNetworkCountry = (request) =>
       requestEmailContextService.resolveNetworkCountry(request);

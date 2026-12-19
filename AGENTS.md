@@ -1,96 +1,46 @@
-## LightTick ownership（强制）
+# Zook
 
-- LightTick / plan 的唯一后端开发入口是本仓库；后续 AI 修改 LightTick 后端必须在 Zook 完成，并遵循本文件全部规范。
-- 客户端在 `../plan/LightTick-iOS`、`../plan/LightTick-Android` 和 `../plan/LightTick-Web`（Grow React，由plan管理）；产品资料在 `../plan/docs`。客户端需求涉及 API、AI、持久化时，先在 Zook 对齐实现与合同。
-- 历史 Go 代码完整保存在 `archive/lighttick-backend`，仅供追溯；不得作为运行时依赖、独立部署目标或新增功能入口。
-- LightTick 后端工作树位于 `.worktrees/lighttick-*-backend`，不能以旧的 `plan/.worktrees` 地址继续开发。
+## 开发与合并
 
-# AGENTS
+- `main` 是唯一开发基线和发布来源。开始开发前确认工作区干净，执行 `git fetch origin`，切到 main 并用 `git merge --ff-only origin/main` 同步。
+- 单一目的、能在一轮内测试和复核的小改动可直接在最新 main 开发，测试通过后提交并推送。跨模块、重构、迁移或多次提交的工作从最新 main 建 `feature/<topic>`，持续同步 main，完整测试和复核后只合回 main。合并后重跑相关测试再推送。
+- 用户要求合并时先 fetch，再用 `git rev-list --count origin/main..<branch>` 计数。遵守保护规则和必需检查，保留共享历史。
+  - 0 个提交无需合并。
+  - 1–2 个用 Rebase and merge。本地 rebase 到 `origin/main`，再用 `git merge --ff-only` 快进 main。
+  - 3 个及以上用 Squash and merge。本地在更新后的 main 上 `git merge --squash`，只提交一次。
 
-## 异常定位与日志关联
+## 发布
 
-- 用户及设备相关的异常记录、日志、Admin 和运维查询统一使用原始 `uid` 和 `did` 串联。用已认证的用户 ID 和请求携带的设备 ID 原值，不得擅自匿名化、哈希、截断或替换任何排查字段。来源缺失时留空，不得猜测或生成替代值。
-- `requestId` 仅用于区分请求和重试。统计须能追溯至对应明细。访问权限及正文、凭证的保护规则不变。
+1. 确认 main 干净、目标已推到 `origin/main`，所需测试、类型检查和构建通过。记录远端 SHA。
+2. 执行 `./release_dev.sh`，在 dev 验证稳定性。
+3. 再查 `origin/main`。只有 SHA 与验证版本一致时才执行 `./release_online.sh`。如有变化，重新发布并验证 dev。
 
-## Mandatory Development and Release Flow
+仅由上述脚本从 origin/main 更新 `release-dev`、`release-online`，创建版本标签并推送分支和标签到 origin 与 gitee。禁止手动提交、合并或推送到发布分支、反向合回 main，或调用 `release_branch.sh` 换源。冲突时以 main 为准，消除发布分支独有的改动。热修也先入 main，完成必要验证后依次发布。例外须负责人明确确认并记录原因。
 
-- `main` 是唯一开发真值和唯一发布来源。任何业务功能、修复、配置、数据库迁移、API 合同和文档改动最终都必须先进入 `main`；严禁把 `release-dev` 或 `release-online` 当作开发分支。
-- 开始工作前必须先确认工作区干净，执行 `git fetch origin`，切换到 `main`，并以 fast-forward 方式同步 `origin/main`。不得基于落后的本地 `main` 开始新的开发。
-- 小提交是指单一目的、影响范围明确、能够在一轮内完成测试和复核的改动。小提交可以直接在最新 `main` 上开发；完成相关测试后提交并推送到 `origin/main`。
-- 大提交是指跨模块功能、较长周期开发、重构、数据库或协议迁移，或需要多个中间提交的改动。大提交必须从最新 `main` 创建 `feature/<topic>` 分支，所有开发提交先进入该 feature 分支；开发期间应持续同步最新 `main`，完成完整测试和复核后再合并回 `main`，并在合并后的 `main` 上重新运行相关测试后推送 `origin/main`。
-- feature 分支只能合并回 `main`，不得直接合并或推送到 `release-dev`、`release-online`。release 分支也不得反向合并回 `main`；需要保留的修复必须先在 `main` 实现。
-- 用户要求将分支合并到 `main` 时，先 fetch 最新的 `origin/main`，用 `git rev-list --count origin/main..<branch>` 统计分支会带入的提交数。遵守仓库要求的检查和分支保护，并保留共享分支的历史。
-  - **1 或 2 个提交**：PR 使用 **Rebase and merge**。本地将功能提交 rebase 到最新的 `origin/main`，再用 `git merge --ff-only` 快进 `main`。
-  - **3 个或更多提交**：PR 使用 **Squash and merge**。本地在更新后的 `main` 执行 `git merge --squash`，再创建一个提交。
-  - **0 个提交**：无需合并。
-- `release-dev` 只能通过仓库根目录的 `./release_dev.sh` 从 `origin/main` 更新；`release-online` 只能通过 `./release_online.sh` 从 `origin/main` 更新。禁止手工在 release 分支提交、手工执行 `git push` 更新 release 分支，或直接调用 `release_branch.sh` 改用其他 source branch。
-- 发布前必须确认 `main` 工作区干净、目标提交已经推送到 `origin/main`，并且要求的单元测试、类型检查、构建或专项验证已通过。发布脚本负责创建版本 tag，并把 release 分支和 tag 推送到 `origin` 与 `gitee`。
-- 标准发布顺序是：代码进入 `main` → 记录待发布的 `origin/main` SHA → 运行 `./release_dev.sh` → 在 dev 环境完成稳定性验证 → 确认 `origin/main` 仍是同一个已验证 SHA → 运行 `./release_online.sh`。如果 dev 验证期间 `origin/main` 已前进，禁止直接发布 online；必须以新的 `main` SHA 重新运行 dev 发布和验证。
-- 如果发布合并出现冲突，不得在 release 分支发明一套仅供该环境使用的业务实现。必须以 `main` 为正确结果来源，检查并消除 release-only 改动；确需修复的代码先回到 `main`，通过测试后再重新运行发布脚本。
-- 紧急 hotfix 也不得直接修改 release 分支。hotfix 应先进入 `main`，完成最低必要验证后，再依次通过发布脚本同步到 dev 和 online；任何例外都必须由仓库负责人明确确认并留下原因记录。
+## API 与文档
 
-## Configuration Ownership（强制）
+- Zook 对外合同只编辑 `api-contracts/openapi/**`，不从旧仓库、子模块或工作区回退或双向同步。运行 `npm run generate:public-contracts`，同一提交包含 `src/generated/openapi/**`，完成前运行 `npm run check:api-contracts`。
+- 运行代码使用生成结果。`src/`、`apps/`、运行镜像和根 npm 构建不得依赖合同目录。独立 lint 用 `npm ci --prefix api-contracts --ignore-scripts` 后执行 `npm run lint:api-contracts`。外部消费者按固定 Zook commit 导出 `api-contracts/`。
+- 产品路径用 `/api/v1/{productKey}/...`，鉴权以 token 或应用会员关系中的 `appId` 为准。根层 `/api/v1/{commonScope}/...` 仅供 auth、users 等公共能力。旧客户端非标准路径仅作临时别名，文档同时标明正式路径。
+- 增删改接口、请求、响应、请求头、鉴权、应用范围或错误码时同步更新文档。外部接入写 [README_API.md](README_API.md)，内部运营和管理接口写 [Admin 规范](docs/admin-api-spec.md)。能力范围变化更新 [实现概览](docs/current-backend-implementation-overview.md)，复杂公共协议同时更新对应 `docs/public-*`。
 
-- 新增或调整配置前，先按“凭证、稳定产品配置、运营配置、部署差异”确定唯一归属；不得因为读取 env 方便，就把业务参数默认塞进 `.env`。
-- 密钥、Token、密码、Webhook Authorization 等敏感凭证不得默认写入 env 文件。需要轮换或运营维护的凭证，优先复用现有后台密钥管理或部署 Secret 的管理路径。密钥文件放在 Git 和镜像之外，通过受控挂载提供；不得把凭证写入代码、公开配置、日志或文档。
-- 只有长期稳定、极少变动且确需部署注入的凭证，才考虑放入 env 文件。新增或修改 env 文件中的凭证或密钥路径前，必须先向用户说明字段名、用途及采用 env 的理由，并取得确认；确认时不得展示凭证值。“属于敏感信息”本身不是使用 env 文件的充分理由。
-- 非敏感且稳定的产品标识与规则，例如 App ID、Project ID、商品 ID、固定回调路径和产品 Web 地址，集中定义在有明确产品归属的代码配置模块中，不要求每次部署重复填写。不要散落硬编码，也不要保留同义 env 覆盖入口。
-- 价格、套餐、额度、促销等需要运营调整的参数，优先复用现有后台配置、版本历史和规范写入路径；调整不应要求改 env、重启或重新部署。不得另建平行配置存储或重复写入路径。
-- env 保留必要的部署差异，例如数据库/Redis 连接、端口和运行环境。local/dev/test 支持正式与沙箱；online 默认仅正式，唯一例外是服务器绑定手机号匹配 Server → SMS → Test Account 中本应用已启用测试账号的 Apple 审核/内部测试用户。`common.test_accounts` 是唯一准入来源，不在 delivery config 或 RevenueCat 另维护用户 ID 名单；不得靠客户端参数授权、给普通用户开放沙箱或将沙箱会员/额度投影到正式环境。未知部署始终仅正式，不另设 sandbox env 开关或支付宝单选环境变量。双环境复用商品、后台价格及支付业务实现，只区分提供商凭证/网关和必须隔离的交易、权益、额度等数据。支付宝密钥使用约定 Secret 目录，不增加密钥路径 env 字段。
-- 不增加没有独立业务含义的 enabled / approved / confirmed 开关。配置完整性和实际业务条件已经能决定可用性时，直接使用这些条件，不再要求人工翻转一个确认标记。
-- 同一个配置只保留一个生产真值来源。迁移到代码或后台后，同轮删除旧 env 读取、默认值回退、废弃字段及对应示例/文档，并更新回归测试；不得长期保留 env、代码和后台三套优先级。
-- 金额等交易条件在创建订单时冻结；运营改价、回滚或停止新销售，不得改写历史订单，也不得阻断旧订单的查询、付款确认与补单。缺少有效价格时禁止新下单，不得用测试占位价兜底收款。
+## 配置与支付
 
-## API Contract Ownership
+- 每项配置只留一个来源。稳定产品标识、回调路径和地址集中在产品代码配置。价格、套餐、额度和促销走现有后台写入和版本历史，无需重启。环境变量只保留数据库、端口等部署差异。迁移时同步移除旧读取、回退、字段和示例，更新文档与回归测试。避免无独立业务含义的确认开关。
+- 凭证优先用后台密钥管理或部署 Secret，密钥文件在 Git 和镜像外受控挂载。禁止写入代码、公开配置、日志或文档。仅长期稳定且必须部署注入的凭证可考虑 env 文件。改 env 凭证或密钥路径前说明字段名、用途和理由并取得用户确认，不展示值。支付宝使用约定 Secret 目录，不新增密钥路径变量。
+- local/dev/test 支持正式和沙箱。未知部署仅正式。online 默认仅正式，唯一沙箱例外为 Apple 审核或内部测试用户，服务端绑定手机号须匹配本应用在 `common.test_accounts` 中启用的账号（Server → SMS → Test Account）。禁止客户端授权、额外名单、沙箱开关和支付宝单选环境变量。
+- 两个环境复用商品、后台价格和业务实现，隔离凭证、网关、交易、权益和额度。禁止沙箱权益流入正式环境。
+- 下单时冻结金额等交易条件。无有效价格时拒绝新订单，禁止占位价。调价、回滚或停售不得影响历史订单及其查询、付款确认和补单。
 
-- 对外 OpenAPI 合同的唯一来源是本仓库的 `api-contracts/openapi/**`；不要再从旧的 API 仓库、submodule 或 workspace fallback 读取，也不要恢复双向同步脚本。
-- `api-contracts/` 是维护期资产，必须与 Zook 运行时代码和根 Node 构建隔离。`src/`、`apps/` 和运行时容器不得直接 import、读取或依赖该目录。
-- Zook 运行时使用提交到仓库的 `src/generated/openapi/**`。修改 OpenAPI 后，同一提交内必须运行 `npm run generate:public-contracts` 并提交生成结果。
-- `api-contracts/package.json` 仅用于独立 lint；不要把它加入根 npm workspace、根依赖树或生产镜像。
-- 合同改动完成前至少运行 `npm run check:api-contracts`。需要验证 OpenAPI 规则时，先运行 `npm ci --prefix api-contracts --ignore-scripts` 在隔离目录安装锁定依赖，再运行 `npm run lint:api-contracts`。
-- 外部消费者需要合同快照时，应固定 Zook commit 并导出 `api-contracts/`，不要把整个 Zook 运行时仓库作为应用依赖。
+## 并发与排障
 
-## API Documentation
+- 先明确冲突操作和原子性要求。优先约束、原子更新或版本校验。外部等待放在锁外，尽晚按固定顺序锁最少记录。在同一短事务内复查条件并写入，提交或回滚后立即释放。扣费时重新检查余额。
+- 事务只使用已有连接，持锁时不得再借连接或用请求级共享锁代替业务事务。测试应证明上游慢或数据库等待时无关请求仍能继续，并验证权限、原子性和幂等。
+- 工厂可复用只保存稳定依赖和配置的服务。请求、用户、流、任务、工具调用、重试和事务状态放局部变量或显式传递的独立 Session / Context。流计数、首字时间和最后事件按流隔离。
+- 日志、异常、Admin 和运维查询按认证用户原始 `uid` 和请求原始 `did` 关联，不转换、不补造，缺失留空。`requestId` 仅区分请求和重试。统计可追溯到明细，保护访问权限、正文和凭证。
 
-- 任何 API 的新增、删除、重命名，或 request / response / header / auth / app scope / error code 行为变更，都必须同步更新文档后才算完成。
-- 对外接入接口文档只写到 `README_API.md`，面向外部 App / Web / H5 接入方。
-- `admin`、运营后台、内部配置管理相关接口文档只写到 `docs/admin-api-spec.md`，不要混写到 `README_API.md`。
-- 如果接口实现范围或后端能力矩阵发生明显变化，还应同步更新 `docs/current-backend-implementation-overview.md`。
-- 如果改动的是某个复杂公共协议专题，例如扫码登录这类单独流程，除总入口文档外，还应同步更新对应的 `docs/public-*` 专题文档。
-- 不允许出现“代码已改，但文档后补”的收尾方式；接口改动必须在同一轮任务里完成文档同步。
+## 专项入口
 
-## API Path Shape
-
-- 新增产品业务 API 必须使用 `/api/v1/{productKey}/...`，例如 `/api/v1/ai_novel/...` 或 `/api/v1/frogsleep/...`。
-- 根路径 `/api/v1/{commonScope}/...` 只用于可复用的平台公共能力，例如 `auth`、`users`、`files`、`logs`、`notifications`、`analytics`。
-- 不要把某个产品独有的业务接口加到 `/v1/*` 或根层 `/api/v1/{capability}/...`。
-- 如果为了兼容旧客户端必须保留非标准路径，它只能作为临时 alias；必须在 `README_API.md` 中明确标注为兼容路径、非 canonical 路径，并同时提供 canonical `/api/v1/{productKey}/...` 路径。
-- URL 中的 `{productKey}` 是产品 API namespace；运行时鉴权仍以 token/app membership 中的 `appId` 为准。不要把“appId 是鉴权真值”误读成“产品业务路径可以省略 productKey”。
-
-## 数据库锁的最小化原则
-
-- 加锁前说清楚要保护的业务约束、哪些操作会冲突、哪些读写必须原子完成。优先复用数据库约束、原子更新或版本校验。确需加锁时，使用能保护该约束的最小范围，例如同一个账号或同一条记录。
-- 在临界区之外完成模型调用、搜索、第三方 HTTP 请求等外部等待。尽可能晚地加锁，在同一个短事务里重新检查条件并写入，提交或回滚后立即释放锁。先查余额不能代替扣费时再次检查余额。
-- 一笔事务只使用其已有的数据库连接。持锁时不得为同一操作再向连接池借连接，也不得用整条 HTTP 请求的共享锁替代业务自己的事务。跨多条记录确实需要加锁时，使用一致的加锁顺序。
-- 回归测试要能证明慢上游或等待数据库时，无关请求仍能继续，同时保留原有的原子写入、权限和幂等保证。
-
-## Backend service lifetime
-
-- 后端 provider / manager / service 可以在 application factory 中创建一次并复用，前提是实例字段只保存稳定依赖或配置，例如 logger、database handle、fetch implementation、base URL、API key、静态 parser / mapper。
-- 不要把 request / user / stream / job / tool call / retry loop 的运行时状态挂到单例 service 实例字段上。典型禁止项包括 current request、current user、chunk count、last stream event、first token time、累计 token、retry attempts、临时 buffer、当前 tool call 参数、当前事务状态。
-- 如果某段逻辑需要跨多个 callback / async iterator / stream chunk 共享状态，必须创建 request-scoped / session-scoped context 对象，并把它显式传给这次执行链路。不要用 service 单例字段“临时放一下”。
-- 复盘过的错误：AI stream 日志曾经把 `chunkCount`、`lastStreamEvent`、首个 delta 时间等字段放在 provider/logger 单例上；并发 stream 时，一个请求失败日志可能读到另一个请求的 stream 状态。这类问题必须通过每次 stream 创建独立 session 解决。
-- 可以放进单例的逻辑：纯函数式转换、协议解析器、配置读取、无状态 adapter、稳定依赖包装、只依赖方法参数的 request builder。
-- 不能放进单例的逻辑：任何会随单次调用变化、需要在 finally/catch 中回读、或可能被并发请求同时更新的数据。遇到这种需求，优先定义局部变量、闭包内状态、或专门的 `*Session` / `*Context` 对象。
-
-## Admin Frontend
-
-- `apps/admin-web` 的前端界面默认使用 Ant Design (`antd`) 作为组件与交互基础。
-- 在 admin 前端开发中，优先复用现有的 Ant Design 组件、模式和交互，不要引入新的 UI 组件库。
-
-## LLM Model Identity and Provider Routes
-
-- `common.llm_service.models[].key` 表示 Provider 无关的逻辑模型身份；同一个模型只能保留一个逻辑 key，不能按 Provider 创建 `openrouter-*`、`bailian-*` 等重复模型。
-- 新增 Provider 或为同一模型接入新的上游时，只能在已有逻辑模型下新增或调整 `routes[]`；Provider、上游模型名和认证信息属于 route / provider 配置，不属于逻辑模型 key。
-- Provider 的 `providerModel` 必须保留上游要求的完整模型名与必要变体（例如 OpenRouter 的 `minimax/minimax-m3:free`），但这不应导致新的逻辑模型 key。
-- DeepSeek V4 Flash 的不同 Provider、版本后缀统一归入 `deepseek-v4-flash`；DeepSeek V4 Pro 同理统一归入 `deepseek-v4-pro`。AINovel 的模型选择配置也只能引用这些逻辑 key。
+- **LLM** — `common.llm_service.models[].key` 每个模型只保留一个逻辑标识，AINovel 也只引用该标识。新上游加在 `routes[]`。服务商、凭证和含必要后缀的完整 `providerModel` 放在路由或服务商配置。DeepSeek V4 Flash 和 Pro 分别统一为 `deepseek-v4-flash` 和 `deepseek-v4-pro`。
+- **Admin** — `apps/admin-web` 复用 Ant Design（antd）组件和交互，不引入新组件库。
+- **LightTick** — 后端只在 Zook 开发，工作树用 `.worktrees/lighttick-*-backend`。客户端在 `../plan/LightTick-{iOS,Android,Web}`，产品资料在 `../plan/docs`。涉及 API、AI 或持久化时先对齐 Zook 实现和合同。`archive/lighttick-backend` 只供追溯，禁止开发、运行时依赖和独立部署。

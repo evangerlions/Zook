@@ -35,8 +35,10 @@ test("actual scene policy and version reach the provider and completed run is im
   assert.equal((await repository.getAiRun(owner, run.id))?.promptVersion, LIGHTTICK_PROMPT_VERSION);
   await runner.execute(owner, run.id, "week_plan");
   assert.equal(requests.length, 1);
-  const { learning_route, ...sharedScenes } = LIGHTTICK_AI_SCENES;
+  const { learning_route, reading_english, reading_summary, reading_translation, ...sharedScenes } = LIGHTTICK_AI_SCENES;
   assert.equal(learning_route.promptVersion, LEARNING_ROUTE_PROMPT_VERSION);
+  for (const scene of [reading_english, reading_summary, reading_translation])
+    assert.equal(scene.promptVersion, "1.1.0");
   for (const scene of Object.values(sharedScenes)) assert.equal(scene.promptVersion, LIGHTTICK_PROMPT_VERSION);
 });
 

@@ -1,4 +1,5 @@
 import { syncSettings } from "../ai-novel/sync/admin.ts";
+import { parseInvitationConfig } from "../ai-novel/invitations/invitation-config.ts";
 import { validateRuntimeScope } from "../lighttick/lighttick-runtime-scope.ts";
 import {validateMarketDeliveryConfig} from "../lighttick/investments/market/market-policy.service.ts";
 import { ApplicationDatabase } from "../../infrastructure/database/application-database.ts";
@@ -246,6 +247,7 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     validateAiNovelAlipayPricing(app.id, normalized);
     validateAiNovelImportContextConfig(app.id, normalized);
     validateAiNovelNoticeConfig(app.id, normalized);
+    if (app.id === "ai_novel") parseInvitationConfig(normalized);
     validateMarketDeliveryConfig(app.id,normalized);
     validateRuntimeScope(app.id,normalized);
 
@@ -269,6 +271,7 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     validateAiNovelAlipayPricing(app.id, existing.content);
     validateAiNovelImportContextConfig(app.id, existing.content);
     validateAiNovelNoticeConfig(app.id, existing.content);
+    if (app.id === "ai_novel") parseInvitationConfig(existing.content);
     validateMarketDeliveryConfig(app.id,existing.content);
     validateRuntimeScope(app.id,existing.content);
     await this.appConfigService.restoreValue(app.id, ADMIN_CONFIG_KEY, revision, desc?.trim() || `恢复到版本 R${revision}`);

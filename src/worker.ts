@@ -1,4 +1,5 @@
 import { startStorageWorker } from "./modules/ai-novel/storage/collector.ts";
+import { createLightTickWorkerSession, drainLightTickWorkerSession } from "./modules/lighttick/lighttick-worker-session.ts";
 import {FilePurgeService} from "./infrastructure/files/file-purge.service.ts";
 import {PersistentFileStore} from "./infrastructure/files/persistent-file-store.ts";
 import { RedisJobQueue } from "./infrastructure/queue/bullmq/redis-queue.ts";
@@ -27,6 +28,10 @@ const workerTickLogThrottle = new WorkerTickLogThrottle();
 const buddyCapabilities = resolveBuddyGrowthCapabilities();
 const HOUSEKEEPING_INTERVAL_MS = 60 * 1000;
 const QUEUE_DRAIN_INTERVAL_MS = 1000;
+const lightTickSession = createLightTickWorkerSession((key, error) => {
+  const [uid, jobId] = JSON.parse(key) as [string, string];
+  runtime.logger.error("LightTick reading job failed", { uid, jobId, jobName: "lighttick.reading.work", statusCode: 500, error });
+});
 let tickRunning = false;
 let drainRunning = false;
 let archiveRunning = false;
@@ -61,7 +66,7 @@ async function drainQueue(): Promise<void> {
       if (job.name.startsWith("lighttick.")) {
         if (job.name === "lighttick.notification.send") await runtime.services.lighttickRuntime.notifications?.process(job);
         else if (job.name === "lighttick.notification.schedule") await runtime.services.lighttickRuntime.notifications?.schedule(job);
-        else await runtime.services.lighttickRuntime.worker?.process(job);
+        else await runtime.services.lighttickRuntime.worker?.process(job, lightTickSession);
         return;
       }
       await runtime.services.notificationService.processQueueJob(job);
@@ -170,14 +175,23 @@ runtime.logger.info("worker started", {
 
 void runTick();
 void runManagedArchives();
-setInterval(() => {
+const housekeepingTimer = setInterval(() => {
   void runTick();
   void runManagedArchives();
 }, HOUSEKEEPING_INTERVAL_MS);
 // 队列消费单独用短周期驱动：任务入队后应当尽快开跑，而不是等下一次清理 tick。
-setInterval(() => {
+const queueTimer = setInterval(() => {
   void drainQueue();
 }, QUEUE_DRAIN_INTERVAL_MS);
+
+async function shutdown() {
+  clearInterval(housekeepingTimer);
+  clearInterval(queueTimer);
+  await drainLightTickWorkerSession(lightTickSession);
+  process.exit(0);
+}
+process.once("SIGINT", () => void shutdown());
+process.once("SIGTERM", () => void shutdown());
 
 startWorkerReadiness(databaseUrl, queue);
 startStorageWorker(databaseUrl, runtime.logger);

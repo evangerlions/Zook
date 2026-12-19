@@ -27,6 +27,10 @@ export class GoogleIdentityVerifier implements ThirdPartyIdentityVerifier {
     } else badRequest("AUTH_PROVIDER_PROOF_INVALID", "Credential does not match the Google authorization flow.");
     const claims = await this.tokens.verify(token, attempt.audience, attempt.nonce);
     const displayName = verifiedOidcEmail(claims);
-    return { kind: "google" as const, subject: claims.sub, ...(displayName ? { displayName } : {}) };
+    const hosted = typeof claims.hd === "string" && Boolean(claims.hd.trim());
+    const authoritativeEmail = displayName && (displayName.toLowerCase().endsWith("@gmail.com") || hosted)
+      ? displayName
+      : undefined;
+    return { kind: "google" as const, subject: claims.sub, displayName, authoritativeEmail };
   }
 }

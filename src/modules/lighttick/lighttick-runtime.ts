@@ -1,3 +1,4 @@
+import { FocusService } from "./focus/focus.service.ts";
 import type { LearningContinuationService } from "./learning/learning-continuation.service.ts";
 import type { PlanningRoutineRunner } from "./planning/planning-routine-runner.ts";
 import { LightTickScopePolicy } from "./lighttick-runtime-scope.ts";
@@ -62,6 +63,9 @@ export interface LightTickRuntime {
   goals: LightTickGoalService;
   plans: LightTickPlanService;
   tasks: LightTickTaskService;
+  focus: FocusService;
+  backups?: import("./backup/account-backup.service.ts").AccountBackupService;
+  readingWork?: import("./independent-reading/reading-work.service.ts").ReadingWorkService;
   today: LightTickTodayService;
   reviews: LightTickReviewService;
   proposals: LightTickProposalService;
@@ -96,6 +100,7 @@ export function createLightTickRuntime(repository: LightTickRepository): LightTi
     goals: new LightTickGoalService(repository),
     plans: new LightTickPlanService(repository),
     tasks,
+    focus: new FocusService(repository),
     today: new LightTickTodayService(repository),
     reviews: new LightTickReviewService(repository),
     proposals: new LightTickProposalService(repository),

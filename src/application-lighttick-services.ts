@@ -1,3 +1,6 @@
+import { fetchReadingSource } from "./modules/lighttick/independent-reading/reading-fetch.ts";
+import { ReadingWorkService } from "./modules/lighttick/independent-reading/reading-work.service.ts";
+import { ReadingWorkRunner } from "./modules/lighttick/independent-reading/reading-work.runner.ts";
 import { LearningContinuationService } from "./modules/lighttick/learning/learning-continuation.service.ts";
 import { PlanningRoutineRunner } from "./modules/lighttick/planning/planning-routine-runner.ts";
 import { annualDraftFlagsEnabled, annualDraftScene } from "./modules/lighttick/planning/annual-draft-context.ts";
@@ -163,6 +166,10 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
     () => input.appAiRoutingConfigService.resolveLightTickScene("reading_discovery"), resolveSearchAccess);
   input.runtime.readingTranslation = new ReadingTranslationService(input.repository, personalLlm,
     () => input.appAiRoutingConfigService.resolveLightTickScene("reading_guide"), authorizeOwner);
+  const readingWork = new ReadingWorkService(input.repository, queue);
+  input.runtime.readingWork = readingWork;
+  const reading = new ReadingWorkRunner(readingWork, personalLlm, fetchReadingSource, authorizeOwner,
+    scene => input.appAiRoutingConfigService.resolveLightTickScene(scene));
   const portfolio=new PortfolioService(input.repository,queue);input.runtime.portfolio=portfolio;
   const strategies=new StrategyService(input.repository,queue);input.runtime.strategies=strategies;
   const observations=new ObservationWorkService(input.repository,queue);input.runtime.observations=observations;
@@ -195,7 +202,7 @@ export function attachApplicationLightTickWorkers(input: { lighttickEnabled: boo
         await input.runtime.scopePolicy.record(), undefined, input.runtime.planningEnabled);
       return scene === annualDraftScene ? annualDraftFlagsEnabled(features) : input.runtime.planningEnabled && features.ai_coach;
     }),
-    async job => {if(job.name===LIGHTTICK_JOB_NAMES.aiRun||job.name===LIGHTTICK_JOB_NAMES.retry)await new LightTickPlanningService(input.repository).failRun({appId:"lighttick",userId:String(job.payload.user_id)},String(job.payload.run_id));},learning,new InvestmentLedgerRunner(ledger,authorizeOwner),new MarketWorkRunner(market,new DailyMarketAdapter(s=>policy.policy(s)),authorizeOwner),new PersonalModelTestRunner(personal,personalLlm,authorizeOwner),new GitHubTestRunner(github,authorizeOwner),new ResearchAIRunner(researchAI,personalLlm,authorizeOwner),new ScreeningRunner(screening,authorizeOwner),new ObservationRunner(observations,authorizeOwner),new StrategyRunner(strategies,authorizeOwner),new PortfolioRunner(portfolio,authorizeOwner),()=>input.runtime.scopePolicy.current());
+    async job => {if(job.name===LIGHTTICK_JOB_NAMES.aiRun||job.name===LIGHTTICK_JOB_NAMES.retry)await new LightTickPlanningService(input.repository).failRun({appId:"lighttick",userId:String(job.payload.user_id)},String(job.payload.run_id));},learning,new InvestmentLedgerRunner(ledger,authorizeOwner),new MarketWorkRunner(market,new DailyMarketAdapter(s=>policy.policy(s)),authorizeOwner),new PersonalModelTestRunner(personal,personalLlm,authorizeOwner),new GitHubTestRunner(github,authorizeOwner),new ResearchAIRunner(researchAI,personalLlm,authorizeOwner),new ScreeningRunner(screening,authorizeOwner),new ObservationRunner(observations,authorizeOwner),new StrategyRunner(strategies,authorizeOwner),new PortfolioRunner(portfolio,authorizeOwner),()=>input.runtime.scopePolicy.current(), reading);
   const configuration = async () => buildLightTickPublicConfiguration(input.lighttickEnabled, await input.runtime.scopePolicy.record());
   const continuation = new LearningContinuationService({
     repository: input.repository, native: () => input.runtime.nativeLearning, tasks: () => input.runtime.tasks,

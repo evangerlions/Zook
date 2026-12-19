@@ -85,7 +85,8 @@ export class AuthIdentityDirectory {
     });
   }
 
-  async bind(appId: string, userId: string, kind: IdentityKind, subject: string, displayName?: string): Promise<void> {
+  async bind(appId: string, userId: string, kind: IdentityKind, subject: string, displayName?: string,
+    mode: "explicit" | "if-unclaimed" = "explicit"): Promise<void> {
     await this.database.withExclusiveSession(async () => {
       const user = await this.database.findUserById(userId);
       if (!user) forbidden("APP_MEMBER_DELETED", "The product account is unavailable.");
@@ -101,6 +102,8 @@ export class AuthIdentityDirectory {
         }
         return;
       }
+      const current = (await this.store.listBindings(appId, userId)).find(row => row.kind === kind);
+      if (mode === "if-unclaimed" && (current || target?.status === "bound")) return;
       if (target?.status === "bound") {
         const source = await this.database.findAppUser(appId, target.userId);
         if (source?.status !== "DELETED") conflict("AUTH_IDENTITY_ALREADY_BOUND", "This sign-in method belongs to another active account.");
@@ -109,7 +112,6 @@ export class AuthIdentityDirectory {
         const sourceAccount = await this.store.getAccount(appId, target.userId);
         if (sourceAccount) await this.store.saveAccount({ ...sourceAccount, revision: sourceAccount.revision + 1 });
       }
-      const current = (await this.store.listBindings(appId, userId)).find(row => row.kind === kind);
       if (current) await this.store.saveBinding({ ...current, status: "released" });
       await this.store.saveBinding({ appId, userId, kind, subject, status: "bound", ...(displayName ? { displayName } : {}) });
       await this.store.saveAccount({ ...account, revision: account.revision + 1 });

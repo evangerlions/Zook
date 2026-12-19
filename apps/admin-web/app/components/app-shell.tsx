@@ -24,6 +24,7 @@ const SERVER_WORKSPACES = [
 
 const APP_WORKSPACES = [
   { to: "/ainovel-web-search", label: "联网搜索", code: "WEB", description: "配置 DeepSeek 搜索并查看调用状态" },
+  { to: "/ainovel-invitations", label: "邀请码管理", code: "INV", description: "查看邀请统计和管理推广码" },
   { to: "/ainovel-credits", label: "创作点发放", code: "CRD", description: "发放独立创作点并查看记录" },
   { to: "/ainovel-usage", label: "付费与用量", code: "USG", description: "观察支付、创作点消耗与每周额度" },
   { to: "/ainovel-cloud-sync", label: "云同步存储", code: "SYN", description: "查看云端作品、存储增长和同步健康度" },
@@ -72,6 +73,7 @@ function isAppProjectSpace(pathname: string) {
     || pathname === "/ainovel-web-search"
     || pathname === "/ainovel-usage"
     || pathname === "/ainovel-cloud-sync"
+    || pathname === "/ainovel-invitations"
     || pathname === "/ainovel-credits"
     || pathname === "/feedback"
     || pathname === "/conversation-records"
@@ -129,6 +131,7 @@ export function AppShell() {
   const workspaceItems = appProjectSpace
     ? APP_WORKSPACES.filter((item) => item.to !== "/ai-routing" || selectedApp?.appId === "ai_novel")
       .filter((item) => item.to !== "/feedback" || selectedApp?.appId === "ai_novel")
+      .filter((item) => item.to !== "/ainovel-invitations" || selectedApp?.appId === "ai_novel")
       .filter((item) => item.to !== "/ainovel-credits" || selectedApp?.appId === "ai_novel")
       .filter((item) => item.to !== "/ainovel-web-search" || selectedApp?.appId === "ai_novel")
       .filter((item) => item.to !== "/ainovel-usage" || selectedApp?.appId === "ai_novel")

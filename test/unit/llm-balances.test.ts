@@ -85,3 +85,26 @@ test("unknown notification delivery remains pending and does not send twice", as
   await alerts.evaluate(sample(4), rule, defaultBalanceConfig(), new Date(now.getTime() + 300000));
   assert.equal(sends, 1); assert.equal((await alerts.status("backup")).delivery, "unknown");
 });
+
+test("balance headers identify the vendor, configured account and linked providers", async () => {
+  const cases = [
+    ["token-plan", "Bailian Token Plan", "bailian_token_plan", "Alibaba Cloud Bailian"],
+    ["agent-plan", "Volcengine Ark Agent Plan", "volcengine_agent_plan", "Volcengine Ark"],
+    ["openrouter", "OpenRouter Backup", "openrouter_backup", "OpenRouter"],
+  ];
+  for (const [provider, label, key, vendor] of cases) {
+    const { messages, create } = await alertFixture();
+    const window = provider === "agent-plan" ? { kind: "agent_plan_5h_remaining", label: "5-hour quota" } : undefined;
+    const snapshot = sample(4, { provider, label, sharedWith: [key] });
+    await create().evaluate(snapshot, rule, defaultBalanceConfig(), new Date(), window);
+    assert.equal(messages[0].split("\n")[0],
+      `[Zook Balance] Provider: ${vendor} (${key}) | Account: ${label} (backup)${window ? " | 5-hour quota" : ""}`);
+  }
+});
+
+test("query alerts fall back to the provider key and account ID when labels are blank", async () => {
+  const { messages, create } = await alertFixture();
+  const snapshot = sample(0, { provider: "custom", label: "  ", failures: 3, status: "error" });
+  await create().evaluate(snapshot, rule, defaultBalanceConfig(), new Date());
+  assert.equal(messages[0].split("\n")[0], "[Zook Balance] Provider: custom | Account: backup");
+});
