@@ -1,0 +1,21 @@
+[Unit]
+Description=Headscale coordination only
+Requires=docker.service var-lib-zookhs.mount
+After=docker.service var-lib-zookhs.mount network-online.target
+Wants=network-online.target
+PartOf=docker.service
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+WorkingDirectory=/opt/zook-headscale
+ExecStartPre=/usr/bin/mountpoint -q /var/lib/zookhs
+ExecStart=/usr/bin/docker compose up --no-build --pull never --abort-on-container-exit --exit-code-from control
+ExecStop=/usr/bin/docker compose down --timeout 20
+Restart=always
+RestartSec=15
+TimeoutStopSec=60
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target
