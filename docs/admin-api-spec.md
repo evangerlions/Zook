@@ -935,3 +935,16 @@ Use an authenticated Admin session in the OrangeWrite workspace. All operations 
 - GET `/api/v1/admin/apps/ai_novel/invitations` accepts `type=friend|promotion`, optional `search` (code, owner UID or note) and zero-based `offset`. For promotions, `availableOnly=true` excludes revoked and exhausted codes before counting and pagination. Returns environment, up to 25 records and filtered totals for codes, used codes, redemptions, qualified invitees and available uses.
 - POST `/api/v1/admin/apps/ai_novel/invitations/promotions` accepts positive integers `points` per redemption and `maxUses`, plus an optional string `note`. Returns the six-character code. Each verified account may redeem once per promotion, including accounts older than seven days.
 - POST `/api/v1/admin/apps/ai_novel/invitations/promotions/revoke` accepts `code` and disables the remaining uses of an active promotion. Previous redemptions and credits remain intact.
+
+### 橘子写作云同步
+GET /api/v1/admin/apps/ai_novel/cloud-sync 读取 enabled、maxBooks（free/plus/pro/max 非负整数）和 revision。PUT 同路径提交 enabled 和完整 maxBooks，返回当前值和修订号，更新 ai_novel.cloud_sync 并记录管理员审计。需要管理会话。
+
+### 橘子写作云同步存储报告
+
+`GET /api/v1/admin/apps/ai_novel/cloud-sync/storage` 仅接受 Admin 会话，沿用付费与用量的后台权限。按区域查询并记录 admin.ai_novel.storage.read 审计。无前台用户接口。配置修改仍走原云同步配置接口。
+
+- region 为 CN（默认）、GLOBAL 或 UNKNOWN，逻辑指标和排行按区隔离。sizes 和 overhead 是同一数据库的共享物理占用，禁止按地区累加。
+- group 为 account（默认）或 book。uid 精确筛选，book 仅在作品排行支持精确匹配，重复作品 ID 必须结合 UID 区分。按逻辑字节降序，UID、作品 ID 升序。固定每页 25 条，用 next 作为同条件下一页的 cursor。非法参数返回 400，无会话 401。并发保护、报表锁超时或查询取消时返回 503 SYS_DATABASE_UNAVAILABLE，稍后可重试。
+- data.latest 首次采集前为 null。成功后包含 at、total（bytes/active/activeBytes/deleted/chapters/fields/history/chat/trash/conflicts/revisions/chapterCount）、users、accepted、local、tiers、limits、enabled、percentiles、max、overdue、overdueBytes、sizes、overhead、duration、updated、skipped。大小单位为字节，耗时为毫秒，时间为 UTC。生产会员表为估算来源，不用于授权。单本平均值为 activeBytes / active，分母为零时不展示。
+- trend 最多 91 个日点，包含 at、physical、bytes、users、books、skipped。rows 为 uid、book（账号行为空字符串）、details（计数与大小、账号模式/会员信息或作品到期时间）。不提供正文或对话。health 仅为当前进程自 since 起的分区同步响应统计，重启清空。无会话级追踪或推断设备 ID。
+- 分组缓存共享 15 秒过期时间。明细按账号更新，汇总在采集结束后发布。skipped 大于零表示部分账号缺失或沿用旧值。查询不触发采集。

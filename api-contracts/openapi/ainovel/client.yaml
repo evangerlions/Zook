@@ -98,3 +98,15 @@ paths:
     $ref: ./ai-output-reports.yaml#/paths/~1api~1v1~1ai_novel~1ai-output-reports
   /api/v1/ai_novel/ai-output-reactions:
     $ref: ./ai-output-reactions.yaml#/paths/~1api~1v1~1ai_novel~1ai-output-reactions
+  /api/v1/ai_novel/sync/status:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1status
+  /api/v1/ai_novel/sync/consent:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1consent
+  /api/v1/ai_novel/sync/mode:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1mode
+  /api/v1/ai_novel/sync/list:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1list
+  /api/v1/ai_novel/sync/changes:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1changes
+  /api/v1/ai_novel/sync/operations:
+    $ref: ./cloud-sync.yaml#/paths/~1api~1v1~1ai_novel~1sync~1operations

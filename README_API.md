@@ -544,6 +544,8 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 10. `POST /api/v1/auth/password/email-code` 和 `POST /api/v1/auth/password/sms-code` 为了避免账号探测，在目标账号不存在、账号被封或当前 app 不允许该账号走密码找回时，也会返回 `{ accepted: true }`；真正的校验在 `reset` / `reset-by-sms` 阶段完成。
 11. 账号删除接口：
     `POST /api/v1/users/me/delete` 需要 Bearer 鉴权，请求体为 `{ "appId": "app_a", "confirmation": "DELETE" }`。
+    仅 ai_novel 在收到申请后立即撤销会话和待领取的扫码登录授权、终止未完成的换绑，并将账号置为 PENDING_DELETION。旧响应 deleted=true 表示申请已受理。168 小时内主动登录成功会取消注销，刷新会话、发验证码和未通过地区检查的登录均不会取消。到期后无法恢复，即使 worker 尚未完成清理。
+    以下清理对 ai_novel 由 worker 到期执行，其他产品沿用原时机。
     删除语义是 app-scoped：服务端会把当前 `zook_app_users(appId,userId)` 标记为 `DELETED`，撤销该 app 下当前用户所有 session，并清理该 app 下可归属到该用户的运行数据；不会删除或匿名化全局 `zook_users` 身份记录，audit logs 会保留。
     删除后同一 Zook 身份不能被自动重新加入当前 app，后续登录会返回 `403 APP_MEMBER_DELETED`。
 12. 当前短信验证码能力已经接入腾讯云短信发送；腾讯云图形验证码能力已在服务端预置，但目前短信主业务默认不启用验证码风控。
@@ -1802,6 +1804,8 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 10. `POST /api/v1/auth/password/email-code` 和 `POST /api/v1/auth/password/sms-code` 为了避免账号探测，在目标账号不存在、账号被封或当前 app 不允许该账号走密码找回时，也会返回 `{ accepted: true }`；真正的校验在 `reset` / `reset-by-sms` 阶段完成。
 11. 账号删除接口：
     `POST /api/v1/users/me/delete` 需要 Bearer 鉴权，请求体为 `{ "appId": "app_a", "confirmation": "DELETE" }`。
+    仅 ai_novel 在收到申请后立即撤销会话和待领取的扫码登录授权、终止未完成的换绑，并将账号置为 PENDING_DELETION。旧响应 deleted=true 表示申请已受理。168 小时内主动登录成功会取消注销，刷新会话、发验证码和未通过地区检查的登录均不会取消。到期后无法恢复，即使 worker 尚未完成清理。
+    以下清理对 ai_novel 由 worker 到期执行，其他产品沿用原时机。
     删除语义是 app-scoped：服务端会把当前 `zook_app_users(appId,userId)` 标记为 `DELETED`，撤销该 app 下当前用户所有 session，并清理该 app 下可归属到该用户的运行数据；不会删除或匿名化全局 `zook_users` 身份记录，audit logs 会保留。
     删除后同一 Zook 身份不能被自动重新加入当前 app，后续登录会返回 `403 APP_MEMBER_DELETED`。
 12. 当前短信验证码能力已经接入腾讯云短信发送；腾讯云图形验证码能力已在服务端预置，但目前短信主业务默认不启用验证码风控。
@@ -3826,3 +3830,18 @@ Friend redemption requires an account that joined OrangeWrite on or after the ca
 注册账号可在 `/api/v1/lighttick/backups` 管理本人备份。响应使用 `Cache-Control: no-store`。`POST /backups/export` 接收空对象，冻结并签名业务数据。`GET /backups` 返回清单，`GET /backups/{backupId}` 下载签名包，`DELETE /backups/{backupId}` 删除副本。每个账号最多保留 10 份备份或预检，单份归档至多 8 MiB。
 
 full 模式下，`POST /backups/preflight` 检查签名、账户、数据库结构和存储额度。预检有效期为 24 小时。确认后向 `POST /backups/restore` 发送 `{preview_id, mode:"replace", confirmed:true}`。预检后的数据变化会使替换返回 409。成功替换会同时保存可下载的回滚副本。导出、预检和恢复要求 `Idempotency-Key`，core 模式仍可重放已成功的请求。复用现有登录签名密钥轮换，恢复范围排除设备凭证、支付、套餐权益和运行时任务。阅读永久删除记录会阻止旧归档恢复已删除原文。
+
+## OrangeWrite 云同步（开发中）
+
+需先执行迁移 180、181、182。同步开关不影响账号注销。API 和 worker 均需升级，worker 每轮最多处理 10 个到期账号，单个账号清理失败会回滚并在 5 分钟后重试。应用配置 `ai_novel.cloud_sync` 默认关闭。本地测试配置为
+`{"enabled":true,"maxBooks":{"free":1,"plus":10,"pro":50,"max":200}}`。
+仅在完成协议、冲突恢复和双端验收后开放。用户和区域取自已认证会话。
+POST `/api/v1/ai_novel/sync/{status,mode,consent,list,operations,changes}`，
+契约见工作区 `api/openapi/ainovel/cloud-sync.yaml`。先读 status，写入携带 modeVersion
+和唯一 opId，同一操作重试保持原参数。未同意或本地模式下禁止读写作品。
+changes 用 after、until 固定快照，落盘后用 next 翻页。计数仅含当前代有效作品。
+canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有上限并能容纳当前云端作品时为 true。仅设置 Max 名额不会开放 Max 购买入口。
+写作对话 dialogue 和 completeTurn 的 generation 须为 0 到 2147483647 的整数，格式错误返回 400 REQ_INVALID_BODY。
+
+对话有独立进度。operations 的 dialogue 以 topic、generation、turn 标识完整分支。write:<book> 需要有效作品，kickoff:<session> 用代次 0。开书结束发送 {id, retired:true}，旧分支不能复活。list 传 channel=dialogues 和 after，逐条返回最新分支，空数组表示结束。operations 的 completeTurn 按 topic、generation、terminal（末条助手消息 ID）登记服务端首次完成时间，上传顺序不改变已登记的时间。未登记的离线历史首次上传时登记。无法证明完成时间的独立分支只保存副本，不覆盖当前对话；延续当前历史和明确清除上下文除外。结束标记需提供 baseVersion，旧版本不能结束已更新的讨论。服务端校验清除上下文标记。客户端不执行历史工具调用。
+管理员使用 GET/PUT /api/v1/admin/apps/ai_novel/cloud-sync 读取或保存 enabled 与 maxBooks（free、plus、pro、max 非负整数）。配置有修订记录。

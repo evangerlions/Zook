@@ -1,3 +1,5 @@
+import { purgeDueAccounts } from "./modules/ai-novel/account-deletion.ts";
+import { startStorageWorker } from "./modules/ai-novel/storage/collector.ts";
 import { createLightTickWorkerSession, drainLightTickWorkerSession } from "./modules/lighttick/lighttick-worker-session.ts";
 import {FilePurgeService} from "./infrastructure/files/file-purge.service.ts";
 import {PersistentFileStore} from "./infrastructure/files/persistent-file-store.ts";
@@ -79,10 +81,13 @@ async function runTick(): Promise<void> {
   if (tickRunning) return;
   tickRunning = true;
   try {
+    await purgeDueAccounts(runtime.database, runtime.logger).catch(error =>
+      runtime.logger.error("ainovel.account.cleanup_failed", { error }));
     const filePurges=await filePurge.runBatch();
     await runtime.services.contentSafetyService.cleanupExpiredRecords();
     await runtime.database.getBuddySupportRepository().cleanup("frogsleep", new Date().toISOString());
     const replay = await runtime.services.failedEventRetryService.retryDueEvents();
+    await runtime.database.purgeExpiredBooks();
     const smsCleanup = await runtime.services.smsVerificationCleanupService.runDailyCleanupIfDue();
     const llmCleanup = await runtime.services.llmObservabilityRetentionService.runDailyCleanupIfDue();
     const llmCircuitConfirmation = await runtime.services.llmRouteCircuitRecoveryService.runPendingConfirmations();
@@ -192,3 +197,4 @@ process.once("SIGINT", () => void shutdown());
 process.once("SIGTERM", () => void shutdown());
 
 startWorkerReadiness(databaseUrl, queue);
+startStorageWorker(databaseUrl, runtime.logger);

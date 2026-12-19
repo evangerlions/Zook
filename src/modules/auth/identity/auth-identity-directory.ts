@@ -76,7 +76,8 @@ export class AuthIdentityDirectory {
         await this.database.insertUser(user);
       }
       if (user.status === "BLOCKED") forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
-      await input.registry.ensureMembership(input.appId, user.id, input.now);
+      const member = await input.registry.ensureMembership(input.appId, user.id, input.now, input.mode !== "register");
+      if (member.status === "PENDING_DELETION") return { user, autoCreatedUser };
       if (this.enabled(input.appId) || bindFreshLightTickContact) {
         await this.initialize(input.appId, user);
         await this.bind(input.appId, user.id, input.kind, input.subject, input.displayName);

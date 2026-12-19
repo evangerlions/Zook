@@ -52,6 +52,7 @@ export async function handleConfirmQrLogin(
   const auth = await this.authenticate(request);
   const body = this.validationPipe.asObject(request.body);
   const appId = this.validationPipe.optionalString(body, "appId") ?? auth.appId;
+  if (appId === "ai_novel" || auth.appId === "ai_novel") this.appAccessGuard.assertScope(appId, auth.appId);
   const scanToken = this.validationPipe.requireString(body, "scanToken");
 
   try {
@@ -283,7 +284,7 @@ export async function handleDeleteCurrentAppAccount(
       resourceType: "app_user",
       resourceOwnerUserId: auth.userId,
       payload: {
-        deleted: true,
+        ...(appId === "ai_novel" ? { pendingDeletion: true } : { deleted: true }),
         revokedSessions: result.revokedSessions,
       },
     });

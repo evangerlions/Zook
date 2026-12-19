@@ -5395,6 +5395,574 @@ export type FeishuCategoriesEnvelope = {
 )[];
 };
 
+export const AiNovelCloudSyncCursorSchema = {
+  "type": "string",
+  "pattern": "^(0|[1-9][0-9]{0,17})$"
+} as const;
+
+export type AiNovelCloudSyncCursor = string;
+
+export const AiNovelCloudSyncRequestSchema = {
+  "type": "object",
+  "properties": {
+    "opId": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_.:-]{1,160}$"
+    },
+    "modeVersion": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "localOnly": {
+      "type": "boolean"
+    },
+    "agreement": {
+      "const": "cloud-v1"
+    },
+    "book": {
+      "type": "string"
+    },
+    "generation": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kind": {
+      "enum": [
+        "enroll",
+        "saveChapter",
+        "patchFields",
+        "completeTurn",
+        "dialogue",
+        "removeCloud",
+        "delete",
+        "restore",
+        "purge"
+      ]
+    },
+    "object": {
+      "type": "string",
+      "description": "Use chapter:<stable-id> or fields:title, fields:contract, fields:mainLine, fields:cover, fields:memory or fields:directory for saves."
+    },
+    "channel": {
+      "const": "dialogues"
+    },
+    "topic": {
+      "type": "string",
+      "pattern": "^(write|kickoff):[a-zA-Z0-9_.:-]+$"
+    },
+    "terminal": {
+      "type": "string",
+      "description": "Final message ID for first completion registration"
+    },
+    "turn": {
+      "type": "string",
+      "description": "Stable identifier for a completed snapshot"
+    },
+    "content": {
+      "type": "object"
+    },
+    "resolve": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "baseVersion": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "after": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "until": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "saveChapter",
+              "patchFields"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "object": {},
+          "content": {},
+          "baseVersion": {}
+        },
+        "required": [
+          "object",
+          "content",
+          "baseVersion"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "enroll"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "content": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "title"
+            ]
+          }
+        },
+        "required": [
+          "content"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "removeCloud",
+              "delete",
+              "restore",
+              "purge"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "baseVersion": {}
+        },
+        "required": [
+          "baseVersion"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "saveChapter"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "content": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "accepted": {
+                "type": "boolean"
+              },
+              "acceptedText": {
+                "type": "string",
+                "description": "Last accepted text if different from the current draft."
+              }
+            },
+            "required": [
+              "index",
+              "text",
+              "accepted"
+            ]
+          }
+        }
+      }
+    }
+  ]
+} as const;
+
+export type AiNovelCloudSyncRequest = (
+{
+  "opId"?: string;
+  "modeVersion"?: number | null;
+  "localOnly"?: boolean;
+  "agreement"?: unknown;
+  "book"?: string;
+  "generation"?: number;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
+  "object"?: string;
+  "channel"?: unknown;
+  "topic"?: string;
+  "terminal"?: string;
+  "turn"?: string;
+  "content"?: {
+};
+  "resolve"?: string;
+  "baseVersion"?: string;
+  "after"?: string;
+  "until"?: string;
+}
+) & (
+{
+  "opId"?: string;
+  "modeVersion"?: number | null;
+  "localOnly"?: boolean;
+  "agreement"?: unknown;
+  "book"?: string;
+  "generation"?: number;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
+  "object"?: string;
+  "channel"?: unknown;
+  "topic"?: string;
+  "terminal"?: string;
+  "turn"?: string;
+  "content"?: {
+};
+  "resolve"?: string;
+  "baseVersion"?: string;
+  "after"?: string;
+  "until"?: string;
+}
+) & (
+{
+  "opId"?: string;
+  "modeVersion"?: number | null;
+  "localOnly"?: boolean;
+  "agreement"?: unknown;
+  "book"?: string;
+  "generation"?: number;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
+  "object"?: string;
+  "channel"?: unknown;
+  "topic"?: string;
+  "terminal"?: string;
+  "turn"?: string;
+  "content"?: {
+};
+  "resolve"?: string;
+  "baseVersion"?: string;
+  "after"?: string;
+  "until"?: string;
+}
+) & (
+{
+  "opId"?: string;
+  "modeVersion"?: number | null;
+  "localOnly"?: boolean;
+  "agreement"?: unknown;
+  "book"?: string;
+  "generation"?: number;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
+  "object"?: string;
+  "channel"?: unknown;
+  "topic"?: string;
+  "terminal"?: string;
+  "turn"?: string;
+  "content"?: {
+};
+  "resolve"?: string;
+  "baseVersion"?: string;
+  "after"?: string;
+  "until"?: string;
+}
+) & (
+{
+  "opId"?: string;
+  "modeVersion"?: number | null;
+  "localOnly"?: boolean;
+  "agreement"?: unknown;
+  "book"?: string;
+  "generation"?: number;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
+  "object"?: string;
+  "channel"?: unknown;
+  "topic"?: string;
+  "terminal"?: string;
+  "turn"?: string;
+  "content"?: {
+};
+  "resolve"?: string;
+  "baseVersion"?: string;
+  "after"?: string;
+  "until"?: string;
+}
+);
+
+export const AiNovelCloudSyncResultSchema = {
+  "type": "object",
+  "required": [
+    "status"
+  ],
+  "properties": {
+    "status": {
+      "enum": [
+        "ok",
+        "conflict",
+        "USE_EXISTING",
+        "DISABLED",
+        "MODE_CHANGED",
+        "SYNC_LOCAL_ONLY",
+        "AGREEMENT_REQUIRED",
+        "BOOK_LIMIT",
+        "OVER_QUOTA",
+        "STALE_GENERATION",
+        "ALREADY_ENROLLED",
+        "STALE_VERSION"
+      ]
+    },
+    "modeVersion": {
+      "type": "integer"
+    },
+    "localOnly": {
+      "type": "boolean"
+    },
+    "agreement": {
+      "type": "string"
+    },
+    "accepted": {
+      "type": "boolean"
+    },
+    "bookCount": {
+      "type": "integer"
+    },
+    "overQuota": {
+      "type": "boolean",
+      "description": "True only when bookCount exceeds maxBooks"
+    },
+    "canUpgrade": {
+      "type": "boolean"
+    },
+    "maxBooks": {
+      "type": "integer"
+    },
+    "generation": {
+      "type": "integer"
+    },
+    "book": {
+      "type": "string"
+    },
+    "active": {
+      "type": "boolean"
+    },
+    "kind": {
+      "enum": [
+        "enroll",
+        "saveChapter",
+        "patchFields",
+        "conflict",
+        "removeCloud",
+        "delete",
+        "restore",
+        "restoreLocal",
+        "purge"
+      ]
+    },
+    "expiresAt": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Unix milliseconds when a deleted book expires"
+    },
+    "object": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "until": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "next": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "dialogueSeq": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "selected": {
+      "type": "boolean"
+    },
+    "dialogues": {
+      "type": "array",
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "topic",
+          "book",
+          "generation",
+          "seq",
+          "snapshot"
+        ],
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "book": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "seq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "snapshot": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "books": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "book",
+          "generation"
+        ],
+        "properties": {
+          "book": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "changes": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "required": [
+          "seq",
+          "book",
+          "generation",
+          "op",
+          "object",
+          "data"
+        ],
+        "properties": {
+          "seq": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]{0,17})$"
+          },
+          "book": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "integer"
+          },
+          "op": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type AiNovelCloudSyncResult = {
+  "status": "ok" | "conflict" | "USE_EXISTING" | "DISABLED" | "MODE_CHANGED" | "SYNC_LOCAL_ONLY" | "AGREEMENT_REQUIRED" | "BOOK_LIMIT" | "OVER_QUOTA" | "STALE_GENERATION" | "ALREADY_ENROLLED" | "STALE_VERSION";
+  "modeVersion"?: number;
+  "localOnly"?: boolean;
+  "agreement"?: string;
+  "accepted"?: boolean;
+  "bookCount"?: number;
+  "overQuota"?: boolean;
+  "canUpgrade"?: boolean;
+  "maxBooks"?: number;
+  "generation"?: number;
+  "book"?: string;
+  "active"?: boolean;
+  "kind"?: "enroll" | "saveChapter" | "patchFields" | "conflict" | "removeCloud" | "delete" | "restore" | "restoreLocal" | "purge";
+  "expiresAt"?: number;
+  "object"?: string;
+  "seq"?: string;
+  "version"?: string;
+  "until"?: string;
+  "next"?: string;
+  "dialogueSeq"?: string;
+  "selected"?: boolean;
+  "dialogues"?: (
+{
+  "topic": string;
+  "book": string | null;
+  "generation": number;
+  "seq": string;
+  "snapshot": {
+};
+}
+)[];
+  "books"?: (
+{
+  "book": string;
+  "generation": number;
+}
+)[];
+  "changes"?: (
+{
+  "seq": string;
+  "book": string;
+  "generation": number;
+  "op": string;
+  "object": string;
+  "data": {
+};
+}
+)[];
+};
+
 export const AiNovelToolUsageRequestSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -292755,6 +293323,9 @@ export const GeneratedPublicContractNames = [
   "AccountDeletionRequest",
   "AccountRegion",
   "AccountSecuritySummary",
+  "AiNovelCloudSyncCursor",
+  "AiNovelCloudSyncRequest",
+  "AiNovelCloudSyncResult",
   "AiNovelModelCatalogData",
   "AiNovelModelSelection",
   "AiNovelPublicModel",

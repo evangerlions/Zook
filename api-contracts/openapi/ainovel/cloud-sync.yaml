@@ -1,0 +1,343 @@
+openapi: 3.1.1
+info:
+  title: OrangeWrite cloud sync
+  version: 0.1.0
+  description: Authenticated account and region are authoritative. Cursors are decimal strings.
+  license: { name: Proprietary, url: https://docs.zook.dev/legal/api-license }
+servers:
+  - url: https://api.zook.dev
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/ai_novel/sync/status:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudStatus
+      summary: Cloud sync status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: []
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+  /api/v1/ai_novel/sync/mode:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudMode
+      summary: Cloud sync mode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: [opId, modeVersion, localOnly]
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+  /api/v1/ai_novel/sync/consent:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudConsent
+      summary: Cloud sync consent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: [opId, modeVersion, agreement]
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+  /api/v1/ai_novel/sync/list:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudList
+      summary: Cloud sync list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: [modeVersion]
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+  /api/v1/ai_novel/sync/changes:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudChanges
+      summary: Cloud sync changes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: [modeVersion, after]
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+  /api/v1/ai_novel/sync/operations:
+    post:
+      security: [{ bearerAuth: [] }]
+      operationId: aiNovelCloudOperations
+      summary: Cloud sync operations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/AiNovelCloudSyncRequest"
+                - required: [opId, modeVersion, generation, kind]
+                  if:
+                    { properties: { kind: { enum: [completeTurn, dialogue] } } }
+                  then:
+                    properties: { topic: {} }
+                    required: [topic]
+                    if: { properties: { kind: { const: completeTurn } } }
+                    then: { properties: { terminal: {} }, required: [terminal] }
+                    else:
+                      {
+                        properties: { turn: {}, content: {} },
+                        required: [turn, content],
+                      }
+                  else: { properties: { book: {} }, required: [book] }
+      responses:
+        "200":
+          $ref: "#/components/responses/Result"
+        "400":
+          description: Invalid request or opId reused with different input
+        "401":
+          description: Sign in required
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    AiNovelCloudSyncCursor: { type: string, pattern: "^(0|[1-9][0-9]{0,17})$" }
+    AiNovelCloudSyncRequest:
+      type: object
+      properties:
+        opId: { type: string, pattern: "^[a-zA-Z0-9_.:-]{1,160}$" }
+        modeVersion: { type: [integer, "null"] }
+        localOnly: { type: boolean }
+        agreement: { const: cloud-v1 }
+        book: { type: string }
+        generation: { type: integer, minimum: 0 }
+        kind:
+          {
+            enum:
+              [
+                enroll,
+                saveChapter,
+                patchFields,
+                completeTurn,
+                dialogue,
+                removeCloud,
+                delete,
+                restore,
+                purge,
+              ],
+          }
+        object:
+          {
+            type: string,
+            description: "Use chapter:<stable-id> or fields:title, fields:contract, fields:mainLine, fields:cover, fields:memory or fields:directory for saves.",
+          }
+        channel: { const: dialogues }
+        topic: { type: string, pattern: "^(write|kickoff):[a-zA-Z0-9_.:-]+$" }
+        terminal:
+          {
+            type: string,
+            description: Final message ID for first completion registration,
+          }
+        turn:
+          {
+            type: string,
+            description: Stable identifier for a completed snapshot,
+          }
+        content: { type: object }
+        resolve: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        baseVersion: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        after: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        until: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+      allOf:
+        - if:
+            {
+              required: [kind],
+              properties: { kind: { enum: [saveChapter, patchFields] } },
+            }
+          then:
+            properties: { object: {}, content: {}, baseVersion: {} }
+            required: [object, content, baseVersion]
+        - if: { required: [kind], properties: { kind: { const: enroll } } }
+          then:
+            properties:
+              content:
+                type: object
+                properties: { title: { type: string, minLength: 1 } }
+                required: [title]
+            required: [content]
+        - if:
+            {
+              required: [kind],
+              properties:
+                { kind: { enum: [removeCloud, delete, restore, purge] } },
+            }
+          then:
+            properties: { baseVersion: {} }
+            required: [baseVersion]
+        - if: { required: [kind], properties: { kind: { const: saveChapter } } }
+          then:
+            properties:
+              content:
+                type: object
+                properties:
+                  index: { type: integer, minimum: 1 }
+                  text: { type: string }
+                  title: { type: [string, "null"] }
+                  accepted: { type: boolean }
+                  acceptedText:
+                    {
+                      type: string,
+                      description: Last accepted text if different from the current draft.,
+                    }
+                required: [index, text, accepted]
+    AiNovelCloudSyncResult:
+      type: object
+      required: [status]
+      properties:
+        status:
+          enum:
+            [
+              ok,
+              conflict,
+              USE_EXISTING,
+              DISABLED,
+              MODE_CHANGED,
+              SYNC_LOCAL_ONLY,
+              AGREEMENT_REQUIRED,
+              BOOK_LIMIT,
+              OVER_QUOTA,
+              STALE_GENERATION,
+              ALREADY_ENROLLED,
+              STALE_VERSION,
+            ]
+        modeVersion: { type: integer }
+        localOnly: { type: boolean }
+        agreement: { type: string }
+        accepted: { type: boolean }
+        bookCount: { type: integer }
+        overQuota:
+          {
+            type: boolean,
+            description: True only when bookCount exceeds maxBooks,
+          }
+        canUpgrade: { type: boolean }
+        maxBooks: { type: integer }
+        generation: { type: integer }
+        book: { type: string }
+        active: { type: boolean }
+        kind:
+          {
+            enum:
+              [
+                enroll,
+                saveChapter,
+                patchFields,
+                conflict,
+                removeCloud,
+                delete,
+                restore,
+                restoreLocal,
+                purge,
+              ],
+          }
+        expiresAt:
+          {
+            type: integer,
+            format: int64,
+            description: Unix milliseconds when a deleted book expires,
+          }
+        object: { type: string }
+        seq: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        version: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        until: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        next: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        dialogueSeq: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        selected: { type: boolean }
+        dialogues:
+          type: array
+          maxItems: 1
+          items:
+            type: object
+            required: [topic, book, generation, seq, snapshot]
+            properties:
+              topic: { type: string }
+              book: { type: [string, "null"] }
+              generation: { type: integer }
+              seq: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+              snapshot: { type: object }
+        books:
+          type: array
+          items:
+            type: object
+            required: [book, generation]
+            properties:
+              { book: { type: string }, generation: { type: integer } }
+        changes:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [seq, book, generation, op, object, data]
+            properties:
+              seq: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+              book: { type: string }
+              generation: { type: integer }
+              op: { type: string }
+              object: { type: string }
+              data: { type: object }
+  responses:
+    Result:
+      description: Check data.status before applying any change. Persist next only after local commit.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: "#/components/schemas/AiNovelCloudSyncResult" }

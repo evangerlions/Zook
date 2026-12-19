@@ -218,6 +218,7 @@ export class AuthEmailFlow {
         app.id,
         user.id,
         localTestAccount.accountRegion,
+        true,
       );
     }
 

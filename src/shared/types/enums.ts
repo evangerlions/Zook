@@ -3,7 +3,7 @@
 export type AppStatus = "ACTIVE" | "BLOCKED";
 export type JoinMode = "AUTO" | "INVITE_ONLY";
 export type UserStatus = "ACTIVE" | "BLOCKED";
-export type AppUserStatus = "ACTIVE" | "BLOCKED" | "DELETED";
+export type AppUserStatus = "ACTIVE" | "BLOCKED" | "PENDING_DELETION" | "DELETED";
 export type AccountRegion = "CN" | "GLOBAL" | "UNKNOWN";
 export type RoleStatus = "ACTIVE" | "BLOCKED";
 export type PermissionStatus = "ACTIVE" | "BLOCKED";

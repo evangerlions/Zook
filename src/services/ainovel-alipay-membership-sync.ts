@@ -41,7 +41,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
     input.signal?.throwIfAborted();
     const order = await d.database.findAiNovelAlipayOrder(id);
     if (!order || order.userId !== input.userId || order.environment !== billingEnvironment()) continue;
-    if (candidates) await d.database.withExclusiveSession(async () => {
+    if (candidates) await d.database.withAiNovelAccounts([input.userId], async () => {
       const latest = await d.database.findAiNovelAlipayOrder(id);
       if (latest) await d.database.saveAiNovelAlipayOrder({ ...latest, lastRecoveryAt: d.now().toISOString() });
     });
@@ -61,7 +61,7 @@ export async function syncAlipayMembership(input: MembershipSyncInput, d: Depend
       if (evidence.code !== "10000") {
         // A verified not-found response plus local checkout expiry permits closing.
         if (evidence.code === "40004" && evidence.sub_code === "ACQ.TRADE_NOT_EXIST" && order.expiresAt <= d.now().toISOString()) {
-          await d.database.withExclusiveSession(async () => {
+          await d.database.withAiNovelAccounts([input.userId], async () => {
             const current = await d.database.findAiNovelAlipayOrder(id);
             if (current?.status === "pending") await commitAlipayOrder(d.database, { ...current, status: "closed" }, d.now(), d.logger);
           });
