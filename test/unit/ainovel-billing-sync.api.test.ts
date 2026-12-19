@@ -522,6 +522,51 @@ test("RevenueCat webhook requires configured auth, refreshes authoritative data,
   assert.equal(JSON.stringify(runtime.logger.records).includes(WEBHOOK_AUTH), false);
 });
 
+test("active subscribers can request deletion and recover membership within grace", async () => {
+  const runtime = await createApplication(revenueCatOptions(
+    async () => new Response(JSON.stringify(snapshot()), { status: 200 }),
+    () => new Date("2026-09-24T00:00:00.000Z"),
+  ));
+  try {
+    const appId = "ai_novel", userId = "user_alice";
+    const result = await runtime.app.handle({
+      method: "POST", path: "/api/v1/ai_novel/billing/webhooks/revenuecat",
+      headers: { authorization: WEBHOOK_AUTH }, body: webhookEvent(),
+    });
+    assert.equal(result.statusCode, 200);
+    assert.equal((await runtime.database.findAiNovelBillingWebhookEvent(appId, "evt_001"))?.status, "processed");
+    assert.equal((await runtime.database.findAiNovelBillingMembership(appId, userId))?.active, true);
+    await runtime.services.authService.deleteCurrentAppAccount({ appId, userId, confirmation: "DELETE" });
+    assert.equal((await runtime.database.findAppUser(appId, userId))?.status, "PENDING_DELETION");
+    await runtime.services.appRegistryService.restoreAfterVerifiedLogin(userId);
+    assert.equal((await runtime.database.findAiNovelBillingMembership(appId, userId))?.active, true);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("store updates during deletion grace are retained without restoring access", async () => {
+  const runtime = await createApplication(revenueCatOptions(
+    async () => new Response(JSON.stringify(snapshot()), { status: 200 }),
+    () => new Date("2026-09-24T00:00:00.000Z"),
+  ));
+  try {
+    const appId = "ai_novel", userId = "user_alice";
+    await runtime.services.authService.deleteCurrentAppAccount({ appId, userId, confirmation: "DELETE" });
+    const result = await runtime.app.handle({
+      method: "POST", path: "/api/v1/ai_novel/billing/webhooks/revenuecat",
+      headers: { authorization: WEBHOOK_AUTH }, body: webhookEvent(),
+    });
+    assert.equal(result.statusCode, 200);
+    assert.equal((await runtime.database.findAiNovelBillingWebhookEvent(appId, "evt_001"))?.status, "processed");
+    assert.equal((await runtime.database.findAppUser(appId, userId))?.status, "PENDING_DELETION");
+    await runtime.services.appRegistryService.restoreAfterVerifiedLogin(userId);
+    assert.equal((await runtime.database.findAiNovelBillingMembership(appId, userId))?.active, true);
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("RevenueCat TRANSFER webhook reconciles every known source and destination user", async () => {
   let aliceLookups = 0;
   const options = revenueCatOptions(async (input) => {

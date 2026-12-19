@@ -7,6 +7,9 @@ import { BILLING_BENEFITS_CONFIG_KEY } from "../modules/billing/ainovel-billing-
 import { billingCheckoutDisplay, billingAmountText } from "../modules/billing/ainovel-billing-display.ts";
 const ORDERS = "/api/v1/ai_novel/billing/alipay/orders";
 const NOTIFY = "/api/v1/ai_novel/billing/webhooks/alipay";
+export function isAlipayOrderCreation(request: Pick<HttpRequest, "method" | "path">): boolean {
+  return request.path === ORDERS && request.method === "POST";
+}
 export async function tryHandleAlipayRoutes(this: BackendRouteContext, request: HttpRequest): Promise<HttpResponse<unknown> | undefined> {
   if (request.path === NOTIFY && request.method === "POST") {
     if (getHeader(request.headers, "content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/x-www-form-urlencoded")
@@ -22,7 +25,7 @@ export async function tryHandleAlipayRoutes(this: BackendRouteContext, request: 
     response.headers = { ...response.headers, "cache-control": "private, no-store" };
     return response;
   }
-  if (request.path === ORDERS && request.method === "POST") {
+  if (isAlipayOrderCreation(request)) {
     const auth = await this.authenticateProductRequest(request, "ai_novel");
     const region = await this.resolveAccountRegion(request, "ai_novel", auth.userId);
     const input = parseAlipayCreate(request.body);

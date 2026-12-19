@@ -84,6 +84,12 @@ async function refresh(
         details: { ...u, expires: row.expires_at },
       });
   }
+  // Only protect publication, never the expensive measurement. If the owner
+  // was deleted since the snapshot, PostgreSQL aborts this repeatable-read transaction.
+  const ownerLock = await c.query(
+    "SELECT owner FROM zook_ainovel_sync_accounts WHERE owner=$1 FOR KEY SHARE", [owner],
+  );
+  if (!ownerLock.rowCount) return;
   items.push({ book: "", bytes: account.bytes, details: account });
   await c.query(
     `DELETE FROM sync_storage_usage WHERE region=$1 AND uid=$2 AND NOT(book=ANY($3::text[]))`,
@@ -165,6 +171,7 @@ async function updateAccounts(c: PoolClient) {
         if (
           code !== "57014" &&
           code !== "55P03" &&
+          code !== "40001" &&
           !(error instanceof Error && error.message === "oversize")
         )
           throw error;

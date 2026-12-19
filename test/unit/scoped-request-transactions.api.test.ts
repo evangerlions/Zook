@@ -1,3 +1,4 @@
+import { graceMs, purgeDueAccounts } from "../../src/modules/ai-novel/account-deletion.ts";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
@@ -189,6 +190,9 @@ test("a moderation call cannot restore blocked text after the authenticated acco
     waitForDeletion = true;
     const late = await assertResponseWhilePaused(runtime, pause, invokeChat("after-deletion"), deleteAccountRequest(headers));
     assert.equal(decodeCreditsFixture(late.body as Record<string, unknown>).code, "AI_INPUT_CONTENT_SENSITIVE");
+    // During grace, keep the earlier record but reject the late write.
+    assert.deepEqual((await records()).map(row => row.requestId), ["before-deletion"]);
+    await purgeDueAccounts(runtime.database, runtime.logger, new Date(Date.now() + graceMs + 1000));
     assert.deepEqual(await records(), []);
   } finally {
     await runtime.close();

@@ -207,7 +207,7 @@ AINovel 的 App Store / Google Play 会员状态可通过 RevenueCat 与 Zook �
 1. `POST /api/v1/ai_novel/billing/sync` 从 Bearer Token 解析 Zook 用户 ID，服务端查询 RevenueCat subscriber；客户端不能传 user ID、receipt、product 或 entitlement。
 2. 仅 `plus` / `pro` / `max` 对应的配置商品与同档 entitlement 可以更新 `ai_novel` 会员投影；`GET /api/v1/users/me` 返回该投影。重复同步按 provider transaction ID upsert。
 3. RevenueCat webhook 使用部署配置的静态 `Authorization` 和 app ID 校验，再查询 RevenueCat subscriber 作为权益依据；事件按 `app_id + event.id` 去重。
-4. RevenueCat 不可用时返回 pending 与现存状态，但有效期已过的会员不会继续被当作 active；grace period 使用其有效截止时间。账号删除与迟到的同步写入由同一数据库 session 顺序化，交易证据软脱敏保留。
+4. RevenueCat 不可用时返回 pending 与现存状态，但有效期已过的会员不会继续被当作 active；grace period 使用其有效截止时间。注销清理、权益同步和商店通知在同一账号行上加锁。冷静期内照常记录支付事件，不恢复登录。注销完成后保留标记注销时间的交易证据，不再发放权益。
 5. 当前实现覆盖 RevenueCat 同步、webhook、会员投影，以及 Server Admin 的跨应用只读会员列表、收入概览和订单详情。经过授权的 webhook 会把交易 ID、商品、状态、平台、Sandbox 标记和可用的实付金额 / 币种写入同一交易表；数据库另存 webhook 事件 allowlist 字段，并以 `(app_id, event.id)` 幂等。Admin 查询支持稳定 cursor、订单详情、当前会员投影、事件分页和读取审计；账号删除仅标记交易行并保留财务证据。收入金额缺失时保持 `null`，不能由商品标价反推。支付宝订单保留 checkout ID 和支付宝交易号；收到验签通过的全额退款通知时，财务记录和对应权益在同一事务内更新。订单记录和 Docker stdout 全流程日志是两个不同概念：后台订单页用于查询持久化事实，容器日志用于 deep-dive。接口合同见 `api-contracts/openapi/ainovel/billing.yaml`、`billing-provider.yaml` 与 `api-contracts/openapi/common/billing-admin.yaml`。
 
 ### 2.4 RBAC 权限模型
@@ -558,7 +558,9 @@ FrogSleep `/api/v1/frogsleep/*` 成功响应采用迁移期双兼容格式：保
 53. `POST /telemetry/ga4`
 54. `POST /telemetry/sentry/api/{projectId}/envelope/`
 
-账号删除当前按 app-scoped 语义实现：`users/me/delete` 会将当前 app membership 标记为 `DELETED`，撤销该 app 下用户 session，清理 app 侧 analytics、files metadata、client logs、notification jobs、user roles，并保留全局 `zook_users` 与 audit logs。
+橘子写作收到注销申请后立即撤销会话及旧扫码授权，状态变为 `PENDING_DELETION`。168 小时内，只有通过身份和地区检查并成功完成的主动登录才会取消注销。冷静期结束后，worker 分批永久清理云端作品、对话、回收站和用量明细，失败重试不延长恢复期限。新旧客户端沿用原请求和响应。
+
+以下操作对橘子写作在冷静期结束后执行，其他产品沿用原有时机。`users/me/delete` 会将当前 app membership 标记为 `DELETED`，撤销该 app 下用户 session，清理 app 侧 analytics、files metadata、client logs、notification jobs、user roles，并保留全局 `zook_users` 与 audit logs。
 
 FrogSleep 产品接口已经接入应用入口，代表性接口包括：
 

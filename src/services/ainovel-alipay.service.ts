@@ -61,7 +61,7 @@ export class AiNovelAlipayService {
       // Checkout preparation failure is not evidence of provider cancellation.
       // Retain identity and pending state for idempotent recovery and queries.
       if (order.upgrade || order.platform !== "android") throw new ApplicationError(503, "BILLING_PROVIDER_UNAVAILABLE", "Alipay checkout could not be prepared.");
-      await this.database.withExclusiveSession(async () => {
+      await this.database.withAiNovelAccounts([userId], async () => {
         const current = await this.database.findAiNovelAlipayOrder(order.orderId);
         if (current?.status === "pending") { current.status = "failed"; await this.database.saveAiNovelAlipayOrder(current);
           await this.database.upsertAiNovelBillingTransaction(alipayTransaction(current, this.now().toISOString())); }
@@ -70,10 +70,10 @@ export class AiNovelAlipayService {
     }
   }
   private reserve(userId: string, input: AlipayCreateInput, requestId?: string) {
-    return this.database.withExclusiveSession(async () => {
+    return this.database.withAiNovelAccounts([userId], async () => {
       const now = this.now();
       const account = await this.database.findAppUser("ai_novel", userId);
-      if (!account || account.status === "DELETED") throw new ApplicationError(403, "BILLING_ACCOUNT_UNAVAILABLE", "Account is unavailable.");
+      if (account?.status !== "ACTIVE") throw new ApplicationError(403, "BILLING_ACCOUNT_UNAVAILABLE", "Account is unavailable.");
       const existing = await this.database.findAiNovelAlipayIdempotency(userId, input.idempotencyKey);
       if (existing) {
         this.log("create_replay", existing, userId, undefined, requestId);

@@ -40,6 +40,7 @@ export async function deletePostgresAppUserRuntimeData(
   if (appId === "ai_novel") {
     await query("DELETE FROM zook_ainovel_sync_accounts WHERE owner = ANY($1::text[])",
       [["CN", "GLOBAL", "UNKNOWN"].map(region => JSON.stringify([region,userId]))]);
+    await query("DELETE FROM sync_storage_usage WHERE region IN ('CN','GLOBAL','UNKNOWN') AND uid=$1", [userId]);
   }
   if (appId === 'bodylog') {
     for (const table of ['zook_bodylog_retention_documents', 'bodylog_growth_daily_aggregates', 'bodylog_seven_day_plans', 'bodylog_daily_aggregates', 'bodylog_notification_preferences', 'bodylog_push_devices']) {

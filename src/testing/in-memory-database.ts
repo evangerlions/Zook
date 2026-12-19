@@ -1,3 +1,4 @@
+import { InMemoryDeletionQueue } from "./in-memory-ainovel-deletions.ts";
 import { InMemoryLlmToolUsageStore } from "./in-memory-llm-tool-usage-store.ts";
 import { InMemoryFeedbackConversationStore, toFeedbackConversationRecord } from "./in-memory-feedback-conversations.ts";
 import type { FeedbackConversationRecord } from "../infrastructure/database/feedback-conversation-store.ts";
@@ -126,6 +127,7 @@ function normalizeListLimit(limit?: number): number {
  * InMemoryDatabase is a test-only database double.
  */
 export class InMemoryDatabase extends ApplicationDatabase {
+  readonly aiNovelDeletions = new InMemoryDeletionQueue();
   readonly authIdentityStore = new InMemoryAuthIdentityStore();
   private readonly alipayOrders = new InMemoryAlipayOrders();
   findAiNovelAlipayOrder(id: string) { return this.alipayOrders.findOrder(id); }
@@ -286,6 +288,19 @@ export class InMemoryDatabase extends ApplicationDatabase {
   getFrogSleepAdminStore() { return new InMemoryFrogSleepAdminStore(this); }
   private lightTickOwnerRepository?:LightTickRepository;
   bindLightTickRepository(repository:LightTickRepository){this.lightTickOwnerRepository=repository;}
+  async withAiNovelAccounts<T>(uids: readonly string[], operation: () => Promise<T>): Promise<T> {
+    return this.withExclusiveSession(async () => {
+      const members = this.appUsers.filter(m => m.appId === "ai_novel" && uids.includes(m.userId));
+      const before = structuredClone(members);
+      try {
+        return await this.aiNovelDeletions.transaction(uids, operation);
+      } catch (error) {
+        members.forEach((m, index) => Object.assign(m, before[index]));
+        throw error;
+      }
+    });
+  }
+
   async withAppUserDataTransaction<T>(appId: string, userId: string, fn: () => Promise<T> | T): Promise<T> {
     const run=()=>this.withExclusiveSession(fn);
     return appId==='lighttick'&&this.lightTickOwnerRepository?this.lightTickOwnerRepository.transaction({appId:'lighttick',userId},run):run();

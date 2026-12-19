@@ -26,12 +26,15 @@ export async function tryHandleIdentityAuthRoutes(this: BackendRouteContext, req
     const input = identityContracts.login(body);
     const context = providerContext(request, input.regionSource);
     assertClientType(context, input.clientType);
-    const result = await runtime.thirdParty.login(input.appId, input.authorizationId, input.credential, context);
-    const payload = await this.toAuthPayload(result.session, input.clientType, request, {
-      afterRegionApproval: result.afterRegionApproval,
+    return runtime.thirdParty.login(input.appId, input.authorizationId, input.credential, context, async result => {
+      const payload = await this.toAuthPayload(result.session, input.clientType, request, {
+        verifiedLogin: true,
+        revokeOnRegionDenied: false,
+        afterRegionApproval: result.afterRegionApproval,
+      });
+      const nextAction = await runtime.directory.offerPhonePrompt(input.appId, result.session.userId, result.provider, context.region);
+      return this.ok({ ...payload, nextAction }, request.requestId!, this.buildAuthHeaders(result.session.refreshToken, input.clientType));
     });
-    const nextAction = await runtime.directory.offerPhonePrompt(input.appId, result.session.userId, result.provider, context.region);
-    return this.ok({ ...payload, nextAction }, request.requestId!, this.buildAuthHeaders(result.session.refreshToken, input.clientType));
   }
   const auth = await this.authenticate(request);
   this.appAccessGuard.assertScope(appId, auth.appId);

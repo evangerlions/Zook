@@ -162,7 +162,7 @@ export class AuthService {
 
     await this.clearFailureState(normalizedAccount);
     const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    await this.appRegistryService.ensureMembership(app.id, user.id, now);
+    await this.appRegistryService.ensureMembership(app.id, user.id, now, true);
 
     return this.sessionManager.issueSession(user.id, app.id, now);
   }
@@ -432,6 +432,10 @@ export class AuthService {
     );
 
     return this.sessionManager.issueSession(user.id, app.id, now);
+  }
+
+  getAccessTokenVersion(userId: string, appId: string): Promise<number> {
+    return this.sessionManager.getAccessTokenVersion(userId, appId);
   }
 
   async assertAccessTokenActive(auth: AuthContext): Promise<void> {

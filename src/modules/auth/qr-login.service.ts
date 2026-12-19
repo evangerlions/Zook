@@ -23,6 +23,7 @@ interface StoredQrLoginSession {
   expiresAt: string;
   confirmedAt?: string;
   confirmedByUserId?: string;
+  confirmedVersion?: number;
 }
 
 /**
@@ -83,6 +84,9 @@ export class QrLoginService {
       conflict("AUTH_QR_LOGIN_ALREADY_USED", "QR login session is already confirmed or completed.");
     }
 
+    if (app.id === "ai_novel") {
+      session.confirmedVersion = await this.authService.getAccessTokenVersion(user.id, app.id);
+    }
     session.status = "CONFIRMED";
     session.confirmedAt = now.toISOString();
     session.confirmedByUserId = user.id;
@@ -113,6 +117,11 @@ export class QrLoginService {
     }
 
     const user = await this.userService.getById(session.confirmedByUserId);
+    if (app.id === "ai_novel" &&
+        session.confirmedVersion !== await this.authService.getAccessTokenVersion(user.id, app.id)) {
+      this.cache.delete(this.buildSessionKey(session.loginId));
+      unauthorized("AUTH_QR_LOGIN_EXPIRED", "QR login session is expired.");
+    }
     await this.appRegistryService.ensureExistingMembership(app.id, user.id);
     const authSession = await this.authService.issueSession(user.id, app.id, now);
     session.status = "COMPLETED";

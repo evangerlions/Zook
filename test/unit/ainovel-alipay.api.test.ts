@@ -12,6 +12,35 @@ import type { AlipayGateway } from "../../src/modules/billing/alipay-models.ts";
 import { fixtureFetcher, snapshot } from "../support/revenuecat-v2-fixtures.ts";
 import { AiNovelBillingService } from "../../src/services/ainovel-billing.service.ts";
 
+test("waiting for Alipay checkout does not lock the purchaser account", async () => {
+  let signalCheckout!: () => void;
+  let releaseCheckout!: () => void;
+  const reached = new Promise<void>(resolve => { signalCheckout = resolve; });
+  const resume = new Promise<void>(resolve => { releaseCheckout = resolve; });
+  const f = await fixture({ gateway: { payment: async () => {
+    signalCheckout();
+    await resume;
+    return { type: "app", orderString: "fixture" };
+  } } });
+  const pending = f.create();
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("checkout held the account lock")), 3000);
+    });
+    await Promise.race([reached, deadline]);
+    await Promise.race([f.database.withAiNovelAccounts(["user_alice"], async () => {
+      assert.equal((await f.database.findAppUser("ai_novel", "user_alice"))?.status, "ACTIVE");
+    }), deadline]);
+  } finally {
+    clearTimeout(timer);
+    releaseCheckout();
+    await pending;
+    await f.close();
+  }
+  assert.equal((await pending).statusCode, 200);
+});
+
 test("Alipay authenticated routes persist pending and replay owned idempotency without duplicate orders", async () => {
   const f = await fixture(); const first = await f.create(); const id = first.body.data.order.orderId;
   assert.equal(first.statusCode, 200); assert.equal(first.body.data.order.environment, "sandbox");

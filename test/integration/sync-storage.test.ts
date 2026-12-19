@@ -11,7 +11,7 @@ import {
   parseStorage,
   StorageReader,
 } from "../../src/modules/ai-novel/storage/report.ts";
-test("isolated bounded storage reporting, changes, deletes, retention and timeouts", async () => {
+test("isolated bounded storage reporting, changes, deletes, retention and timeouts", async t => {
   const db = new Pool({ host: "/tmp", database: "postgres", max: 1 });
   const schema = "storage_" + randomUUID().replaceAll("-", "");
   const url =
@@ -103,6 +103,27 @@ test("isolated bounded storage reporting, changes, deletes, retention and timeou
     assert.equal(history.trend.length, 2);
     assert.ok(history.trend[0].physical > 0);
     assert.equal(history.latest.skipped, 1);
+    // Commit deletion on a second connection immediately after the first measurement.
+    const owner = JSON.stringify(["GLOBAL", "deleted-during-measure"]);
+    await db.query("INSERT INTO zook_ainovel_sync_accounts(owner,seq) VALUES($1,1)", [owner]);
+    const client = await pool.connect();
+    const query = client.query.bind(client);
+    let raced = false;
+    const hook = t.mock.method(client, "query", async (sql: string, values?: unknown[]) => {
+      const result = await query(sql, values);
+      if (sql.includes("WITH revisions AS") && values?.[0] === owner) {
+        await db.query("DELETE FROM zook_ainovel_sync_accounts WHERE owner=$1", [owner]);
+        raced = true;
+      }
+      return result;
+    });
+    client.release();
+    const result = await collect(pool);
+    hook.mock.restore();
+    assert.ok(raced);
+    assert.equal(result?.skipped.GLOBAL, 1);
+    assert.equal((await db.query("SELECT * FROM sync_storage_usage WHERE uid='deleted-during-measure'")).rowCount, 0);
+
   } finally {
     await admin.close();
     await pool.end();

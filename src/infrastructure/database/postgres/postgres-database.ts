@@ -1,3 +1,5 @@
+import { PostgresDeletionQueue } from "./ainovel-deletion-queue.ts";
+import { forbidden } from "../../../shared/errors.ts";
 import { StorageReader, type StorageQuery } from "../../../modules/ai-novel/storage/report.ts";
 import { storagePool } from "../../../modules/ai-novel/storage/collector.ts";
 import { purgeExpiredBooks } from "../../../modules/ai-novel/sync/trash.ts";
@@ -190,6 +192,21 @@ export class PostgresDatabase extends ApplicationDatabase {
   override getYaoheziProfileStore(): PostgresYaoheziProfileStore { return new PostgresYaoheziProfileStore(this.pool); }
   getSleepGuestStore() { return new PostgresSleepGuestStore((sql,values) => this.query(sql,values), operation => this.withExclusiveSession(operation)); }
   override syncStorage(query: StorageQuery) { return this.storageReader.read(query); }
+  readonly aiNovelDeletions = new PostgresDeletionQueue((sql, values) => this.query(sql, values));
+
+  // Deletion, sign-in and billing share the same account locks. Transfers lock both
+  // sides in a stable order. Reuse any caller transaction and its connection.
+  override withAiNovelAccounts<T>(uids: readonly string[], operation: () => Promise<T>): Promise<T> {
+    return this.withBoundTransaction(async () => {
+      await this.query("SET LOCAL lock_timeout = '500ms'");
+      await this.query(
+        "SELECT id FROM zook_app_users WHERE app_id='ai_novel' AND user_id=ANY($1::text[]) ORDER BY user_id FOR UPDATE",
+        [uids],
+      );
+      return operation();
+    }, false);
+  }
+
   override async purgeExpiredBooks() {
     await this.pool.withRequestClient(purgeExpiredBooks);
   }
@@ -198,6 +215,11 @@ export class PostgresDatabase extends ApplicationDatabase {
     return this.pool.withRequestClient(async client => {
       await client.query("BEGIN");
       try {
+        // A request authenticated before deletion may still be waiting for a connection.
+        const [, uid] = JSON.parse(owner);
+        const member = await client.query(
+          "SELECT status FROM zook_app_users WHERE app_id='ai_novel' AND user_id=$1 FOR SHARE", [uid]);
+        if (member.rows[0]?.status !== "ACTIVE") forbidden("APP_MEMBER_DELETED", "Account unavailable.");
         const result = await syncCommand(client, owner, limits, action, body);
         await client.query("COMMIT");
         return result;
@@ -260,14 +282,21 @@ export class PostgresDatabase extends ApplicationDatabase {
     });
   }
   override async withNewUserTransaction<T>(_userId: string, fn: () => Promise<T> | T): Promise<T> {
-    return await this.withExclusiveSession(async () => {
-      await this.query("SAVEPOINT auth_registration");
+    return this.withAuthSavepoint(fn);
+  }
+  override withOptionalIdentityBinding<T>(operation: () => Promise<T>): Promise<T> {
+    return this.withAuthSavepoint(operation);
+  }
+  private withAuthSavepoint<T>(fn: () => Promise<T> | T): Promise<T> {
+    return this.withExclusiveSession(async () => {
+      await this.query("SAVEPOINT auth_change");
       try {
         const result = await fn();
-        await this.query("RELEASE SAVEPOINT auth_registration");
+        await this.query("RELEASE SAVEPOINT auth_change");
         return result;
       } catch (error) {
-        await this.query("ROLLBACK TO SAVEPOINT auth_registration");
+        await this.query("ROLLBACK TO SAVEPOINT auth_change");
+        await this.query("RELEASE SAVEPOINT auth_change");
         throw error;
       }
     });
@@ -324,7 +353,7 @@ export class PostgresDatabase extends ApplicationDatabase {
     deletedAt = new Date().toISOString(),
   ): Promise<void> {
     if (appId === "ai_novel") {
-      await this.aiNovelBilling.softDeleteAccount("ai_novel", userId, deletedAt);
+      await this.softDeleteAiNovelBillingAccount("ai_novel", userId, deletedAt);
     }
     await deletePostgresAppUserRuntimeData(
       async (sql, values = []) => await this.query(sql, values),
