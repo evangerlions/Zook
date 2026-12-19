@@ -28,7 +28,9 @@ def require(ok, label):
         sys.exit("Check failed: "+label)
 require(quota * 2 == period, "CPU quota")
 require(int((cg/"memory.max").read_text()) == 192 * 1024**2, "RAM limit")
-require(int((cg/"memory.swap.max").read_text()) == 0, "swap")
+require(cg.parent == Path("/sys/fs/cgroup/zookhs.slice"), "dedicated systemd slice")
+require((cg.parent/"memory.swap.max").read_text().strip() == "0", "slice swap limit")
+require((cg/"memory.swap.current").read_text().strip() == "0", "swap use")
 require(host["ReadonlyRootfs"] and container["Config"]["User"] == "65532:65532", "read-only / UID")
 require(any(m["Source"] == "/var/lib/zookhs/data" and m["Destination"] == "/var/lib/headscale"
             for m in container["Mounts"]), "bounded data directory")

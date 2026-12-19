@@ -7,6 +7,7 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    cgroup_parent: zookhs.slice
     cpus: 0.5
     mem_limit: 192m
     memswap_limit: 192m

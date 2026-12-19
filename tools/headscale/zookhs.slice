@@ -1,0 +1,7 @@
+[Unit]
+Description=Headscale-only resource limits
+
+[Slice]
+# Older Docker/systemd combinations may lose the container's zero swap limit
+# when systemd reloads its units. This persistent parent still enforces it.
+MemorySwapMax=0

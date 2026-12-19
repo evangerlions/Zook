@@ -19,18 +19,33 @@ u43 只运行 Headscale 协调服务。两台 Mac 运行 Tailscale，互相发�
 
 ## 首次安装
 
+需要 Linux、systemd、cgroup v2、Docker Engine（systemd 驱动）、Compose v2、Python 3、curl、util-linux 和 e2fsprogs。确认 18088 空闲，/var/lib 有超过 1 GiB 空间，服务器能拉取镜像和公共 DERP 列表。旧版 Docker 还需从外部核对 [localhost 端口隔离](https://docs.docker.com/engine/network/port-publishing/)。
+
+只把本目录复制到服务器临时目录，在该目录选择以下一种方式安装。不要重复安装。安装器只格式化新建的普通文件，遇到已有的部署文件或容器时拒绝覆盖。systemd 负责先挂载再启动，启动或验证失败会尝试停掉新服务并保留数据。不要绕过 systemd 手动启动容器。
+
+### 仅宿主机
+
+```sh
+sudo ./install.sh --local-only
+curl -fsS http://127.0.0.1:18088/health
+sudo /opt/zook-headscale/verify.sh
+```
+
+此模式将服务器地址设成回环地址，跳过 Caddy 片段和设备配对。没有外部入口，两台 Mac 还不能通过它互相发现。后续要开放访问，先确定入口方案，改已有的服务器地址并重启 Headscale，保留数据卷和设备身份。
+
+验证脚本会检查挂载来源、内核配额、日志配置、策略、健康接口和中继端点。部分 Docker 版本的容器级 Swap 限制在 systemd 重新加载时会丢失。专用的 `zookhs.slice` 将所有子进程的 Swap 总量限制为 0。验证时同时检查容器归属、上级限额和实际使用量。
+
+### 通过独立 HTTPS 域名接入
+
 1. 选独立的 HTTPS 域名。DNS 直指 u43 会公开源站 IP。先确认可接受这一点或使用支持协议升级的入口，普通 CDN 可能不支持 Tailscale 的握手。参见[反向代理说明](https://headscale.net/stable/ref/integration/reverse-proxy/)。
-2. 使用 Linux、systemd、cgroup v2、Docker Engine、Compose v2、Python 3、curl、util-linux 和 e2fsprogs。确认 Caddy 在宿主机运行，18088 空闲，/var/lib 有超过 1 GiB 空间，服务器能拉取镜像和公共 DERP 列表。旧版 Docker 还需从外部核对 [localhost 端口隔离](https://docs.docker.com/engine/network/port-publishing/)。
-3. 只把本目录复制到服务器的临时目录，检查脚本后在该目录运行以下命令。把示例域名换成实际域名。
+2. 确认 Caddy 在宿主机运行，把示例域名换成实际域名。
 
 ```sh
 sudo ./install.sh control.example.com
 sudo /opt/zook-headscale/verify.sh
 ```
 
-安装器只格式化新建的普通文件，已有同名文件、目录或容器时拒绝覆盖。systemd 负责先挂载再启动，启动或验证失败会尝试停掉新服务并保留数据。不要绕过 systemd 手动启动容器。验证脚本检查挂载来源、内核配额、日志配置、策略、健康接口和中继端点。
-
-4. 脚本只生成 `/opt/zook-headscale/Caddyfile.fragment`。备份现有 Caddy 配置，确认域名未被占用，按现有方式引入这个片段，验证完整配置后再平滑加载。确认原有业务正常，新域名的 `/key` 可用，`/derp`、`/api/v1/node` 和 `/metrics` 均返回 404。不要把整个管理接口开放到公网。
+3. 脚本只生成 `/opt/zook-headscale/Caddyfile.fragment`。备份现有 Caddy 配置，确认域名未被占用，按现有方式引入这个片段，验证完整配置后再平滑加载。确认原有业务正常，新域名的 `/key?v=113` 返回 200，`/derp`、`/api/v1/node` 和 `/metrics` 均返回 404。不要把整个管理接口开放到公网。
 
 ## 两台 Mac 配对
 

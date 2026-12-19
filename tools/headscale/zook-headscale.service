@@ -1,7 +1,7 @@
 [Unit]
 Description=Headscale coordination only
-Requires=docker.service var-lib-zookhs.mount
-After=docker.service var-lib-zookhs.mount network-online.target
+Requires=docker.service var-lib-zookhs.mount zookhs.slice
+After=docker.service var-lib-zookhs.mount zookhs.slice network-online.target
 Wants=network-online.target
 PartOf=docker.service
 StartLimitIntervalSec=300
