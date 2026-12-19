@@ -125,10 +125,6 @@ export class CodexRunner {
     const available = await access(path).then(() => true, () => false);
     if (!available) return false;
     item.investigation = "complete";
-    if (item.feedbackId) {
-      item.state = "resolved";
-      item.resolvedAt = this.now();
-    }
     await this.incidents.save(item);
     return true;
   }

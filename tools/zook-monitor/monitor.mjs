@@ -51,7 +51,15 @@ export class Monitor {
 
   recordSamples(readings, sampledAt) {
     for (const [key, reading] of Object.entries(readings)) {
-      this.latest[key] = reading;
+      if (key === "feedback" && reading.data) {
+        // Feedback identifiers belong to triage, not the dashboard snapshot.
+        const { pendingReplies, oldestPendingAt } = reading.data;
+        this.latest[key] = { ...reading, data: { pendingReplies, oldestPendingAt } };
+        this.feedbackSample = reading.data;
+      } else {
+        if (key === "feedback") this.feedbackSample = undefined;
+        this.latest[key] = reading;
+      }
       if (reading.status === "not configured") delete this.checkSampledAt[key];
       else this.checkSampledAt[key] = sampledAt;
     }

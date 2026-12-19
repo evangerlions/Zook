@@ -10,6 +10,7 @@ servers:
   - url: https://api.zook.dev
 security:
   - adminSession: []
+  - opsAccess: []
 paths:
   /api/v1/admin/apps/ai_novel/feedback:
     get:
@@ -228,6 +229,10 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
   securitySchemes:
+    opsAccess:
+      type: http
+      scheme: bearer
+      description: Operations access token with the feedback or operator role.
     adminSession:
       type: apiKey
       in: cookie
@@ -384,7 +389,7 @@ components:
           schema:
             $ref: "#/components/schemas/ErrorResponse"
     Unauthorized:
-      description: Admin session is required.
+      description: Admin or authorized operations session required.
       content:
         application/json:
           schema:

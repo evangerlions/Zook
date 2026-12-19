@@ -220,14 +220,17 @@ test("new feedback gets a dedicated conversation per ID across polls and restart
   const { dir, cwd, incidents } = await fixture(t, { queueInvestigations: true });
   const items = [{ id: "old", createdAt: "2026-12-01T00:00:00Z" }];
   const now = () => Date.parse("2026-12-14T00:00:00Z");
-  const options = { origin: "https://example.test", now, log, query: async () => JSON.stringify({ items }) };
+  const options = { origin: "https://example.test", now, log };
+  const poll = instance => instance.poll({ items: items.map(item => ({
+    ...item, updatedAt: item.createdAt, lastUserMessageAt: item.createdAt, lastSupportMessageAt: null, status: "new", needsReply: true,
+  })) });
   const inbox = new FeedbackInbox({ incidents, ...options });
-  await inbox.poll();
+  await poll(inbox);
   assert.equal(incidents.records.size, 0);
   const createdAt = "2026-12-14T00:01:00Z";
   items.unshift({ id: "a", createdAt }, { id: "b", createdAt });
-  await inbox.poll();
-  await inbox.poll();
+  await poll(inbox);
+  await poll(inbox);
   assert.equal(incidents.records.size, 2);
   const launches = [];
   const launch = async (_, args) => {
@@ -251,7 +254,7 @@ test("new feedback gets a dedicated conversation per ID across polls and restart
   assert.equal(new Set(launches).size, 2);
   const restarted = new Incidents(incidents.root, incidents.stateRoot);
   await restarted.load();
-  await new FeedbackInbox({ incidents: restarted, ...options }).poll();
+  await poll(new FeedbackInbox({ incidents: restarted, ...options }));
   assert.equal(restarted.records.size, 2);
   assert.equal(new Set([...restarted.records.values()].map(item => item.sessionId)).size, 2);
   assert.ok([...restarted.records.values()].every(item => item.investigation === "complete"));
@@ -271,7 +274,7 @@ test("monitor alerts and recovers without queueing Codex for incidents or feedba
   } });
   await notify.drain();
   assert.equal(alert.state, "open");
-  assert.equal(feedback.state, "resolved");
+  assert.equal(feedback.state, "open");
   await incidents.resolve(alert, {}, now + 1000);
   await notify.drain();
   assert.deepEqual(sent, ["[Zook warning] llm opened", "[Zook warning] feedback opened", "[Zook warning] llm resolved"]);

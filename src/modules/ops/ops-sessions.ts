@@ -3,7 +3,7 @@ import type { KVManager } from "../../infrastructure/kv/kv-manager.ts";
 import { unauthorized } from "../../shared/errors.ts";
 import type { AdminSessionRecord } from "../../shared/types.ts";
 
-export type OpsRole = "operator" | "monitor";
+export type OpsRole = "operator" | "monitor" | "feedback";
 
 interface Session {
   id: string;
@@ -20,7 +20,7 @@ const scope = "zook.ops.sessions";
 const accessMs = 10 * 60_000;
 const dayMs = 24 * 60 * 60_000;
 const monitorWindowMs = 30 * dayMs;
-const operatorWindowMs = 7 * dayMs;
+const fixedWindowMs = 7 * dayMs;
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 const matches = (value: string, expected: string) =>
   timingSafeEqual(Buffer.from(digest(value), "hex"), Buffer.from(expected, "hex"));
@@ -37,7 +37,7 @@ export class OpsSessions {
   async issue(username: string, role: OpsRole) {
     const now = this.now();
     const base = { id: randomUUID(), username, role, createdAt: now,
-      refreshExpiresAt: now + (role === "monitor" ? monitorWindowMs : operatorWindowMs) };
+      refreshExpiresAt: now + (role === "monitor" ? monitorWindowMs : fixedWindowMs) };
     const { session, credentials } = this.rotate(base, now);
     await this.kv.setJson(scope, session.id, session, this.ttl(session));
     return credentials;

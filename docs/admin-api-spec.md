@@ -406,7 +406,7 @@ Admin 查看接口：
 说明：
 
 1. 反馈记录按最近消息排序，`needsReply` 表示等待客服回复。
-2. 列表返回用户邮箱、消息原文、附件数量、平台、App 版本和状态。`new` 为新反馈，`doing` 为处理中，`done` 为已结单。已结单对话保存用户的新消息，待回复筛选不会因此收录该对话。
+2. 列表返回用户邮箱、消息原文、附件数量、平台、App 版本和状态。`new` 为新反馈，`doing` 为处理中，`done` 为已结单。已结单对话收到用户新消息时转回 doing，重新计入待回复。客服补充和幂等重试不触发重开。反馈运维角色仅可额外调用本节列出的列表、详情、附件、回复及状态接口，详见 [feedback 运维角色](ops-api-spec.md)。
 3. 附件文件路径形如 `feedback/ai_novel/{yyyy-mm-dd}/{feedbackId}/{attachmentId}.{ext}`，实际落在 `/app/appRunData` 根下。
 
 ### 3.6.1 AINovel AI 输出举报

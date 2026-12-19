@@ -65,8 +65,8 @@ async function main() {
   const notifications = new Notifications({ incidents, transports, log });
   // Preserve per-submission alerts for installations that previously enabled investigations.
   const inbox = config.codex && cli && origin === "https://app.youwoai.net"
-    ? new FeedbackInbox({ incidents, origin, log }) : null;
-  let nextFeedbackPoll = 0;
+    ? new FeedbackInbox({ incidents, origin, cli, log }) : null;
+  let lastFeedbackSample;
   if (config.emergency) {
     const underInvestigation = path => typeof path === "string" && resolve(path).startsWith(resolve(investigation) + sep);
     if (!underInvestigation(config.emergency.candidateRepository) ||
@@ -96,9 +96,12 @@ async function main() {
     const started = performance.now();
     await monitor.tick().catch(() => log("monitor_sample_error"));
     background("notification", () => notifications.drain());
-    if (inbox && Date.now() >= nextFeedbackPoll) {
-      nextFeedbackPoll = Date.now() + policy.businessIntervalMs;
-      background("feedback", () => inbox.poll());
+    const sample = monitor.feedbackSample;
+    if (inbox && sample && sample !== lastFeedbackSample) {
+      background("feedback", async () => {
+        await inbox.poll(sample);
+        lastFeedbackSample = sample;
+      });
     }
     background("emergency", async () => publish?.drain());
     await sleep(Math.max(0, policy.intervalMs - (performance.now() - started)));

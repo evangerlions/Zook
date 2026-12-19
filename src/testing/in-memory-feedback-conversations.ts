@@ -93,7 +93,8 @@ export class InMemoryFeedbackConversationStore implements FeedbackConversationSt
     if (reply.createdAt > parent.updatedAt) parent.updatedAt = reply.createdAt;
     parent.needsReply = reply.sender === "user";
     if (reply.sender === "support") parent.lastSupportMessage = saved.sequence;
-    if (close) parent.status = "done";
+    if (reply.sender === "user") parent.status = "doing";
+    else if (close) parent.status = "done";
     else if (parent.status !== "done") parent.status = "doing";
     return { kind: "saved", id: saved.id };
   }

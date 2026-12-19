@@ -57,15 +57,22 @@ export class Incidents {
     return [...this.records.values()].find(item => item.signal === signal && item.state === "open");
   }
 
-  async save(incident) {
+  async save(incident, resolution) {
     const previous = this.pendingWrites.get(incident.id);
     const save = (previous ?? Promise.resolve()).catch(() => {}).then(() => {
       const { directory, ...status } = incident;
+      // Decide under the existing write queue so concurrent acknowledgments cannot overwrite the first.
+      if (resolution && status.state === "open") Object.assign(status, resolution);
       const authoritative = join(this.stateRoot, incident.id);
       return mkdir(authoritative, { recursive: true, mode: 0o700 }).then(async () => {
         await atomicJson(join(authoritative, "status.json"), status);
-        const { signal, severity, state, investigation, openedAt, resolvedAt } = status;
-        await atomicJson(join(directory, "status.json"), { signal, severity, state, investigation, openedAt, resolvedAt });
+        if (resolution) {
+          incident.state = status.state;
+          incident.resolvedAt = status.resolvedAt;
+          incident.resolvedBy = status.resolvedBy;
+        }
+        const { signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy } = status;
+        await atomicJson(join(directory, "status.json"), { signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy });
       });
     });
     this.pendingWrites.set(incident.id, save);
@@ -74,18 +81,13 @@ export class Incidents {
     }
   }
 
-  async open(signal, sample, now, feedbackId) {
+  async open(signal, sample, now, feedbackId, feedbackMessageAt) {
     const date = shanghai.format(now);
     const suffix = `${date.slice(5)}-${signal}-${randomUUID().slice(0, 8)}`;
     const id = `${date.slice(0, 4)}/${suffix}`;
     const directory = this.directoryFor(id, feedbackId), severity = critical.has(signal) ? "critical" : "warning";
-    const incident = { id, directory, signal, severity, feedbackId, state: "open", openedAt: now, lastEvidenceAt: now,
+    const incident = { id, directory, signal, severity, feedbackId, feedbackMessageAt, state: "open", openedAt: now, lastEvidenceAt: now,
       lastEvidenceKey: null, investigation: this.queueInvestigations ? "pending" : "disabled", deliveries: {} };
-    // A feedback submission is a one-time notification with no recovery probe.
-    if (feedbackId && !this.queueInvestigations) {
-      incident.state = "resolved";
-      incident.resolvedAt = now;
-    }
     await mkdir(join(directory, "context"), { recursive: true, mode: 0o700 });
     await mkdir(join(this.stateRoot, id, "context"), { recursive: true, mode: 0o700 });
     await writeFile(join(directory, "alert.md"),
@@ -110,6 +112,17 @@ export class Incidents {
     await this.save(incident);
   }
 
+  async resolveFeedback(id, by) {
+    const incident = this.records.get(id);
+    if (!incident) return null;
+    if (incident.signal !== "feedback" || !incident.feedbackId) {
+      throw Object.assign(new Error("Only feedback incidents can be resolved manually"), { code: "NOT_FEEDBACK" });
+    }
+    await this.save(incident, { state: "resolved", resolvedAt: Date.now(), resolvedBy: by });
+    const { state, resolvedAt, resolvedBy } = incident;
+    return { id, state, resolvedAt, resolvedBy };
+  }
+
   async resolve(incident, sample, now) {
     incident.state = "resolved";
     incident.resolvedAt = now;
@@ -119,17 +132,17 @@ export class Incidents {
   latest(limit = 30) {
     return [...this.records.values()].sort((a, b) => Number(b.state === "open") - Number(a.state === "open") || b.openedAt - a.openedAt)
       .slice(0, limit)
-      .map(({ id, signal, severity, state, investigation, openedAt, resolvedAt }) =>
-        ({ id, signal, severity, state, investigation, openedAt, resolvedAt }));
+      .map(({ id, signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy }) =>
+        ({ id, signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy }));
   }
 
   async detail(id) {
     const item = this.records.get(id);
     if (!item) return null;
-    const { signal, severity, state, investigation, openedAt, resolvedAt } = item;
+    const { signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy } = item;
     const evidence = join(this.stateRoot, id, "context");
     const files = (await readdir(evidence)).filter(path => path.endsWith(".json")).sort().slice(-10);
     const context = await Promise.all(files.map(file => getJson(join(evidence, file), null)));
-    return { id, signal, severity, state, investigation, openedAt, resolvedAt, context };
+    return { id, signal, severity, state, investigation, openedAt, resolvedAt, resolvedBy, context };
   }
 }
