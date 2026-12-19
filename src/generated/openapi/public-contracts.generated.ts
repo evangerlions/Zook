@@ -80171,6 +80171,51 @@ export const AINovelPublicConfigSchema = {
   "type": "object",
   "additionalProperties": true,
   "properties": {
+    "announcements": {
+      "type": "array",
+      "description": "Public announcements surfaced in the signed-in message center. Never include private information.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "version",
+          "publishedAt",
+          "title",
+          "text"
+        ],
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Unique publication number. Increase for each new announcement."
+          },
+          "publishedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "text": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "details": {
+            "type": "string",
+            "pattern": "\\S",
+            "description": "Optional extra text revealed inline."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https://[^/?#\\s]",
+            "description": "Optional HTTPS details link without credentials."
+          }
+        }
+      }
+    },
     "notice": {
       "description": "Omit or use null to hide the bookshelf notice.",
       "anyOf": [
@@ -80791,6 +80836,16 @@ export const AINovelPublicConfigSchema = {
 } as const;
 
 export type AINovelPublicConfig = {
+  "announcements"?: (
+{
+  "version": number;
+  "publishedAt": string;
+  "title": string;
+  "text": string;
+  "details"?: string;
+  "url"?: string;
+}
+)[];
   "notice"?: (
 {
   "version": number;
@@ -80963,6 +81018,63 @@ export type AINovelNotice = {
   "maxDisplays": number;
 };
 
+export const AINovelAnnouncementsSchema = {
+  "type": "array",
+  "description": "Public announcements surfaced in the signed-in message center. Never include private information.",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "version",
+      "publishedAt",
+      "title",
+      "text"
+    ],
+    "properties": {
+      "version": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991,
+        "description": "Unique publication number. Increase for each new announcement."
+      },
+      "publishedAt": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "title": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "text": {
+        "type": "string",
+        "pattern": "\\S"
+      },
+      "details": {
+        "type": "string",
+        "pattern": "\\S",
+        "description": "Optional extra text revealed inline."
+      },
+      "url": {
+        "type": "string",
+        "format": "uri",
+        "pattern": "^https://[^/?#\\s]",
+        "description": "Optional HTTPS details link without credentials."
+      }
+    }
+  }
+} as const;
+
+export type AINovelAnnouncements = (
+{
+  "version": number;
+  "publishedAt": string;
+  "title": string;
+  "text": string;
+  "details"?: string;
+  "url"?: string;
+}
+)[];
+
 export const PublicConfigDataSchema = {
   "type": "object",
   "required": [
@@ -80986,6 +81098,51 @@ export const PublicConfigDataSchema = {
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "announcements": {
+          "type": "array",
+          "description": "Public announcements surfaced in the signed-in message center. Never include private information.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "version",
+              "publishedAt",
+              "title",
+              "text"
+            ],
+            "properties": {
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "Unique publication number. Increase for each new announcement."
+              },
+              "publishedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "title": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "text": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "details": {
+                "type": "string",
+                "pattern": "\\S",
+                "description": "Optional extra text revealed inline."
+              },
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "pattern": "^https://[^/?#\\s]",
+                "description": "Optional HTTPS details link without credentials."
+              }
+            }
+          }
+        },
         "notice": {
           "description": "Omit or use null to hide the bookshelf notice.",
           "anyOf": [
@@ -81616,6 +81773,16 @@ export type PublicConfigData = {
   "countryCode"?: string;
   "noticeHost"?: string;
   "config": {
+  "announcements"?: (
+{
+  "version": number;
+  "publishedAt": string;
+  "title": string;
+  "text": string;
+  "details"?: string;
+  "url"?: string;
+}
+)[];
   "notice"?: (
 {
   "version": number;
@@ -293317,6 +293484,7 @@ export type FrogSleepEnvelope = {
 // END FROGSLEEP GENERATED CONTRACTS
 
 export const GeneratedPublicContractNames = [
+  "AINovelAnnouncements",
   "AINovelNotice",
   "AINovelPublicConfig",
   "AccountDeletionData",

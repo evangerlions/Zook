@@ -135,7 +135,7 @@ export async function handleGetPublicAppConfig(this: BackendRouteContext,
   const countryCode = appId === "ai_novel"
     ? await this.resolveNetworkCountry(request)
     : undefined;
-  const noticeHost = appId === "ai_novel" && config.config.notice
+  const noticeHost = appId === "ai_novel" && (config.config.notice || config.config.announcements)
     ? getHeader(request.headers, "host")?.toLowerCase()
     : undefined;
   const result = { ...config, ...(countryCode && { countryCode }), ...(noticeHost && { noticeHost }) };

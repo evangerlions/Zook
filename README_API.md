@@ -348,6 +348,25 @@ AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `confi
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
 Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
 
+橘子写作的 `GET /api/v1/ai_novel/public/config` 可在 `data.config` 返回独立的消息中心公告。下发时会携带 `data.noticeHost`。公告是公开内容，客户端登录后显示。示例如下。
+
+```json
+{
+  "announcements": [
+    {
+      "version": 1,
+      "publishedAt": "2026-12-19T10:00:00+08:00",
+      "title": "云同步上线",
+      "text": "换台设备，接着写。",
+      "details": "在两台设备上登录同一个账号，开启云同步。",
+      "url": "https://orangewrite.cn/"
+    }
+  ]
+}
+```
+
+`details` 和不含凭证的 HTTPS `url` 可省略。发布新公告时递增版本号。打开消息中心即记录已展示的最高版本，无需展开。缺少数组或空数组表示没有公告。反馈提醒继续使用个人反馈接口。
+
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 
 ```json

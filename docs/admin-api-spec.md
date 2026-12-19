@@ -180,6 +180,8 @@ local/dev/online 的后台配置独立，不跨部署同步价格。
 删除 `billing.alipay` 停止新销售；旧订单、幂等重放和支付确认仍使用冻结金额。
 这些低敏价格随公开配置返回，App Store/Google Play 的价格仍由商店决定。
 
+在 `ai_novel` 的应用配置中使用 `announcements` 数组发布消息中心公告。每条包含唯一正整数 `version`、带时区的 `publishedAt`、`title` 和 `text`。可加 `details` 展开正文以及不含凭证的 HTTPS `url`。新公告使用比历史最高值更大的版本号，改错字保留原版本。保存与恢复都会校验格式。设为 `[]` 可清空。内容通过公开配置分发，不得填写个人反馈或私有信息。
+
 在同一个配置编辑器修改 `ai_novel` 的 `notice`，通过现有保存和历史恢复流程发布。配置包含
 `version`、`text`、`maxDisplays` 和可选的 HTTPS `url`。更新原公告时保留 `version`，向所有客户端
 发布新公告时增加 `version`。省略 `notice` 或设置为 `null` 可下架；保存和恢复时校验公告结构。

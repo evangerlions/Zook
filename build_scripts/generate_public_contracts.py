@@ -93,6 +93,7 @@ SPECS: dict[str, list[str]] = {
         "KickoffPublicConfig",
         "AINovelPublicConfig",
         "AINovelNotice",
+        "AINovelAnnouncements",
         "PublicConfigData",
         "ReleaseVersion",
         "ReleaseUpdateArtifact",
