@@ -1,3 +1,7 @@
+import { StorageReader, type StorageQuery } from "../../../modules/ai-novel/storage/report.ts";
+import { storagePool } from "../../../modules/ai-novel/storage/collector.ts";
+import { purgeExpiredBooks } from "../../../modules/ai-novel/sync/trash.ts";
+import { syncCommand } from "../../../modules/ai-novel/sync/store.ts";
 import { PostgresLlmToolUsageStore } from "./postgres-llm-tool-usage-store.ts";
 import {PostgresFilePurgeStore} from "./postgres-file-purge-store.ts";
 import type {FilePurgeTask} from "../../files/file-purge.types.ts";
@@ -145,6 +149,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   private initialized = false;
   private readonly opsHealth: PostgresOpsHealth;
   private constructor(private readonly pool: PostgresApplicationPool, private readonly seed: DatabaseSeed,
+    private readonly storageReader: StorageReader,
     private readonly opsDiagnostics: PostgresApplicationPool,
   ) {
     super();
@@ -181,6 +186,24 @@ export class PostgresDatabase extends ApplicationDatabase {
   override getYaoheziHealthStore(): PostgresYaoheziHealthStore { return new PostgresYaoheziHealthStore(this.pool); }
   override getYaoheziProfileStore(): PostgresYaoheziProfileStore { return new PostgresYaoheziProfileStore(this.pool); }
   getSleepGuestStore() { return new PostgresSleepGuestStore((sql,values) => this.query(sql,values), operation => this.withExclusiveSession(operation)); }
+  override syncStorage(query: StorageQuery) { return this.storageReader.read(query); }
+  override async purgeExpiredBooks() {
+    await this.pool.withRequestClient(purgeExpiredBooks);
+  }
+  override async cloudSync(owner: string, limits: import("../../../modules/ai-novel/sync/protocol.ts").Policy,
+    action: string, body: Record<string, unknown>) {
+    return this.pool.withRequestClient(async client => {
+      await client.query("BEGIN");
+      try {
+        const result = await syncCommand(client, owner, limits, action, body);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      }
+    });
+  }
   getPersonalSyncRepository() { return new PostgresPersonalSyncRepository(() => this.pool.connect(), () => this.sessionContext.getStore()); }
   getFrogSleepAdminStore() { return new PostgresFrogSleepAdminStore((sql, values) => this.query(sql, values)); }
   getLightTickRepository(): PostgresLightTickRepository { return this.lightTick; }
@@ -203,7 +226,7 @@ export class PostgresDatabase extends ApplicationDatabase {
       log: (message) => console.log(message),
     });
     const pool = new PostgresApplicationPool({ connectionString, max: options.poolMax, application_name: zookAppPoolName });
-    const database = new PostgresDatabase(pool, seed, new PostgresApplicationPool({ connectionString, max: 1 }));
+    const database = new PostgresDatabase(pool, seed, new StorageReader(storagePool(connectionString)), new PostgresApplicationPool({ connectionString, max: 1 }));
     await database.initialize();
     return database;
   }
@@ -246,7 +269,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   override async withFrogSleepBuddyCommandTransaction<T>(slotKeys: FrogSleepBuddyCommandSlotKey[], fn: () => Promise<T> | T): Promise<T> { return await this.buddyCommandTransaction.run(slotKeys, fn); }
   override async withFrogSleepBuddyInvitationDecisionSafetyTransaction<T>(key: FrogSleepBuddyInvitationDecisionSafetyKey, fn: () => Promise<T> | T): Promise<T> { return await this.buddyDecisionSafetyTransaction.run(key, fn); }
   override async close(): Promise<void> {
-    await Promise.all([this.pool.end(), this.opsDiagnostics.end()]);
+    await Promise.all([this.storageReader.close(), this.pool.end(), this.opsDiagnostics.end()]);
   }
   override getOpsHealthStore() { return this.opsHealth; }
   override async exportManagedState(): Promise<ManagedStateSnapshot> {

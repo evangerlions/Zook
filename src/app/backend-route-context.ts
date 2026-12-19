@@ -173,6 +173,7 @@ export class BackendRouteContext {
     return requireAdminSession(request);
   }
 
+  public syncStorage(query: import("../modules/ai-novel/storage/report.ts").StorageQuery) { return this.database.syncStorage(query); }
   public getLlmToolUsageStore() { return this.database.llmToolUsage; }
   public getFrogSleepAdminStore() { return this.database.getFrogSleepAdminStore(); }
   public getYaoheziHealthStore() { return this.database.getYaoheziHealthStore(); }

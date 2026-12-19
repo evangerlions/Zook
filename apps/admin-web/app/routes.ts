@@ -20,6 +20,7 @@ export default [
     route("ainovel-credits", "routes/ainovel-credits.tsx"),
     route("ainovel-web-search", "routes/ainovel-web-search.tsx"),
     route("ainovel-usage", "routes/ainovel-usage.tsx"),
+    route("ainovel-cloud-sync", "routes/ainovel-cloud-sync.tsx"),
     route("conversation-records", "routes/conversation-records.tsx"),
     route("conversation-history", "routes/conversation-history.tsx"),
     route("remote-log-pull", "routes/remote-log-pull.tsx"),

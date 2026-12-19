@@ -37,6 +37,10 @@ const PRODUCT_DEFINITIONS: readonly ProductDefinition[] = [
   { productKey: "pro_yearly", tier: "pro", billingPeriod: "P1Y" },
 ];
 
+export function hasAiNovelBillingTier(tier: string): boolean {
+  return PRODUCT_DEFINITIONS.some((product) => product.tier === tier);
+}
+
 export function buildAiNovelBillingCatalog(
   input: AiNovelBillingCatalogInput,
 ): CatalogData {

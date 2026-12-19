@@ -1,3 +1,4 @@
+import { syncSettings } from "../ai-novel/sync/admin.ts";
 import { validateRuntimeScope } from "../lighttick/lighttick-runtime-scope.ts";
 import {validateMarketDeliveryConfig} from "../lighttick/investments/market/market-policy.service.ts";
 import { ApplicationDatabase } from "../../infrastructure/database/application-database.ts";
@@ -124,6 +125,13 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
       apps: (await Promise.all(apps.map((app) => this.toSummary(app))))
         .sort((left, right) => left.appName.localeCompare(right.appName, "zh-CN")),
     };
+  }
+
+  async cloudSyncSettings(input?:unknown) {
+    await this.requireConfigApp("ai_novel");
+    const result = await syncSettings(this.appConfigService,input);
+    if(input!==undefined)await this.managedStateStore.save(this.database);
+    return result;
   }
 
   async getConfig(appId: string, revision?: number): Promise<AdminConfigDocument> {

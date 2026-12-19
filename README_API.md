@@ -3778,3 +3778,18 @@ For scoped actions, dated additions and reviewed rescheduling recheck the owner 
 `POST /api/v1/lighttick/change-proposals/{proposalId}/undo` 撤销已接受提案造成的排期变更，恢复接受前的排期。请求带 `Idempotency-Key`，请求体为 `LightTickVersionedCommandRequest`（含 `base_version`，取提案当前 `version`）。成功返回提案数据，`status` 进入新终态 `undone`（状态机 `accepted → undone`）。v1 硬边界：仅支持排期调整（`defer_task`）类提案一键撤销，diff 含其他动作返回 `409`；且要求提案带接受时写入的排期快照（功能上线前接受的历史提案缺快照，返回 `409`）。放行条件为全部满足：接受在 24 小时内、受影响任务均未开始（无执行进度且状态为 `pending`/`deferred`）、提案所依据的规划条件未变化、当前生效计划仍是接受时生成的计划。任一条件不满足返回 `409`，带客户端可直接展示的中文原因并引导生成反向提案；提案不存在返回 `404`。撤销按快照原子回退受影响任务的排期与状态，`accepted` 提案转 `undone`，计划谱系与账本全保留。成功撤销写入 `undone` 时间线事件并归属 `user`，足迹账本同时保留原变更与撤销记录。同键重放返回原结果，不二次撤销。
 
 `LightTickTimelineItem` 新增可选 `event`（`generated`、`confirmed`、`modified`、`undone`、`applied`）与 `actor`（`user`、`ai`、`system`）。缺省 `event` 视为普通状态快照，缺省 `actor` 按 `system` 显示，与旧条目兼容；字段随时间线读取返回。
+
+## OrangeWrite 云同步（开发中）
+
+需先执行迁移 180 和 181。应用配置 `ai_novel.cloud_sync` 默认关闭。本地测试配置为
+`{"enabled":true,"maxBooks":{"free":1,"plus":10,"pro":50,"max":200}}`。
+仅在完成协议、冲突恢复和双端验收后开放。用户和区域取自已认证会话。
+POST `/api/v1/ai_novel/sync/{status,mode,consent,list,operations,changes}`，
+契约见工作区 `api/openapi/ainovel/cloud-sync.yaml`。先读 status，写入携带 modeVersion
+和唯一 opId，同一操作重试保持原参数。未同意或本地模式下禁止读写作品。
+changes 用 after、until 固定快照，落盘后用 next 翻页。计数仅含当前代有效作品。
+canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有上限并能容纳当前云端作品时为 true。仅设置 Max 名额不会开放 Max 购买入口。
+写作对话 dialogue 和 completeTurn 的 generation 须为 0 到 2147483647 的整数，格式错误返回 400 REQ_INVALID_BODY。
+
+对话有独立进度。operations 的 dialogue 以 topic、generation、turn 标识完整分支。write:<book> 需要有效作品，kickoff:<session> 用代次 0。开书结束发送 {id, retired:true}，旧分支不能复活。list 传 channel=dialogues 和 after，逐条返回最新分支，空数组表示结束。operations 的 completeTurn 按 topic、generation、terminal（末条助手消息 ID）登记服务端首次完成时间，上传顺序不改变已登记的时间。未登记的离线历史首次上传时登记。无法证明完成时间的独立分支只保存副本，不覆盖当前对话；延续当前历史和明确清除上下文除外。结束标记需提供 baseVersion，旧版本不能结束已更新的讨论。服务端校验清除上下文标记。客户端不执行历史工具调用。
+管理员使用 GET/PUT /api/v1/admin/apps/ai_novel/cloud-sync 读取或保存 enabled 与 maxBooks（free、plus、pro、max 非负整数）。配置有修订记录。

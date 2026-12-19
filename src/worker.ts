@@ -1,3 +1,4 @@
+import { startStorageWorker } from "./modules/ai-novel/storage/collector.ts";
 import {FilePurgeService} from "./infrastructure/files/file-purge.service.ts";
 import {PersistentFileStore} from "./infrastructure/files/persistent-file-store.ts";
 import { RedisJobQueue } from "./infrastructure/queue/bullmq/redis-queue.ts";
@@ -78,6 +79,7 @@ async function runTick(): Promise<void> {
     await runtime.services.contentSafetyService.cleanupExpiredRecords();
     await runtime.database.getBuddySupportRepository().cleanup("frogsleep", new Date().toISOString());
     const replay = await runtime.services.failedEventRetryService.retryDueEvents();
+    await runtime.database.purgeExpiredBooks();
     const smsCleanup = await runtime.services.smsVerificationCleanupService.runDailyCleanupIfDue();
     const llmCleanup = await runtime.services.llmObservabilityRetentionService.runDailyCleanupIfDue();
     const llmCircuitConfirmation = await runtime.services.llmRouteCircuitRecoveryService.runPendingConfirmations();
@@ -178,3 +180,4 @@ setInterval(() => {
 }, QUEUE_DRAIN_INTERVAL_MS);
 
 startWorkerReadiness(databaseUrl, queue);
+startStorageWorker(databaseUrl, runtime.logger);

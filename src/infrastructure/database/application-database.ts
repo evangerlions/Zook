@@ -1,3 +1,4 @@
+import { pending, type StorageQuery } from "../../modules/ai-novel/storage/report.ts";
 import type { LlmToolUsageStore } from "./llm-tool-usage-store.ts";
 import type { FeedbackConversationRecord, FeedbackConversationStore } from "./feedback-conversation-store.ts";
 import type {FilePurgeTask} from "../files/file-purge.types.ts";
@@ -93,6 +94,12 @@ export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
   abstract readonly aiNovelConversationStore: AiNovelConversationStore;
   abstract readonly aiNovelCreditsStore: AiNovelCreditsStore;
   abstract getSleepGuestStore(): SleepGuestStore;
+  async syncStorage(_query: StorageQuery): Promise<unknown> { return pending(); }
+  async purgeExpiredBooks(): Promise<void> {}
+  async cloudSync(_owner: string, _limits: import("../../modules/ai-novel/sync/protocol.ts").Policy,
+    _action: string, _body: Record<string, unknown>): Promise<Record<string, unknown>> {
+    throw new Error("Cloud sync requires a transactional database");
+  }
   abstract getPersonalSyncRepository(): PersonalSyncRepository;
   abstract getFrogSleepAdminStore(): FrogSleepAdminStore;
   abstract withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T>;

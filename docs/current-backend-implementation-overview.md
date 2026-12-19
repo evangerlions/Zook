@@ -1062,3 +1062,7 @@ The course library reads owner modules and filters collections and lessons befor
 ### LightTick 家庭理财
 
 家用 CNY 台账以本人工作区保存账户、历史观测、目标预留、待收付、内部划转及月报。证券账户通过已保存估值引用原投资领域。单标的情景按本人输入计算仓位、现金底线及到账影响，确认的决定写入原投资日志。AI 可对匿名计算发现排序，规则结果支持独立读取。写入使用 `full` 范围和所有者事务，读取与导出按当前本人身份授权。详见 [家庭理财 API](../README_API.md#lighttick-家庭理财)。
+
+### AINovel cloud storage reporting
+
+Migration 168 adds two reporting tables. The Redis worker starts the independent collector after 30 seconds and schedules another pass one hour after success or five minutes after deferral. The API serves precomputed Admin reports only. Both worker and API use their own single-connection pool per process, a 100 ms lock timeout and a two-second statement timeout. No triggers or extra analytics writes on the sync path. Service health counters are bounded in memory. Inspect sync.storage.start, published, deferred and skipped events, report age and skipped accounts. A slow account retains its previous totals until a later successful pass. See docs/admin-api-spec.md for scope and limitations.

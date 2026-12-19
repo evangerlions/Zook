@@ -1,3 +1,4 @@
+import { syncAction } from "./ainovel-sync.ts";
 import type { HttpRequest } from "../shared/types.ts";
 import { isAdminAiNovelCreditRequest } from "./admin-ai-novel-credit-routes.ts";
 import { isAdminAiNovelSearchTestRequest } from "./admin-ai-novel-search-routes.ts";
@@ -10,6 +11,7 @@ import { isLightTickReadingDiscoveryRequest, isLightTickReadingTranslationReques
 
 /** These handlers rely on their existing database operations to own transaction boundaries. */
 export function usesScopedRequestTransactions(request: Pick<HttpRequest, "method" | "path">): boolean {
+  if (syncAction(request)) return true;
   return isAiNovelInferenceRequest(request)
     || isAiNovelWebSearchRequest(request)
     || isAiNovelCreditBalanceRequest(request)
