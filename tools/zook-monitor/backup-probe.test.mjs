@@ -18,7 +18,8 @@ test("backup reports outages, staleness, recovery and never copies arbitrary sta
     assert.equal(result.status, Object.keys(state).length ? "down" : "ok");
     assert.ok(!JSON.stringify(result).includes("private"));
   }
-  assert.deepEqual(deliveryChannels({signal:"backup"}), ["lark","email"]);
+  assert.deepEqual(deliveryChannels({ signal: "backup" }), ["leo", "email"]);
+  assert.deepEqual(deliveryChannels({ signal: "backup" }, "lark"), ["lark", "email"]);
 });
 
 test("throttled backup grace requires a live attempt, with a hard cutoff", async t => {

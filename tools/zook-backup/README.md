@@ -65,7 +65,7 @@ tool="$HOME/.zook/backup/zook-backup"
 
 4. ./install.sh enable 注册独立登录用户 LaunchAgent。登录后及每 5 分钟检查，按上表调度，逻辑导出每个指定窗口只尝试一次，不并发。单次超时 45 分钟。卷不匹配、空间不足 10% 停止，低于 20% 标记告警。掉盘、强制关机后检查 .incoming-*，确认无运行任务后再处理残留。
 5. 数据位于 /Volumes/SSD/Development/Backups/u43。prune 开启后按 UTC 保留最新 48 小时桶、30 日桶、12 周桶和 12 月桶的并集，每桶保留最新完整批次。部分批次单独保留每组件及生产库附件组合最近两份。演练通过的最近两批及排障批次手动在批次内创建 KEEP 防删除。关闭清理时必须关注容量。
-6. Monitor 的 config.json 加入 "backup": true 才会读取 ~/.zook/backup/status.json。逻辑日备超 26 小时、增量超 105 分钟（传输中宽限到 160 分钟）、物理基线超 27 小时、接收器异常或附件不完整时，沿用连续采样及飞书、邮件通知。单独升级 Monitor 前先合并 Mac mini 现场差异。本机断电时需另设外部心跳。
+6. Monitor 的 config.json 加入 "backup": true 才会读取 ~/.zook/backup/status.json。逻辑日备超 26 小时、增量超 105 分钟（传输中宽限到 160 分钟）、物理基线超 27 小时、接收器异常或附件不完整时，沿用连续采样，通过配置的主渠道和邮件通知。单独升级 Monitor 前先合并 Mac mini 现场差异。本机断电时需另设外部心跳。
 7. 更新时等待当前作业结束，remove-client 停止调度并移除客户端程序，再按同一版本重装两端、手动验证并 enable。remove-server 卸载程序。另行撤销授权并关闭 Monitor 对应配置。卸载不删数据或密钥。
 
 ## 隔离恢复演练
