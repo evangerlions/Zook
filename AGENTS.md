@@ -44,3 +44,7 @@
 - **LLM** — `common.llm_service.models[].key` 每个模型只保留一个逻辑标识，AINovel 也只引用该标识。新上游加在 `routes[]`。服务商、凭证和含必要后缀的完整 `providerModel` 放在路由或服务商配置。DeepSeek V4 Flash 和 Pro 分别统一为 `deepseek-v4-flash` 和 `deepseek-v4-pro`。
 - **Admin** — `apps/admin-web` 复用 Ant Design（antd）组件和交互，不引入新组件库。
 - **LightTick** — 后端只在 Zook 开发，工作树用 `.worktrees/lighttick-*-backend`。客户端在 `../plan/LightTick-{iOS,Android,Web}`，产品资料在 `../plan/docs`。涉及 API、AI 或持久化时先对齐 Zook 实现和合同。`archive/lighttick-backend` 只供追溯，禁止开发、运行时依赖和独立部署。
+
+## 备份工具
+
+- `tools/zook-backup` 与业务服务共用 Git 仓库，独立安装、更新和卸载。禁止接入业务镜像、根 npm 依赖、API、Worker 及 dev/online 发布流程。Monitor 只读脱敏状态文件。私钥、密文归档与运行配置留在仓库外。

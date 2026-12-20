@@ -280,3 +280,15 @@ test("monitor alerts and recovers without queueing Codex for incidents or feedba
   assert.deepEqual(sent, ["[Zook warning] llm opened", "[Zook warning] feedback opened", "[Zook warning] llm resolved"]);
   assert.deepEqual(incidents.latest().map(item => item.investigation), ["disabled", "disabled"]);
 });
+
+test("backup incident opens and recovers independently of service readiness", async t => {
+  const { dir, incidents } = await fixture(t);
+  const backupPath = join(dir, "status.json");
+  const monitor = new Monitor({ incidents, backupPath, log, fast: async () => restored, business });
+  for (let i = 0; i < defaults.strikes; i++) await monitor.tick();
+  assert.ok(incidents.active("backup"));
+  assert.ok(!incidents.active("service"));
+  await writeFile(backupPath, JSON.stringify({ lastSuccess: Math.floor(Date.now() / 1000) }));
+  for (let i = 0; i < defaults.strikes; i++) await monitor.tick();
+  assert.ok(!incidents.active("backup"));
+});

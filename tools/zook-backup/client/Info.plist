@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>net.youwoai.zook.backup.starter</string>
+<key>CFBundleName</key><string>Zook Backup</string>
+<key>CFBundleExecutable</key><string>ZookBackup</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>LSUIElement</key><true/>
+<key>NSRemovableVolumesUsageDescription</key>
+<string>在外置 SSD 的 Development/Backups/u43 目录保存和校验 Zook 加密备份。</string>
+</dict></plist>
