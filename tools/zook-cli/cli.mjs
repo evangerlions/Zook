@@ -13,7 +13,8 @@ async function jsonInput() {
 }
 
 const help = `zook-cli [--origin HTTPS_URL] [--profile NAME]
-  auth login --role operator|monitor   (JSON username/password on stdin)
+  auth login --role operator|monitor|feedback   (JSON username/password on stdin)
+  --profile ops uses the feedback role (monitor reads plus AINovel feedback).
   auth status | logout
   api list [filter] | describe METHOD PATH
   api call METHOD PATH [--json | --verify]
@@ -25,7 +26,7 @@ async function main() {
     allowPositionals: true, options: {
       origin: { type: "string", default: process.env.ZOOK_ORIGIN ?? "https://app.youwoai.net" },
       profile: { type: "string", default: process.env.ZOOK_PROFILE ?? "operator" },
-      role: { type: "string", default: "operator" }, json: { type: "boolean" },
+      role: { type: "string" }, json: { type: "boolean" },
       verify: { type: "boolean" }, help: { type: "boolean" },
     },
   });
@@ -38,9 +39,13 @@ async function main() {
   }
   const origin = serverOrigin(values.origin);
   const directory = process.env.ZOOK_CLI_STATE ?? join(homedir(), ".zook", "cli");
-  const vault = new FileVault({ origin, name: values.profile, directory });
+  const expectedRole = values.profile === "ops" ? "feedback" : undefined;
+  const role = values.role ?? expectedRole ?? "operator";
+  if (expectedRole && role !== expectedRole) throw new Error("The ops profile requires the feedback role.");
+  if (role === "feedback" && !expectedRole) throw new Error("Use --profile ops for the feedback role.");
+  const vault = new FileVault({ origin, name: values.profile, directory, expectedRole });
   const cli = new ZookClient({ origin, vault });
-  if (group === "auth" && action === "login") return cli.login(values.role, await jsonInput());
+  if (group === "auth" && action === "login") return cli.login(role, await jsonInput());
   if (group === "auth" && action === "status") return cli.describe(await vault.read());
   if (group === "auth" && action === "logout") return cli.revoke();
   if (["sql", "feedback", "llm"].includes(group) && !action) return cli.call("GET", `/api/v1/ops/${group}`, { allowUnavailable: group === "sql" });

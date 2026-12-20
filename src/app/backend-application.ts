@@ -1,3 +1,4 @@
+import { syncAction, handleCloudSync } from "./ainovel-sync.ts";
 import { ownsIdentityAuthTransaction } from "./identity-auth-routes.ts";
 import { usesScopedRequestTransactions } from "./scoped-request-transactions.ts";
 import { isOpsPath, tryHandleOpsRoutes } from "./ops-routes.ts";
@@ -345,6 +346,13 @@ export class BackendApplication extends BackendRouteContext {
       return aiOutputReportingResponse;
     }
 
+    const sync = syncAction(request);
+    if (sync) {
+      const { userId } = await this.authenticateProductRequest(request, "ai_novel");
+      const region = await this.resolveAccountRegion(request, "ai_novel", userId);
+      const data = await handleCloudSync(this.database, this.aiNovelBillingService, this.logger, request, userId, region, sync);
+      return this.ok(data, request.requestId as string);
+    }
     const aiNovelResponse = await tryHandleAiNovelRoutes.call(this, request);
     if (aiNovelResponse) {
       return aiNovelResponse;

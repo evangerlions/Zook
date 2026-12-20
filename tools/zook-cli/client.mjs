@@ -63,7 +63,7 @@ export class ZookClient {
   }
 
   async login(role, { username, password }) {
-    if (!["operator", "monitor"].includes(role) || typeof username !== "string" || typeof password !== "string") {
+    if (!["operator", "monitor", "feedback"].includes(role) || typeof username !== "string" || typeof password !== "string") {
       throw new Error("Provide username and password as JSON on stdin.");
     }
     return this.vault.exclusive(async () => {

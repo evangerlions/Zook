@@ -9,7 +9,19 @@ export interface OpsSqlHealth {
   } | null;
 }
 
+export interface OpsFeedbackItem {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  status: "new" | "doing" | "done";
+  needsReply: boolean;
+  lastUserMessageAt: string;
+  lastSupportMessageAt: string | null;
+}
+
 export interface OpsFeedbackSummary {
+  items: OpsFeedbackItem[];
+  nextCursor: string | null;
   pendingReplies: number;
   oldestPendingAt: string | null;
 }
@@ -30,6 +42,6 @@ export interface OpsLlmCounts {
 
 export interface OpsHealthStore {
   sql(): Promise<OpsSqlHealth>;
-  feedback(): Promise<OpsFeedbackSummary>;
+  feedback(cursor?: string): Promise<OpsFeedbackSummary>;
   llm(): Promise<OpsLlmSummary>;
 }

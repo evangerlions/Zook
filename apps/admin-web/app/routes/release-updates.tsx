@@ -156,7 +156,7 @@ export default function ReleaseUpdatesRoute() {
       </header>
 
       <Alert
-        description="每个 target 用 platform + channel 区分版本：download 需要 downloadUrl，store 需要 storeUrl；latest.messageI18n 可选配置各语言更新提示，未配置时客户端不显示替代文案；mandatory 和 minimumSupported 由客户端用于强制升级判断；reminder.maxCount 控制最多提醒次数（0 为不限），reminder.intervalSeconds 控制提醒间隔。experiments 只下发启用中的实验包。"
+        description="每个 target 用 platform + channel 区分版本：download 需要 downloadUrl（Web 刷新当前页面，可省略），store 需要 storeUrl；latest.messageI18n 可选配置各语言更新提示，未配置时客户端不显示替代文案；mandatory 和 minimumSupported 由客户端用于强制升级判断；reminder.maxCount 控制最多提醒次数（0 为不限），reminder.intervalSeconds 控制提醒间隔。experiments 只下发启用中的实验包。"
         message="配置提示"
         type="info"
         showIcon

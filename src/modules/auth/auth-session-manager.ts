@@ -235,6 +235,17 @@ export class AuthSessionManager {
       app.id,
       command.userId,
     );
+    if (app.id === "ai_novel") {
+      return this.database.withAiNovelAccounts([command.userId], async () => {
+        await this.appRegistryService.ensureExistingMembership(app.id, command.userId);
+        await this.database.authIdentityStore.deleteChanges(app.id, command.userId);
+        await this.database.aiNovelDeletions.schedule(command.userId, now);
+        await this.database.updateAppUserStatus(app.id, command.userId, "PENDING_DELETION", now.toISOString());
+        const revokedSessions = await this.revokeAllSessions(app.id, command.userId, now);
+        // Legacy clients use this flag to sign out after access is removed.
+        return { deleted: true as const, revokedSessions };
+      });
+    }
     const operation = async () => await this.deleteAppAccountData(app.id, command.userId, now);
     if (app.id !== "frogsleep") return await operation();
     return await this.database.withFrogSleepBuddyCommandTransaction([
@@ -391,7 +402,7 @@ export class AuthSessionManager {
     return parts.join("; ");
   }
 
-  private async getAccessTokenVersion(
+  async getAccessTokenVersion(
     userId: string,
     appId: string,
   ): Promise<number> {

@@ -11,17 +11,23 @@ function requirePrivate(stat, directory) {
 }
 
 export class FileVault {
-  constructor({ origin, name, directory }) {
+  constructor({ origin, name, directory, expectedRole }) {
+    this.expectedRole = expectedRole;
     this.directory = join(directory, "sessions");
     const key = createHash("sha256").update(JSON.stringify([origin, name])).digest("hex");
     this.path = join(this.directory, key + ".json");
+  }
+
+  validateRole(value) {
+    if (this.expectedRole && value?.role !== this.expectedRole) throw new Error("Unexpected Zook session role.");
+    return value;
   }
 
   async read() {
     try {
       requirePrivate(await lstat(this.directory), true);
       requirePrivate(await lstat(this.path), false);
-      return JSON.parse(await readFile(this.path, "utf8"));
+      return this.validateRole(JSON.parse(await readFile(this.path, "utf8")));
     } catch (error) {
       if (error.code === "ENOENT") return null;
       if (error instanceof SyntaxError) throw new Error("Invalid Zook session file.");
@@ -30,6 +36,7 @@ export class FileVault {
   }
 
   async write(value) {
+    this.validateRole(value);
     const temporary = this.path + "." + randomUUID() + ".tmp";
     try {
       await writeFile(temporary, JSON.stringify(value), { mode: 0o600, flag: "wx" });

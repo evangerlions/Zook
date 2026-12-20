@@ -7,9 +7,13 @@ import { toIsoString } from "./postgres-row-utils.ts";
 type PostgresQuery = (sql: string, values?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
 
 function parseSnapshot(row: Record<string, unknown>): AiNovelStatisticsSnapshotRecord {
+  const detail = row.writing_detail as import("../../../shared/types/ai-novel-statistics.ts").WritingDetail | null;
   return {
     appId: String(row.app_id),
     userId: String(row.user_id),
+    books: detail?.books,
+    hourlyDate: detail?.hourlyDate,
+    hourlyWords: detail?.hourlyWords,
     totalWorks: Number(row.total_works ?? 0),
     totalWords: Number(row.total_words ?? 0),
     totalChapters: Number(row.total_chapters ?? 0),
@@ -24,6 +28,9 @@ function parseDaily(row: Record<string, unknown>): AiNovelDailyStatisticsRecord 
     userId: String(row.user_id),
     date: String(row.date_key),
     words: Number(row.words ?? 0),
+    chatTokens: Number(row.chat_tokens ?? 0),
+    embeddingTokens: Number(row.embedding_tokens ?? 0),
+    hourlyTokens: row.hourly_tokens as Record<number, number>,
     tokens: Number(row.tokens ?? 0),
     active: Boolean(row.active),
     updatedAt: toIsoString(row.updated_at),
@@ -37,10 +44,11 @@ export class PostgresAiNovelStatisticsStore {
     await this.query(
       `INSERT INTO zook_ai_novel_statistics_snapshots (
          app_id, user_id, total_works, total_words, total_chapters,
-         active_writing_days, updated_at
+         active_writing_days, updated_at, writing_detail
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $8::jsonb)
        ON CONFLICT (app_id, user_id) DO UPDATE SET
+         writing_detail = EXCLUDED.writing_detail,
          total_works = EXCLUDED.total_works,
          total_words = EXCLUDED.total_words,
          total_chapters = EXCLUDED.total_chapters,
@@ -54,6 +62,7 @@ export class PostgresAiNovelStatisticsStore {
         record.totalChapters,
         record.activeWritingDays,
         record.updatedAt,
+        JSON.stringify({ books: record.books, hourlyDate: record.hourlyDate, hourlyWords: record.hourlyWords }),
       ],
     );
   }
@@ -64,7 +73,7 @@ export class PostgresAiNovelStatisticsStore {
   ): Promise<AiNovelStatisticsSnapshotRecord | undefined> {
     const result = await this.query(
       `SELECT app_id, user_id, total_works, total_words, total_chapters,
-              active_writing_days, updated_at
+              active_writing_days, updated_at, writing_detail
        FROM zook_ai_novel_statistics_snapshots
        WHERE app_id = $1 AND user_id = $2
        LIMIT 1`,
@@ -112,17 +121,25 @@ export class PostgresAiNovelStatisticsStore {
     userId: string,
     date: string,
     tokens: number,
-    updatedAt: string,
+    updatedAt: string, source?: "chat" | "embedding",
   ): Promise<void> {
     await this.query(
       `INSERT INTO zook_ai_novel_daily_statistics (
-         app_id, user_id, date_key, words, tokens, active, updated_at
+         app_id, user_id, date_key, words, tokens, active, updated_at,
+         chat_tokens, embedding_tokens, hourly_tokens
        )
-       VALUES ($1, $2, $3, 0, $4, FALSE, $5::timestamptz)
+       VALUES ($1, $2, $3, 0, $4, FALSE, $5::timestamptz,
+          $6, $7, jsonb_build_object($8::text, $4::integer))
        ON CONFLICT (app_id, user_id, date_key) DO UPDATE SET
+         chat_tokens = zook_ai_novel_daily_statistics.chat_tokens + EXCLUDED.chat_tokens,
+         embedding_tokens = zook_ai_novel_daily_statistics.embedding_tokens + EXCLUDED.embedding_tokens,
+         hourly_tokens = zook_ai_novel_daily_statistics.hourly_tokens || jsonb_build_object(
+           $8::text, COALESCE((zook_ai_novel_daily_statistics.hourly_tokens ->> $8::text)::bigint, 0) + EXCLUDED.tokens
+         ),
          tokens = zook_ai_novel_daily_statistics.tokens + EXCLUDED.tokens,
          updated_at = EXCLUDED.updated_at`,
-      [appId, userId, date, Math.max(0, Math.floor(tokens)), updatedAt],
+      [appId, userId, date, tokens, updatedAt, source === "chat" ? tokens : 0,
+        source === "embedding" ? tokens : 0, (new Date(updatedAt).getUTCHours() + 8) % 24],
     );
   }
 
@@ -143,7 +160,7 @@ export class PostgresAiNovelStatisticsStore {
       clauses.push(`date_key <= $${values.length}`);
     }
     const result = await this.query(
-      `SELECT app_id, user_id, date_key, words, tokens, active, updated_at
+      `SELECT app_id, user_id, date_key, words, tokens, active, updated_at, chat_tokens, embedding_tokens, hourly_tokens
        FROM zook_ai_novel_daily_statistics
        WHERE ${clauses.join(" AND ")}
        ORDER BY date_key ASC`,

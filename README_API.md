@@ -336,7 +336,7 @@ GET  /api/v1/my-todo/callbacks/oauth/google
 
 升级提醒使用独立的 `GET /api/v1/{productKey}/public/update`。它从公共
 `common.release_updates` 目录按产品 key 投影，只返回当前产品启用的 target；target
-用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址，
+用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址（Web 刷新当前页面，可省略 `downloadUrl`），
 `delivery=store` 提供商店地址。Android 的 OPPO、荣耀和 vivo target 可返回对应的原生商店地址。该接口不负责比较客户端版本、下载、安装或提交商店审核，
 这些动作由产品客户端完成。target 的 `reminder.maxCount`（0 表示不限）和
 `reminder.intervalSeconds` 提供可选升级提醒的次数与最小间隔；`mandatory` 强制升级不受
@@ -347,6 +347,25 @@ AINovel 的 `GET /api/v1/ai_novel/public/config` 响应 `data.countryCode` 可�
 AINovel 读取既有 `GET /api/v1/ai_novel/public/config` 时，也会在 `config.releaseUpdate`
 中收到同一份 AINovel 专属投影，便于客户端减少一次请求。
 Apple 客户端分别匹配 `ios/app-store` 和 `macos/app-store`。两端独立比较版本与构建号，未配置本平台时不提示。
+
+橘子写作的 `GET /api/v1/ai_novel/public/config` 可在 `data.config` 返回独立的消息中心公告。下发时会携带 `data.noticeHost`。公告是公开内容，客户端登录后显示。示例如下。
+
+```json
+{
+  "announcements": [
+    {
+      "version": 1,
+      "publishedAt": "2026-12-19T10:00:00+08:00",
+      "title": "云同步上线",
+      "text": "换台设备，接着写。",
+      "details": "在两台设备上登录同一个账号，开启云同步。",
+      "url": "https://orangewrite.cn/"
+    }
+  ]
+}
+```
+
+`details` 和不含凭证的 HTTPS `url` 可省略。发布新公告时递增版本号。打开消息中心即记录已展示的最高版本，无需展开。缺少数组或空数组表示没有公告。反馈提醒继续使用个人反馈接口。
 
 该接口的 `data.config.notice` 可选，供书架展示公告。对象示例：
 
@@ -544,6 +563,8 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 10. `POST /api/v1/auth/password/email-code` 和 `POST /api/v1/auth/password/sms-code` 为了避免账号探测，在目标账号不存在、账号被封或当前 app 不允许该账号走密码找回时，也会返回 `{ accepted: true }`；真正的校验在 `reset` / `reset-by-sms` 阶段完成。
 11. 账号删除接口：
     `POST /api/v1/users/me/delete` 需要 Bearer 鉴权，请求体为 `{ "appId": "app_a", "confirmation": "DELETE" }`。
+    仅 ai_novel 在收到申请后立即撤销会话和待领取的扫码登录授权、终止未完成的换绑，并将账号置为 PENDING_DELETION。旧响应 deleted=true 表示申请已受理。168 小时内主动登录成功会取消注销，刷新会话、发验证码和未通过地区检查的登录均不会取消。到期后无法恢复，即使 worker 尚未完成清理。
+    以下清理对 ai_novel 由 worker 到期执行，其他产品沿用原时机。
     删除语义是 app-scoped：服务端会把当前 `zook_app_users(appId,userId)` 标记为 `DELETED`，撤销该 app 下当前用户所有 session，并清理该 app 下可归属到该用户的运行数据；不会删除或匿名化全局 `zook_users` 身份记录，audit logs 会保留。
     删除后同一 Zook 身份不能被自动重新加入当前 app，后续登录会返回 `403 APP_MEMBER_DELETED`。
 12. 当前短信验证码能力已经接入腾讯云短信发送；腾讯云图形验证码能力已在服务端预置，但目前短信主业务默认不启用验证码风控。
@@ -1589,7 +1610,7 @@ GET  /api/v1/my-todo/callbacks/oauth/google
 
 升级提醒使用独立的 `GET /api/v1/{productKey}/public/update`。它从公共
 `common.release_updates` 目录按产品 key 投影，只返回当前产品启用的 target；target
-用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址，
+用 `platform + channel` 区分平台和商店，`delivery=download` 提供包下载地址（Web 刷新当前页面，可省略 `downloadUrl`），
 `delivery=store` 提供商店地址。Android 的 OPPO、荣耀和 vivo target 可返回对应的原生商店地址。该接口不负责比较客户端版本、下载、安装或提交商店审核，
 这些动作由产品客户端完成。target 的 `reminder.maxCount`（0 表示不限）和
 `reminder.intervalSeconds` 提供可选升级提醒的次数与最小间隔；`mandatory` 强制升级不受
@@ -1732,7 +1753,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 | `GET` | `/api/v1/ai_novel/models` | 支持未登录访问；提供 Bearer 时校验 AINovel scope；返回模型及消耗倍率 |
 | `POST` | `/api/v1/ai_novel/ai/embeddings`           | AINovel embeddings 能力接口，需要 Bearer 鉴权，按 `scene_key` / `sceneKey` 选择服务端 scene                                          |
 | `POST` | `/api/v1/ai_novel/feedback`                | AINovel 用户反馈提交接口，需要 Bearer 鉴权；正文 trim 后 20–10,000 字，最多 5 张压缩图片；可选内部 SMTP 提醒不会影响提交结果       |
-| `GET` | `/api/v1/ai_novel/feedback` | 列出当前账号的反馈，按最近消息排序，返回 `items`、`hasUnread` 及可选 `nextCursor` |
+| `GET` | `/api/v1/ai_novel/feedback` | 列出当前账号的反馈，按最近消息排序，返回 `items`、`hasUnread` 及可选 `nextCursor`。已结单对话收到新的用户消息后重新进入待回复，重复提交同一消息不会重开 |
 | `GET` | `/api/v1/ai_novel/feedback/{feedbackId}` | 读取当前账号的反馈对话。页内从旧到新，`cursor` 用于读取更早消息 |
 | `POST` | `/api/v1/ai_novel/feedback/{feedbackId}/messages` | 回复文字、图片或图文。传 `submissionKey`，重试时复用同一个值 |
 | `POST` | `/api/v1/ai_novel/feedback/{feedbackId}/read` | 传 `messageId`，将该消息及之前的回复标为已读 |
@@ -1802,6 +1823,8 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 10. `POST /api/v1/auth/password/email-code` 和 `POST /api/v1/auth/password/sms-code` 为了避免账号探测，在目标账号不存在、账号被封或当前 app 不允许该账号走密码找回时，也会返回 `{ accepted: true }`；真正的校验在 `reset` / `reset-by-sms` 阶段完成。
 11. 账号删除接口：
     `POST /api/v1/users/me/delete` 需要 Bearer 鉴权，请求体为 `{ "appId": "app_a", "confirmation": "DELETE" }`。
+    仅 ai_novel 在收到申请后立即撤销会话和待领取的扫码登录授权、终止未完成的换绑，并将账号置为 PENDING_DELETION。旧响应 deleted=true 表示申请已受理。168 小时内主动登录成功会取消注销，刷新会话、发验证码和未通过地区检查的登录均不会取消。到期后无法恢复，即使 worker 尚未完成清理。
+    以下清理对 ai_novel 由 worker 到期执行，其他产品沿用原时机。
     删除语义是 app-scoped：服务端会把当前 `zook_app_users(appId,userId)` 标记为 `DELETED`，撤销该 app 下当前用户所有 session，并清理该 app 下可归属到该用户的运行数据；不会删除或匿名化全局 `zook_users` 身份记录，audit logs 会保留。
     删除后同一 Zook 身份不能被自动重新加入当前 app，后续登录会返回 `403 APP_MEMBER_DELETED`。
 12. 当前短信验证码能力已经接入腾讯云短信发送；腾讯云图形验证码能力已在服务端预置，但目前短信主业务默认不启用验证码风控。
@@ -3800,3 +3823,50 @@ China accounts must have a linked phone number and other accounts a linked email
 The chapter task counts a successful `chapter_draft` LLM request started after redemption. Both the original redemption and this chapter task count once per invited account. See the [OpenAPI contract](api-contracts/openapi/ainovel/invitations.yaml) for response fields and errors.
 
 Friend redemption requires an account that joined OrangeWrite on or after the campaign start and less than 168 hours ago. Older accounts receive HTTP 403 `INVITATION_EXPIRED` when attempting a new friend redemption. `canRedeem` and the signup prompt concern friend codes. `canRedeemPromotion` keeps the same input available regardless of age or friend history. Each promotion can be redeemed once per account. On success display `rewardText` and the optional second line `inviterRewardText`. Promotions omit the second line even when status includes an earlier friend receipt. History returns a compact `rewardText` localized at read time. Both endpoints use `X-App-Locale`. Treat `rewardType` as an open string and display the text even when the type is unfamiliar or points are absent. Existing numeric credit fields remain available.
+
+### LightTick 专注与休息
+
+已注册账号可在 core 和 full 下使用 `/api/v1/lighttick/focus`。各端点使用 `Cache-Control: no-store`。
+
+- `GET /focus/current` 读取当前会话和偏好。`PUT /focus/preferences` 更新默认专注分钟、休息分钟和提醒偏好。
+- `POST /focus/sessions` 开始专注或休息。每个账户最多一场进行中或已暂停的会话。`GET /focus/sessions` 分页读取历史。`GET /focus/sessions/{sessionId}` 查询指定会话。
+- `POST /focus/sessions/{sessionId}/commands` 支持暂停、继续、提醒延后、关闭提醒、保存和作废。写入使用请求键和版本检查。`GET /focus/requests/{requestKey}` 可恢复原收据。
+
+业务日按会话开始时的账户时区确定。到时提示和显式保存是两步。专注历史计入已保存且大于零的专注时长，课程、行动和现有任务的完成仍由各自流程确认。
+
+### LightTick 独立阅读
+
+已注册 LightTick 账号通过 `/api/v1/lighttick/reading/independent` 访问自己的粘贴文章、阅读事实和任务。成功响应使用 `Cache-Control: no-store`。`GET /library` 和 `GET /catalog` 提供分页列表和分类。导入先用 `POST /import-preview` 核对重复来源，再用 `PUT /articles/{articleId}` 明确采用新文章或新版本。文章的版本、设备位置、私有反馈、归档和删除均可独立核对。写请求使用 `Idempotency-Key` 及合同要求的当前版本，`GET /receipts/{operationId}` 可读取原回执。
+
+`/vocabulary` 保存带原文版本的词条和复习记录。`/sources`、`/preferences`、`/recommendations`、`/schedule` 和 `/work` 管理阅读来源、每日推荐及采集、摘要、翻译和精读任务。任务结果固定原文版本，采纳后才写入阅读库。core 可读历史及回执，可取消任务、关闭推荐、停止指定日程或管理阅读备份。新建和编辑内容需要 full。
+
+`POST /backups` 创建固定版本的分片阅读副本，随后从 `GET /backups/{backupId}` 读取清单，再从 `GET /backups/{backupId}/parts/{partIndex}` 逐片下载并校验摘要。`POST /articles/{articleId}/delete` 使用预览摘要确认永久删除，同时撤销含原文的阅读副本并对既有回执记录清除标记。账户删除清理独立阅读数据。
+
+知识条目、回顾来源和实践可引用 `kind=article` 及确切内容版本。回顾分别呈现 `article_saved` 和 `article_read`。删除原文后保留本人写下的知识和实践，原文摘录停止提供。账户数据导出含独立阅读内容。
+
+### LightTick 账户备份与恢复
+
+注册账号可在 `/api/v1/lighttick/backups` 管理本人备份。响应使用 `Cache-Control: no-store`。`POST /backups/export` 接收空对象，冻结并签名业务数据。`GET /backups` 返回清单，`GET /backups/{backupId}` 下载签名包，`DELETE /backups/{backupId}` 删除副本。每个账号最多保留 10 份备份或预检，单份归档至多 8 MiB。
+
+full 模式下，`POST /backups/preflight` 检查签名、账户、数据库结构和存储额度。预检有效期为 24 小时。确认后向 `POST /backups/restore` 发送 `{preview_id, mode:"replace", confirmed:true}`。预检后的数据变化会使替换返回 409。成功替换会同时保存可下载的回滚副本。导出、预检和恢复要求 `Idempotency-Key`，core 模式仍可重放已成功的请求。复用现有登录签名密钥轮换，恢复范围排除设备凭证、支付、套餐权益和运行时任务。阅读永久删除记录会阻止旧归档恢复已删除原文。
+
+## OrangeWrite 云同步（开发中）
+
+需先执行迁移 180、181、182。同步开关不影响账号注销。API 和 worker 均需升级，worker 每轮最多处理 10 个到期账号，单个账号清理失败会回滚并在 5 分钟后重试。应用配置 `ai_novel.cloud_sync` 默认关闭。本地测试配置为
+`{"enabled":true,"maxBooks":{"free":1,"plus":10,"pro":50,"max":200}}`。
+仅在完成协议、冲突恢复和双端验收后开放。用户和区域取自已认证会话。
+POST `/api/v1/ai_novel/sync/{status,mode,consent,list,operations,changes}`，
+契约见工作区 `api/openapi/ainovel/cloud-sync.yaml`。先读 status，写入携带 modeVersion
+和唯一 opId，同一操作重试保持原参数。未同意或本地模式下禁止读写作品。
+changes 用 after、until 固定快照，落盘后用 next 翻页。计数仅含当前代有效作品。
+canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有上限并能容纳当前云端作品时为 true。仅设置 Max 名额不会开放 Max 购买入口。
+写作对话 dialogue 和 completeTurn 的 generation 须为 0 到 2147483647 的整数，格式错误返回 400 REQ_INVALID_BODY。
+
+对话有独立进度。operations 的 dialogue 以 topic、generation、turn 标识完整分支。write:<book> 需要有效作品，kickoff:<session> 用代次 0。开书结束发送 {id, retired:true}，旧分支不能复活。list 传 channel=dialogues 和 after，逐条返回最新分支，空数组表示结束。operations 的 completeTurn 按 topic、generation、terminal（末条助手消息 ID）登记服务端首次完成时间，上传顺序不改变已登记的时间。未登记的离线历史首次上传时登记。无法证明完成时间的独立分支只保存副本，不覆盖当前对话；延续当前历史和明确清除上下文除外。结束标记需提供 baseVersion，旧版本不能结束已更新的讨论。服务端校验清除上下文标记。客户端不执行历史工具调用。
+管理员使用 GET/PUT /api/v1/admin/apps/ai_novel/cloud-sync 读取或保存 enabled 与 maxBooks（free、plus、pro、max 非负整数）。配置有修订记录。
+
+### AINovel 创作统计明细
+
+登录后提交 `POST /api/v1/ai_novel/statistics/snapshot`。可附带按字数降序的前四本作品 `books: [{bookId, words}]`，不传标题和正文。可同时提交上海日期 `hourlyDate` 和从零点开始的 24 个整数 `hourlyWords`，合计必须与该日新增字数一致。旧版快照会清空这些扩展字段。
+
+`GET /api/v1/ai_novel/statistics` 返回对应的 `books`，以及截至上海当日的 365 个 `writingTrend.history` 日记录。保留原有 30 天 `writingTrend.days`，仅在 history 缺失时使用。每日 `chatTokens` 和 `embeddingTokens` 来自服务端，来源不完整时两项都省略。仅当当日字数与 Token 的小时明细均完整时返回 24 项 `writingTrend.hours: [{hour, words, tokens}]`。旧服务仅有 30 天，缺失明细表示未知。

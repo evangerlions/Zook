@@ -1,3 +1,4 @@
+import { attachLightTickBackups } from "./application-lighttick-backups.ts";
 import { CompactionCounters } from "./modules/ops/compaction-counters.ts";
 import { AuthIdentityDirectory } from "./modules/auth/identity/auth-identity-directory.ts";
 import { InvitationRedeemLimiter } from "./modules/ai-novel/invitations/invitation-redeem-limiter.ts";
@@ -407,6 +408,8 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
   );
   const storageService = new StorageService(database);
   const persistentFileStore = new PersistentFileStore(options.fileStorageRoot);
+  attachLightTickBackups(lighttickRuntime, [accessTokenSecrets.current, ...accessTokenSecrets.previous],
+    storageService, persistentFileStore);
   const feedbackConversationService = new FeedbackConversationService(
     database, persistentFileStore, new FeedbackReplyLimiter(kvManager), logger,
   );

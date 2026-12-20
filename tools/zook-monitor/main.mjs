@@ -9,11 +9,12 @@ import { ZookClient, serverOrigin } from "../zook-cli/client.mjs";
 import { dashboard } from "./http.mjs";
 import { Incidents, getJson } from "./incidents.mjs";
 import { Monitor, defaults } from "./monitor.mjs";
-import { Notifications, larkTransport, emailTransport, smtpOptions } from "./notifications.mjs";
+import { Notifications, leoTransport, larkTransport, emailTransport, smtpOptions } from "./notifications.mjs";
 import { FeedbackInbox } from "./feedback.mjs";
 import { EmergencyPublisher } from "./emergency-publisher.mjs";
 import { ReleaseAdapter } from "./release-adapter.mjs";
 import { sampleFast } from "./probes.mjs";
+import { NetworkAssessment } from "./network-assessment.mjs";
 
 const log = (event, fields = {}) => console.log(JSON.stringify({ at: new Date().toISOString(), event, ...fields }));
 
@@ -45,7 +46,11 @@ async function main() {
   const investigation = join(cwd, "investigation");
   const incidents = new Incidents(join(investigation, "zookAlert"), join(cwd, "incident-state"));
   await incidents.load();
-  const monitor = new Monitor({ origin, cli, incidents, policy, log });
+  const monitor = new Monitor({
+    origin, cli, incidents, policy, log,
+    network: origin === "https://app.youwoai.net" ? new NetworkAssessment() : null,
+    backupPath: config.backup === true ? join(homedir(), ".zook", "backup", "status.json") : null,
+  });
   const transports = {};
   const secretPath = join(cwd, "notification-secrets.json");
   const secretStat = await lstat(secretPath).catch(error => {
@@ -56,17 +61,24 @@ async function main() {
     throw new Error("Notification credentials must be a private regular file.");
   }
   const secrets = await getJson(secretPath, {});
-  if (secrets.larkWebhook) transports.lark = larkTransport(secrets.larkWebhook);
+  if (secrets.larkWebhook && !secrets.leoWebhook) transports.lark = larkTransport(secrets.larkWebhook);
   if (secrets.smtpUrl) {
     const { default: nodemailer } = await import("nodemailer");
     const smtp = nodemailer.createTransport(smtpOptions(secrets.smtpUrl));
     transports.email = emailTransport(config.alertFrom, config.alertTo, smtp);
   }
-  const notifications = new Notifications({ incidents, transports, log });
-  // Preserve per-submission alerts for installations that previously enabled investigations.
+  if (secrets.leoWebhook) {
+    transports.leo = leoTransport(secrets.leoWebhook);
+  }
+  // Do not replay historical recoveries when enabling the new channel.
+  const legacyResolved = new Set([...incidents.records.values()]
+    .filter(item => item.state === "resolved" && !Object.keys(item.deliveries).some(key => key.endsWith(":leo")))
+    .map(item => item.id));
+  const notifications = new Notifications({ incidents, transports, log, legacyResolved });
+  // Only consume individual IDs when the read endpoint supplies them.
   const inbox = config.codex && cli && origin === "https://app.youwoai.net"
-    ? new FeedbackInbox({ incidents, origin, log }) : null;
-  let nextFeedbackPoll = 0;
+    ? new FeedbackInbox({ incidents, origin, cli, log }) : null;
+  let lastFeedbackSample;
   if (config.emergency) {
     const underInvestigation = path => typeof path === "string" && resolve(path).startsWith(resolve(investigation) + sep);
     if (!underInvestigation(config.emergency.candidateRepository) ||
@@ -75,10 +87,16 @@ async function main() {
     }
   }
   const publish = config.emergency && cli ? new EmergencyPublisher({
-    incidents, log, probe: () => sampleFast(origin, cli, { deadlineMs: policy.deadlineMs }),
+    incidents, log, probe: async () => {
+      const fast = await sampleFast(origin, cli, { deadlineMs: policy.deadlineMs });
+      if (!monitor.network) return fast;
+      const check = await new NetworkAssessment().measure(fast, origin, Date.now(), policy.deadlineMs);
+      if (!check.emergencyAllowed) throw new Error("Independent service failure not confirmed");
+      return fast;
+    },
     release: new ReleaseAdapter({ ...config.emergency, onlineOrigin: origin, devOrigin: serverOrigin(config.emergency.devOrigin) }),
   }) : null;
-  const readiness = () => ({ ops: Boolean(cli), lark: Boolean(transports.lark), email: Boolean(transports.email),
+  const readiness = () => ({ ops: Boolean(cli), lark: Boolean(transports.lark), leo: Boolean(transports.leo), email: Boolean(transports.email),
     codex: false, emergency: Boolean(publish) });
   const assets = config.assets ?? fileURLToPath(new URL("./dashboard/build/web", import.meta.url));
   const server = dashboard({ monitor, incidents, assets, readiness });
@@ -95,12 +113,18 @@ async function main() {
   while (true) {
     const started = performance.now();
     await monitor.tick().catch(() => log("monitor_sample_error"));
-    background("notification", () => notifications.drain());
-    if (inbox && Date.now() >= nextFeedbackPoll) {
-      nextFeedbackPoll = Date.now() + policy.businessIntervalMs;
-      background("feedback", () => inbox.poll());
+    background("notification", () => notifications.drainStandard());
+    if (transports.leo) background("leo", () => notifications.drainLeo());
+    const sample = monitor.feedbackSample;
+    if (inbox && sample && sample !== lastFeedbackSample) {
+      background("feedback", async () => {
+        await inbox.poll(sample);
+        lastFeedbackSample = sample;
+      });
     }
-    background("emergency", async () => publish?.drain());
+    if (publish && (!monitor.network || (monitor.network.latest?.emergencyAllowed && !monitor.snapshot().stale))) {
+      background("emergency", () => publish.drain());
+    }
     await sleep(Math.max(0, policy.intervalMs - (performance.now() - started)));
   }
 }

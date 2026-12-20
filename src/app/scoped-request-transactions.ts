@@ -1,3 +1,6 @@
+import { isAlipayOrderCreation } from "./ainovel-alipay-routes.ts";
+import { syncAction } from "./ainovel-sync.ts";
+import { INDEPENDENT_READING_ROOT } from "./lighttick-independent-reading-routes.ts";
 import { isAdminInvitationRequest } from "./admin-ai-novel-invitation-routes.ts";
 import { isAiNovelInvitationRequest } from "./ai-novel-invitation-routes.ts";
 import type { HttpRequest } from "../shared/types.ts";
@@ -12,7 +15,10 @@ import { isLightTickReadingDiscoveryRequest, isLightTickReadingTranslationReques
 
 /** These handlers rely on their existing database operations to own transaction boundaries. */
 export function usesScopedRequestTransactions(request: Pick<HttpRequest, "method" | "path">): boolean {
-  return isAiNovelInferenceRequest(request)
+  if (isAlipayOrderCreation(request) || syncAction(request)) return true;
+  return request.path.startsWith(INDEPENDENT_READING_ROOT + "/")
+    || /^\/api\/v1\/lighttick\/(?:backups|focus)(?:\/|$)/.test(request.path)
+    || isAiNovelInferenceRequest(request)
     || isAiNovelInvitationRequest(request)
     || isAiNovelWebSearchRequest(request)
     || isAiNovelCreditBalanceRequest(request)

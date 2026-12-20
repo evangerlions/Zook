@@ -43,11 +43,16 @@ export class AppRegistryService {
     });
   }
 
-  async ensureMembership(appId: string, userId: string, now = new Date()) {
+  async ensureMembership(appId: string, userId: string, now = new Date(), verifiedLogin = false) {
     const app = await this.getAppOrThrow(appId);
     const membership = await this.database.findAppUser(app.id, userId);
 
     if (membership) {
+      if (membership.status === "PENDING_DELETION") {
+        if (appId !== "ai_novel" || !verifiedLogin) forbidden("APP_MEMBER_DELETED", "Account unavailable.");
+        // The login response still has to pass the product's region check.
+        return membership;
+      }
       if (membership.status === "BLOCKED") {
         forbidden("APP_MEMBER_BLOCKED", "The user is blocked in the current app.");
       }
@@ -76,7 +81,20 @@ export class AppRegistryService {
     return autoJoinedMembership;
   }
 
-  async ensureExistingMembership(appId: string, userId: string) {
+  async restoreAfterVerifiedLogin(userId: string, now = new Date()) {
+    return this.database.withAiNovelAccounts([userId], async () => {
+      const current = await this.database.findAppUser("ai_novel", userId);
+      if (current?.status === "ACTIVE") return current;
+      if (current?.status !== "PENDING_DELETION" || !await this.database.aiNovelDeletions.cancel(userId, now)) {
+        forbidden("APP_MEMBER_DELETED", "Account unavailable.");
+      }
+      const restored = await this.database.updateAppUserStatus("ai_novel", userId, "ACTIVE", now.toISOString());
+      if (!restored) throw new Error("Missing membership during account restoration");
+      return restored;
+    });
+  }
+
+  async ensureExistingMembership(appId: string, userId: string, verifiedLogin = false) {
     const membership = await this.database.findAppUser(appId, userId);
     if (!membership) {
       forbidden("APP_JOIN_INVITE_REQUIRED", "The user is not a member of the app.");
@@ -85,7 +103,8 @@ export class AppRegistryService {
     if (membership.status === "BLOCKED") {
       forbidden("APP_MEMBER_BLOCKED", "The user is blocked in the current app.");
     }
-    if (membership.status === "DELETED") {
+    if (membership.status === "DELETED" ||
+        (membership.status === "PENDING_DELETION" && !(appId === "ai_novel" && verifiedLogin))) {
       forbidden("APP_MEMBER_DELETED", "The user deleted access to the current app.");
     }
 
@@ -96,8 +115,9 @@ export class AppRegistryService {
     appId: string,
     userId: string,
     accountRegion: "CN" | "GLOBAL",
+    verifiedLogin = false,
   ) {
-    const membership = await this.ensureExistingMembership(appId, userId);
+    const membership = await this.ensureExistingMembership(appId, userId, verifiedLogin);
     if (membership.accountRegion !== "UNKNOWN") {
       return { membership, didFinalize: false };
     }
@@ -111,7 +131,7 @@ export class AppRegistryService {
     return {
       membership:
         resolvedMembership ??
-        (await this.ensureExistingMembership(appId, userId)),
+        (await this.ensureExistingMembership(appId, userId, verifiedLogin)),
       didFinalize: resolvedMembership !== undefined,
     };
   }

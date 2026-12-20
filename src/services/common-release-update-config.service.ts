@@ -309,7 +309,7 @@ export class CommonReleaseUpdateConfigService {
     }
     const downloadUrl = this.optionalUrl(source.downloadUrl, `${path}.downloadUrl`);
     const storeUrl = this.optionalUrl(source.storeUrl, `${path}.storeUrl`, nativeStoreScheme);
-    if (delivery === "download" && !downloadUrl) {
+    if (delivery === "download" && platform !== "web" && !downloadUrl) {
       badRequest("REQ_INVALID_BODY", `${path}.downloadUrl is required for download targets.`);
     }
     if (delivery === "store" && !storeUrl) {

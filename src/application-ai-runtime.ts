@@ -118,6 +118,7 @@ export function createApplicationAiRuntime(
   const statisticsUsageOptions = createAiNovelStatisticsUsageOptions(
     aiNovelStatisticsService,
     options.logger,
+    "chat",
   );
   const llmRouteCircuitRecoveryService = new LlmRouteCircuitRecoveryService(
     options.commonLlmConfigService,
@@ -144,7 +145,7 @@ export function createApplicationAiRuntime(
     embeddingManager: new EmbeddingManager(
       embeddingProviders,
       undefined,
-      managerOptions,
+      { ...managerOptions, ...createAiNovelStatisticsUsageOptions(aiNovelStatisticsService, options.logger, "embedding") },
     ),
     llmManager: new LLMManager(llmProviders, undefined, managerOptions),
     llmSmokeTestService: new LlmSmokeTestService(

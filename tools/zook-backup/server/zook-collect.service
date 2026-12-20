@@ -1,0 +1,23 @@
+[Unit]
+Description=Zook physical backup collect
+After=postgresql@14-main.service
+
+[Service]
+User=zookwal
+Group=zookbackup
+UMask=0077
+WorkingDirectory=/var/lib/zookwal
+Environment=PATH=/usr/lib/postgresql/14/bin:/usr/bin:/bin PGHOST=/var/run/postgresql PGCONNECT_TIMEOUT=5 PGAPPNAME=zook_physical
+ExecStart=/usr/bin/python3 -Es /opt/zook-backup/collect.py
+ExecStopPost=/usr/bin/python3 -Es /opt/zook-backup/collect.py --clean
+Nice=15
+CPUQuota=100%
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/zookwal
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX
+Type=oneshot
+TimeoutStartSec=35min

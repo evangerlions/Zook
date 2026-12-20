@@ -26,7 +26,7 @@ paths:
               required: [role]
               properties:
                 role:
-                  enum: [operator, monitor]
+                  enum: [operator, monitor, feedback]
       responses:
         '200':
           $ref: '#/components/responses/OpsCredentials'
@@ -37,7 +37,7 @@ paths:
   /api/v1/ops/sessions/refresh:
     post:
       summary: Rotate the access and refresh tokens
-      description: Each successful monitor refresh renews its 30-day inactivity window. Operator sessions expire seven days after sign-in.
+      description: Each successful monitor refresh renews its 30-day inactivity window. Operator and feedback sessions expire seven days after sign-in.
       operationId: refreshOpsSession
       security: []
       requestBody:
@@ -89,7 +89,12 @@ paths:
   /api/v1/ops/feedback:
     get:
       operationId: getOpsFeedback
-      summary: Read the OrangeWrite feedback backlog
+      summary: Read the OrangeWrite feedback backlog and incident sync metadata
+      parameters:
+        - in: query
+          name: cursor
+          description: Opaque nextCursor from the preceding page.
+          schema: {type: string, minLength: 1, maxLength: 512}
       responses:
         '200':
           description: Current pending reply summary
@@ -101,10 +106,27 @@ paths:
                 properties:
                   data:
                     type: object
-                    required: [pendingReplies, oldestPendingAt]
+                    required: [pendingReplies, oldestPendingAt, items, nextCursor]
                     properties:
+                      nextCursor: {type: [string, 'null']}
+                      items:
+                        type: array
+                        maxItems: 500
+                        items:
+                          type: object
+                          required: [id, createdAt, updatedAt, status, needsReply, lastUserMessageAt, lastSupportMessageAt]
+                          properties:
+                            id: {type: string}
+                            createdAt: {type: string, format: date-time}
+                            updatedAt: {type: string, format: date-time}
+                            status: {type: string, enum: [new, doing, done]}
+                            needsReply: {type: boolean}
+                            lastUserMessageAt: {type: string, format: date-time}
+                            lastSupportMessageAt: {type: [string, 'null'], format: date-time}
                       pendingReplies: {type: integer}
                       oldestPendingAt: {type: [string, 'null'], format: date-time}
+        '400':
+          description: Invalid feedback cursor
         '503':
           description: Database probe unavailable
         '401':
@@ -158,7 +180,7 @@ components:
                 required: [sessionId, role, accessToken, refreshToken, accessExpiresAt, refreshExpiresAt]
                 properties:
                   sessionId: {type: string, format: uuid}
-                  role: {enum: [operator, monitor]}
+                  role: {enum: [operator, monitor, feedback]}
                   accessToken: {type: string}
                   refreshToken: {type: string}
                   accessExpiresAt: {type: string, format: date-time}

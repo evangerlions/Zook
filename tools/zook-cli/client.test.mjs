@@ -44,3 +44,14 @@ test("sends credentials only to the configured Admin or Operations origin", () =
   assert.throws(() => serverOrigin("http://example.test"));
   assert.equal(apiUrl(origin, "/api/v1/admin/apps?q=%2F").origin, origin);
 });
+
+test("feedback login explicitly requests the limited feedback role", async () => {
+  const { client, requests } = fixture([
+    { data: {}, options: { headers: { "set-cookie": "adminSession=fixture; HttpOnly" } } },
+    { data: { data: { ...credentials, role: "feedback" } } },
+    { data: {} },
+  ]);
+  const status = await client.login("feedback", { username: "fixture", password: "fixture" });
+  assert.equal(status.role, "feedback");
+  assert.deepEqual(JSON.parse(requests[1].body), { role: "feedback" });
+});

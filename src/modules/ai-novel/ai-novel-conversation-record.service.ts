@@ -69,7 +69,7 @@ export class AiNovelConversationRecordService {
 
     await this.database.withAppUserDataTransaction(AI_NOVEL_APP_ID, input.userId, async () => {
       const membership = await this.database.findAppUser(AI_NOVEL_APP_ID, input.userId);
-      if (membership?.status === "DELETED") return;
+      if (membership?.status === "DELETED" || membership?.status === "PENDING_DELETION") return;
       const inserted = await this.database.aiNovelConversationStore.insert({
         id: randomId("ainovel_conversation"),
         appId: AI_NOVEL_APP_ID,

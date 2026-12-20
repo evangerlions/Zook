@@ -62,7 +62,10 @@ test("feedback migrations, PostgreSQL reply durability and Redis concurrency", {
   const replyAttachment = detail.body.data.messages[1].attachments[0];
   const attachment = await runtime.app.handle({ method: "GET", path: `${path}/${id}/attachments/${replyAttachment.id}`, headers: user });
   assert.equal(attachment.body.data.contentBase64, imageBase64);
-  assert.equal((await runtime.app.handle({ method: "GET", path: "/api/v1/admin/apps/ai_novel/feedback", headers: admin })).body.data.items[0].status, "done");
+  const pending = await runtime.app.handle({ method: "GET", path: "/api/v1/admin/apps/ai_novel/feedback",
+    headers: admin, query: { needsReply: "true" } });
+  assert.equal(pending.body.data.items[0].id, id);
+  assert.equal(pending.body.data.items[0].status, "doing");
   const userId = "user_alice";
   const file = await runtime.database.findFeedbackAttachment("ai_novel", id, replyAttachment.id);
   assert.ok(file);

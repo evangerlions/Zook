@@ -43,6 +43,7 @@ import type {
   PasswordLoginRequest,
   PublicConfigData,
   AINovelNotice,
+  AINovelAnnouncements,
   PublicReleaseUpdateData,
   QrLoginCreateRequest,
   RegisterRequest,
@@ -99,6 +100,7 @@ import {
   PasswordLoginRequestSchema,
   PublicConfigDataSchema,
   AINovelNoticeSchema,
+  AINovelAnnouncementsSchema,
   PublicReleaseUpdateDataSchema,
   QrLoginCreateRequestSchema,
   RefreshRequestSchema,
@@ -132,7 +134,7 @@ function validateWithSchema<T>(
   return { ok: false, errors, details: validator.errors ?? [] };
 }
 
-const { notice: _notice, ...genericConfigProperties } = PublicConfigDataSchema.properties.config.properties;
+const { notice: _notice, announcements: _announcements, ...genericConfigProperties } = PublicConfigDataSchema.properties.config.properties;
 const genericPublicConfigSchema = {
   ...PublicConfigDataSchema,
   properties: {
@@ -194,6 +196,7 @@ const validators = {
   notificationSend: ajv.compile(NotificationSendRequestSchema),
   publicConfig: ajv.compile(PublicConfigDataSchema),
   genericPublicConfig: ajv.compile(genericPublicConfigSchema),
+  aiNovelAnnouncements: ajv.compile(AINovelAnnouncementsSchema),
   aiNovelNotice: ajv.compile(AINovelNoticeSchema),
   publicReleaseUpdate: ajv.compile(PublicReleaseUpdateDataSchema),
 } as const;
@@ -345,6 +348,9 @@ export const PublicContractValidator = {
   },
   validateNotificationSend(input: unknown) {
     return validateWithSchema<NotificationSendRequest>(validators.notificationSend, input);
+  },
+  validateAiNovelAnnouncements(input: unknown) {
+    return validateWithSchema<AINovelAnnouncements>(validators.aiNovelAnnouncements, input);
   },
   validateAiNovelNotice(input: unknown) {
     return validateWithSchema<AINovelNotice>(validators.aiNovelNotice, input);

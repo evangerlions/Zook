@@ -5,7 +5,7 @@ import type { AuthService } from "../auth.service.ts";
 import type { AppRegistryService } from "../../app-registry/app-registry.service.ts";
 import type { PasswordHasher } from "../password-hasher.ts";
 import type { StructuredLogger } from "../../../infrastructure/logging/pino-logger.module.ts";
-import type { AuthContext } from "../../../shared/types.ts";
+import type { AuthContext, AuthSession } from "../../../shared/types.ts";
 import type { ThirdPartyAuthorizationRequest, ThirdPartyCredential } from "../../../generated/openapi/public-contracts.generated.ts";
 import { ApplicationError, badRequest, forbidden, isApplicationError } from "../../../shared/errors.ts";
 import { createOpaqueToken, sha256 } from "../../../shared/utils.ts";
@@ -97,23 +97,40 @@ export class ThirdPartyAuthService {
     return { identity, attempt };
   }
 
-  async login(appId: string, authorizationId: string, credential: ThirdPartyCredential, context: ThirdPartyRequestContext) {
+  async login<T>(appId: string, authorizationId: string, credential: ThirdPartyCredential,
+    context: ThirdPartyRequestContext, finish: (result: {
+      session: AuthSession; provider: ThirdPartyProvider; afterRegionApproval?: () => Promise<void>;
+    }) => Promise<T>): Promise<T> {
+    // Verify the provider outside the transaction. No session is issued before we own the account lock.
     const { identity, attempt } = await this.verify(appId, authorizationId, credential, context, "login");
-    const { user } = await this.directory.resolveVerified({ appId, kind: identity.kind, subject: identity.subject,
-      registry: this.deps.registry, hasher: this.deps.hasher, now: new Date(), displayName: identity.displayName });
-    const email = identity.kind === "google" ? identity.authoritativeEmail : undefined;
-    const session = await this.deps.auth.issueSession(user.id, appId);
-    this.deps.logger.info("auth.third_party.login_verified", { appId, userId: user.id, provider: identity.kind, platform: attempt.platform });
-    return {
-      session,
-      provider: identity.kind,
-      afterRegionApproval: email ? () => this.tryLinkGoogleEmail(appId, user.id, email) : undefined,
-    };
+    let issued: AuthSession | undefined;
+    try {
+      // Keep identity ownership serialized across accounts, before taking the account lock.
+      return await this.deps.database.withExclusiveSession(async () => {
+        const { user } = await this.directory.resolveVerified({ appId, kind: identity.kind, subject: identity.subject,
+          registry: this.deps.registry, hasher: this.deps.hasher, now: new Date(), displayName: identity.displayName });
+        const email = identity.kind === "google" ? identity.authoritativeEmail : undefined;
+        return await this.deps.database.withAiNovelAccounts([user.id], async () => {
+          await this.deps.registry.ensureExistingMembership(appId, user.id, true);
+          issued = await this.deps.auth.issueSession(user.id, appId);
+          this.deps.logger.info("auth.third_party.login_verified", { appId, userId: user.id, provider: identity.kind, platform: attempt.platform });
+          return finish({
+            session: issued, provider: identity.kind,
+            afterRegionApproval: email ? () => this.tryLinkGoogleEmail(appId, user.id, email) : undefined,
+          });
+        });
+      });
+    } catch (error) {
+      // Refresh tokens live outside PostgreSQL and must be revoked even on commit failure.
+      if (issued) await this.deps.auth.revokeIssuedSession(issued.refreshToken);
+      throw error;
+    }
   }
 
   private async tryLinkGoogleEmail(appId: string, userId: string, email: string): Promise<void> {
     try {
-      await this.directory.bind(appId, userId, "email", normalizeAuthEmail(email), undefined, "if-unclaimed");
+      await this.deps.database.withOptionalIdentityBinding(() =>
+        this.directory.bind(appId, userId, "email", normalizeAuthEmail(email), undefined, "if-unclaimed"));
     } catch (error) {
       this.deps.logger.warn("auth.third_party.google_email_link_failed", {
         appId, userId, code: isApplicationError(error) ? error.code : "SYS_INTERNAL_ERROR",

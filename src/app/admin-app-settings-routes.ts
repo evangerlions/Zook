@@ -9,6 +9,14 @@ export async function tryHandleAdminAppSettingsRoutes(
   this: BackendRouteContext,
   request: HttpRequest,
 ): Promise<HttpResponse<unknown> | undefined> {
+  if(request.path==="/api/v1/admin/apps/ai_novel/cloud-sync" && (request.method==="GET"||request.method==="PUT")){
+    const adminUser=this.authenticateAdmin(request);
+    const write=request.method==="PUT";
+    const result=await this.adminConsoleService.cloudSyncSettings(write?this.validationPipe.asObject(request.body):undefined);
+    await this.auditInterceptor.record({appId:"ai_novel",action:write?"admin.config.update":"admin.config.read",
+      resourceType:"app_config",resourceId:"ai_novel.cloud_sync",payload:{adminUser,revision:result.revision}});
+    return this.ok(result,request.requestId as string);
+  }
   const adminAiRoutingMatch = request.path.match(/^\/api\/v1\/admin\/apps\/([^/]+)\/ai-routing$/);
   if (request.method === "GET" && adminAiRoutingMatch) return await handleAdminGetAiRouting.call(this, request, decodeURIComponent(adminAiRoutingMatch[1] as string));
   if (request.method === "PUT" && adminAiRoutingMatch) return await handleAdminUpdateAiRouting.call(this, request, decodeURIComponent(adminAiRoutingMatch[1] as string));

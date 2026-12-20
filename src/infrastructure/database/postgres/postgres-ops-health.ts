@@ -1,7 +1,7 @@
-import type { Pool, PoolClient, QueryResultRow } from "pg";
-import type { OpsHealthStore, OpsLlmCounts, OpsSqlHealth } from "../../../modules/ops/ops-health.ts";
+import type { Pool, PoolClient } from "pg";
+import type { OpsFeedbackItem, OpsFeedbackSummary, OpsHealthStore, OpsLlmCounts, OpsSqlHealth } from "../../../modules/ops/ops-health.ts";
 import { withPostgresCreditClient } from "./postgres-credit-client.ts";
-import { ApplicationError } from "../../../shared/errors.ts";
+import { ApplicationError, badRequest } from "../../../shared/errors.ts";
 
 const deadlineMs = 1_500;
 export const zookRequestLockKey = 20260403;
@@ -56,12 +56,49 @@ export class PostgresOpsHealth implements OpsHealthStore {
     };
   }
 
-  async feedback() {
-    const row = await this.one<{ pending: number; oldest: Date | null }>(`
-      SELECT COUNT(*)::int AS pending, MIN(COALESCE(conversation_updated_at, created_at)) AS oldest
-      FROM zook_feedback WHERE app_id = 'ai_novel' AND status <> 'done' AND needs_reply
-    `);
-    return { pendingReplies: row.pending, oldestPendingAt: row.oldest?.toISOString() ?? null };
+  async feedback(cursor?: string): Promise<OpsFeedbackSummary> {
+    const boundary = feedbackBoundary(cursor);
+    return this.bounded(this.pool, async client => {
+      const { rows: [summary] } = await client.query<{ pending: number; oldest: Date | null }>(`
+        SELECT COUNT(*)::int AS pending, MIN(COALESCE(conversation_updated_at, created_at)) AS oldest
+        FROM zook_feedback WHERE app_id = 'ai_novel' AND status <> 'done' AND needs_reply
+      `);
+      const { rows } = await client.query<FeedbackRow>(`
+        WITH page AS (
+          SELECT id, created_at, GREATEST(updated_at, conversation_updated_at, created_at) AS activity,
+                 status, needs_reply
+          FROM zook_feedback
+          WHERE app_id = 'ai_novel' AND ($1::timestamptz IS NULL OR
+            (GREATEST(updated_at, conversation_updated_at, created_at), id) < ($1::timestamptz, $2::text))
+          ORDER BY activity DESC, id DESC LIMIT 501
+        )
+        SELECT page.*, to_char(activity AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time,
+               replies.last_user_at, replies.last_support_at
+        FROM page LEFT JOIN LATERAL (
+          SELECT MAX(created_at) FILTER (WHERE sender = 'user') AS last_user_at,
+                 MAX(created_at) FILTER (WHERE sender = 'support') AS last_support_at
+          FROM zook_feedback_replies WHERE feedback_id = page.id
+        ) AS replies ON TRUE
+        ORDER BY activity DESC, id DESC
+      `, boundary);
+      const last = rows[499];
+      const nextCursor = rows.length > 500 && last
+        ? Buffer.from(JSON.stringify([last.cursor_time, last.id])).toString("base64url") : null;
+      return {
+        pendingReplies: summary!.pending,
+        oldestPendingAt: summary!.oldest?.toISOString() ?? null,
+        nextCursor,
+        items: rows.slice(0, 500).map(row => ({
+          id: row.id,
+          createdAt: row.created_at.toISOString(),
+          updatedAt: row.activity.toISOString(),
+          status: row.status,
+          needsReply: row.status !== "done" && row.needs_reply,
+          lastUserMessageAt: (row.last_user_at ?? row.created_at).toISOString(),
+          lastSupportMessageAt: row.last_support_at?.toISOString() ?? null,
+        })),
+      };
+    });
   }
 
   async llm() {
@@ -84,10 +121,6 @@ export class PostgresOpsHealth implements OpsHealthStore {
     return { windowMinutes: 15, business: counts("business"), moderation: counts("moderation") };
   }
 
-  private one<Row extends QueryResultRow>(sql: string): Promise<Row> {
-    return this.bounded(this.pool, async client => (await client.query<Row>(sql)).rows[0]!);
-  }
-
   private async bounded<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
     try {
       return await withPostgresCreditClient(() => pool.connect(), AbortSignal.timeout(deadlineMs), async client => {
@@ -99,4 +132,37 @@ export class PostgresOpsHealth implements OpsHealthStore {
       throw new ApplicationError(503, "SYS_DATABASE_UNAVAILABLE", "Operations database probe failed.");
     }
   }
+}
+
+interface FeedbackRow {
+  id: string;
+  created_at: Date;
+  activity: Date;
+  cursor_time: string;
+  status: OpsFeedbackItem["status"];
+  needs_reply: boolean;
+  last_user_at: Date | null;
+  last_support_at: Date | null;
+}
+
+// Preserve PostgreSQL microseconds at page boundaries even though public times use milliseconds.
+function feedbackBoundary(cursor?: string): [string | null, string | null] {
+  if (cursor === undefined) return [null, null];
+  if (typeof cursor !== "string" || !/^[A-Za-z0-9_-]{1,512}$/.test(cursor)) {
+    badRequest("REQ_INVALID_QUERY", "Invalid feedback cursor.");
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
+  } catch {
+    badRequest("REQ_INVALID_QUERY", "Invalid feedback cursor.");
+  }
+  if (!Array.isArray(value) || value.length !== 2) badRequest("REQ_INVALID_QUERY", "Invalid feedback cursor.");
+  const [time, id] = value;
+  if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(time) ||
+      !Number.isFinite(Date.parse(time)) || new Date(time).toISOString() !== time.slice(0, 23) + "Z" ||
+      typeof id !== "string" || !/^[A-Za-z0-9_-]{1,100}$/.test(id)) {
+    badRequest("REQ_INVALID_QUERY", "Invalid feedback cursor.");
+  }
+  return [time, id];
 }

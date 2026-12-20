@@ -41,8 +41,12 @@ paths:
       operationId: deleteCurrentAppAccount
       summary: Delete current app account access and app-scoped personal data
       description: >
-        Deletes the current user's membership and app-scoped runtime data for the
-        bearer token app. This does not delete the global Zook identity record.
+        Removes access to the bearer token app and revokes all its sessions.
+        For ai_novel, deleted=true acknowledges the request. A successful
+        interactive sign-in within 168 hours cancels it. Refresh does not.
+        After the deadline the account cannot be restored and the worker
+        permanently removes cloud sync data. Other apps retain their existing
+        deletion behavior. The global Zook identity is preserved.
       tags: [common, users]
       security:
         - bearerAuth: []
@@ -54,7 +58,7 @@ paths:
               $ref: "#/components/schemas/AccountDeletionRequest"
       responses:
         "200":
-          description: Current app account deleted
+          description: App access removed and deletion request accepted
           content:
             application/json:
               schema:

@@ -88,11 +88,15 @@ test("feedback conversation keeps original image, private replies, unread and cl
   const adminDetails = await app.handle({ method: "GET", path: manage, headers: admin });
   assert.deepEqual(adminDetails.body.data.messages.map(item => item.sender), ["user", "support", "user"]);
   assert.equal(adminDetails.body.data.messages[2].message, "");
+  const pending = await app.handle({ method: "GET", path: adminPath, headers: admin, query: { needsReply: "true" } });
+  assert.equal(pending.body.data.items[0].status, "doing");
+  assert.equal(pending.body.data.items[0].needsReply, true);
+  await app.handle({ method: "PATCH", path: `${manage}/status`, headers: admin, body: { status: "done" } });
+  const replay = await app.handle(submitImage);
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.body.data.id, first.body.data.id);
   assert.equal((await app.handle({ method: "GET", path: adminPath, headers: admin })).body.data.items[0].status, "done");
   assert.deepEqual((await app.handle({ method: "GET", path: adminPath, headers: admin, query: { needsReply: "true" } })).body.data.items, []);
-  await app.handle({ method: "PATCH", path: `${manage}/status`, headers: admin, body: { status: "doing" } });
-  const pending = await app.handle({ method: "GET", path: adminPath, headers: admin, query: { needsReply: "true" } });
-  assert.equal(pending.body.data.items[0].needsReply, true);
   assert.equal(database.auditLogs.filter(item => item.action === "feedback.reply.user").length, 1);
 });
 
@@ -207,4 +211,54 @@ test("feedback user may not set support closure fields", async t => {
     body: { message: "I tried adding an admin field", submissionKey: submissionKey(1), close: true },
   });
   assert.equal(result.statusCode, 400);
+});
+
+test("feedback ops can triage AINovel submissions without gaining unrelated Admin access", async t => {
+  const { app, admin, id } = await fixture(t);
+  const sessions = "/api/v1/ops/sessions";
+  const issue = (role: string) => app.handle({ method: "POST", path: sessions, headers: admin, body: { role } });
+  const grant = await issue("feedback");
+  assert.equal(grant.statusCode, 200);
+  const headers = { authorization: `Bearer ${grant.body.data.accessToken}` };
+  const target = `${adminPath}/${id}`;
+  const call = (method: string, path: string, body?: unknown) => app.handle({ method, path, headers, body });
+  assert.equal((await call("GET", adminPath)).statusCode, 200);
+  const detail = await call("GET", target);
+  assert.equal(detail.statusCode, 200);
+  const attachment = detail.body.data.messages[0].attachments[0].id;
+  assert.equal((await call("GET", `${target}/attachments/${attachment}`)).statusCode, 200);
+  assert.equal((await call("POST", target + "/messages", {
+    message: "Please check the latest version.", submissionKey: submissionKey(42),
+  })).statusCode, 200);
+  assert.equal((await call("PATCH", target + "/status", { status: "done" })).statusCode, 200);
+
+  const monitor = (await issue("monitor")).body.data;
+  assert.equal((await app.handle({ method: "GET", path: adminPath,
+    headers: { authorization: `Bearer ${monitor.accessToken}` } })).statusCode, 403);
+  for (const [method, path] of [
+    ["POST", sessions], ["DELETE", sessions + "/" + monitor.sessionId],
+    ["GET", "/api/v1/admin/bootstrap"], ["GET", "/api/v1/admin/billing/orders"],
+    ["PUT", "/api/v1/admin/apps/common/llm-service"], ["POST", "/api/v1/admin/auth/login"],
+    ["GET", adminPath.replace("ai_novel", "bodylog")], ["POST", target + "/read"],
+    ["DELETE", target], ["POST", target + "/status"], ["POST", target + "/messages/other"],
+    ["GET", target + "/attachments/a%2Fb"], ["PATCH", adminPath + "/../status"],
+  ] as const) {
+    const result = await app.handle({ method, path, headers: { ...admin, ...headers }, body: { role: "operator" } });
+    assert.equal(result.statusCode, 403, `${method} ${path}`);
+  }
+  assert.equal((await call("DELETE", sessions + "/current")).statusCode, 200);
+  assert.equal((await call("GET", adminPath)).statusCode, 401);
+});
+
+test("a support follow-up does not reopen a closed conversation", async t => {
+  const { app, admin, id } = await fixture(t);
+  const path = `${adminPath}/${id}`;
+  const close = await app.handle({ method: "PATCH", path: path + "/status", headers: admin, body: { status: "done" } });
+  assert.equal(close.statusCode, 200);
+  const reply = await app.handle({ method: "POST", path: path + "/messages", headers: admin,
+    body: { message: "Thanks for your feedback.", submissionKey: submissionKey(23) } });
+  assert.equal(reply.statusCode, 200);
+  const list = await app.handle({ method: "GET", path: adminPath, headers: admin });
+  assert.equal(list.body.data.items[0].status, "done");
+  assert.equal(list.body.data.items[0].needsReply, false);
 });

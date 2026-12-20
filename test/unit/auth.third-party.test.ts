@@ -202,12 +202,19 @@ test('a region-denied Google sign-in leaves the email binding untouched', async 
     const directory = runtime.app.identityAuth!.directory;
     await directory.bind('ai_novel', userId, 'google', subject, email);
 
+    await runtime.services.authService.deleteCurrentAppAccount({
+      appId: 'ai_novel', userId, confirmation: 'DELETE',
+    });
     const denied = await signInWithGoogle(runtime, subject, {
       email, email_verified: true,
     }, 'android');
     assert.equal(denied.statusCode, 403);
     assert.equal(denied.body.code, 'AUTH_LOGIN_FORBIDDEN');
     assert.deepEqual((await directory.bindings('ai_novel', userId)).map(binding => binding.kind), ['google']);
+    assert.equal((await runtime.database.findAppUser('ai_novel', userId))?.status, 'PENDING_DELETION');
+    const accepted = await signInWithGoogle(runtime, subject, { email, email_verified: true });
+    assert.equal(accepted.statusCode, 200);
+    assert.equal((await runtime.database.findAppUser('ai_novel', userId))?.status, 'ACTIVE');
   } finally {
     await runtime.close();
   }
@@ -249,4 +256,56 @@ test('Web authorization cannot complete using app token delivery semantics', asy
     credential:{type:'id_token',idToken:token(auth.body.data.parameters.nonce)},clientType:'app'},'web','GLOBAL');
   assert.equal(result.statusCode,400);
   assert.equal(result.body.code,'REQ_INVALID_BODY');
+});
+
+test('a failed third-party response keeps the original deletion deadline and revokes the login', async t => {
+  const runtime = await createApplication({ identityAuth: { clients, fetcher: keys } });
+  t.after(() => runtime.close());
+  const login = () => signInWithGoogle(runtime, 'pending-writer', {});
+  const first = await login();
+  const userId = (first.body.data as { user: { id: string } }).user.id;
+  const appId = 'ai_novel';
+  const auth = runtime.services.authService;
+  await auth.deleteCurrentAppAccount({ appId, userId, confirmation: 'DELETE' });
+  const issue = t.mock.method(auth, 'issueSession');
+  const prompt = t.mock.method(runtime.app.identityAuth!.directory, 'offerPhonePrompt', async () => {
+    throw new Error('simulated prompt lookup failure');
+  });
+  assert.equal((await login()).statusCode, 500);
+  assert.equal((await runtime.database.findAppUser(appId, userId))?.status, 'PENDING_DELETION');
+  const later = new Date(Date.now() + 8 * 86400000);
+  assert.deepEqual(await runtime.database.aiNovelDeletions.due(later), [userId]);
+  const issued = await issue.mock.calls[0].result!;
+  prompt.mock.restore();
+  assert.equal((await login()).statusCode, 200);
+  assert.equal((await call(runtime, 'auth/refresh', {
+    refreshToken: issued.refreshToken, clientType: 'app',
+  })).statusCode, 401);
+});
+
+test('a deletion during third-party response assembly wins after the login finishes', async t => {
+  const runtime = await createApplication({ identityAuth: { clients, fetcher: keys } });
+  t.after(() => runtime.close());
+  const login = () => signInWithGoogle(runtime, 'concurrent-writer', {});
+  const first = await login();
+  const userId = (first.body.data as { user: { id: string } }).user.id;
+  const appId = 'ai_novel';
+  const auth = runtime.services.authService;
+  const issue = auth.issueSession.bind(auth);
+  t.mock.method(auth, 'issueSession', async (...params: Parameters<typeof issue>) => {
+    const session = await issue(...params);
+    signal();
+    await resume;
+    return session;
+  });
+  let signal!: () => void, unblock!: () => void;
+  const ready = new Promise<void>(resolve => { signal = resolve; });
+  const resume = new Promise<void>(resolve => { unblock = resolve; });
+  const response = login();
+  await Promise.race([ready, response.then(() => assert.fail('session not issued'))]);
+  const removal = auth.deleteCurrentAppAccount({ appId, userId, confirmation: 'DELETE' });
+  unblock();
+  assert.equal((await response).statusCode, 200);
+  await removal;
+  assert.equal((await runtime.database.findAppUser(appId, userId))?.status, 'PENDING_DELETION');
 });
