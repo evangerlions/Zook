@@ -1,3 +1,5 @@
+import { networkSignals } from "./network-assessment.mjs";
+import { backupProbe } from "./backup-probe.mjs";
 import { sampleFast, sampleBusiness, calculateSignals } from "./probes.mjs";
 
 export const defaults = Object.freeze({
@@ -7,7 +9,9 @@ export const defaults = Object.freeze({
 });
 
 const signalInputs = {
-  service: ["process", "appConfig", "sql"],
+  backup: ["backup"],
+  service: ["process", "appConfig", "sql", "network"],
+  ...Object.fromEntries(networkSignals.map(key => [key, ["process", "appConfig", "network"]])),
   sql: ["sql"],
   llm: ["llm"],
   moderation: ["llm"],
@@ -16,8 +20,9 @@ const signalInputs = {
 };
 
 export class Monitor {
-  constructor({ origin, cli, incidents, policy = defaults, now = Date.now, log, fast = sampleFast, business = sampleBusiness }) {
-    Object.assign(this, { origin, cli, incidents, policy, now, log, fast, business });
+  constructor({ network = null, backupPath, origin, cli, incidents, policy = defaults, now = Date.now, log, fast = sampleFast, business = sampleBusiness }) {
+    Object.assign(this, { backupPath, origin, cli, incidents, policy, now, log, fast, business });
+    this.network = network;
     this.latest = {};
     this.checkSampledAt = {};
     this.streaks = new Map();
@@ -29,15 +34,35 @@ export class Monitor {
     const fast = await this.fast(this.origin, this.cli, { deadlineMs: this.policy.deadlineMs });
     const fastSampledAt = this.now();
     const updateBusiness = this.lastBusiness === null || now - this.lastBusiness >= this.policy.businessIntervalMs;
-    const business = updateBusiness ? await this.business(this.cli) : null;
+    const recovering = networkSignals.some(key => this.incidents.active(key));
+    const [network, business] = await Promise.all([
+      this.network?.measure(fast, this.origin, now, this.policy.deadlineMs, recovering),
+      updateBusiness ? this.business(this.cli) : null,
+    ]);
     this.recordSamples(fast, fastSampledAt);
     if (updateBusiness) {
       this.lastBusiness = now;
       this.recordSamples(business, this.now());
     }
     const signals = calculateSignals(this.latest, this.policy);
+    if (network) {
+      const { networkLocal, networkDomestic, networkGlobal } = network.signals;
+      const groups = [networkLocal, networkDomestic, networkGlobal];
+      const status = groups.includes("down") ? "down" : groups.includes("unknown") ? "unknown" : "ok";
+      this.recordSamples({ network: { status, reason: network.reason, data: network } }, now);
+      signals.service = network.signals.service;
+    }
+    if (this.network) {
+      for (const key of networkSignals) signals[key] = this.network.latest.signals[key];
+    }
+    if (this.backupPath) {
+      const backup = await backupProbe(this.backupPath, now);
+      this.recordSamples({ backup }, now);
+      signals.backup = backup.status;
+    }
     this.signals = signals;
     for (const [signal, status] of Object.entries(signals)) {
+      if (!network && networkSignals.includes(signal)) continue;
       if (!updateBusiness && ["llm", "moderation", "compaction"].includes(signal)) continue;
       const previous = this.streaks.get(signal);
       const count = previous?.status === status ? previous.count + 1 : 1;

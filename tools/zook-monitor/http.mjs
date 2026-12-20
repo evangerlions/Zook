@@ -21,6 +21,10 @@ export function dashboard({ monitor, incidents, assets, readiness }) {
         return await resolveFeedback(req, res, incidents, reply);
       }
       if (req.method !== "GET") return reply(res, 403, { error: "Forbidden" });
+      if (pathname === "/monitor/network") {
+        const since = Date.now() - 1800000;
+        return reply(res, 200, { samples: (monitor.network?.history ?? []).filter(item => item.sampledAt > since) });
+      }
       if (pathname === "/monitor/status") return reply(res, 200, { ...monitor.snapshot(), automation: readiness() });
       if (pathname === "/monitor/incident") {
         const id = new URL(req.url, "http://localhost").searchParams.get("id");

@@ -17,8 +17,10 @@ const shanghai = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
 });
 const critical = new Set(["service"]);
-const knownSignals = new Set(["service", "sql", "llm", "moderation", "compaction", "feedback", "opsAccess"]);
-export const deliveryChannels = incident => incident.severity === "critical" ? ["lark", "email"] : ["lark"];
+const knownSignals = new Set(["networkLocal", "networkDomestic", "networkGlobal", "backup", "service", "sql", "llm", "moderation", "compaction", "feedback", "opsAccess"]);
+export function deliveryChannels(incident, primary = "leo") {
+  return incident.severity === "critical" || incident.signal === "backup" ? [primary, "email"] : [primary];
+}
 
 export class Incidents {
   constructor(root, stateRoot = join(root, '..', 'incident-state'), { queueInvestigations = false } = {}) {
@@ -26,6 +28,7 @@ export class Incidents {
     this.root = root;
     this.stateRoot = stateRoot;
     this.records = new Map();
+    this.latestSamples = new WeakMap();
     this.pendingWrites = new Map();
   }
 
@@ -99,12 +102,13 @@ export class Incidents {
   }
 
   async addContext(incident, sample, now, force = false) {
+    const evidence = { sampledAt: new Date(now).toISOString(), checks: sample };
+    this.latestSamples.set(incident, evidence);
     // Persist changes to failure mode immediately. Repeated measurements get one snapshot per five minutes.
     const key = JSON.stringify(Object.fromEntries(Object.entries(sample).map(([name, value]) =>
       [name, [value.status, value.reason, value.httpStatus]])));
     if (!force && key === incident.lastEvidenceKey && now - incident.lastEvidenceAt < 300_000) return;
     const name = `${now}-${randomUUID().slice(0, 8)}.json`;
-    const evidence = { sampledAt: new Date(now).toISOString(), checks: sample };
     await atomicJson(join(this.stateRoot, incident.id, "context", name), evidence);
     await atomicJson(join(incident.directory, "context", name), evidence);
     incident.lastEvidenceAt = now;
