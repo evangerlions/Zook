@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+from guard import ProgressReader, preflight
 from archive import STAMP, batches, expired, receive, verify
 from layout import CORE, PARTS
 
@@ -69,7 +70,7 @@ def transfer(command, root, stamp, check, fingerprint):
         with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                               stdin=subprocess.DEVNULL) as child:
             try:
-                receive(child.stdout, temporary, check, fingerprint, entries)
+                receive(ProgressReader(child.stdout), temporary, check, fingerprint, entries)
                 code = child.wait(timeout=15)
                 if code not in (0, 1) or (code == 0) != (len(entries) == len(PARTS)):
                     raise RuntimeError("export failed")
@@ -150,6 +151,7 @@ def run(config, scheduled):
                 os.chdir(root)
                 check = lambda: space(Path("."), device)
                 check()
+                preflight(Path("."))
                 sync(ssh(config)[:-1], Path("."), config["recipientSha256"],
                      state, check, config.get("prune") is True)
                 state.update(pullError=None, lowSpace=check() < .20)
@@ -186,6 +188,7 @@ def run(config, scheduled):
             def check():
                 return space(root, device)
             check()
+            preflight(root)
             stamp = datetime.fromtimestamp(now, timezone.utc).strftime(STAMP)
             entries, partial = transfer(ssh(config), root, stamp, check, config["recipientSha256"])
             state["missing"] = sorted(set(PARTS) - entries.keys())
