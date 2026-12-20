@@ -85738,13 +85738,108 @@ export const AiNovelStatisticsDataSchema = {
         }
       }
     },
+    "books": {
+      "description": "Up to four unique local book IDs in descending word count order. No titles or content.",
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": [
+          "bookId",
+          "words"
+        ],
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "words": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
     "writingTrend": {
       "type": "object",
       "required": [
         "days"
       ],
       "properties": {
+        "hours": {
+          "description": "Today's 24 Shanghai hours, omitted when either series is incomplete.",
+          "type": "array",
+          "minItems": 24,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "required": [
+              "hour",
+              "words",
+              "tokens"
+            ],
+            "properties": {
+              "hour": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23
+              },
+              "words": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "history": {
+          "description": "Last 365 Shanghai dates through today. Prefer this when available.",
+          "type": "array",
+          "minItems": 365,
+          "maxItems": 365,
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "words",
+              "tokens",
+              "active"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+              },
+              "words": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "tokens": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "chatTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Omitted with embeddingTokens for incomplete attribution."
+              },
+              "embeddingTokens": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Omitted with chatTokens for incomplete attribution."
+              },
+              "active": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
         "days": {
+          "description": "Legacy daily series covering the last 30 Shanghai dates through today.",
           "type": "array",
           "items": {
             "type": "object",
@@ -85811,7 +85906,30 @@ export type AiNovelStatisticsData = {
   "tokensThisMonth": number;
   "activeWritingDaysLast30Days": number;
 };
+  "books"?: (
+{
+  "bookId": string;
+  "words": number;
+}
+)[];
   "writingTrend": {
+  "hours"?: (
+{
+  "hour": number;
+  "words": number;
+  "tokens": number;
+}
+)[];
+  "history"?: (
+{
+  "date": string;
+  "words": number;
+  "tokens": number;
+  "chatTokens"?: number;
+  "embeddingTokens"?: number;
+  "active": boolean;
+}
+)[];
   "days": (
 {
   "date": string;
@@ -85858,6 +85976,44 @@ export const AiNovelStatisticsSnapshotRequestSchema = {
       "type": "integer",
       "minimum": 0
     },
+    "books": {
+      "description": "Up to four unique local book IDs in descending word count order. No titles or content.",
+      "type": "array",
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "required": [
+          "bookId",
+          "words"
+        ],
+        "properties": {
+          "bookId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "words": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "hourlyDate": {
+      "type": "string",
+      "format": "date",
+      "description": "Shanghai date for hourlyWords. Supply both or neither."
+    },
+    "hourlyWords": {
+      "type": "array",
+      "description": "Positive writing deltas by hour. Sum must match daily words on hourlyDate.",
+      "minItems": 24,
+      "maxItems": 24,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
     "daily": {
       "type": "array",
       "maxItems": 400,
@@ -85892,6 +86048,14 @@ export type AiNovelStatisticsSnapshotRequest = {
   "totalWords": number;
   "totalChapters": number;
   "activeWritingDays": number;
+  "books"?: (
+{
+  "bookId": string;
+  "words": number;
+}
+)[];
+  "hourlyDate"?: string;
+  "hourlyWords"?: number[];
   "daily"?: (
 {
   "date": string;

@@ -3864,3 +3864,9 @@ canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有
 
 对话有独立进度。operations 的 dialogue 以 topic、generation、turn 标识完整分支。write:<book> 需要有效作品，kickoff:<session> 用代次 0。开书结束发送 {id, retired:true}，旧分支不能复活。list 传 channel=dialogues 和 after，逐条返回最新分支，空数组表示结束。operations 的 completeTurn 按 topic、generation、terminal（末条助手消息 ID）登记服务端首次完成时间，上传顺序不改变已登记的时间。未登记的离线历史首次上传时登记。无法证明完成时间的独立分支只保存副本，不覆盖当前对话；延续当前历史和明确清除上下文除外。结束标记需提供 baseVersion，旧版本不能结束已更新的讨论。服务端校验清除上下文标记。客户端不执行历史工具调用。
 管理员使用 GET/PUT /api/v1/admin/apps/ai_novel/cloud-sync 读取或保存 enabled 与 maxBooks（free、plus、pro、max 非负整数）。配置有修订记录。
+
+### AINovel 创作统计明细
+
+登录后提交 `POST /api/v1/ai_novel/statistics/snapshot`。可附带按字数降序的前四本作品 `books: [{bookId, words}]`，不传标题和正文。可同时提交上海日期 `hourlyDate` 和从零点开始的 24 个整数 `hourlyWords`，合计必须与该日新增字数一致。旧版快照会清空这些扩展字段。
+
+`GET /api/v1/ai_novel/statistics` 返回对应的 `books`，以及截至上海当日的 365 个 `writingTrend.history` 日记录。保留原有 30 天 `writingTrend.days`，仅在 history 缺失时使用。每日 `chatTokens` 和 `embeddingTokens` 来自服务端，来源不完整时两项都省略。仅当当日字数与 Token 的小时明细均完整时返回 24 项 `writingTrend.hours: [{hour, words, tokens}]`。旧服务仅有 30 天，缺失明细表示未知。

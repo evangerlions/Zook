@@ -1091,3 +1091,5 @@ Friend and promotion codes share one namespace per billing environment and one r
 ### AINovel cloud storage reporting
 
 Migration 181 adds two reporting tables. The Redis worker starts the independent collector after 30 seconds and schedules another pass one hour after success or five minutes after deferral. The API serves precomputed Admin reports only. Both worker and API use their own single-connection pool per process, a 100 ms lock timeout and a two-second statement timeout. No triggers or extra analytics writes on the sync path. Service health counters are bounded in memory. Inspect sync.storage.start, published, deferred and skipped events, report age and skipped accounts. A slow account retains its previous totals until a later successful pass. See docs/admin-api-spec.md for scope and limitations.
+
+AINovel 创作统计保留 30 天 days，并新增最近 365 天 history、今日逐小时字数与 Token、按对话和向量化区分用量，以及快照中的前四本作品字数。升级需先运行迁移 183，既有 Token 仅保留原总数，无来源或小时明细时不推断。

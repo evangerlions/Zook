@@ -2265,9 +2265,9 @@ export class InMemoryDatabase extends ApplicationDatabase {
     userId: string,
     date: string,
     tokens: number,
-    updatedAt: string,
+    updatedAt: string, source?: "chat" | "embedding",
   ): void {
-    this.aiNovelStatistics.incrementTokenUsage(appId, userId, date, tokens, updatedAt);
+    this.aiNovelStatistics.incrementTokenUsage(appId, userId, date, tokens, updatedAt, source);
   }
 
   listAiNovelDailyStatistics(filter: {

@@ -1,3 +1,14 @@
+export interface WritingDetail {
+  books?: { bookId: string; words: number }[];
+  hourlyDate?: string;
+  hourlyWords?: number[];
+}
+
+export interface AiNovelStatisticsHistoryItem extends AiNovelStatisticsDailyItem {
+  chatTokens?: number;
+  embeddingTokens?: number;
+}
+
 export interface AiNovelStatisticsDailyItem {
   date: string;
   words: number;
@@ -30,7 +41,10 @@ export interface AiNovelStatisticsDocument {
   generatedAt: string;
   overview: AiNovelStatisticsOverview;
   recentActivity: AiNovelStatisticsRecentActivity;
+  books?: WritingDetail["books"];
   writingTrend: {
+    hours?: { hour: number; words: number; tokens: number }[];
+    history?: AiNovelStatisticsHistoryItem[];
     days: AiNovelStatisticsDailyItem[];
   };
   summaryCard: AiNovelStatisticsSummaryCard;
@@ -42,7 +56,7 @@ export interface AiNovelStatisticsSnapshotDailyInput {
   active?: boolean;
 }
 
-export interface AiNovelStatisticsSnapshotRequest {
+export interface AiNovelStatisticsSnapshotRequest extends WritingDetail {
   accountId: string;
   totalWorks: number;
   totalWords: number;
@@ -56,7 +70,7 @@ export interface AiNovelStatisticsSnapshotResponse {
   updatedAt: string;
 }
 
-export interface AiNovelStatisticsSnapshotRecord {
+export interface AiNovelStatisticsSnapshotRecord extends WritingDetail {
   appId: string;
   userId: string;
   totalWorks: number;
@@ -67,6 +81,9 @@ export interface AiNovelStatisticsSnapshotRecord {
 }
 
 export interface AiNovelDailyStatisticsRecord {
+  chatTokens?: number;
+  embeddingTokens?: number;
+  hourlyTokens?: Record<number, number>;
   appId: string;
   userId: string;
   date: string;

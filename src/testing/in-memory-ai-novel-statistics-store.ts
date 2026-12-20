@@ -80,13 +80,23 @@ export class InMemoryAiNovelStatisticsStore {
     userId: string,
     date: string,
     tokens: number,
-    updatedAt: string,
+    updatedAt: string, source?: "chat" | "embedding",
   ): void {
     const normalizedTokens = Math.max(0, Math.floor(tokens));
     const existing = this.dailyStatistics.find(
       (item) => item.appId === appId && item.userId === userId && item.date === date,
     );
+    const hour = (new Date(updatedAt).getUTCHours() + 8) % 24;
+    const detail = {
+      chatTokens: (existing?.chatTokens ?? 0) + (source === "chat" ? normalizedTokens : 0),
+      embeddingTokens: (existing?.embeddingTokens ?? 0) + (source === "embedding" ? normalizedTokens : 0),
+      hourlyTokens: {
+        ...existing?.hourlyTokens,
+        [hour]: (existing?.hourlyTokens?.[hour] ?? 0) + normalizedTokens,
+      },
+    };
     if (existing) {
+      Object.assign(existing, detail);
       existing.tokens += normalizedTokens;
       existing.updatedAt = updatedAt;
       return;
@@ -97,6 +107,7 @@ export class InMemoryAiNovelStatisticsStore {
       date,
       words: 0,
       tokens: normalizedTokens,
+      ...detail,
       active: false,
       updatedAt,
     });

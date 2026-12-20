@@ -525,7 +525,7 @@ export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
     userId: string,
     date: string,
     tokens: number,
-    updatedAt: string,
+    updatedAt: string, source?: "chat" | "embedding",
   ): MaybePromise<void>;
   abstract listAiNovelDailyStatistics(filter: {
     appId: string;
