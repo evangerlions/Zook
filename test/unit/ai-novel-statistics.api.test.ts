@@ -68,6 +68,9 @@ test("AI Novel statistics snapshot feeds backend report metrics", async () => {
   assert.equal(data.summaryCard.totalTokens, 450);
   assert.equal(data.recentActivity.tokensThisMonth, 450);
   assert.equal(data.writingTrend.days.length, 30);
+  assert.equal(data.writingTrend.history?.length, 365);
+  assert.deepEqual(data.writingTrend.days, data.writingTrend.history?.slice(-30)
+    .map(({ date, words, tokens, active }) => ({ date, words, tokens, active })));
   assert.deepEqual(
     data.writingTrend.days
       .filter((item: { words: number; tokens: number }) => item.words || item.tokens)
@@ -274,3 +277,34 @@ function listDailyItems(count: number) {
     words: 1,
   }));
 }
+
+test("Shanghai hourly statistics, sources and ranking stay scoped to complete snapshots", async () => {
+  const runtime = await createApplication();
+  const { userId } = await loginAiNovel(runtime);
+  const auth = { appId: "ai_novel", userId };
+  const service = runtime.services.aiNovelStatisticsService;
+  const now = new Date("2026-07-01T16:01:00Z");
+  const books = [{ bookId: "a", words: 80 }, { bookId: "b", words: 20 }];
+  const input = {
+    accountId: userId, totalWorks: 2, totalWords: 100, totalChapters: 2, activeWritingDays: 2,
+    daily: [{ date: "2026-05-01", words: 60 }, { date: "2026-07-02", words: 40 }],
+    books, hourlyDate: "2026-07-02", hourlyWords: [40, ...Array(23).fill(0)],
+  };
+  await service.recordSnapshot(auth, input, now);
+  await service.recordTokenUsage({ ...auth, occurredAt: now, source: "chat", totalTokens: 10 });
+  await service.recordTokenUsage({ ...auth, occurredAt: now, source: "embedding", totalTokens: 12 });
+  const report = await service.getStatistics(auth, now);
+  assert.equal(report.recentActivity.activeWritingDaysLast30Days, 1);
+  assert.deepEqual(report.books, books);
+  assert.equal(report.writingTrend.hours?.length, 24);
+  assert.deepEqual(report.writingTrend.hours?.[0], { hour: 0, words: 40, tokens: 22 });
+  assert.equal(report.writingTrend.history?.at(-1)?.chatTokens, 10);
+  assert.equal(report.writingTrend.history?.at(-1)?.embeddingTokens, 12);
+  assert.equal((await service.getStatistics(auth, new Date("2026-07-03"))).writingTrend.hours, undefined);
+  await service.recordTokenUsage({ ...auth, occurredAt: now, totalTokens: 3 });
+  assert.equal((await service.getStatistics(auth, now)).writingTrend.history?.at(-1)?.chatTokens, undefined);
+  for (const bad of [{ hourlyWords: [] }, { hourlyWords: Array(24).fill(1) },
+    { books: books.slice().reverse() }, { books: [books[1], books[1]] }]) {
+    await assert.rejects(service.recordSnapshot(auth, { ...input, ...bad }, now), /Invalid statistics/);
+  }
+});

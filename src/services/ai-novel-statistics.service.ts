@@ -1,8 +1,9 @@
+import { dailySources, parseWritingDetail, todayHours } from "./ai-novel-statistics-detail.ts";
 import { ApplicationDatabase } from "../infrastructure/database/application-database.ts";
 import { badRequest, forbidden } from "../shared/errors.ts";
 import type {
   AiNovelDailyStatisticsRecord,
-  AiNovelStatisticsDailyItem,
+  AiNovelStatisticsHistoryItem,
   AiNovelStatisticsDocument,
   AiNovelStatisticsSnapshotRequest,
   AiNovelStatisticsSnapshotResponse,
@@ -20,6 +21,7 @@ interface TokenUsageCommand {
   userId: string;
   totalTokens: number;
   occurredAt?: Date;
+  source?: "chat" | "embedding";
 }
 
 function requireNonNegativeInteger(value: unknown, field: string): number {
@@ -55,10 +57,6 @@ function monthStart(dateKey: string): string {
   return `${dateKey.slice(0, 8)}01`;
 }
 
-function maxDateKey(left: string, right: string): string {
-  return left > right ? left : right;
-}
-
 function toDailyMap(records: AiNovelDailyStatisticsRecord[]): Map<string, AiNovelDailyStatisticsRecord> {
   return new Map(records.map((record) => [record.date, record]));
 }
@@ -92,11 +90,14 @@ export class AiNovelStatisticsService {
         active: item.active ?? item.words > 0,
         updatedAt,
       }));
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       await this.requireActiveMembership(auth.appId, auth.userId);
       await this.database.upsertAiNovelStatisticsSnapshot({
         appId: auth.appId,
         userId: auth.userId,
+        books: parsed.books,
+        hourlyDate: parsed.hourlyDate,
+        hourlyWords: parsed.hourlyWords,
         totalWorks: parsed.totalWorks,
         totalWords: parsed.totalWords,
         totalChapters: parsed.totalChapters,
@@ -123,7 +124,7 @@ export class AiNovelStatisticsService {
       return;
     }
     const occurredAt = command.occurredAt ?? new Date();
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withAppUserDataTransaction(command.appId, command.userId, async () => {
       const membership = await this.database.findAppUser(
         command.appId,
         command.userId,
@@ -137,6 +138,7 @@ export class AiNovelStatisticsService {
         toDateKey(occurredAt, DEFAULT_TIMEZONE),
         totalTokens,
         occurredAt.toISOString(),
+        command.source,
       );
     });
   }
@@ -150,14 +152,10 @@ export class AiNovelStatisticsService {
     }
 
     const today = toDateKey(now, DEFAULT_TIMEZONE);
-    const last30Start = dateKeyDaysAgo(today, 29);
+    const trendStart = dateKeyDaysAgo(today, 364);
     const currentMonthStart = monthStart(today);
-    const rangeStart = maxDateKey(
-      ALL_TIME_DATE_FROM,
-      currentMonthStart < last30Start ? currentMonthStart : last30Start,
-    );
-    const [snapshot, allDaily, recentDaily] =
-      await this.database.withExclusiveSession(async () => await Promise.all([
+    const [snapshot, allDaily] =
+      await this.database.withTransaction(async () => await Promise.all([
         this.database.findAiNovelStatisticsSnapshot(auth.appId, auth.userId),
         this.database.listAiNovelDailyStatistics({
           appId: auth.appId,
@@ -165,26 +163,21 @@ export class AiNovelStatisticsService {
           dateFrom: ALL_TIME_DATE_FROM,
           dateTo: today,
         }),
-        this.database.listAiNovelDailyStatistics({
-          appId: auth.appId,
-          userId: auth.userId,
-          dateFrom: rangeStart,
-          dateTo: today,
-        }),
       ]));
 
-    const recentMap = toDailyMap(recentDaily);
-    const trendDays = enumerateDateKeys(last30Start, today).map<AiNovelStatisticsDailyItem>((date) => {
+    const recentMap = toDailyMap(allDaily);
+    const trendDays = enumerateDateKeys(trendStart, today).map<AiNovelStatisticsHistoryItem>((date) => {
       const record = recentMap.get(date);
       return {
         date,
         words: record?.words ?? 0,
         tokens: record?.tokens ?? 0,
+        ...dailySources(record),
         active: record?.active ?? false,
       };
     });
     const todayRecord = recentMap.get(today);
-    const monthRecords = recentDaily.filter((item) => item.date >= currentMonthStart);
+    const monthRecords = allDaily.filter((item) => item.date >= currentMonthStart);
     const totalTokens = allDaily.reduce((sum, item) => sum + item.tokens, 0);
 
     return {
@@ -201,10 +194,15 @@ export class AiNovelStatisticsService {
         wordsThisMonth: monthRecords.reduce((sum, item) => sum + item.words, 0),
         tokensToday: todayRecord?.tokens ?? 0,
         tokensThisMonth: monthRecords.reduce((sum, item) => sum + item.tokens, 0),
-        activeWritingDaysLast30Days: trendDays.filter((item) => item.active || item.words > 0).length,
+        activeWritingDaysLast30Days: trendDays.slice(-30).filter((item) => item.active || item.words > 0).length,
       },
+      books: snapshot?.books,
       writingTrend: {
-        days: trendDays,
+        hours: todayHours(today, snapshot, todayRecord),
+        history: trendDays,
+        days: trendDays.slice(-30).map(({ date, words, tokens, active }) => ({
+          date, words, tokens, active,
+        })),
       },
       summaryCard: {
         totalWords: snapshot?.totalWords ?? 0,
@@ -256,6 +254,7 @@ export class AiNovelStatisticsService {
       totalChapters,
       activeWritingDays,
       daily: parsedDaily,
+      ...parseWritingDetail(body, parsedDaily, assertDateKey),
     };
   }
 

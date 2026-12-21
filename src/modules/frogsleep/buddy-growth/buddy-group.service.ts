@@ -47,7 +47,7 @@ export class BuddyGroupService {
       status: "forming", memberCount: 1, sharingBaseline: baseline,
       version: 1, createdAt: now, updatedAt: now,
     };
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withTransaction(async () => {
       await this.database.insertFrogSleepBuddyGroup(group);
       await this.database.insertFrogSleepBuddyGroupMember({
         id: randomId("buddy_group_member"), appId: FROGSLEEP_APP_ID, groupId,
@@ -314,7 +314,7 @@ export class BuddyGroupService {
     }
     const now = new Date().toISOString();
     const memberCount = group.memberCount + (existing && existing.status === "invited" ? 0 : 1);
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withTransaction(async () => {
       const updatedGroup = await this.database.compareAndUpdateFrogSleepBuddyGroup({
         appId: FROGSLEEP_APP_ID, id: group.id, expectedVersion: group.version,
         status: memberCount >= 2 && group.status === "forming" ? "active" : group.status,

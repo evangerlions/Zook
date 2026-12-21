@@ -35,6 +35,12 @@ import {
 } from "./ainovel-revenuecat-client.ts";
 
 const APP_ID = "ai_novel" as const;
+
+// Store renewals and refunds must still be recorded while interactive access is suspended.
+function acceptsStoreUpdates(status: string | undefined) {
+  return status === "ACTIVE" || status === "PENDING_DELETION";
+}
+
 const SUPPORTED_STORES = new Set(["APP_STORE", "MAC_APP_STORE", "PLAY_STORE"]);
 const REVENUECAT_SYNC_TIMEOUT_MS = 20_000;
 const WEBHOOK_HANDLED_EVENTS = new Set([
@@ -187,7 +193,7 @@ export class AiNovelBillingService {
 
     const knownUser = await this.database.findAppUser(APP_ID, event.appUserId);
     if (!knownUser ||
-        (knownUser.status !== "ACTIVE" && knownUser.status !== "DELETED")) {
+        (!acceptsStoreUpdates(knownUser.status) && knownUser.status !== "DELETED")) {
       await this.persistWebhookOnly(event, null, "ignored");
       this.logWebhook(input.requestId, event, "ignored");
       return { status: "ignored" };
@@ -224,7 +230,7 @@ export class AiNovelBillingService {
     }
 
     const processedAt = this.now().toISOString();
-    const finalStatus = await this.database.withExclusiveSession(async () => {
+    const finalStatus = await this.database.withAiNovelAccounts([event.appUserId], async () => {
       const currentUser = await this.database.findAppUser(APP_ID, event.appUserId);
       if (currentUser?.status === "DELETED") {
         return await this.recordDeletedAccountWebhook(
@@ -233,7 +239,7 @@ export class AiNovelBillingService {
           processedAt,
         );
       }
-      if (!currentUser || currentUser.status !== "ACTIVE") {
+      if (!currentUser || !acceptsStoreUpdates(currentUser.status)) {
         const inserted = await this.database.insertAiNovelBillingWebhookEvent(
           toWebhookRecord(event, null, "ignored", processedAt),
         );
@@ -267,7 +273,7 @@ export class AiNovelBillingService {
     accountDeletedAt: string,
   ): Promise<"processed" | "duplicate"> {
     const processedAt = this.now().toISOString();
-    return await this.database.withExclusiveSession(async () =>
+    return await this.database.withAiNovelAccounts([event.appUserId], async () =>
       await this.recordDeletedAccountWebhook(event, accountDeletedAt, processedAt),
     );
   }
@@ -288,7 +294,7 @@ export class AiNovelBillingService {
     }> = [];
     for (const userId of affectedUserIds) {
       const user = await this.database.findAppUser(APP_ID, userId);
-      if (user && (user.status === "ACTIVE" || user.status === "DELETED")) {
+      if (user && (acceptsStoreUpdates(user.status) || user.status === "DELETED")) {
         knownUsers.push({
           userId,
           status: user.status,
@@ -306,7 +312,7 @@ export class AiNovelBillingService {
     const snapshots: NormalizedRevenueCatSnapshot[] = [];
     try {
       for (const user of knownUsers) {
-        if (user.status === "ACTIVE") {
+        if (acceptsStoreUpdates(user.status)) {
           const allowSandbox = this.allowSandbox || (await this.appleSandbox.allowsEvent(event) && await this.appleSandbox.allows(user.userId));
           const environments = event.environment === null && allowSandbox
             ? ["production", "sandbox"] as const : [billingEnvironment()];
@@ -337,7 +343,12 @@ export class AiNovelBillingService {
     }
 
     const processedAt = this.now().toISOString();
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withAiNovelAccounts(affectedUserIds, async () => {
+      // Provider reads happen outside the lock. Either party may have expired since then.
+      for (const user of knownUsers) {
+        const current = await this.database.findAppUser(APP_ID, user.userId);
+        if (current?.status === "DELETED") user.deletedAt = current.updatedAt ?? processedAt;
+      }
       const eventUserId = knownUsers.some((user) => user.userId === event.appUserId)
         ? event.appUserId
         : null;
@@ -358,7 +369,7 @@ export class AiNovelBillingService {
           APP_ID,
           snapshot.membership.userId,
         );
-        if (currentUser?.status === "ACTIVE") {
+        if (acceptsStoreUpdates(currentUser?.status)) {
           await this.writeSnapshot(snapshot, event.transferredFrom.includes(snapshot.membership.userId));
         }
       }
@@ -435,7 +446,7 @@ export class AiNovelBillingService {
     status: AiNovelBillingWebhookEventRecord["status"],
   ): Promise<void> {
     const processedAt = this.now().toISOString();
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withAiNovelAccounts(userId ? [userId] : [], async () => {
       const account = userId
         ? await this.database.findAppUser(APP_ID, userId)
         : undefined;

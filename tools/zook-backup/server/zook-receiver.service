@@ -1,0 +1,25 @@
+[Unit]
+Description=Zook physical backup receiver
+After=postgresql@14-main.service
+
+[Service]
+User=zookwal
+Group=zookbackup
+UMask=0077
+WorkingDirectory=/var/lib/zookwal
+Environment=PATH=/usr/lib/postgresql/14/bin:/usr/bin:/bin PGHOST=/var/run/postgresql PGCONNECT_TIMEOUT=5 PGAPPNAME=zook_physical
+ExecStart=/usr/bin/python3 -Es /opt/zook-backup/receiver.py
+Nice=15
+CPUQuota=40%
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/zookwal
+ProtectHome=true
+RestrictAddressFamilies=AF_UNIX
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

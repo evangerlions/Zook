@@ -5,7 +5,7 @@ import type {
   NativePrivateState,
 } from "../learning/native-learning.types.ts";
 export interface KnowledgeSource {
-  kind: "record" | "lesson";
+  kind: "record" | "lesson" | "article";
   id: string;
   version: string;
 }

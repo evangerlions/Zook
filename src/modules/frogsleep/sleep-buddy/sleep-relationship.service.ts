@@ -30,7 +30,7 @@ export class SleepRelationshipService {
 
   async withSession<T>(userId: string, id: string, operation: () => Promise<T>): Promise<T> {
     const relationship = await this.require(userId, id);
-    if (!relationship.payload.domain_relationship) return await this.database.withExclusiveSession(operation);
+    if (!relationship.payload.domain_relationship) return await this.database.withTransaction(operation);
     const keys = [relationship.ownerUserId!, relationship.partnerUserId!].map(participant =>
       ({ appId: FROGSLEEP_APP_ID, userId: participant, domain: "sleep" as const }));
     return await this.database.withFrogSleepBuddyCommandTransaction(keys, operation);

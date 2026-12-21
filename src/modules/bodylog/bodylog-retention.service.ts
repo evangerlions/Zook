@@ -14,7 +14,7 @@ export class BodyLogRetentionService {
     this.campaigns = new BodyLogCampaignService(database, store, ledger);
     this.telemetry = new BodyLogRetentionTelemetry(database);
   }
-  async execute<T>(operation: () => Promise<T>): Promise<T> { return this.database.withExclusiveSession(operation); }
+  async execute<T>(operation: () => Promise<T>): Promise<T> { return this.database.withTransaction(operation); }
   async metrics() {
     const now = new Date().toISOString();
     const [telemetry, attributions, rewards, experiment] = await Promise.all([

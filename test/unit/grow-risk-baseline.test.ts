@@ -43,6 +43,7 @@ test("formal course golden preserves unpublished revision, both publications and
 
 test("non-LightTick public schema and admin API baseline remain unchanged during Grow extension", () => {
   const golden = read("other-app-contract-baseline.json");
+  assert.equal(golden.schema_count, golden.schema_names.length);
   const entries = Object.entries(schemas)
     // LightTick 合同按 spec 前缀生成（lighttick_api_LightTick*Schema），同样不属于其他 App 基线。
     .filter(([name]) => !name.startsWith("LightTick") && !name.startsWith("lighttick_") && name.endsWith("Schema"))

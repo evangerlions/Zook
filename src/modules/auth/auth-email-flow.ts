@@ -56,7 +56,7 @@ export class AuthEmailFlow {
     command: RegisterEmailCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.assertSelfRegistrationAllowed(command.appId);
       const email = this.normalizeEmail(command.email);
@@ -84,7 +84,7 @@ export class AuthEmailFlow {
     command: EmailLoginCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.appRegistryService.getAppOrThrow(command.appId);
       const email = this.normalizeEmail(command.email);
@@ -115,7 +115,7 @@ export class AuthEmailFlow {
     command: EmailLoginCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.appRegistryService.getAppOrThrow(command.appId);
       const email = this.normalizeEmail(command.email);
@@ -140,8 +140,10 @@ export class AuthEmailFlow {
   }
 
   async register(command: RegisterCommand, now = new Date()): Promise<AuthSession> {
-    const userId = randomId("user");
-    return await this.database.withNewUserTransaction(userId, () => this.completeRegistration(command, userId, now));
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
+      const userId = randomId("user");
+      return await this.database.withNewUserTransaction(userId, () => this.completeRegistration(command, userId, now));
+    });
   }
 
   private async completeRegistration(command: RegisterCommand, userId: string, now: Date): Promise<AuthSession> {
@@ -177,23 +179,90 @@ export class AuthEmailFlow {
     command: EmailLoginCommand,
     now = new Date(),
   ): Promise<{ session: AuthSession; autoCreatedUser: boolean }> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const email = this.normalizeEmail(command.email);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    const emailCode = command.emailCode.trim();
-    if (!emailCode) {
-      unauthorized(
-        "AUTH_VERIFICATION_CODE_REQUIRED",
-        "Email verification code is required.",
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const email = this.normalizeEmail(command.email);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      const emailCode = command.emailCode.trim();
+      if (!emailCode) {
+        unauthorized(
+          "AUTH_VERIFICATION_CODE_REQUIRED",
+          "Email verification code is required.",
+        );
+      }
+      const localTestAccount = matchLocalEmailLoginTestAccount(
+        email,
+        emailCode,
+        ipAddress,
       );
-    }
-    const localTestAccount = matchLocalEmailLoginTestAccount(
-      email,
-      emailCode,
-      ipAddress,
-    );
-    if (!localTestAccount) {
+      if (!localTestAccount) {
+        await this.verificationLimiter.consumeEmailLoginLimits(
+          app.id,
+          email,
+          ipAddress,
+          rateLimit,
+          now,
+        );
+        await this.assertEmailCodeValid({
+          cacheKey: this.verificationLimiter.buildEmailLoginCodeKey(app.id, email),
+          code: emailCode,
+          maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+          now,
+          label: "Email",
+        });
+      }
+      const { user, autoCreatedUser } = await this.identities.resolveVerified({
+        appId: app.id, kind: "email", subject: email, registry: this.appRegistryService,
+        hasher: this.passwordHasher, now,
+      });
+      if (localTestAccount?.accountRegion) {
+        await this.appRegistryService.finalizeAccountRegion(
+          app.id,
+          user.id,
+          localTestAccount.accountRegion,
+          true,
+        );
+      }
+
+      // 如果是新注册用户且有邀请码/令牌，绑定邀请关系
+      if (autoCreatedUser && command.inviteCode && app.id === BODYLOG_APP_ID) {
+        try {
+          const invitationService = new BodyLogInvitationService(this.database);
+          const inviteValue = command.inviteCode.trim();
+          // 根据长度分流：6 位为邀请码，长字符串为令牌
+          if (inviteValue.length === 6) {
+            await invitationService.attributeByCode(user.id, {
+              code: inviteValue,
+              installId: command.ipAddress,
+            });
+          } else if (inviteValue.length >= 8) {
+            await invitationService.attribute(user.id, {
+              token: inviteValue,
+              installId: command.ipAddress,
+            });
+          }
+        } catch {
+          // 邀请绑定失败不阻塞登录流程
+        }
+      }
+
+      return {
+        session: await this.sessionManager.issueSession(user.id, app.id, now),
+        autoCreatedUser,
+      };
+    });
+  }
+
+  async verifyEmailLoginCode(
+    command: EmailLoginCommand,
+    now = new Date(),
+  ): Promise<void> {
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const email = this.normalizeEmail(command.email);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
       await this.verificationLimiter.consumeEmailLoginLimits(
         app.id,
         email,
@@ -203,73 +272,11 @@ export class AuthEmailFlow {
       );
       await this.assertEmailCodeValid({
         cacheKey: this.verificationLimiter.buildEmailLoginCodeKey(app.id, email),
-        code: emailCode,
+        code: command.emailCode,
         maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
         now,
         label: "Email",
       });
-    }
-    const { user, autoCreatedUser } = await this.identities.resolveVerified({
-      appId: app.id, kind: "email", subject: email, registry: this.appRegistryService,
-      hasher: this.passwordHasher, now,
-    });
-    if (localTestAccount?.accountRegion) {
-      await this.appRegistryService.finalizeAccountRegion(
-        app.id,
-        user.id,
-        localTestAccount.accountRegion,
-      );
-    }
-
-    // 如果是新注册用户且有邀请码/令牌，绑定邀请关系
-    if (autoCreatedUser && command.inviteCode && app.id === BODYLOG_APP_ID) {
-      try {
-        const invitationService = new BodyLogInvitationService(this.database);
-        const inviteValue = command.inviteCode.trim();
-        // 根据长度分流：6 位为邀请码，长字符串为令牌
-        if (inviteValue.length === 6) {
-          await invitationService.attributeByCode(user.id, {
-            code: inviteValue,
-            installId: command.ipAddress,
-          });
-        } else if (inviteValue.length >= 8) {
-          await invitationService.attribute(user.id, {
-            token: inviteValue,
-            installId: command.ipAddress,
-          });
-        }
-      } catch {
-        // 邀请绑定失败不阻塞登录流程
-      }
-    }
-
-    return {
-      session: await this.sessionManager.issueSession(user.id, app.id, now),
-      autoCreatedUser,
-    };
-  }
-
-  async verifyEmailLoginCode(
-    command: EmailLoginCommand,
-    now = new Date(),
-  ): Promise<void> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const email = this.normalizeEmail(command.email);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumeEmailLoginLimits(
-      app.id,
-      email,
-      ipAddress,
-      rateLimit,
-      now,
-    );
-    await this.assertEmailCodeValid({
-      cacheKey: this.verificationLimiter.buildEmailLoginCodeKey(app.id, email),
-      code: command.emailCode,
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
-      label: "Email",
     });
   }
 
@@ -277,23 +284,25 @@ export class AuthEmailFlow {
     command: EmailLoginCommand,
     now = new Date(),
   ): Promise<void> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const email = this.normalizeEmail(command.email);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumeEmailChangeLimits(
-      app.id,
-      email,
-      ipAddress,
-      rateLimit,
-      now,
-    );
-    await this.assertEmailCodeValid({
-      cacheKey: this.verificationLimiter.buildEmailChangeCodeKey(app.id, email),
-      code: command.emailCode,
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
-      label: "Email",
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const email = this.normalizeEmail(command.email);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumeEmailChangeLimits(
+        app.id,
+        email,
+        ipAddress,
+        rateLimit,
+        now,
+      );
+      await this.assertEmailCodeValid({
+        cacheKey: this.verificationLimiter.buildEmailChangeCodeKey(app.id, email),
+        code: command.emailCode,
+        maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+        now,
+        label: "Email",
+      });
     });
   }
 
@@ -301,7 +310,7 @@ export class AuthEmailFlow {
     command: PasswordEmailCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.appRegistryService.getAppOrThrow(command.appId);
       const email = this.normalizeEmail(command.email);
@@ -339,43 +348,50 @@ export class AuthEmailFlow {
     command: ResetPasswordCommand,
     now = new Date(),
   ): Promise<AuthSession> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const email = this.normalizeEmail(command.email);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumePasswordResetLimits(
-      app.id,
-      email,
-      ipAddress,
-      rateLimit,
-      now,
-    );
-    this.assertPasswordStrength(command.password);
-    await this.assertEmailCodeValid({
-      cacheKey: this.verificationLimiter.buildPasswordResetCodeKey(app.id, email),
-      code: command.emailCode,
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
-      label: "Email",
-    });
-    const user = await this.identities.find(app.id, "email", email);
-    if (
-      !user ||
-      user.status === "BLOCKED" ||
-      !(await this.canUsePasswordFlow(app.id, user.id))
-    ) {
-      unauthorized(
-        "AUTH_VERIFICATION_CODE_INVALID",
-        "Email verification code is invalid or expired.",
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizeEmail(command.email))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const email = this.normalizeEmail(command.email);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumePasswordResetLimits(
+        app.id,
+        email,
+        ipAddress,
+        rateLimit,
+        now,
       );
-    }
-    await this.database.updateUserPassword(
-      user.id,
-      this.passwordHasher.hash(command.password),
-      this.passwordHasher.algorithm,
-    );
-    await this.appRegistryService.ensureMembership(app.id, user.id, now);
-    return await this.sessionManager.issueSession(user.id, app.id, now);
+      this.assertPasswordStrength(command.password);
+      await this.assertEmailCodeValid({
+        cacheKey: this.verificationLimiter.buildPasswordResetCodeKey(app.id, email),
+        code: command.emailCode,
+        maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+        now,
+        label: "Email",
+      });
+      const user = await this.identities.find(app.id, "email", email);
+      if (
+        !user ||
+        user.status === "BLOCKED" ||
+        !(await this.canUsePasswordFlow(app.id, user.id))
+      ) {
+        unauthorized(
+          "AUTH_VERIFICATION_CODE_INVALID",
+          "Email verification code is invalid or expired.",
+        );
+      }
+      return this.database.withResourceTransaction(["credential:" + user.id], async () => {
+        const current = await this.identities.find(app.id, "email", email);
+        if (current?.id !== user.id || current.status !== "ACTIVE" || !await this.canUsePasswordFlow(app.id, user.id))
+          unauthorized("AUTH_VERIFICATION_CODE_INVALID", "Verification is no longer valid.");
+        await this.database.updateUserPassword(
+          user.id,
+          this.passwordHasher.hash(command.password),
+          this.passwordHasher.algorithm,
+        );
+        await this.appRegistryService.ensureMembership(app.id, user.id, now);
+        return await this.sessionManager.issueSession(user.id, app.id, now);
+      });
+    });
   }
 
   private async issueEmailCode(input: EmailCodeDeliveryInput): Promise<() => Promise<RegisterEmailCodeResult>> {

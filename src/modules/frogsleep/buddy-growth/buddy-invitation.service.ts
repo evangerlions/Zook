@@ -83,7 +83,7 @@ export class BuddyInvitationService {
     if (this.kvManager) {
       await limitBuddyResponse(this.kvManager, userId);
     }
-    return this.database.withExclusiveSession(async () => {
+    return this.database.withTransaction(async () => {
       const invite = await this.findInvite(invitationId);
       if (!invite || !this.canView(invite, userId)) throw new ApplicationError(404, "REQ_ROUTE_NOT_FOUND", "Buddy invitation is not available.");
       this.assertActionActor(invite, userId, action);

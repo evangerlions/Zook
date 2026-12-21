@@ -21,6 +21,7 @@ test("billing credit anchor migration is idempotent and persists across connecti
     await client.query(migration);
     await client.query(migration);
     await applyBillingEnvironmentFixture(client);
+    await client.query(await readFile(new URL("../../src/infrastructure/database/postgres/migrations/086_ai_novel_revenuecat_renewal_status.sql", import.meta.url), "utf8"));
     const store = new PostgresAiNovelBillingStore((sql, values) => client.query(sql, values));
     const record: AiNovelBillingMembershipRecord = { appId: "ai_novel", userId: "u", active: true, state: "active",
       tier: "plus", planKey: "plus_monthly", expiresAt: "2026-11-06T15:00:00Z", autoRenew: true, source: "app_store",

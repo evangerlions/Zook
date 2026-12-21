@@ -175,6 +175,7 @@ export class BackendRouteContext {
     return requireAdminSession(request);
   }
 
+  public syncStorage(query: import("../modules/ai-novel/storage/report.ts").StorageQuery) { return this.database.syncStorage(query); }
   public getInvitationStore() { return this.database.aiNovelInvitationStore; }
   public getLlmToolUsageStore() { return this.database.llmToolUsage; }
   public getFrogSleepAdminStore() { return this.database.getFrogSleepAdminStore(); }
@@ -362,6 +363,7 @@ export class BackendRouteContext {
     options: {
       appIdOverride?: string;
       revokeOnRegionDenied?: boolean;
+      verifiedLogin?: boolean;
       afterRegionApproval?: () => Promise<void>;
     } = {},
   ): Promise<AuthSuccessPayload> {
@@ -375,9 +377,11 @@ export class BackendRouteContext {
         request,
         appId,
         session.userId,
+        options.verifiedLogin,
       );
     } catch (error) {
-      if (options.revokeOnRegionDenied !== false && isApplicationError(error) && error.code === "AUTH_LOGIN_FORBIDDEN") {
+      if (options.revokeOnRegionDenied !== false && isApplicationError(error) &&
+          (error.code === "AUTH_LOGIN_FORBIDDEN" || error.code === "APP_MEMBER_DELETED")) {
         await this.authService.revokeIssuedSession(session.refreshToken);
       }
       throw error;
@@ -404,14 +408,14 @@ export class BackendRouteContext {
     request: HttpRequest,
     appId: string,
     userId: string,
+    verifiedLogin = false,
   ) {
     const regionHeader = getHeader(request.headers, "x-app-region");
     const clientRegion = parseClientAccountRegion(regionHeader);
-    const current = await this.appRegistryService.ensureExistingMembership(appId, userId);
-    if (!clientRegion) return current.accountRegion;
-    const membership = current.accountRegion === "UNKNOWN"
-      ? await this.finalizeAccountRegionWithAudit(request, appId, userId, clientRegion)
-      : current;
+    let membership = await this.appRegistryService.ensureExistingMembership(appId, userId, verifiedLogin);
+    if (clientRegion && membership.accountRegion === "UNKNOWN") {
+      membership = await this.finalizeAccountRegionWithAudit(request, appId, userId, clientRegion, verifiedLogin);
+    }
     const accessPolicy = resolveAccountRegionAccessPolicy(
       getHeader(request.headers, "x-platform"),
       regionHeader,
@@ -446,12 +450,15 @@ export class BackendRouteContext {
           : undefined,
       );
     }
+    if (membership.status === "PENDING_DELETION" && verifiedLogin && appId === "ai_novel") {
+      await this.appRegistryService.restoreAfterVerifiedLogin(userId);
+    }
     return membership.accountRegion;
   }
 
-  private async finalizeAccountRegionWithAudit(request: HttpRequest, appId: string, userId: string, region: "CN" | "GLOBAL") {
+  private async finalizeAccountRegionWithAudit(request: HttpRequest, appId: string, userId: string, region: "CN" | "GLOBAL", verifiedLogin: boolean) {
     return await this.database.withAppUserDataTransaction(appId, userId, async () => {
-      const { membership, didFinalize } = await this.appRegistryService.finalizeAccountRegion(appId, userId, region);
+      const { membership, didFinalize } = await this.appRegistryService.finalizeAccountRegion(appId, userId, region, verifiedLogin);
       if (didFinalize) {
         await this.routeAuditInterceptor.record({
           appId,

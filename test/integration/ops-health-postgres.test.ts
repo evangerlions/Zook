@@ -57,3 +57,52 @@ test("a held table lock leaves no SQL probe waiters behind", async () => {
     await Promise.all([pool.end(), diagnostics.end()]);
   }
 });
+
+test("feedback sync pages cover recent activity and follow-ups without content or other apps", async () => {
+  const pool = new Pool({ connectionString, max: 1 });
+  const health = new PostgresOpsHealth(pool, pool);
+  try {
+    await pool.query(`
+      CREATE TEMP TABLE zook_feedback (
+        id text, app_id text, status text, needs_reply boolean, conversation_updated_at timestamptz,
+        created_at timestamptz, updated_at timestamptz, message text
+      );
+      CREATE TEMP TABLE zook_feedback_replies (feedback_id text, sender text, created_at timestamptz, message text)
+    `);
+    assert.deepEqual(await health.feedback(), { pendingReplies: 0, oldestPendingAt: null, items: [], nextCursor: null });
+    await pool.query(`
+      INSERT INTO zook_feedback VALUES
+        ('other', 'other', 'new', true, null, '2030-01-01Z', '2030-01-02Z', 'private'),
+        ('followup', 'ai_novel', 'doing', true, '2030-01-04Z', '2030-01-01Z', '2030-01-01Z', 'private'),
+        ('closed', 'ai_novel', 'done', true, null, '2030-01-01Z', '2030-01-05Z', 'private');
+      INSERT INTO zook_feedback_replies VALUES
+        ('followup', 'support', '2030-01-03Z', 'support text'),
+        ('followup', 'user', '2030-01-04Z', 'user text');
+      INSERT INTO zook_feedback SELECT 'item_' || i, 'ai_novel', 'new', true, null, '2030-01-02Z',
+        timestamptz '2030-01-02Z' + (i / 2) * interval '1 microsecond', 'private' FROM generate_series(1, 500) i
+    `);
+    const page = await health.feedback();
+    assert.equal(page.pendingReplies, 501);
+    assert.equal(page.oldestPendingAt, "2030-01-02T00:00:00.000Z");
+    assert.equal(page.items.length, 500);
+    assert.deepEqual(page.items[0], {
+      id: "closed", createdAt: "2030-01-01T00:00:00.000Z", updatedAt: "2030-01-05T00:00:00.000Z",
+      status: "done", needsReply: false, lastUserMessageAt: "2030-01-01T00:00:00.000Z", lastSupportMessageAt: null,
+    });
+    assert.deepEqual(page.items[1], {
+      id: "followup", createdAt: "2030-01-01T00:00:00.000Z", updatedAt: "2030-01-04T00:00:00.000Z",
+      status: "doing", needsReply: true, lastUserMessageAt: "2030-01-04T00:00:00.000Z",
+      lastSupportMessageAt: "2030-01-03T00:00:00.000Z",
+    });
+    assert.ok(page.nextCursor);
+    const last = await health.feedback(page.nextCursor);
+    assert.equal(last.nextCursor, null);
+    assert.equal(last.pendingReplies, 501);
+    const ids = new Set([...page.items, ...last.items].map(item => item.id));
+    assert.equal(ids.size, 502);
+    assert.equal(ids.has("other"), false);
+    await assert.rejects(health.feedback("invalid"), { statusCode: 400 });
+  } finally {
+    await pool.end();
+  }
+});

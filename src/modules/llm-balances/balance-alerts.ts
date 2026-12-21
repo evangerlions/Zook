@@ -11,8 +11,28 @@ type Level = "healthy" | "warning" | "critical";
 interface AlertEvent { id: string; kind: "balance" | "query_failed" | "query_recovered"; level: Level; text: string; }
 interface AlertState { level: Level; sentAt?: number; queryFailed: boolean; pending?: AlertEvent; delivery?: IntegrationReceipt["status"]; }
 
+const vendorNames = new Map<string, string>([
+  ["token-plan", "Alibaba Cloud Bailian"],
+  ["agent-plan", "Volcengine Ark"],
+  ["openrouter", "OpenRouter"],
+  ["bai", "B.AI"],
+  ["aliyun", "Alibaba Cloud"],
+  ["tencent", "Tencent Cloud"],
+  ["volcengine", "Volcengine"],
+  ["geyan", "Getui"],
+]);
+
+function alertHeader(sample: BalanceSnapshot, window?: BalanceAlertWindow): string {
+  const vendor = vendorNames.get(sample.provider) ?? sample.provider;
+  const keys = sample.sharedWith.join(", ");
+  const provider = keys ? `${vendor} (${keys})` : vendor;
+  const name = sample.label.trim().replace(/\s+/g, " ");
+  const account = name && name !== sample.accountId ? `${name} (${sample.accountId})` : sample.accountId;
+  return `[Zook Balance] Provider: ${provider} | Account: ${account}${window ? ` | ${window.label}` : ""}`;
+}
+
 function eventFor(sample: BalanceSnapshot, rule: BalanceRule, config: BalanceConfig, state: AlertState, now: Date, window?: BalanceAlertWindow): AlertEvent | undefined {
-  const prefix = `[Zook Balance] Provider: ${sample.provider} | Account: ${sample.accountId}${window ? ` | ${window.label}` : ""}`;
+  const prefix = alertHeader(sample, window);
   const event = (kind: AlertEvent["kind"], level: Level, message: string): AlertEvent => ({
     id: createHash("sha256").update(`${sample.accountId}:${now.getTime()}:${kind}${window ? `:${window.kind}` : ""}`).digest("hex"), kind, level,
     text: `${prefix}\n${message}\nChecked at: ${sample.checkedAt ?? now.toISOString()}`,

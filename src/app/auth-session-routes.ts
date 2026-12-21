@@ -52,15 +52,17 @@ export async function handleConfirmQrLogin(
   const auth = await this.authenticate(request);
   const body = this.validationPipe.asObject(request.body);
   const appId = this.validationPipe.optionalString(body, "appId") ?? auth.appId;
+  if (appId === "ai_novel" || auth.appId === "ai_novel") this.appAccessGuard.assertScope(appId, auth.appId);
   const scanToken = this.validationPipe.requireString(body, "scanToken");
 
   try {
-    const result = await this.qrLoginService.confirm({
-      appId,
-      loginId,
-      scanToken,
-      userId: auth.userId,
-    });
+    const result = await this.database.withResourceTransaction(["qr-login:" + loginId], () =>
+      this.qrLoginService.confirm({
+        appId,
+        loginId,
+        scanToken,
+        userId: auth.userId,
+      }));
 
     await this.auditInterceptor.record({
       appId: auth.appId,
@@ -115,11 +117,12 @@ export async function handlePollQrLogin(
   );
 
   try {
-    const result = await this.qrLoginService.poll({
-      appId,
-      loginId,
-      pollToken,
-    });
+    const result = await this.database.withResourceTransaction(["qr-login:" + loginId], () =>
+      this.qrLoginService.poll({
+        appId,
+        loginId,
+        pollToken,
+      }));
 
     await this.auditInterceptor.record({
       appId,
@@ -283,7 +286,7 @@ export async function handleDeleteCurrentAppAccount(
       resourceType: "app_user",
       resourceOwnerUserId: auth.userId,
       payload: {
-        deleted: true,
+        ...(appId === "ai_novel" ? { pendingDeletion: true } : { deleted: true }),
         revokedSessions: result.revokedSessions,
       },
     });

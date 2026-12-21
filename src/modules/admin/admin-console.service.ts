@@ -1,3 +1,4 @@
+import { syncSettings } from "../ai-novel/sync/admin.ts";
 import { parseInvitationConfig } from "../ai-novel/invitations/invitation-config.ts";
 import { validateRuntimeScope } from "../lighttick/lighttick-runtime-scope.ts";
 import {validateMarketDeliveryConfig} from "../lighttick/investments/market/market-policy.service.ts";
@@ -127,6 +128,13 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     };
   }
 
+  async cloudSyncSettings(input?:unknown) {
+    await this.requireConfigApp("ai_novel");
+    const result = await syncSettings(this.appConfigService,input);
+    if(input!==undefined)await this.managedStateStore.save(this.database);
+    return result;
+  }
+
   async getConfig(appId: string, revision?: number): Promise<AdminConfigDocument> {
     const app = await this.requireConfigApp(appId);
     const revisions = await this.appConfigService.listRevisions(app.id, ADMIN_CONFIG_KEY);
@@ -243,12 +251,15 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
     validateMarketDeliveryConfig(app.id,normalized);
     validateRuntimeScope(app.id,normalized);
 
-    await this.appConfigService.setValue(
-      app.id,
-      ADMIN_CONFIG_KEY,
-      normalized,
-      desc?.trim() || "admin-update",
-    );
+    await this.appConfigService.withConfigWrite(app.id, ADMIN_CONFIG_KEY, async () => {
+      await this.requireConfigApp(app.id);
+      await this.appConfigService.setValue(
+        app.id,
+        ADMIN_CONFIG_KEY,
+        normalized,
+        desc?.trim() || "admin-update",
+      );
+    });
     await this.managedStateStore.save(this.database);
 
     return this.getConfig(app.id);
@@ -256,17 +267,20 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
 
   async restoreConfig(appId: string, revision: number, desc?: string): Promise<AdminConfigDocument> {
     const app = await this.requireConfigApp(appId);
-    const existing = await this.appConfigService.getRevision(app.id, ADMIN_CONFIG_KEY, revision);
-    if (!existing) {
-      throw new ApplicationError(404, "REQ_INVALID_QUERY", `Config revision ${revision} was not found.`);
-    }
-    validateAiNovelAlipayPricing(app.id, existing.content);
-    validateAiNovelImportContextConfig(app.id, existing.content);
-    validateAiNovelNoticeConfig(app.id, existing.content);
-    if (app.id === "ai_novel") parseInvitationConfig(existing.content);
-    validateMarketDeliveryConfig(app.id,existing.content);
-    validateRuntimeScope(app.id,existing.content);
-    await this.appConfigService.restoreValue(app.id, ADMIN_CONFIG_KEY, revision, desc?.trim() || `恢复到版本 R${revision}`);
+    await this.appConfigService.withConfigWrite(app.id, ADMIN_CONFIG_KEY, async () => {
+      await this.requireConfigApp(app.id);
+      const existing = await this.appConfigService.getRevision(app.id, ADMIN_CONFIG_KEY, revision);
+      if (!existing) {
+        throw new ApplicationError(404, "REQ_INVALID_QUERY", `Config revision ${revision} was not found.`);
+      }
+      validateAiNovelAlipayPricing(app.id, existing.content);
+      validateAiNovelImportContextConfig(app.id, existing.content);
+      validateAiNovelNoticeConfig(app.id, existing.content);
+      if (app.id === "ai_novel") parseInvitationConfig(existing.content);
+      validateMarketDeliveryConfig(app.id,existing.content);
+      validateRuntimeScope(app.id,existing.content);
+      await this.appConfigService.restoreValue(app.id, ADMIN_CONFIG_KEY, revision, desc?.trim() || `恢复到版本 R${revision}`);
+    });
     await this.managedStateStore.save(this.database);
     return this.getConfig(app.id);
   }
@@ -295,32 +309,35 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
       conflict("ADMIN_APP_ID_RESERVED", "App ID common is reserved.");
     }
 
-    if (await this.database.findApp(normalizedId)) {
-      conflict("ADMIN_APP_ALREADY_EXISTS", `App ${normalizedId} already exists.`);
-    }
+    const record = await this.database.withResourceTransaction(["app-config:" + normalizedId], async () => {
+      if (await this.database.findApp(normalizedId)) {
+        conflict("ADMIN_APP_ALREADY_EXISTS", `App ${normalizedId} already exists.`);
+      }
 
-    const record: AppRecord = {
-      id: normalizedId,
-      code: normalizedId,
-      name: normalizedEnUsName,
-      nameI18n: createAppNameI18n(normalizedZhCnName, normalizedEnUsName),
-      status: "ACTIVE",
-      joinMode: "AUTO",
-      createdAt: new Date().toISOString(),
-    };
+      const record: AppRecord = {
+        id: normalizedId,
+        code: normalizedId,
+        name: normalizedEnUsName,
+        nameI18n: createAppNameI18n(normalizedZhCnName, normalizedEnUsName),
+        status: "ACTIVE",
+        joinMode: "AUTO",
+        createdAt: new Date().toISOString(),
+      };
 
-    await this.database.insertApp(record);
-    await createDefaultRoles(this.database, record.id);
-    await this.appLogSecretService.ensureSecret(record.id);
-    const defaultConfig = buildDefaultConfigTemplate(record.id);
-    await this.appConfigService.setValue(
-      record.id,
-      ADMIN_CONFIG_KEY,
-      JSON.stringify(defaultConfig, null, 2),
-      "app-created",
-    );
-    await this.appI18nConfigService.initializeAppConfig(record.id, "app-created");
-    await this.appRemoteLogPullService.initializeAppConfig(record.id, "app-created");
+      await this.database.insertApp(record);
+      await createDefaultRoles(this.database, record.id);
+      await this.appLogSecretService.ensureSecret(record.id);
+      const defaultConfig = buildDefaultConfigTemplate(record.id);
+      await this.appConfigService.setValue(
+        record.id,
+        ADMIN_CONFIG_KEY,
+        JSON.stringify(defaultConfig, null, 2),
+        "app-created",
+      );
+      await this.appI18nConfigService.initializeAppConfig(record.id, "app-created");
+      await this.appRemoteLogPullService.initializeAppConfig(record.id, "app-created");
+      return record;
+    });
     await this.managedStateStore.save(this.database);
 
     return this.toSummary(record);
@@ -358,18 +375,21 @@ export class AdminConsoleService extends AdminConsoleCommonFacade {
       conflict("ADMIN_APP_ID_RESERVED", "App ID common is reserved.");
     }
 
-    const app = await this.requireApp(appId);
+    const app = await this.database.withResourceTransaction(["app-config:" + appId], async () => {
+      const app = await this.requireApp(appId);
 
-    if (!(await this.isDeleteAllowed(app.id))) {
-      conflict(
-        "ADMIN_APP_DELETE_REQUIRES_EMPTY_CONFIG",
-        "Config must be an empty JSON object before deleting the app.",
-      );
-    }
+      if (!(await this.isDeleteAllowed(app.id))) {
+        conflict(
+          "ADMIN_APP_DELETE_REQUIRES_EMPTY_CONFIG",
+          "Config must be an empty JSON object before deleting the app.",
+        );
+      }
 
-    await this.database.deleteApp(app.id);
-    await this.appConfigService.deleteByApp(app.id);
-    await this.refreshTokenStore.deleteByApp(app.id);
+      await this.appConfigService.deleteByApp(app.id);
+      await this.database.deleteApp(app.id);
+      await this.refreshTokenStore.deleteByApp(app.id);
+      return app;
+    });
     await this.managedStateStore.save(this.database);
 
     return {

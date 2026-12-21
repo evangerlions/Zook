@@ -10,16 +10,25 @@ import { rebuildAlipayEntitlements } from "./ainovel-alipay-entitlements.ts";
 
 type Settlement = { order: AlipayOrder; refund?: AlipayFullRefund };
 
+// Resolve the owner before acquiring the lock. settleOrder re-reads the current
+// order after locking, including any intervening deletion or payment.
+async function withOrderOwner<T>(db: ApplicationDatabase, id: unknown, run: () => Promise<T>) {
+  if (typeof id !== "string") reject();
+  const order = await db.findAiNovelAlipayOrder(id);
+  if (!order) throw new ApplicationError(404, "BILLING_ORDER_NOT_FOUND", "Alipay order not found.");
+  return db.withAiNovelAccounts([order.userId], run);
+}
+
 /** Both verified SDK queries and verified notifications enter this same atomic settlement. */
 export async function confirmAlipayOrder(database: ApplicationDatabase, options: AlipayOptions,
   evidence: Record<string, unknown>, origin: "query" | "notify", now: Date, logger?: StructuredLogger): Promise<AlipayOrder> {
-  const result = await database.withExclusiveSession(() => settleOrder(database, options, evidence, origin, now, logger));
+  const result = await withOrderOwner(database, evidence.out_trade_no, () => settleOrder(database, options, evidence, origin, now, logger));
   return result.order;
 }
 
 export async function settleAlipayNotification(database: ApplicationDatabase, options: AlipayOptions,
   fields: Record<string, string>, clock: () => Date, logger: StructuredLogger): Promise<AlipayOrder> {
-  return database.withExclusiveSession(async () => {
+  return withOrderOwner(database, fields.out_trade_no, async () => {
     const now = clock();
     const { order, refund } = await settleOrder(database, options, fields, "notify", now, logger);
     const account = await database.findAppUser("ai_novel", order.userId);
@@ -81,10 +90,11 @@ async function settleOrder(database: ApplicationDatabase, options: AlipayOptions
 /** The only local settlement path for verified notifications, query results and paid recovery. */
 export async function commitAlipayOrder(database: ApplicationDatabase, order: AlipayOrder, now: Date,
   logger: StructuredLogger | undefined, refund?: AlipayFullRefund): Promise<AlipayOrder> {
-  return database.withExclusiveSession(() => inBillingEnvironment(order.environment, async () => {
+  return database.withAiNovelAccounts([order.userId], () => inBillingEnvironment(order.environment, async () => {
     // Never trust a candidate copied before a simultaneous notification committed.
     const latest = await database.findAiNovelAlipayOrder(order.orderId);
     if (latest?.status === "paid" && order.status !== "paid") order = latest;
+    if (latest?.accountDeletedAt) order = { ...order, accountDeletedAt: latest.accountDeletedAt };
     const transactions = await database.listAiNovelBillingTransactions("ai_novel", order.userId);
     const existing = transactions.find(record => record.provider === "alipay" && record.providerTransactionId === order.orderId &&
       record.isSandbox === (order.environment === "sandbox"));

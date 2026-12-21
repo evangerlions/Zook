@@ -22,7 +22,7 @@ export class IdentityChangeService {
 
   async create(auth: AuthContext, input: IdentityChangeCreateRequest, now = new Date()): Promise<IdentityChangeData> {
     this.assertScope(auth, input.appId);
-    return this.deps.database.withExclusiveSession(async () => {
+    return this.deps.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       await this.deps.registry.ensureExistingMembership(auth.appId, auth.userId);
       const bindings = await this.directory.bindings(auth.appId, auth.userId);
       const mode = bindings.some(row => row.kind === input.kind) ? "replace" : "bind";
@@ -52,7 +52,7 @@ export class IdentityChangeService {
 
   async sendCode(auth: AuthContext, id: string, input: IdentityCodeRequest, context: IdentityRequestContext, now = new Date()) {
     this.assertScope(auth, input.appId);
-    const { deliver, maskedDestination, challengeId } = await this.deps.database.withExclusiveSession(async () => {
+    const { deliver, maskedDestination, challengeId } = await this.deps.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       const change = await this.get(auth, id, now);
       const subject = await this.codeSubject(change, input);
       const challenge = { id: randomId("identity_code"), stage: input.stage, method: input.method, subject,
@@ -69,7 +69,7 @@ export class IdentityChangeService {
 
   async verifyCurrent(auth: AuthContext, id: string, input: IdentityCurrentProofRequest, context: IdentityRequestContext, now = new Date()) {
     this.assertScope(auth, input.appId);
-    return this.deps.database.withExclusiveSession(async () => {
+    return this.deps.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       const change = await this.get(auth, id, now);
       if (change.mode !== "replace") badRequest("REQ_INVALID_BODY", "New bindings do not require current verification.");
       if (!(await this.options(change)).some(option => option.method === input.method))
@@ -96,7 +96,7 @@ export class IdentityChangeService {
   /** Provider proof is verified before this short transaction, then owner/revision are rechecked. */
   async complete(auth: AuthContext, id: string, proof: IdentityTargetProof, context: IdentityRequestContext,
     providerTarget?: { kind: IdentityKind; subject: string; displayName?: string }, now = new Date()) {
-    return this.deps.database.withExclusiveSession(async () => {
+    return this.deps.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       const change = await this.get(auth, id, now, true);
       if (change.status === "applied") return { change, newlyApplied: false };
       if (!change.currentVerified) forbidden("AUTH_VERIFICATION_REQUIRED", "Verify an existing sign-in method first.");

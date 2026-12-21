@@ -6,7 +6,7 @@ import type { PersistedRevenueCatPurchase } from "../modules/billing/revenuecat-
 /** Keep confirmation behind the existing account guard, transaction and snapshot writer. */
 export function persistRevenueCatSnapshot(database: ApplicationDatabase, snapshot: NormalizedRevenueCatSnapshot,
   writeSnapshot: () => Promise<void>, transactionId?: string): Promise<PersistedRevenueCatPurchase | undefined> {
-  return database.withExclusiveSession(async () => {
+  return database.withAiNovelAccounts([snapshot.membership.userId], async () => {
     const { appId, userId } = snapshot.membership;
     const user = await database.findAppUser(appId, userId);
     if (!user || user.status !== "ACTIVE") return undefined;

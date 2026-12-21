@@ -1,0 +1,47 @@
+name: zook-headscale
+services:
+  control:
+    image: docker.io/headscale/headscale:0.29.8@sha256:f549a444481d7ab0ad8b506a7ee43cadb00001a20fbaec34b56f8ccb136735e0
+    command: ["serve"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cgroup_parent: zookhs.slice
+    cpus: 0.5
+    mem_limit: 192m
+    memswap_limit: 192m
+    pids_limit: 96
+    environment:
+      GOMEMLIMIT: 144MiB
+      GOMAXPROCS: "1"
+    # systemd owns restart and mount ordering. Docker must never auto-start
+    # the container on a bare mountpoint after a host reboot.
+    restart: "no"
+    ports:
+      - "127.0.0.1:18088:8080/tcp"
+    volumes:
+      - type: bind
+        source: ./config
+        target: /etc/headscale
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /var/lib/zookhs/data
+        target: /var/lib/headscale
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /var/run/headscale:rw,noexec,nosuid,nodev,size=4m,uid=65532,gid=65532,mode=0700
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "headscale", "health"]
+      interval: 60s
+      timeout: 8s
+      retries: 3
+      start_period: 30s

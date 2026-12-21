@@ -1,14 +1,11 @@
-import { ownsIdentityAuthTransaction } from "./identity-auth-routes.ts";
-import { usesScopedRequestTransactions } from "./scoped-request-transactions.ts";
-import { isOpsPath, tryHandleOpsRoutes } from "./ops-routes.ts";
-import { tryHandleFeishuIntegrationRoutes, isFeishuIntegrationPath } from "./feishu-integration-routes.ts";
+import { syncAction, handleCloudSync } from "./ainovel-sync.ts";
+import { tryHandleOpsRoutes } from "./ops-routes.ts";
+import { tryHandleFeishuIntegrationRoutes } from "./feishu-integration-routes.ts";
 import { tryHandleAdminBillingAccountRoutes } from "./admin-billing-account-routes.ts";
 import {tryHandleNativeLearningRoutes} from "./lighttick-native-learning-routes.ts";
 import {tryHandleRecordTransferRoutes} from './lighttick-record-transfer-routes.ts';
 import {tryHandleLightTickActionRoutes} from './lighttick-action-routes.ts';
-import { tryHandleYaoheziV1Routes, ownsYaoheziHealthTransaction } from "./yaohezi-v1-routes.ts";
-import { ownsPrivateSleepTransaction } from "./frogsleep-private-data-routes.ts";
-import { isAuthCodeDeliveryRequest } from "./auth-code-delivery-paths.ts";
+import { tryHandleYaoheziV1Routes } from "./yaohezi-v1-routes.ts";
 
 import { billingRequestEnvironment, billingDeploymentEnvironment, inBillingEnvironment } from "../modules/billing/billing-environment.ts";
 import { bindBillingResponseEnvironment } from "../modules/billing/billing-response-environment.ts";
@@ -101,13 +98,6 @@ const DEFAULT_RUNTIME_VERSION = "0.1.0";
 function resolveRuntimeVersion(rawVersion = process.env.APP_VERSION): string {
   const normalized = rawVersion?.trim();
   return normalized || DEFAULT_RUNTIME_VERSION;
-}
-
-function isRevenueCatBillingRequest(method: string, path: string): boolean {
-  return method === "POST" && (
-    path === "/api/v1/ai_novel/billing/sync" ||
-    path === "/api/v1/ai_novel/billing/webhooks/revenuecat"
-  );
 }
 
 /**
@@ -213,25 +203,17 @@ export class BackendApplication extends BackendRouteContext {
   async handle(request: HttpRequest): Promise<HttpResponse<unknown>> {
     request.requestId ??= randomId("req");
     request.cookies ??= parseCookies(request.headers.cookie);
-    const execute = async () => {
+    // Transaction boundaries belong to business operations, never to HTTP dispatch.
+    const startedAt = Date.now();
+    try {
       request.adminSession = await this.resolveAdminSession(request);
       let environment = billingRequestEnvironment(request, this.billingDeployment);
       if (environment === "production" && isAppleSandboxCandidate(request, this.billingDeployment)) {
         const auth = await this.authenticateProductRequest(request, "ai_novel");
         environment = await this.aiNovelBillingService.appleSandbox.environment(auth.userId);
       }
-      const response = await inBillingEnvironment(environment, () => this.dispatch(request));
-      return bindBillingResponseEnvironment(response, environment);
-    };
-    const startedAt = Date.now();
-    try {
-      const ownsTransaction = ownsIdentityAuthTransaction(request.path) || isFeishuIntegrationPath(request.path) || ownsYaoheziHealthTransaction(request,this.yaoheziEnabled && this.yaoheziHealthEnabled) ||
-        isAuthCodeDeliveryRequest(request) || isRevenueCatBillingRequest(request.method, request.path) ||
-        usesScopedRequestTransactions(request) ||
-        isOpsPath(request.path) ||
-        (request.method === "GET" && request.path === "/api/health") ||
-        (this.frogsleepEnabled && ownsPrivateSleepTransaction(request));
-      const response = ownsTransaction ? await execute() : await this.database.withExclusiveSession(execute);
+      const result = await inBillingEnvironment(environment, () => this.dispatch(request));
+      const response = bindBillingResponseEnvironment(result, environment);
       this.requestLoggingInterceptor.log(request, response, Date.now() - startedAt);
       return response;
     } catch (error) {
@@ -345,6 +327,13 @@ export class BackendApplication extends BackendRouteContext {
       return aiOutputReportingResponse;
     }
 
+    const sync = syncAction(request);
+    if (sync) {
+      const { userId } = await this.authenticateProductRequest(request, "ai_novel");
+      const region = await this.resolveAccountRegion(request, "ai_novel", userId);
+      const data = await handleCloudSync(this.database, this.aiNovelBillingService, this.logger, request, userId, region, sync);
+      return this.ok(data, request.requestId as string);
+    }
     const aiNovelResponse = await tryHandleAiNovelRoutes.call(this, request);
     if (aiNovelResponse) {
       return aiNovelResponse;

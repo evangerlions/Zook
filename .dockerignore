@@ -21,3 +21,6 @@ archive/
 .worktrees/
 .storage/
 deploy_configs/*.env
+
+# Independent host backup tool, outside business images.
+tools/zook-backup/

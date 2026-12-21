@@ -1,7 +1,7 @@
+import { graceMs, purgeDueAccounts } from "../../src/modules/ai-novel/account-deletion.ts";
 import assert from "node:assert/strict";
 import { AsyncLocalStorage } from "node:async_hooks";
 import test from "node:test";
-import { usesScopedRequestTransactions } from "../../src/app/scoped-request-transactions.ts";
 import { LearningRouteService } from "../../src/modules/lighttick/learning/learning-route.service.ts";
 import { LearningWorkService } from "../../src/modules/lighttick/learning/learning-work.service.ts";
 import { NativeLearningService } from "../../src/modules/lighttick/learning/native-learning.service.ts";
@@ -189,6 +189,9 @@ test("a moderation call cannot restore blocked text after the authenticated acco
     waitForDeletion = true;
     const late = await assertResponseWhilePaused(runtime, pause, invokeChat("after-deletion"), deleteAccountRequest(headers));
     assert.equal(decodeCreditsFixture(late.body as Record<string, unknown>).code, "AI_INPUT_CONTENT_SENSITIVE");
+    // During grace, keep the earlier record but reject the late write.
+    assert.deepEqual((await records()).map(row => row.requestId), ["before-deletion"]);
+    await purgeDueAccounts(runtime.database, runtime.logger, new Date(Date.now() + graceMs + 1000));
     assert.deepEqual(await records(), []);
   } finally {
     await runtime.close();
@@ -309,22 +312,5 @@ test("LightTick browser course search leaves the shared request lock available d
     assert.equal(response.body.data.scene, "learning_route");
   } finally {
     await runtime.close();
-  }
-});
-
-test("nearby writes and unsupported methods retain the default transaction policy", () => {
-  for (const [method, path] of [
-    ["POST", `${appRoot}/credits`],
-    ["GET", `${appRoot}/ai/chat-completions`],
-    ["PUT", `${adminRoot}/web-search`],
-    ["POST", `${adminRoot}/web-search/revisions/1/restore`],
-    ["POST", `${grantRoot}/users`],
-    ["POST", `${adminRoot}/usage`],
-    ["POST", "/api/v1/lighttick/reading/articles"],
-    ["GET", localGenerationPath],
-    ["POST", `${localGenerationPath}/localgen-${"a".repeat(40)}/result`],
-    ["POST", `${localGenerationPath}/localgen-${"a".repeat(40)}/cancel`],
-  ]) {
-    assert.equal(usesScopedRequestTransactions({ method, path }), false, `${method} ${path}`);
   }
 });

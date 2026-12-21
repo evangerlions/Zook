@@ -479,8 +479,8 @@ export class PostgresBodyLogAdminStore {
   async resetUserData(appId: string, userId: string): Promise<void> {
     await this.query(`DELETE FROM zook_bodylog_profiles WHERE app_id = $1 AND user_id = $2`, [appId, userId]);
     await this.query(`DELETE FROM zook_bodylog_buddy_pairs WHERE app_id = $1 AND (user_id = $2 OR partner_user_id = $2)`, [appId, userId]);
-    await this.query(`DELETE FROM zook_bodylog_group_members WHERE user_id = $2`, [userId]);
-    await this.query(`DELETE FROM bodylog_seven_day_plans WHERE user_id = $2`, [userId]);
+    await this.query(`DELETE FROM zook_bodylog_group_members WHERE user_id = $1`, [userId]);
+    await this.query(`DELETE FROM bodylog_seven_day_plans WHERE app_id = $1 AND user_id = $2`, [appId, userId]);
     await this.query(`DELETE FROM zook_bodylog_leaderboard_entries WHERE app_id = $1 AND user_id = $2`, [appId, userId]);
     await this.query(`DELETE FROM zook_user_subscriptions WHERE app_id = $1 AND user_id = $2`, [appId, userId]);
   }

@@ -39,13 +39,16 @@ test("monitor refresh extends the session beyond its original 30-day deadline", 
   await assert.rejects(sessions.refresh(active.refreshToken), unauthorized);
 });
 
-test("operator refresh retains its original seven-day deadline", async () => {
-  const { sessions, onDay } = await fixture();
-  const initial = await sessions.issue("admin", "operator");
-  assert.equal(Date.parse(initial.refreshExpiresAt), start + 7 * dayMs);
-  onDay(6);
-  const rotated = await sessions.refresh(initial.refreshToken);
-  assert.equal(rotated.refreshExpiresAt, initial.refreshExpiresAt);
-  onDay(7);
-  await assert.rejects(sessions.refresh(rotated.refreshToken), unauthorized);
-});
+for (const role of ["feedback", "operator"] as const) {
+  test(`${role} refresh retains its original seven-day deadline and role`, async () => {
+    const { sessions, onDay } = await fixture();
+    const initial = await sessions.issue("admin", role);
+    assert.equal(Date.parse(initial.refreshExpiresAt), start + 7 * dayMs);
+    onDay(6);
+    const rotated = await sessions.refresh(initial.refreshToken);
+    assert.equal(rotated.refreshExpiresAt, initial.refreshExpiresAt);
+    assert.equal((await sessions.access(rotated.accessToken)).opsRole, role);
+    onDay(7);
+    await assert.rejects(sessions.refresh(rotated.refreshToken), unauthorized);
+  });
+}

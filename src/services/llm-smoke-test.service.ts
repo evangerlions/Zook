@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { KVManager } from "../infrastructure/kv/kv-manager.ts";
 import { ApplicationError, tooManyRequests } from "../shared/errors.ts";
 import type {
@@ -55,10 +56,15 @@ export class LlmSmokeTestService {
     }
 
     const matrix = buildLlmSmokeTestMatrix(config, target);
-    await this.assertCooldown();
+    const lease = await this.claimRun();
     const items = await Promise.all(
       matrix.map((item) => this.runItem(item, target.mode)),
-    );
+    ).finally(async () => {
+      await this.kvManager.applyAtomic(SMOKE_TEST_SCOPE, {
+        compare: [{ key: "running", value: lease }],
+        set: [{ key: "running", value: "", ttlSeconds: 1 }],
+      });
+    });
     const executedAt = this.getNow().toISOString();
 
     return {
@@ -70,7 +76,7 @@ export class LlmSmokeTestService {
     };
   }
 
-  private async assertCooldown(): Promise<void> {
+  private async claimRun(): Promise<string> {
     const now = this.getNow().getTime();
     const previous = await this.kvManager.getString(SMOKE_TEST_SCOPE, SMOKE_TEST_COOLDOWN_KEY);
     const previousMs = previous ? Number(previous) : 0;
@@ -87,7 +93,21 @@ export class LlmSmokeTestService {
       );
     }
 
-    await this.kvManager.setString(SMOKE_TEST_SCOPE, SMOKE_TEST_COOLDOWN_KEY, String(now));
+    const lease = randomUUID();
+    const running = await this.kvManager.getString(SMOKE_TEST_SCOPE, "running");
+    if (running || !await this.kvManager.applyAtomic(SMOKE_TEST_SCOPE, {
+      compare: [
+        { key: SMOKE_TEST_COOLDOWN_KEY, value: previous ?? null },
+        { key: "running", value: running ?? null },
+      ],
+      set: [
+        { key: SMOKE_TEST_COOLDOWN_KEY, value: String(now), ttlSeconds: Math.max(1, Math.ceil(cooldownMs / 1000)) },
+        { key: "running", value: lease, ttlSeconds: 900 },
+      ],
+    })) {
+      tooManyRequests("ADMIN_RATE_LIMITED", "LLM 冒烟测试正在运行，请稍后重试。", { retryAfterMs: cooldownMs });
+    }
+    return lease;
   }
 
   private async runItem(

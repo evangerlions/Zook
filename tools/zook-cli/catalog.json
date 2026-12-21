@@ -156,6 +156,21 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/cloud-sync",
+    "source": "Admin web · components/cloud-sync-settings.tsx"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/ai_novel/cloud-sync",
+    "source": "Admin web · components/cloud-sync-settings.tsx"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/ai_novel/cloud-sync/storage",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/apps/ai_novel/conversation-records",
     "source": "Admin web · lib/admin-api.ts"
   },
@@ -746,6 +761,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/admin/apps/common/llm-service/tool-usage",
+    "source": "admin-api-spec",
+    "description": "获取工具执行和技能加载统计"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/admin/apps/common/passwords",
     "source": "admin-api-spec",
     "description": "获取密码项列表（掩码）"
@@ -890,6 +911,16 @@
     "method": "POST",
     "path": "/api/v1/admin/apps/lighttick/learning-migrations/{ownerId}/{preflight|freeze|import|verify|activate|abort}",
     "source": "admin-api-spec"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/admin/apps/lighttick/managed-repository",
+    "source": "admin-api-spec"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/apps/lighttick/managed-repository",
+    "source": "Admin web · components/managed-repository-card.tsx"
   },
   {
     "method": "GET",
@@ -1041,7 +1072,7 @@
     "method": "GET",
     "path": "/api/v1/ops/feedback",
     "source": "admin-api-spec",
-    "description": "OrangeWrite 待回复条数及最旧待回复时间"
+    "description": "OrangeWrite 待回复条数、最旧待回复时间及分页的对话状态"
   },
   {
     "method": "GET",
@@ -1053,7 +1084,7 @@
     "method": "POST",
     "path": "/api/v1/ops/sessions",
     "source": "admin-api-spec",
-    "description": "使用管理会话创建 operator 或 monitor 登录凭证"
+    "description": "使用管理会话创建 operator、feedback 或 monitor 登录凭证"
   },
   {
     "method": "DELETE",

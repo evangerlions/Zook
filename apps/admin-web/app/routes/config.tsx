@@ -1,3 +1,4 @@
+import { CloudSyncSettings } from "../components/cloud-sync-settings";
 import { Button, Collapse, Input } from "antd";
 import { useEffect, useMemo, useState } from "react";
 
@@ -198,6 +199,7 @@ export default function ConfigRoute() {
         </div>
       </header>
 
+      {selectedAppId === "ai_novel" && <CloudSyncSettings />}
       <section className="surface-card collapse-card">
         <Collapse
           className="config-collapse"

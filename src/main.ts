@@ -81,7 +81,7 @@ const server = createServer(async (request, response) => {
   const method = request.method ?? "GET";
   const feedbackPolicy = feedbackIngressPolicy(method, url.pathname);
   const otherBodyLimit = isFeishuIntegrationPath(url.pathname) || url.pathname === "/api/v1/ai_novel/billing/webhooks/alipay"
-    ? 16 * 1024 : undefined;
+    ? 16 * 1024 : method === "POST" && url.pathname === "/api/v1/lighttick/backups/preflight" ? 8 * 1024 ** 2 : undefined;
   let releaseFeedback: (() => void) | undefined;
   try {
     if (feedbackPolicy) {

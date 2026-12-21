@@ -10,12 +10,14 @@ type UsageOptions = Pick<
 export function createAiNovelStatisticsUsageOptions(
   statisticsService: AiNovelStatisticsService,
   logger: StructuredLogger,
+  source: "chat" | "embedding",
 ): UsageOptions {
   return {
     usageRecorder: async ({ appId, userId, usage, occurredAt }) => {
       await statisticsService.recordTokenUsage({
         appId,
         userId,
+        source,
         totalTokens: usage.totalTokens,
         occurredAt,
       });

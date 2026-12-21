@@ -13,7 +13,7 @@ export class AuthIdentityDirectory {
   enabled(appId: string): boolean { return appId === "ai_novel"; }
 
   async initialize(appId: string, user: UserRecord): Promise<AppIdentityAccount> {
-    return this.database.withExclusiveSession(async () => {
+    return this.database.withTransaction(async () => {
       const existing = await this.store.getAccount(appId, user.id);
       if (existing) return existing;
       const account = { appId, userId: user.id, revision: 1, phonePromptOffered: false };
@@ -50,7 +50,7 @@ export class AuthIdentityDirectory {
     hasher: PasswordHasher; now: Date; password?: string; userId?: string; displayName?: string;
     mode?: "register";
   }): Promise<{ user: UserRecord; autoCreatedUser: boolean }> {
-    return this.database.withExclusiveSession(async () => {
+    return this.database.withTransaction(async () => {
       let user = await this.find(input.appId, input.kind, input.subject);
       let bindFreshLightTickContact = false;
       if (input.mode === "register" && user) {
@@ -76,7 +76,8 @@ export class AuthIdentityDirectory {
         await this.database.insertUser(user);
       }
       if (user.status === "BLOCKED") forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
-      await input.registry.ensureMembership(input.appId, user.id, input.now);
+      const member = await input.registry.ensureMembership(input.appId, user.id, input.now, input.mode !== "register");
+      if (member.status === "PENDING_DELETION") return { user, autoCreatedUser };
       if (this.enabled(input.appId) || bindFreshLightTickContact) {
         await this.initialize(input.appId, user);
         await this.bind(input.appId, user.id, input.kind, input.subject, input.displayName);
@@ -87,7 +88,7 @@ export class AuthIdentityDirectory {
 
   async bind(appId: string, userId: string, kind: IdentityKind, subject: string, displayName?: string,
     mode: "explicit" | "if-unclaimed" = "explicit"): Promise<void> {
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withTransaction(async () => {
       const user = await this.database.findUserById(userId);
       if (!user) forbidden("APP_MEMBER_DELETED", "The product account is unavailable.");
       const membership = await this.database.findAppUser(appId, userId);
@@ -134,7 +135,7 @@ export class AuthIdentityDirectory {
 
   async offerPhonePrompt(appId: string, userId: string, provider: IdentityKind, region: string): Promise<"bind_phone" | "none"> {
     if (region !== "CN" || (provider !== "wechat" && provider !== "apple" && provider !== "huawei")) return "none";
-    return this.database.withExclusiveSession(async () => {
+    return this.database.withTransaction(async () => {
       const account = await this.store.getAccount(appId, userId);
       if (!account || account.phonePromptOffered || (await this.store.listBindings(appId, userId)).some(row => row.kind === "phone")) return "none";
       await this.store.saveAccount({ ...account, phonePromptOffered: true });

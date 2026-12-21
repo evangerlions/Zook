@@ -47,16 +47,18 @@ export class ManagedStateStore {
       return;
     }
 
-    const state = await database.exportManagedState();
-    const payload: ManagedStatePayload = {
-      version: 1,
-      apps: structuredClone(state.apps),
-      roles: structuredClone(state.roles),
-      rolePermissions: structuredClone(state.rolePermissions),
-      appConfigs: structuredClone(state.appConfigs),
-    };
+    return database.withResourceTransaction(["admin:managed-state"], async () => {
+      const state = await database.exportManagedState();
+      const payload: ManagedStatePayload = {
+        version: 1,
+        apps: structuredClone(state.apps),
+        roles: structuredClone(state.roles),
+        rolePermissions: structuredClone(state.rolePermissions),
+        appConfigs: structuredClone(state.appConfigs),
+      };
 
-    await this.kvManager.setJson(MANAGED_STATE_SCOPE, MANAGED_STATE_KEY, payload);
+      await this.kvManager.setJson(MANAGED_STATE_SCOPE, MANAGED_STATE_KEY, payload);
+    });
   }
 }
 

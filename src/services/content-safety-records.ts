@@ -81,7 +81,8 @@ export class ContentSafetyRecordStore {
     }
     // Serialize with account deletion only for the membership check and the insert.
     await this.database.withAppUserDataTransaction(appId, userId, async () => {
-      if ((await this.database.findAppUser(appId, userId))?.status !== "DELETED") {
+      const status = (await this.database.findAppUser(appId, userId))?.status;
+      if (status !== "DELETED" && status !== "PENDING_DELETION") {
         await this.database.insertContentSafetyCheckRecord(record);
       }
     });

@@ -41,7 +41,7 @@ export class UserService {
       });
     }
     if (appId !== "ai_novel") return this.toProfile(await this.getById(userId));
-    const profile = await this.database.withExclusiveSession(async () => {
+    const profile = await this.database.withAppUserDataTransaction(appId, userId, async () => {
       const user = await this.getById(userId);
       const profile = this.toProfile(user);
       const directory = new AuthIdentityDirectory(this.database);

@@ -108,25 +108,27 @@ export class CommonLlmConfigService {
   }
 
   async updateConfig(input: unknown, desc?: string, options?: { requireTypeForNewProviders?: boolean }): Promise<Omit<AdminLlmServiceDocument, "runtime">> {
-    const existingConfig = await this.getCurrentConfig();
-    const normalized = this.validateInput(input, existingConfig);
-    if (options?.requireTypeForNewProviders && input && typeof input === "object" && !Array.isArray(input)) {
-      const existingKeys = new Set(existingConfig.providers.map((provider) => provider.key));
-      const providers = (input as Record<string, unknown>).providers;
-      if (Array.isArray(providers)) for (const item of providers) {
-        const provider = item as Record<string, unknown>;
-        if (!existingKeys.has(String(provider.key)) && provider.type === undefined) {
-          badRequest("ADMIN_LLM_SERVICE_INVALID", `New provider ${String(provider.key)} must specify type.`);
+    return this.appConfigService.withConfigWrite(COMMON_APP_ID, LLM_SERVICE_CONFIG_KEY, async () => {
+      const existingConfig = await this.getCurrentConfig();
+      const normalized = this.validateInput(input, existingConfig);
+      if (options?.requireTypeForNewProviders && input && typeof input === "object" && !Array.isArray(input)) {
+        const existingKeys = new Set(existingConfig.providers.map((provider) => provider.key));
+        const providers = (input as Record<string, unknown>).providers;
+        if (Array.isArray(providers)) for (const item of providers) {
+          const provider = item as Record<string, unknown>;
+          if (!existingKeys.has(String(provider.key)) && provider.type === undefined) {
+            badRequest("ADMIN_LLM_SERVICE_INVALID", `New provider ${String(provider.key)} must specify type.`);
+          }
         }
       }
-    }
-    await this.appConfigService.setValue(
-      COMMON_APP_ID,
-      LLM_SERVICE_CONFIG_KEY,
-      JSON.stringify(normalized, null, 2),
-      desc?.trim() || "common-llm-service-update",
-    );
-    return this.getDocument();
+      await this.appConfigService.setValue(
+        COMMON_APP_ID,
+        LLM_SERVICE_CONFIG_KEY,
+        JSON.stringify(normalized, null, 2),
+        desc?.trim() || "common-llm-service-update",
+      );
+      return this.getDocument();
+    });
   }
 
   async restoreConfig(revision: number, desc?: string): Promise<Omit<AdminLlmServiceDocument, "runtime">> {

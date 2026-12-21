@@ -10,10 +10,14 @@ const auth = (token: string) => ({ authorization: `Bearer ${token}` });
 
 test("operations sessions rotate, preserve operator Admin access, and enforce monitor scope", async () => {
   const counts = { success: 12, failure: 1, timeout: 2, cancelled: 3, p95Ms: 250 };
+  const cursors: Array<string | undefined> = [];
   const health: OpsHealthStore = {
     async sql() { return { status: "unavailable", pool: { total: 15, idle: 0, waiting: 5, checkoutMs: 1500 },
       blockers: { oldestIdleTransactionMs: 20000, blockedSessions: 3, requestLockWaiters: 3, requestLockOldestIdleMs: 20000 } }; },
-    async feedback() { return { pendingReplies: 5, oldestPendingAt: null }; },
+    async feedback(cursor) {
+      cursors.push(cursor);
+      return { pendingReplies: 5, oldestPendingAt: null, items: [], nextCursor: null };
+    },
     async llm() { return { windowMinutes: 15, business: counts, moderation: counts }; },
   };
   const runtime = await createApplication({ adminBasicAuth: { username: "admin", password: "fixture-password" },
@@ -28,7 +32,18 @@ test("operations sessions rotate, preserve operator Admin access, and enforce mo
   assert.ok(cookie);
   const monitor = (await call("POST", root + "/sessions", { cookie }, { role: "monitor" })).body.data;
   const operator = (await call("POST", root + "/sessions", { cookie }, { role: "operator" })).body.data;
+  const feedback = (await call("POST", root + "/sessions", { cookie }, { role: "feedback" })).body.data;
+  assert.equal(feedback.role, "feedback");
+  assert.equal((await call("GET", root + "/sql", auth(feedback.accessToken))).statusCode, 503);
+  assert.equal((await call("GET", root + "/feedback", auth(feedback.accessToken))).body.data.pendingReplies, 5);
+  assert.equal((await call("GET", root + "/llm", auth(feedback.accessToken))).body.data.business.p95Ms, 250);
   assert.equal(monitor.role, "monitor");
+  const nextPage = await runtime.app.handle({ method: "GET", path: root + "/feedback",
+    headers: auth(monitor.accessToken), query: { cursor: "opaque" } });
+  assert.equal(nextPage.statusCode, 200);
+  assert.equal(cursors.at(-1), "opaque");
+  assert.deepEqual(nextPage.body.data.items, []);
+  assert.equal(nextPage.body.data.nextCursor, null);
   const probe = await call("GET", root + "/sql", auth(monitor.accessToken));
   assert.equal(probe.statusCode, 503);
   assert.equal(probe.body.data.blockers.blockedSessions, 3);

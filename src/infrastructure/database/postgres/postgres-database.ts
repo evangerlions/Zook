@@ -1,3 +1,9 @@
+import { PostgresDeletionQueue } from "./ainovel-deletion-queue.ts";
+import { forbidden } from "../../../shared/errors.ts";
+import { StorageReader, type StorageQuery } from "../../../modules/ai-novel/storage/report.ts";
+import { storagePool } from "../../../modules/ai-novel/storage/collector.ts";
+import { purgeExpiredBooks } from "../../../modules/ai-novel/sync/trash.ts";
+import { syncCommand } from "../../../modules/ai-novel/sync/store.ts";
 import { PostgresLlmToolUsageStore } from "./postgres-llm-tool-usage-store.ts";
 import {PostgresFilePurgeStore} from "./postgres-file-purge-store.ts";
 import type {FilePurgeTask} from "../../files/file-purge.types.ts";
@@ -147,12 +153,13 @@ export class PostgresDatabase extends ApplicationDatabase {
   private initialized = false;
   private readonly opsHealth: PostgresOpsHealth;
   private constructor(private readonly pool: PostgresApplicationPool, private readonly seed: DatabaseSeed,
+    private readonly storageReader: StorageReader,
     private readonly opsDiagnostics: PostgresApplicationPool,
   ) {
     super();
     this.opsHealth = new PostgresOpsHealth(pool, opsDiagnostics);
     this.aiNovelInvitationStore = new PostgresAiNovelInvitationStore(async () => this.pool.connect());
-    this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect());
+    this.aiNovelCreditsStore = new PostgresAiNovelCreditsStore(async () => this.pool.connect(), () => this.sessionContext.getStore());
     this.appUsers = new PostgresAppUserStore(async (sql, values = []) => await this.query(sql, values));
     this.emailDeliveryEvents = new PostgresEmailDeliveryEventStore(async (sql, values = []) => await this.query(sql, values));
     this.feedback = new PostgresFeedbackStore(async (sql, values = []) => await this.query(sql, values));
@@ -160,8 +167,8 @@ export class PostgresDatabase extends ApplicationDatabase {
     this.frogSleep = new PostgresFrogSleepStore(async (sql, values = []) => await this.query(sql, values));
     this.buddyGroups = new PostgresBuddyGroupRepository({ query: async (sql, values = []) => await this.query(sql, values) });
     this.buddyGrowth = new PostgresBuddyGrowthRepository({ query: async (sql, values = []) => await this.query(sql, values) });
-    this.buddyCommandTransaction = new PostgresBuddyCommandTransaction({ connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.sessionContext.run(client, fn) });
-    this.buddyDecisionSafetyTransaction = new PostgresBuddyDecisionSafetyTransaction({ connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.sessionContext.run(client, fn) });
+    this.buddyCommandTransaction = new PostgresBuddyCommandTransaction({ connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.runOnClient(client, fn) });
+    this.buddyDecisionSafetyTransaction = new PostgresBuddyDecisionSafetyTransaction({ connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.runOnClient(client, fn) });
     this.aiNovelStatistics = new PostgresAiNovelStatisticsStore(async (sql, values = []) => await this.query(sql, values));
     this.aiNovelBilling = new PostgresAiNovelBillingStore(async (sql, values = []) => await this.query(sql, values));
     this.aiNovelConversationStore = new PostgresAiNovelConversationStore(async (sql, values = []) => await this.query(sql, values));
@@ -171,9 +178,9 @@ export class PostgresDatabase extends ApplicationDatabase {
     this.bodyLogLeaderboard = new PostgresBodyLogLeaderboardStore(async (sql, values = []) => await this.query(sql, values));
     this.bodyLogInvitations = new PostgresBodyLogInvitationStore(async (sql, values = []) => await this.query(sql, values));
     this.bodyLogChallenges = new PostgresBodyLogChallengeStore(async (sql, values = []) => await this.query(sql, values));
-    this.lightTick = new PostgresLightTickRepository({ query: async (sql, values = []) => await this.query(sql, values), connect: async () => await this.pool.connect() }, async operation => await this.withExclusiveSession(operation));
+    this.lightTick = new PostgresLightTickRepository({ query: async (sql, values = []) => await this.query(sql, values), connect: async () => await this.pool.connect() }, async operation => await this.withBoundTransaction(operation, "scoped"));
     this.llmObservabilityStore = new PostgresLlmObservabilityStore(async (sql, values = []) => await this.query(sql, values), async () => await this.pool.connect());
-    this.bodyLogStores = createBodyLogPostgresStores(async (sql, values = []) => await this.query(sql, values), operation => this.withExclusiveSession(operation));
+    this.bodyLogStores = createBodyLogPostgresStores(async (sql, values = []) => await this.query(sql, values), operation => this.withTransaction(operation));
     this.bodyLogAdmin = new PostgresBodyLogCheckinStore(async (sql, values = []) => await this.query(sql, values));
   }
   private readonly appRegistry = new PostgresAppRegistryStore((sql, values) => this.query(sql, values));
@@ -183,7 +190,45 @@ export class PostgresDatabase extends ApplicationDatabase {
   getBuddySupportRepository() { return new PostgresBuddySupportRepository((sql, values) => this.query(sql, values)); }
   override getYaoheziHealthStore(): PostgresYaoheziHealthStore { return new PostgresYaoheziHealthStore(this.pool); }
   override getYaoheziProfileStore(): PostgresYaoheziProfileStore { return new PostgresYaoheziProfileStore(this.pool); }
-  getSleepGuestStore() { return new PostgresSleepGuestStore((sql,values) => this.query(sql,values), operation => this.withExclusiveSession(operation)); }
+  getSleepGuestStore() { return new PostgresSleepGuestStore((sql,values) => this.query(sql,values), operation => this.withTransaction(operation)); }
+  override syncStorage(query: StorageQuery) { return this.storageReader.read(query); }
+  readonly aiNovelDeletions = new PostgresDeletionQueue((sql, values) => this.query(sql, values));
+
+  // Deletion, sign-in and billing share the same account locks. Transfers lock both
+  // sides in a stable order. Reuse any caller transaction and its connection.
+  override withAiNovelAccounts<T>(uids: readonly string[], operation: () => Promise<T>): Promise<T> {
+    return this.withBoundTransaction(async () => {
+      await this.query("SET LOCAL lock_timeout = '500ms'");
+      await this.query(
+        "SELECT id FROM zook_app_users WHERE app_id='ai_novel' AND user_id=ANY($1::text[]) ORDER BY user_id FOR UPDATE",
+        [uids],
+      );
+      return operation();
+    }, "scoped");
+  }
+
+  override async purgeExpiredBooks() {
+    await this.pool.withRequestClient(purgeExpiredBooks);
+  }
+  override async cloudSync(owner: string, limits: import("../../../modules/ai-novel/sync/protocol.ts").Policy,
+    action: string, body: Record<string, unknown>) {
+    return this.pool.withRequestClient(async client => {
+      await client.query("BEGIN");
+      try {
+        // A request authenticated before deletion may still be waiting for a connection.
+        const [, uid] = JSON.parse(owner);
+        const member = await client.query(
+          "SELECT status FROM zook_app_users WHERE app_id='ai_novel' AND user_id=$1 FOR SHARE", [uid]);
+        if (member.rows[0]?.status !== "ACTIVE") forbidden("APP_MEMBER_DELETED", "Account unavailable.");
+        const result = await syncCommand(client, owner, limits, action, body);
+        await client.query("COMMIT");
+        return result;
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      }
+    });
+  }
   getPersonalSyncRepository() { return new PostgresPersonalSyncRepository(() => this.pool.connect(), () => this.sessionContext.getStore()); }
   getFrogSleepAdminStore() { return new PostgresFrogSleepAdminStore((sql, values) => this.query(sql, values)); }
   getLightTickRepository(): PostgresLightTickRepository { return this.lightTick; }
@@ -206,25 +251,55 @@ export class PostgresDatabase extends ApplicationDatabase {
       log: (message) => console.log(message),
     });
     const pool = new PostgresApplicationPool({ connectionString, max: options.poolMax, application_name: zookAppPoolName });
-    const database = new PostgresDatabase(pool, seed, new PostgresApplicationPool({ connectionString, max: 1 }));
+    const database = new PostgresDatabase(pool, seed, new StorageReader(storagePool(connectionString)), new PostgresApplicationPool({ connectionString, max: 1 }));
     await database.initialize();
     return database;
   }
   override async withAppUserDataTransaction<T>(appId: string, userId: string, fn: () => Promise<T> | T): Promise<T> {
-    return await this.withExclusiveSession(async () => {
+    return await this.withBoundTransaction(async () => {
       if(appId==="lighttick")await this.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))",[`lighttick-owner:${appId}:${userId}`]);
-      await this.query("SELECT id FROM zook_app_users WHERE app_id = $1 AND user_id = $2 FOR UPDATE", [appId, userId]);
-      return await fn();
-    });
+      const lock = () => this.query("SELECT id FROM zook_app_users WHERE app_id = $1 AND user_id = $2 FOR UPDATE", [appId, userId]);
+      if (!(await lock()).rows.length) {
+        await this.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [JSON.stringify(["owner", appId, userId])]);
+        await lock();
+      }
+      return fn();
+    }, "scoped");
   }
+  // Multi-row invariants without a single natural parent (e.g. buddy decisions).
+  // Do not retry callbacks here: a callback may have produced a side effect.
+  override withTransaction<T>(fn: () => Promise<T> | T): Promise<T> {
+    return this.withBoundTransaction(fn, "serializable");
+  }
+
+  override withResourceTransaction<T>(keys: readonly string[], fn: () => Promise<T> | T): Promise<T> {
+    return this.withBoundTransaction(async () => {
+      for (const key of [...new Set(keys)].sort()) {
+        await this.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key]);
+      }
+      return fn();
+    }, "scoped");
+  }
+
   override async withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T> {
+    return await this.withBoundTransaction(fn, "maintenance");
+  }
+  private async runOnClient<T>(client: PoolClient, fn: () => Promise<T> | T): Promise<T> {
+    try {
+      return await this.sessionContext.run(client, fn);
+    } finally {
+      await this.aiNovelCreditsStore.drain(client);
+    }
+  }
+
+  private async withBoundTransaction<T>(fn: () => Promise<T> | T, mode: "scoped" | "maintenance" | "serializable"): Promise<T> {
     const existingClient = this.sessionContext.getStore();
     if (existingClient) return await fn();
     return await this.pool.withRequestClient(async client => {
       try {
-        await client.query("BEGIN");
-        await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
-        const result = await this.sessionContext.run(client, async () => await fn());
+        await client.query(mode === "serializable" ? "BEGIN ISOLATION LEVEL SERIALIZABLE" : "BEGIN");
+        if (mode === "maintenance") await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
+        const result = await this.runOnClient(client, fn);
         await client.query("COMMIT");
         return result;
       } catch (error) {
@@ -234,14 +309,21 @@ export class PostgresDatabase extends ApplicationDatabase {
     });
   }
   override async withNewUserTransaction<T>(_userId: string, fn: () => Promise<T> | T): Promise<T> {
-    return await this.withExclusiveSession(async () => {
-      await this.query("SAVEPOINT auth_registration");
+    return this.withAuthSavepoint(fn);
+  }
+  override withOptionalIdentityBinding<T>(operation: () => Promise<T>): Promise<T> {
+    return this.withAuthSavepoint(operation);
+  }
+  private withAuthSavepoint<T>(fn: () => Promise<T> | T): Promise<T> {
+    return this.withTransaction(async () => {
+      await this.query("SAVEPOINT auth_change");
       try {
         const result = await fn();
-        await this.query("RELEASE SAVEPOINT auth_registration");
+        await this.query("RELEASE SAVEPOINT auth_change");
         return result;
       } catch (error) {
-        await this.query("ROLLBACK TO SAVEPOINT auth_registration");
+        await this.query("ROLLBACK TO SAVEPOINT auth_change");
+        await this.query("RELEASE SAVEPOINT auth_change");
         throw error;
       }
     });
@@ -249,7 +331,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   override async withFrogSleepBuddyCommandTransaction<T>(slotKeys: FrogSleepBuddyCommandSlotKey[], fn: () => Promise<T> | T): Promise<T> { return await this.buddyCommandTransaction.run(slotKeys, fn); }
   override async withFrogSleepBuddyInvitationDecisionSafetyTransaction<T>(key: FrogSleepBuddyInvitationDecisionSafetyKey, fn: () => Promise<T> | T): Promise<T> { return await this.buddyDecisionSafetyTransaction.run(key, fn); }
   override async close(): Promise<void> {
-    await Promise.all([this.pool.end(), this.opsDiagnostics.end()]);
+    await Promise.all([this.storageReader.close(), this.pool.end(), this.opsDiagnostics.end()]);
   }
   override getOpsHealthStore() { return this.opsHealth; }
   override async exportManagedState(): Promise<ManagedStateSnapshot> {
@@ -298,7 +380,7 @@ export class PostgresDatabase extends ApplicationDatabase {
     deletedAt = new Date().toISOString(),
   ): Promise<void> {
     if (appId === "ai_novel") {
-      await this.aiNovelBilling.softDeleteAccount("ai_novel", userId, deletedAt);
+      await this.softDeleteAiNovelBillingAccount("ai_novel", userId, deletedAt);
     }
     await deletePostgresAppUserRuntimeData(
       async (sql, values = []) => await this.query(sql, values),
@@ -480,7 +562,7 @@ export class PostgresDatabase extends ApplicationDatabase {
   override async upsertAiNovelStatisticsSnapshot(record: AiNovelStatisticsSnapshotRecord): Promise<void> { await this.aiNovelStatistics.upsertSnapshot(record); }
   override async findAiNovelStatisticsSnapshot(appId: string, userId: string): Promise<AiNovelStatisticsSnapshotRecord | undefined> { return await this.aiNovelStatistics.findSnapshot(appId, userId); }
   override async replaceAiNovelDailyWritingStats(appId: string, userId: string, records: AiNovelDailyStatisticsRecord[], updatedAt: string): Promise<void> { await this.aiNovelStatistics.replaceDailyWritingStats(appId, userId, records, updatedAt); }
-  override async incrementAiNovelDailyTokenUsage(appId: string, userId: string, date: string, tokens: number, updatedAt: string): Promise<void> { await this.aiNovelStatistics.incrementDailyTokenUsage(appId, userId, date, tokens, updatedAt); }
+  override async incrementAiNovelDailyTokenUsage(appId: string, userId: string, date: string, tokens: number, updatedAt: string, source?: "chat" | "embedding"): Promise<void> { await this.aiNovelStatistics.incrementDailyTokenUsage(appId, userId, date, tokens, updatedAt, source); }
   override async listAiNovelDailyStatistics(filter: { appId: string; userId: string; dateFrom?: string; dateTo?: string }): Promise<AiNovelDailyStatisticsRecord[]> {
     return await this.aiNovelStatistics.listDailyStatistics(filter);
   }
@@ -502,7 +584,7 @@ export class PostgresDatabase extends ApplicationDatabase {
     await this.aiNovelBilling.softDeleteAccount(appId, userId, deletedAt);
     await this.query("UPDATE zook_ai_novel_alipay_orders SET record = jsonb_set(record, '{accountDeletedAt}', to_jsonb($2::text)) WHERE user_id = $1 AND record->>'accountDeletedAt' IS NULL", [userId, deletedAt]);
   }
-  override async withFrogSleepNotificationLock<T>(key: string, operation: () => Promise<T> | T): Promise<T> { return await withPostgresNotificationLock<T>({ client: this.sessionContext.getStore(), connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.sessionContext.run(client, fn) }, key, operation); }
+  override async withFrogSleepNotificationLock<T>(key: string, operation: () => Promise<T> | T): Promise<T> { return await withPostgresNotificationLock<T>({ client: this.sessionContext.getStore(), connect: async () => await this.pool.connect(), runWithClient: async (client, fn) => await this.runOnClient(client, fn) }, key, operation); }
   override async insertNotificationJob(record: NotificationJobRecord): Promise<void> {
     await this.operationalRecords.insertNotificationJob(record);
   }

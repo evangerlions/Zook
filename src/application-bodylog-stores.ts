@@ -39,7 +39,7 @@ export function resolveBodyLogStores(database: ApplicationDatabase): BodyLogStor
   const stores: BodyLogStores = {
     retention: new InMemoryBodyLogRetentionStore(),
     jobs: {
-      runOnce: (key, job) => database.withExclusiveSession(async () => {
+      runOnce: (key, job) => database.withTransaction(async () => {
         if (completedJobs.has(key)) return false;
         await job();
         completedJobs.add(key);

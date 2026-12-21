@@ -30,13 +30,15 @@ zook-cli api call GET /api/v1/admin/bootstrap
 
 Sign in using `zook-cli --profile monitor auth login --role monitor` and provide credential JSON through stdin with your password manager. The CLI exchanges the Admin cookie for an access token and a rotating refresh token in private plaintext files under `~/.zook/cli/sessions/` (or `$ZOOK_CLI_STATE/sessions/`). Each origin and profile has its own file (0600) in a private directory (0700). Keep this directory outside the checkout. Sign in once when upgrading from Keychain if your session has not been migrated. Each successful monitor refresh starts a new 30-day window. Operator sessions expire seven days after sign-in. Sign in again after a session expires or is revoked. Set `"profile": "monitor"` in the Mac config after deploying the Ops API to enable SQL, feedback, and LLM checks.
 
+For feedback triage, use a separate `zook-cli --profile ops auth login --role feedback` session. This grants monitor reads plus OrangeWrite feedback list, thread, attachments, replies and status changes. It expires seven days after sign-in. Keep the monitor on its read-only profile. The local acknowledgment endpoint does not change the server conversation.
+
 The catalog combines the Admin client, route declarations, and API docs. The generic call supports any Admin API path on the configured host. Use `--json` for a JSON body or `--verify` for an object with `body` and `verification: {operation, code}`. The latter calls the original Admin challenge and verification endpoints. Pass the secondary code as a string over stdin. Write calls never auto-retry.
 
 ## Notifications and Codex
 
-Put approved email addresses in `alertFrom` and `alertTo`. Provision a separate 0600 `notification-secrets.json` with `larkWebhook` and/or `smtpUrl`. Install mail support with `npm ci --omit=dev --ignore-scripts` in the monitor directory before configuring SMTP. Notifications go directly from macm. Lark gets alerts and summaries. Critical incidents also use email. Delivery status is recorded per channel.
+Put approved email addresses in `alertFrom` and `alertTo`. Provision a separate 0600 `notification-secrets.json` with `larkWebhook` and/or `smtpUrl`. Install mail support with `npm ci --omit=dev --ignore-scripts` in the monitor directory before configuring SMTP. Notifications go directly from macm. Set `leoWebhook` with `url` and `secret` in the private credentials file to route alerts to Leo instead of Lark. Critical and backup incidents also use email. If the opening email was not confirmed before recovery, send one recovery summary with both timestamps and stop retrying the opening. Delivery status is recorded per channel.
 
-The monitor never starts Codex, even when an existing configuration specifies a `codex` executable. New incidents show `investigation: disabled`. Opening and recovery alerts continue. Existing online installations with a monitor profile and a configured `codex` path retain one Lark notification per new feedback submission. These notifications require the existing Admin feedback reader and are closed locally without waiting for a report. Summary checks remain independent.
+The monitor never starts Codex, even when an existing configuration specifies a `codex` executable. New incidents show `investigation: disabled`. Opening and recovery alerts continue. Feedback monitoring reads paginated metadata from GET /api/v1/ops/feedback using monitor credentials. A user submission stays open until support replies, the backend closes it, or a local operator acknowledges it with POST /monitor/incident/resolve (application/json, {"id":"<incident id>","by":"leo"}). Local resolution only updates the incident. A later user follow-up opens a new incident. Older summary-only servers keep reporting backlog counts until upgraded.
 
 ## Emergency publishing
 
@@ -49,3 +51,19 @@ The gate requires repeated customer config failure, responsive HTTP health, a st
 `/api/v1/ops/llm` 的 `compaction` 统计当前分钟和之前 14 个分钟桶。看板在 LLM calls 行显示命中词替换次数（keywordMasked）、截取最近历史的尝试次数（hardTrim）、最终失败次数（failed）。同一次请求可经过多个阶段，不能将三项相加作为请求量。数据不可用时为 unknown。
 
 窗口内累计至少 2 次最终失败时，独立的 compaction 信号异常，沿用连续采样和通知策略。它统计所有用户，不代表同一用户重试。仅触发替换或截取且成功时不告警。计数不包含对话内容。
+
+## Network diagnosis on the production Mac mini
+
+The monitor checks three domestic and three global sites directly every minute.
+A failed public Zook check triggers immediate controls, a separate localhost
+proxy check and read-only probes of the API from SSH host `u43`. SSH failure
+leaves origin health unknown. The local `GET /monitor/network` endpoint exposes
+the last 30 minutes of in-memory samples. Each group requires two reachable
+sites. Simultaneous failures generate one local network warning. Network
+uncertainty cannot resolve an existing service incident. Automated emergency
+actions require healthy controls and a confirmed origin failure.
+
+Leo receives signed JSON for opening, escalation and recovery. Optional
+`suppress.json` rules apply only to Leo warnings. Each rule supplies id,
+signal, severity (warning), createdAt, expiresAt, maxDurationMs and
+maxOccurrencesPerHour. An expired or invalid rule cannot suppress a new alert.

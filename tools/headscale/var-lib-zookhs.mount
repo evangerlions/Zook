@@ -1,0 +1,9 @@
+[Unit]
+Description=Bounded storage for Headscale
+
+[Mount]
+What=/var/lib/zookhs.ext4
+Where=/var/lib/zookhs
+Type=ext4
+Options=loop,nosuid,nodev,noexec
+DirectoryMode=0700

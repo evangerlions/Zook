@@ -119,7 +119,11 @@ export class PostgresFeedbackConversationStore implements FeedbackConversationSt
            conversation_updated_at = GREATEST(feedback.conversation_updated_at, saved.created_at),
            needs_reply = ($5 = 'user'),
            last_support_message = CASE WHEN $5 = 'support' THEN saved.sequence ELSE feedback.last_support_message END,
-           status = CASE WHEN $11::boolean THEN 'done' WHEN feedback.status = 'done' THEN 'done' ELSE 'doing' END
+           status = CASE
+             WHEN $5 = 'user' THEN 'doing'
+             WHEN $11::boolean OR feedback.status = 'done' THEN 'done'
+             ELSE 'doing'
+           END
        FROM saved WHERE feedback.id = $3 RETURNING saved.id`,
       [appId, ownerId, reply.feedbackId, reply.id, reply.sender, reply.message, reply.submissionKey, reply.fingerprint, reply.createdAt,
         JSON.stringify(attachments.map(file => ({

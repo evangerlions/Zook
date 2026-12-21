@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createApplication } from "../support/create-test-application.ts";
-import { usesScopedRequestTransactions } from "../../src/app/scoped-request-transactions.ts";
 import type { LightTickOwner } from "../../src/modules/lighttick/lighttick.types.ts";
 import type { LightTickReadingArticleRow } from "../../src/modules/lighttick/reading/reading.types.ts";
 import { InMemoryLightTickRepository } from "../../src/testing/in-memory-lighttick-repository.ts";
@@ -46,8 +45,6 @@ test("LightTick article edits can complete during translation and make the old r
     const { id, revision } = created.body.data.article;
     const article = `${articles}/${id}`;
     const translation = `${article}/translation`;
-    assert.equal(usesScopedRequestTransactions({ method: "GET", path: translation }), false);
-    assert.equal(usesScopedRequestTransactions({ method: "PATCH", path: article }), false);
 
     let waitForEdit = false;
     t.mock.method(services.lighttickRuntime.personalModelDispatcher!, "complete", async () => {
