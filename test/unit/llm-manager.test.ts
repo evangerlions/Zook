@@ -290,3 +290,57 @@ test("createApplication exposes llmManager through runtime services", async () =
   assert.equal(typeof runtime.services.llmManager.complete, "function");
   assert.equal(typeof runtime.services.llmManager.stream, "function");
 });
+
+test("platform LLM falls back to the default chat model for a missing model key", async () => {
+  let capturedModelKey = "";
+  const runtime = await createApplication({
+    llmProviders: {
+      bailian: {
+        async complete({ model }): Promise<LLMCompletionResult> {
+          capturedModelKey = model.modelKey;
+          return {
+            provider: model.provider,
+            modelKey: model.modelKey,
+            providerModel: model.providerModel,
+            text: "ok",
+          };
+        },
+        async *stream(): AsyncIterable<LLMStreamEvent> {
+          throw new Error("unexpected stream");
+        },
+      },
+    },
+  });
+  try {
+    await runtime.services.commonLlmConfigService.updateConfig({
+      enabled: true,
+      defaultModelKey: "qwen3.6-plus",
+      providers: [{
+        key: "bailian",
+        label: "Fixture",
+        enabled: true,
+        apiKey: "fixture-only",
+        baseUrl: "https://fixture.invalid",
+        timeoutMs: 5000,
+      }],
+      models: [{
+        key: "qwen3.6-plus",
+        label: "Chat",
+        kind: "chat",
+        strategy: "fixed",
+        routes: [{ provider: "bailian", providerModel: "fixture-chat", enabled: true, weight: 100 }],
+      }],
+    });
+
+    const result = await runtime.services.llmManager.complete({
+      modelKey: "novel-structured",
+      messages: [{ role: "user", content: "hello" }],
+    });
+
+    assert.equal(capturedModelKey, "qwen3.6-plus");
+    assert.equal(result.modelKey, "qwen3.6-plus");
+    assert.equal(result.providerModel, "fixture-chat");
+  } finally {
+    await runtime.close();
+  }
+});

@@ -155,6 +155,11 @@ components:
         modeVersion: { type: [integer, "null"] }
         localOnly: { type: boolean }
         agreement: { const: cloud-v1 }
+        bookIds:
+          type: array
+          maxItems: 256
+          items: { type: string, pattern: "^[a-zA-Z0-9_.:-]{1,160}$" }
+          description: Optional linked books to check on status.
         book: { type: string }
         generation: { type: integer, minimum: 0 }
         kind:
@@ -294,6 +299,10 @@ components:
           }
         object: { type: string }
         seq: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+        bookVersions:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
+          description: Latest sequence per requested book including removals. Absent books have no changes.
         version: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
         until: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }
         next: { $ref: "#/components/schemas/AiNovelCloudSyncCursor" }

@@ -76,6 +76,22 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
     run("operations", data, c, user);
   const accept = (user: string) => run("consent", { agreement }, a, user);
 
+  await t.test("status scopes version strings to requested books and owner", async () => {
+    const user = "CN:versions";
+    const status = (bookIds: unknown) => run("status", { bookIds }, a, user);
+    await accept(user);
+    await accept("CN:versions-other");
+    await write({ ...enroll, book: "other" }, a, "CN:versions-other");
+    await write(enroll, a, user);
+    const saved = await write(draft, a, user);
+    assert.deepEqual((await status(["b", "other"])).bookVersions, { b: saved.seq });
+    assert.deepEqual((await status(["other"])).bookVersions, {});
+    assert.equal((await run("status", {}, a, user)).bookVersions, undefined);
+    await assert.rejects(status(["bad id"]), { statusCode: 400 });
+    const deleted = await write({ book: "b", kind: "delete", generation: 1, baseVersion: saved.seq }, a, user);
+    assert.deepEqual((await status(["b"])).bookVersions, { b: deleted.seq });
+  });
+
   await t.test(
     "dialogues use independent progress, replay protection and clear precedence",
     async () => {
