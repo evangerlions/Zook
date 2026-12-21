@@ -175,22 +175,24 @@ export class AppRemoteLogPullService {
   }
 
   async cancelTask(appId: string, taskId: string): Promise<AdminRemoteLogPullTaskSummary> {
-    const task = await this.database.findClientLogUploadTask(taskId);
-    if (!task || task.appId !== appId) {
-      throw new ApplicationError(404, "REQ_INVALID_QUERY", `Remote Log Pull task ${taskId} was not found.`);
-    }
+    return this.database.withResourceTransaction(["log-task:" + taskId], async () => {
+      const task = await this.database.findClientLogUploadTask(taskId);
+      if (!task || task.appId !== appId) {
+        throw new ApplicationError(404, "REQ_INVALID_QUERY", `Remote Log Pull task ${taskId} was not found.`);
+      }
 
-    await this.database.updateClientLogUploadTask(task.id, {
-      status: "CANCELLED",
-      claimToken: undefined,
-      claimExpireAt: undefined,
-    });
+      await this.database.updateClientLogUploadTask(task.id, {
+        status: "CANCELLED",
+        claimToken: undefined,
+        claimExpireAt: undefined,
+      });
 
-    return this.toTaskSummary({
-      ...task,
-      status: "CANCELLED",
-      claimToken: undefined,
-      claimExpireAt: undefined,
+      return this.toTaskSummary({
+        ...task,
+        status: "CANCELLED",
+        claimToken: undefined,
+        claimExpireAt: undefined,
+      });
     });
   }
 

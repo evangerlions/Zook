@@ -216,6 +216,17 @@ export class InMemoryBodyLogSubscriptionStore implements BodyLogSubscriptionStor
     if (owner && (owner.appId !== record.appId || owner.userId !== record.userId)) {
       throw new ApplicationError(409, "BODYLOG_PURCHASE_ALREADY_CLAIMED", "This store purchase is linked to another BodyLog account.");
     }
+    if (owner) {
+      const stale = record.originalTransactionId?.startsWith("ios:")
+        ? record.expiresAt > owner.expiresAt
+        : record.updatedAt < owner.updatedAt || (record.updatedAt === owner.updatedAt && record.expiresAt > owner.expiresAt);
+      if (owner.startedAt > record.startedAt || (owner.startedAt === record.startedAt && stale)) {
+        throw new ApplicationError(400, "BODYLOG_PURCHASE_INVALID", "A more recent purchase check is already recorded.");
+      }
+      if (owner.startedAt === record.startedAt && owner.updatedAt > record.updatedAt) {
+        record = { ...record, updatedAt: owner.updatedAt };
+      }
+    }
     const index = this.subscriptions.findIndex((r) => r.id === record.id);
     if (index >= 0) { this.subscriptions[index] = clone(record); } else { this.subscriptions.push(clone(record)); }
   }

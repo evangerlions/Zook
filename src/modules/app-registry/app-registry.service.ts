@@ -63,22 +63,26 @@ export class AppRegistryService {
       return membership;
     }
 
-    if (app.joinMode === "INVITE_ONLY") {
-      forbidden("APP_JOIN_INVITE_REQUIRED", "This app requires an invite to join.");
-    }
+    return this.database.withAppUserDataTransaction(appId, userId, async () => {
+      if (await this.database.findAppUser(appId, userId))
+        return this.ensureExistingMembership(appId, userId, verifiedLogin);
+      if (app.joinMode === "INVITE_ONLY") {
+        forbidden("APP_JOIN_INVITE_REQUIRED", "This app requires an invite to join.");
+      }
 
-    const autoJoinedMembership = {
-      id: randomId("app_user"),
-      appId: app.id,
-      userId,
-      status: "ACTIVE" as const,
-      accountRegion: "UNKNOWN" as const,
-      joinedAt: now.toISOString(),
-    };
+      const autoJoinedMembership = {
+        id: randomId("app_user"),
+        appId: app.id,
+        userId,
+        status: "ACTIVE" as const,
+        accountRegion: "UNKNOWN" as const,
+        joinedAt: now.toISOString(),
+      };
 
-    await this.database.insertAppUser(autoJoinedMembership);
-    await this.assignDefaultRole(app.id, userId);
-    return autoJoinedMembership;
+      await this.database.insertAppUser(autoJoinedMembership);
+      await this.assignDefaultRole(app.id, userId);
+      return autoJoinedMembership;
+    });
   }
 
   async restoreAfterVerifiedLogin(userId: string, now = new Date()) {

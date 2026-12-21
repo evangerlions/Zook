@@ -113,7 +113,7 @@ export class AiOutputReportingService {
   ) {}
 
   async submitReport(command: SubmitReportCommand) {
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withAppUserDataTransaction(command.auth.appId, command.auth.userId, async () => {
       this.assertAiNovel(command.auth);
       const submissionId = requireString(
         command.body,
@@ -204,7 +204,7 @@ export class AiOutputReportingService {
   }
 
   async submitReaction(command: SubmitReactionCommand) {
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withAppUserDataTransaction(command.auth.appId, command.auth.userId, async () => {
       this.assertAiNovel(command.auth);
       const submissionId = requireString(
         command.body,

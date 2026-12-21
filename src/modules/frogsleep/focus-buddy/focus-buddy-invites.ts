@@ -53,7 +53,7 @@ export async function createFocusInvite(
   if (deps.kvManager) {
     await limitBuddyInviteCreation(deps.kvManager, userId);
   }
-  return await deps.database.withExclusiveSession(async () => {
+  return await deps.database.withTransaction(async () => {
     const targetUser = await resolveUser(deps.database, target);
     if (!targetUser || targetUser.id === userId) {
       badRequest("REQ_INVALID_BODY", "Target user is invalid.");
@@ -147,7 +147,7 @@ export async function focusInviteAction(
   inviteId: string,
   action: "decline" | "cancel",
 ) {
-  return deps.database.withExclusiveSession(async () => {
+  return deps.database.withTransaction(async () => {
     const invite = await deps.database.findFrogSleepEntity("focus_invite", FROGSLEEP_APP_ID, inviteId);
     if (!invite || invite.status !== "pending" || !invite.relationshipId) badRequest("REQ_INVALID_BODY", "Pending invite not found.");
     if (action === "cancel" && invite.ownerUserId !== userId) forbidden("AUTH_APP_SCOPE_MISMATCH", "Only the inviter can cancel this invite.");
@@ -304,7 +304,7 @@ async function acceptInvite(
   invite: FrogSleepEntityRecord | undefined,
   source: string,
 ) {
-  return await database.withExclusiveSession(async () => {
+  return await database.withTransaction(async () => {
     const currentInvite = invite ? await refreshInviteStatus(database, invite) : undefined;
     if (currentInvite?.status === "expired") {
       badRequest("REQ_INVALID_BODY", "Invite has expired.");

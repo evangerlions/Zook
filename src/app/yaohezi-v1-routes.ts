@@ -26,8 +26,3 @@ export async function tryHandleYaoheziV1Routes(context: BackendRouteContext, ena
   }
   throw new ApplicationError(404, "YAOHEZI_ROUTE_NOT_FOUND", "Unknown Yaohezi route.");
 }
-
-/** Trust repositories own their account/subject transaction; avoid the legacy application-wide lock. */
-export function ownsYaoheziHealthTransaction(request:HttpRequest,enabled:boolean):boolean {
-  return enabled && request.method==="POST" && request.path.startsWith("/api/v1/yaohezi/health/");
-}

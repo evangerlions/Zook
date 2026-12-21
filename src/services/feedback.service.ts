@@ -13,7 +13,7 @@ import { ApplicationDatabase } from "../infrastructure/database/application-data
 import { PersistentFileStore } from "../infrastructure/files/persistent-file-store.ts";
 import { FEEDBACK_STATUSES, type FeedbackStatus } from "../shared/types/records.ts";
 import { randomId, sha256 } from "../shared/utils.ts";
-import { parseFeedbackAttachment, saveFeedbackAttachments, readFeedbackAttachment } from "./feedback-attachments.ts";
+import { parseFeedbackAttachment, removeFeedbackAttachments, saveFeedbackAttachments, readFeedbackAttachment } from "./feedback-attachments.ts";
 import type { AppRemoteLogPullService } from "./app-remote-log-pull.service.ts";
 
 const AI_NOVEL_APP_ID = "ai_novel";
@@ -88,7 +88,7 @@ export class FeedbackService {
   ) {}
 
   async submit(command: SubmitFeedbackCommand): Promise<FeedbackSubmitDocument> {
-    const result = await this.database.withExclusiveSession(async () => await this.doSubmit(command));
+    const result = await this.doSubmit(command);
     if (!result.replayed && command.diagnosticDid && this.remoteLogPullService) {
       try {
         result.logTask = await this.remoteLogPullService.createFeedbackSnapshot(
@@ -146,29 +146,8 @@ export class FeedbackService {
         content: sha256(item.content.toString("base64")),
       })),
     })) : undefined;
-    if (submissionKeyHash) {
-      const recent = await this.database.listFeedbackRecords({
-        appId: command.auth.appId, userId: command.auth.userId,
-        createdAtFromIso: daysAgo(1), limit: 500,
-      });
-      const existing = recent.find((item) => item.metadata._submissionKeyHash === submissionKeyHash);
-      if (existing) {
-        if (existing.metadata._submissionFingerprint !== fingerprint)
-          badRequest("REQ_INVALID_BODY", "Feedback submission key was reused with different content.");
-        return { accepted: true, id: existing.id, attachmentCount: existing.attachmentCount, replayed: true };
-      }
-    }
-
     const ipHash = command.ipAddress?.trim() ? sha256(command.ipAddress.trim()) : undefined;
     const messageHash = sha256(normalizeMessage(message).toLowerCase());
-    await this.enforceAbuseLimits({
-      appId: command.auth.appId,
-      userId: command.auth.userId,
-      ipHash,
-      messageHash,
-      totalAttachmentBytes,
-    });
-
     const now = new Date().toISOString();
     const feedbackId = randomId("feedback");
     const attachmentRecords = await saveFeedbackAttachments(this.fileStore, {
@@ -194,7 +173,48 @@ export class FeedbackService {
       createdAt: now,
       updatedAt: now,
     };
-    await this.database.insertFeedback(record, attachmentRecords);
+    const keys = ["feedback:user:" + command.auth.userId];
+    if (ipHash) keys.push("feedback:ip:" + ipHash);
+    let submitted = false;
+    try {
+      const replay = await this.database.withResourceTransaction(keys, async () => {
+        if (submissionKeyHash) {
+          const recent = await this.database.listFeedbackRecords({
+            appId: command.auth.appId, userId: command.auth.userId,
+            createdAtFromIso: daysAgo(1), limit: 500,
+          });
+          const existing = recent.find((item) => item.metadata._submissionKeyHash === submissionKeyHash);
+          if (existing) {
+            if (existing.metadata._submissionFingerprint !== fingerprint)
+              badRequest("REQ_INVALID_BODY", "Feedback submission key was reused with different content.");
+            return { accepted: true, id: existing.id, attachmentCount: existing.attachmentCount, replayed: true };
+          }
+        }
+
+        await this.enforceAbuseLimits({
+          appId: command.auth.appId,
+          userId: command.auth.userId,
+          ipHash,
+          messageHash,
+          totalAttachmentBytes,
+        });
+
+        await this.database.withAiNovelAccounts([record.userId], async () => {
+          const member = await this.database.findAppUser(record.appId, record.userId);
+          if (member?.status !== "ACTIVE") throw new ApplicationError(403, "AUTH_APP_SCOPE_MISMATCH", "Inactive feedback owner.");
+          await this.database.insertFeedback(record, attachmentRecords);
+        });
+        return undefined;
+      });
+      if (replay) return { ...replay, accepted: true };
+      submitted = true;
+    } finally {
+      if (!submitted && attachmentRecords.length) {
+        // Retain attachments if the outcome of COMMIT is unknown.
+        const saved = await Promise.resolve(this.database.listFeedbackAttachments([feedbackId])).catch(() => undefined);
+        if (saved?.length === 0) await removeFeedbackAttachments(this.fileStore, attachmentRecords);
+      }
+    }
     void Promise.resolve()
       .then(() => this.onSubmitted?.(record))
       .catch(() => undefined);

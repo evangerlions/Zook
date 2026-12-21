@@ -319,43 +319,33 @@ export class AuthVerificationLimiter {
     limit: number,
     now = new Date(),
   ): Promise<void> {
-    const currentWindow = (
-      (await this.kvManager.getJson<number[]>(this.rateLimitScope, key)) ?? []
-    ).filter((timestamp) => now.getTime() - timestamp < windowMs);
-    if (currentWindow.length >= limit) {
-      tooManyRequests(
-        "AUTH_RATE_LIMITED",
-        "Request rate is too high. Please retry later.",
-      );
-    }
-    currentWindow.push(now.getTime());
-    await this.kvManager.setJson(
-      this.rateLimitScope,
-      key,
-      currentWindow,
-      Math.ceil(windowMs / 1000),
-    );
+    await this.consumeCounter(key, Math.ceil(windowMs / 1000), raw => {
+      const timestamps: number[] = raw ? JSON.parse(raw) : [];
+      const live = timestamps.filter(timestamp => now.getTime() - timestamp < windowMs);
+      if (live.length >= limit) return undefined;
+      return [...live, now.getTime()];
+    });
   }
 
-  private async consumeBucketCount(
-    key: string,
-    ttlSeconds: number,
-    limit: number,
-  ): Promise<void> {
-    const current =
-      (await this.kvManager.getJson<number>(this.rateLimitScope, key)) ?? 0;
-    if (current >= limit) {
-      tooManyRequests(
-        "AUTH_RATE_LIMITED",
-        "Request rate is too high. Please retry later.",
-      );
+  private async consumeBucketCount(key: string, ttlSeconds: number, limit: number): Promise<void> {
+    await this.consumeCounter(key, ttlSeconds, raw => {
+      const count = Number(raw ?? 0);
+      return count >= limit ? undefined : count + 1;
+    });
+  }
+
+  private async consumeCounter(key: string, ttlSeconds: number, next: (raw?: string) => number | number[] | undefined) {
+    // Different identities may share a device or IP. Fail closed on sustained contention.
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const previous = await this.kvManager.getString(this.rateLimitScope, key);
+      const value = next(previous);
+      if (value === undefined) break;
+      if (await this.kvManager.applyAtomic(this.rateLimitScope, {
+        compare: [{ key, value: previous ?? null }],
+        set: [{ key, value: JSON.stringify(value), ttlSeconds }],
+      })) return;
     }
-    await this.kvManager.setJson(
-      this.rateLimitScope,
-      key,
-      current + 1,
-      ttlSeconds,
-    );
+    tooManyRequests("AUTH_RATE_LIMITED", "Request rate is too high. Please retry later.");
   }
 
   private toRuntimeConfig(

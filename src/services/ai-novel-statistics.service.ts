@@ -90,7 +90,7 @@ export class AiNovelStatisticsService {
         active: item.active ?? item.words > 0,
         updatedAt,
       }));
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
       await this.requireActiveMembership(auth.appId, auth.userId);
       await this.database.upsertAiNovelStatisticsSnapshot({
         appId: auth.appId,
@@ -124,7 +124,7 @@ export class AiNovelStatisticsService {
       return;
     }
     const occurredAt = command.occurredAt ?? new Date();
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withAppUserDataTransaction(command.appId, command.userId, async () => {
       const membership = await this.database.findAppUser(
         command.appId,
         command.userId,
@@ -155,7 +155,7 @@ export class AiNovelStatisticsService {
     const trendStart = dateKeyDaysAgo(today, 364);
     const currentMonthStart = monthStart(today);
     const [snapshot, allDaily] =
-      await this.database.withExclusiveSession(async () => await Promise.all([
+      await this.database.withTransaction(async () => await Promise.all([
         this.database.findAiNovelStatisticsSnapshot(auth.appId, auth.userId),
         this.database.listAiNovelDailyStatistics({
           appId: auth.appId,

@@ -34,8 +34,8 @@ test("credits PostgreSQL migration, locks, rollback, and exact settlement surviv
     } finally { client.release(); }
     const store = new PostgresAiNovelCreditsStore(connect);
     const service = new AiNovelCreditsService(store, async () => "free");
-    const contenders = await Promise.allSettled(["a", "b", "c", "d"].map(id => service.begin("user", `job-${id}`, `request-${id}`)));
-    assert.equal(contenders.filter((item) => item.status === "fulfilled").length, 3);
+    const contenders = await Promise.allSettled(["a", "b", "c", "d", "e", "f", "g"].map(id => service.begin("user", `job-${id}`, `request-${id}`)));
+    assert.equal(contenders.filter((item) => item.status === "fulfilled").length, 6);
     assert.equal(contenders.filter((item) => item.status === "rejected").length, 1);
     const job = "job-a";
     const request = "request-a";
@@ -90,7 +90,7 @@ test("credits PostgreSQL migration, locks, rollback, and exact settlement surviv
       const count = await reader.query("SELECT count(*) AS n FROM zook_ai_novel_credit_events WHERE user_id='search-user' AND payload->>'source'='web_search'");
       assert.equal(Number(count.rows[0].n), 1);
     } finally { reader.release(); }
-    console.log(JSON.stringify({ evidence: "credits-postgres", schema, migration: "072", isolation: "random schema", concurrency: "4 contenders / 3 admitted", persistedMicros: String(BigInt(LOCAL_CREDIT_QUOTAS.free) * 1_000_000n - 3000n) }));
+    console.log(JSON.stringify({ evidence: "credits-postgres", schema, migration: "072", isolation: "random schema", concurrency: "7 contenders / 6 admitted", persistedMicros: String(BigInt(LOCAL_CREDIT_QUOTAS.free) * 1_000_000n - 3000n) }));
   } finally {
     await pool.query(`DROP SCHEMA "${schema}" CASCADE`);
     await pool.end();

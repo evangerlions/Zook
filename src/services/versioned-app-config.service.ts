@@ -42,7 +42,12 @@ export class VersionedAppConfigService {
       return directRecord;
     }
 
-    return this.upsertRecord(appId, configKey, latestRevision.content, latestRevision.createdAt);
+    // A writer might have published a newer revision since the first read.
+    return this.withConfigWrite(appId, configKey, async () => {
+      const latest = await this.getRevisionManager(appId, configKey).getLatest();
+      if (!latest) return this.readCachedRecord(appId, configKey);
+      return this.upsertRecord(appId, configKey, latest.content, latest.createdAt);
+    });
   }
 
   async getUpdatedAt(appId: string, configKey: string): Promise<string | undefined> {
@@ -53,26 +58,35 @@ export class VersionedAppConfigService {
     return await this.database.findAppConfig(appId, configKey);
   }
 
+  withConfigWrite<T>(appId: string, configKey: string, work: () => Promise<T>) {
+    // App lifecycle and writes share a gate. Common is permanent, so unrelated
+    // shared services can publish different settings independently.
+    const key = appId === "common" ? JSON.stringify(["config", appId, configKey]) : "app-config:" + appId;
+    return this.database.withResourceTransaction([key], work);
+  }
+
   async setValue(
     appId: string,
     configKey: string,
     configValue: string,
     desc = "",
   ): Promise<ConfigRevisionRecord<string>> {
-    const revisionManager = this.getRevisionManager(appId, configKey);
-    const existing = await this.readCachedRecord(appId, configKey);
+    return this.withConfigWrite(appId, configKey, async () => {
+      const revisionManager = this.getRevisionManager(appId, configKey);
+      const existing = await this.readCachedRecord(appId, configKey);
 
-    if (existing) {
-      await revisionManager.ensureInitial(
-        existing.configValue,
-        "initial",
-        existing.updatedAt,
-      );
-    }
+      if (existing) {
+        await revisionManager.ensureInitial(
+          existing.configValue,
+          "initial",
+          existing.updatedAt,
+        );
+      }
 
-    const revision = await revisionManager.update(configValue, desc);
-    await this.upsertRecord(appId, configKey, configValue, revision.createdAt);
-    return revision;
+      const revision = await revisionManager.update(configValue, desc);
+      await this.upsertRecord(appId, configKey, configValue, revision.createdAt);
+      return revision;
+    });
   }
 
   async restoreValue(
@@ -81,10 +95,12 @@ export class VersionedAppConfigService {
     revision: number,
     desc?: string,
   ): Promise<ConfigRevisionRecord<string>> {
-    const revisionManager = this.getRevisionManager(appId, configKey);
-    const restored = await revisionManager.restore(revision, desc);
-    await this.upsertRecord(appId, configKey, restored.content, restored.createdAt);
-    return restored;
+    return this.withConfigWrite(appId, configKey, async () => {
+      const revisionManager = this.getRevisionManager(appId, configKey);
+      const restored = await revisionManager.restore(revision, desc);
+      await this.upsertRecord(appId, configKey, restored.content, restored.createdAt);
+      return restored;
+    });
   }
 
   async getLatestRevision(

@@ -86,7 +86,7 @@ export class BuddyMilestoneReportService {
       const existing = await this.findByPayload("buddy_milestone", relationship.id,
         (item) => item.payload.rule_key === rule.key && item.payload.window_key === rule.window);
       if (existing) continue;
-      await this.database.withExclusiveSession(async () => {
+      await this.database.withTransaction(async () => {
         const created = await this.createMilestone(relationship, rule.key, rule.window, now.toISOString());
         await Promise.all([relationship.ownerUserId!, relationship.partnerUserId!].map((recipientUserId) =>
           enqueueBuddyGrowthEvent(this.database, { recipientUserId, eventType: "milestone_reached",
@@ -123,7 +123,7 @@ export class BuddyMilestoneReportService {
       relationshipId: relationship.id, status: "ready", startsAt: start, endsAt: end,
       payload: { window_start: start, window_end: end, timezone, version, content_hash: contentHash, content },
       createdAt: timestamp, updatedAt: timestamp };
-    await this.database.withExclusiveSession(async () => {
+    await this.database.withTransaction(async () => {
       await this.database.insertFrogSleepEntity(record);
       await enqueueBuddyGrowthEvent(this.database, { recipientUserId: viewer, eventType: "weekly_report_ready",
         targetType: "buddy_weekly_report", targetId: record.id, relationshipId: relationship.id,

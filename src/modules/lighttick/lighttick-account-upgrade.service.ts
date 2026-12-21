@@ -25,7 +25,7 @@ export class LightTickAccountUpgradeService {
     const requestHash = sha256(JSON.stringify({ guestUserId: command.guestUserId,
       targetUserId: command.targetUserId, deviceId: command.deviceId,
       guestUpgradeTokenHash: sha256(command.guestUpgradeToken) }));
-    const result = await this.database.withExclusiveSession(async () => {
+    const result = await this.database.withTransaction(async () => {
       const upgraded = await this.repository.upgradeGuestAccount({ appId: LIGHTTICK_APP_ID,
         operationId: command.operationId, requestHash, guestUserId: command.guestUserId,
         targetUserId: command.targetUserId, guestUpgradeTokenHash: sha256(command.guestUpgradeToken),

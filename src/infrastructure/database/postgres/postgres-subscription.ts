@@ -28,12 +28,24 @@ export class PostgresSubscriptionStore {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        ON CONFLICT (id) DO UPDATE SET
          tier = EXCLUDED.tier,
+         started_at = EXCLUDED.started_at,
          expires_at = EXCLUDED.expires_at,
          auto_renew = EXCLUDED.auto_renew,
-         updated_at = EXCLUDED.updated_at
+         updated_at = CASE WHEN EXCLUDED.started_at = zook_user_subscriptions.started_at
+           THEN GREATEST(EXCLUDED.updated_at, zook_user_subscriptions.updated_at) ELSE EXCLUDED.updated_at END
        WHERE zook_user_subscriptions.app_id = EXCLUDED.app_id
          AND zook_user_subscriptions.user_id = EXCLUDED.user_id
          AND zook_user_subscriptions.original_transaction_id IS NOT DISTINCT FROM EXCLUDED.original_transaction_id
+         AND (EXCLUDED.original_transaction_id IS NULL OR
+           EXCLUDED.started_at > zook_user_subscriptions.started_at OR
+           (EXCLUDED.started_at = zook_user_subscriptions.started_at AND
+             CASE WHEN EXCLUDED.original_transaction_id LIKE 'ios:%' THEN
+               -- A replay of the original receipt must never undo a revocation.
+               EXCLUDED.expires_at <= zook_user_subscriptions.expires_at
+             ELSE EXCLUDED.updated_at > zook_user_subscriptions.updated_at OR
+               (EXCLUDED.updated_at = zook_user_subscriptions.updated_at AND
+                EXCLUDED.expires_at <= zook_user_subscriptions.expires_at)
+             END))
        RETURNING id`,
       [
         record.id,
@@ -49,6 +61,13 @@ export class PostgresSubscriptionStore {
       ]
     );
     if (result.rows.length === 0) {
+      const current = await this.query(
+        "SELECT id FROM zook_user_subscriptions WHERE id = $1 AND app_id = $2 AND user_id = $3 AND original_transaction_id = $4",
+        [record.id, record.appId, record.userId, record.originalTransactionId],
+      );
+      if (current.rows.length) {
+        throw new ApplicationError(400, "BODYLOG_PURCHASE_INVALID", "A more recent purchase check is already recorded.");
+      }
       throw new ApplicationError(409, "BODYLOG_PURCHASE_ALREADY_CLAIMED", "This store purchase is linked to another BodyLog account.");
     }
   }

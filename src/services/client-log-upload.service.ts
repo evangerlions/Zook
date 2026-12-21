@@ -102,13 +102,6 @@ export class ClientLogUploadService {
   }
 
   async upload(command: UploadClientLogsCommand): Promise<LogUploadResult> {
-    if (command.taskId.startsWith("feedback_log_")) {
-      return await this.database.withExclusiveSession(async () => await this.uploadClaimed(command));
-    }
-    return await this.uploadClaimed(command);
-  }
-
-  private async uploadClaimed(command: UploadClientLogsCommand): Promise<LogUploadResult> {
     const now = command.now ?? new Date();
     const task = await this.requireClaimedTask(
       command.auth,
@@ -163,16 +156,28 @@ export class ClientLogUploadService {
       uploadedAt,
     };
 
-    await this.database.updateClientLogUploadTask(task.id, {
-      status: "COMPLETED",
-      claimToken: undefined,
-      claimExpireAt: undefined,
-      uploadedAt,
-      uploadedFileName: savedFile.fileName,
-      uploadedFilePath: savedFile.filePath,
-      uploadedFileSizeBytes: savedFile.sizeBytes,
-      uploadedLineCount: savedFile.lineCount,
-    });
+    try {
+      await this.database.withResourceTransaction(["log-task:" + task.id], async () => {
+        await this.requireClaimedTask(command.auth, command.did, task.id, command.claimToken, command.now ?? new Date());
+        await this.database.updateClientLogUploadTask(task.id, {
+          status: "COMPLETED",
+          claimToken: undefined,
+          claimExpireAt: undefined,
+          uploadedAt,
+          uploadedFileName: savedFile.fileName,
+          uploadedFilePath: savedFile.filePath,
+          uploadedFileSizeBytes: savedFile.sizeBytes,
+          uploadedLineCount: savedFile.lineCount,
+        });
+      });
+    } catch (error) {
+      // Keep the file if the commit outcome cannot be established.
+      const persisted = await Promise.resolve(this.database.findClientLogUploadTask(task.id)).catch(() => undefined);
+      if (persisted && persisted.uploadedFilePath !== savedFile.filePath) {
+        await (this.options.fileStore ?? new PersistentFileStore()).removeOwnedFile(savedFile.filePath).catch(() => {});
+      }
+      throw error;
+    }
 
     return {
       taskId: task.id,
@@ -182,54 +187,58 @@ export class ClientLogUploadService {
   }
 
   async acknowledgeNoData(command: AckClientLogNoDataCommand): Promise<LogNoDataAckResult> {
-    const now = command.now ?? new Date();
-    const task = await this.requireClaimedTask(
-      command.auth,
-      command.did,
-      command.taskId,
-      command.claimToken,
-      now,
-    );
+    return this.database.withResourceTransaction(["log-task:" + command.taskId], async () => {
+      const now = command.now ?? new Date();
+      const task = await this.requireClaimedTask(
+        command.auth,
+        command.did,
+        command.taskId,
+        command.claimToken,
+        now,
+      );
 
-    await this.database.updateClientLogUploadTask(task.id, {
-      status: "COMPLETED",
-      claimToken: undefined,
-      claimExpireAt: undefined,
+      await this.database.updateClientLogUploadTask(task.id, {
+        status: "COMPLETED",
+        claimToken: undefined,
+        claimExpireAt: undefined,
+      });
+
+      return {
+        taskId: task.id,
+        status: "no_data",
+      };
     });
-
-    return {
-      taskId: task.id,
-      status: "no_data",
-    };
   }
 
   async fail(command: LogFailCommand): Promise<LogFailResult> {
-    const now = command.now ?? new Date();
-    const task = await this.requireClaimedTask(
-      command.auth,
-      command.did,
-      command.taskId,
-      command.claimToken,
-      now,
-    );
+    return this.database.withResourceTransaction(["log-task:" + command.taskId], async () => {
+      const now = command.now ?? new Date();
+      const task = await this.requireClaimedTask(
+        command.auth,
+        command.did,
+        command.taskId,
+        command.claimToken,
+        now,
+      );
 
-    const failureReason = command.failureReason?.trim() ?? "";
-    const failedAt = now.toISOString();
+      const failureReason = command.failureReason?.trim() ?? "";
+      const failedAt = now.toISOString();
 
-    await this.database.updateClientLogUploadTask(task.id, {
-      status: "FAILED",
-      claimToken: undefined,
-      claimExpireAt: undefined,
-      failedAt,
-      failureReason: failureReason || undefined,
+      await this.database.updateClientLogUploadTask(task.id, {
+        status: "FAILED",
+        claimToken: undefined,
+        claimExpireAt: undefined,
+        failedAt,
+        failureReason: failureReason || undefined,
+      });
+
+      return {
+        taskId: task.id,
+        status: "failed",
+        failedAt,
+        failureReason,
+      };
     });
-
-    return {
-      taskId: task.id,
-      status: "failed",
-      failedAt,
-      failureReason: failureReason || undefined,
-    };
   }
 
   private async claimPendingTask(
@@ -245,25 +254,29 @@ export class ClientLogUploadService {
       return undefined;
     }
 
-    const claimExpireAt = new Date(
-      now.getTime() + (await this.remoteLogPullService.getCurrentConfig(auth.appId)).claimTtlSeconds * 1000,
-    ).toISOString();
-    const claimToken = randomId("log_claim");
+    return this.database.withResourceTransaction(["log-task:" + candidate.id], async () => {
+      const fresh = await this.database.findClientLogUploadTask(candidate.id);
+      if (!fresh || !this.isTaskClaimableByClient(fresh, auth, did, now)) return undefined;
+      const claimExpireAt = new Date(
+        now.getTime() + (await this.remoteLogPullService.getCurrentConfig(auth.appId)).claimTtlSeconds * 1000,
+      ).toISOString();
+      const claimToken = randomId("log_claim");
 
-    await this.database.updateClientLogUploadTask(candidate.id, {
-      status: "CLAIMED",
-      did,
-      claimToken,
-      claimExpireAt,
+      await this.database.updateClientLogUploadTask(candidate.id, {
+        status: "CLAIMED",
+        did,
+        claimToken,
+        claimExpireAt,
+      });
+
+      return {
+        ...fresh,
+        status: "CLAIMED",
+        did,
+        claimToken,
+        claimExpireAt,
+      };
     });
-
-    return {
-      ...candidate,
-      status: "CLAIMED",
-      did,
-      claimToken,
-      claimExpireAt,
-    };
   }
 
   private async requireClaimedTask(
@@ -350,7 +363,7 @@ export class ClientLogUploadService {
   ): Promise<{ fileName: string; filePath: string; sizeBytes: number; lineCount: number }> {
     const fileStore = this.options.fileStore ?? new PersistentFileStore();
     const fileName = `${task.id}.ndjson`;
-    const writeResult = await fileStore.writeBuffer(`client-log-uploads/${task.appId}/${fileName}`, ndjsonBuffer);
+    const writeResult = await fileStore.writeBuffer(`client-log-uploads/${task.appId}/${randomId("attempt")}/${fileName}`, ndjsonBuffer);
     return {
       fileName: writeResult.fileName,
       filePath: writeResult.filePath,
