@@ -4,6 +4,35 @@ import { writingChapterId } from "./writing-tools.ts";
 
 const writingPageVisibility = { agentProtocol: "pi-v1", minAppVersion: "1.9.0" } as const;
 
+function bookSettingsTool(marks: boolean): AiNovelToolDefinition {
+  return defineAiNovelTool({
+    name: "update_book_settings",
+    description: marks
+      ? "Change one setting per call at the author's request. firstLineIndent reformats this book. showParagraphMarks only shows or hides return arrows on this device across books. Never edit the draft to change mark visibility."
+      : "Update the requested settings for the whole book. Set firstLineIndent to true to indent the start of every paragraph or false to remove indentation.",
+    visibility: writingPageVisibility,
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["patch"],
+      properties: {
+        patch: {
+          type: "object",
+          additionalProperties: false,
+          minProperties: 1,
+          ...(marks ? { maxProperties: 1 } : {}),
+          properties: {
+            ...(marks ? { showParagraphMarks: { type: "boolean", description: "Display line break marks (↵) in the editor." } } : {}),
+            firstLineIndent: { type: "boolean", description: "Indent the first line of each paragraph throughout the book." },
+          },
+        },
+      },
+    },
+  });
+}
+
+export const editorSettingsTool = bookSettingsTool(true);
+
 export const writingPageTools: readonly AiNovelToolDefinition[] = [
   defineAiNovelTool({
     name: "advance_chapter",
@@ -64,26 +93,7 @@ export const writingPageTools: readonly AiNovelToolDefinition[] = [
       },
     },
   }),
-  defineAiNovelTool({
-    name: "update_book_settings",
-    description: "Update the requested settings for the whole book. Set firstLineIndent to true to indent the start of every paragraph or false to remove indentation.",
-    visibility: writingPageVisibility,
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["patch"],
-      properties: {
-        patch: {
-          type: "object",
-          additionalProperties: false,
-          minProperties: 1,
-          properties: {
-            firstLineIndent: { type: "boolean", description: "Indent the first line of each paragraph throughout the book." },
-          },
-        },
-      },
-    },
-  }),
+  bookSettingsTool(false),
   // Kept for installed clients that still supply the original tool name.
   defineAiNovelTool({
     name: "set_first_line_indent",

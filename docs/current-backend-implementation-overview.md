@@ -2,6 +2,8 @@
 
 # 当前后端实现概览
 
+OrangeWrite 2.0 起，写作助手通过现有 `update_book_settings` 工具设置本机换行标记可见性（`showParagraphMarks`），每次只修改一项。1.9 客户端仍仅接收首行缩进选项。
+
 OrangeWrite 反馈支持 [独立反馈运维权限和只读事件同步](ops-api-spec.md)。用户在结单后再次留言时自动回到处理中。
 
 ## 请求并发与事务
