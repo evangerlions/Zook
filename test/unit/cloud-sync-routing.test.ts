@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createApplication } from "../support/create-test-application.ts";
-import { usesScopedRequestTransactions } from "../../src/app/scoped-request-transactions.ts";
 
 test("sync is authenticated, opt-in, tenant scoped and cannot accept a spoofed uid", async (t) => {
   const runtime = await createApplication();
@@ -13,7 +12,6 @@ test("sync is authenticated, opt-in, tenant scoped and cannot accept a spoofed u
     headers: {},
     body: { uid: "spoof" },
   };
-  assert.equal(usesScopedRequestTransactions(request), true);
   assert.equal((await app.handle(request)).statusCode, 401);
   await services.appRegistryService.ensureMembership("ai_novel", "user_alice");
   const token = services.tokenService.issueAccessToken(

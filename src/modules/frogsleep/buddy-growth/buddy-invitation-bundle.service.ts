@@ -33,7 +33,7 @@ export class BuddyInvitationBundleService {
     inviterUserId: string; target: string; domains: string[];
     sleepInviteBaseUrl: string; focusInviteBaseUrl: string; handoffBaseUrl: string; locale?: string;
   }) {
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withTransaction(async () => {
       const domains = this.domains(input.domains);
       const target = await this.resolveTarget(input.target);
       const inviter = await this.database.findUserById(input.inviterUserId);
@@ -150,7 +150,7 @@ export class BuddyInvitationBundleService {
     input: { expectedVersion: number; idempotencyKey: string; sharingCategories?: string[] },
   ) {
     limitBuddyResponse(userId);
-    return await this.database.withExclusiveSession(async () => {
+    return await this.database.withTransaction(async () => {
       const initial = await this.requireViewer(userId, bundleId);
       await this.assertActor(initial, userId, action);
       if (action === "accept") await this.database.lockFrogSleepBuddyDomainSlots(initial.domains.flatMap(domain =>

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { InMemoryBodyLogSubscriptionStore } from "../../src/modules/bodylog/bodylog-stores.ts";
 import { BodyLogPurchaseVerificationService } from "../../src/modules/bodylog/bodylog-purchase-verification.service.ts";
-import type { BodyLogPurchaseProof, VerifiedBodyLogPurchase } from "../../src/modules/bodylog/bodylog-store-purchase-verifier.ts";
+import { BodyLogStorePurchaseVerifier, type BodyLogPurchaseProof, type VerifiedBodyLogPurchase } from "../../src/modules/bodylog/bodylog-store-purchase-verifier.ts";
 import { ApplicationError } from "../../src/shared/errors.ts";
 import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { createApplication } from "../../test/support/create-test-application.ts";
@@ -79,4 +79,56 @@ test("purchase verification route requires auth and fails closed when store conf
     if (savedGoogleAccount === undefined) delete process.env.BODYLOG_GOOGLE_PLAY_SERVICE_ACCOUNT_PATH;
     else process.env.BODYLOG_GOOGLE_PLAY_SERVICE_ACCOUNT_PATH = savedGoogleAccount;
   }
+});
+
+test("a delayed older receipt cannot replace an already verified renewal", async () => {
+  const store = new InMemoryBodyLogSubscriptionStore();
+  const gate = Promise.withResolvers<VerifiedBodyLogPurchase>();
+  const slow = new BodyLogPurchaseVerificationService(store, { verify: () => gate.promise } as never);
+  const proof: BodyLogPurchaseProof = { platform: "ios", productId: purchase.productId, signedTransaction: "jws" };
+  const pending = slow.verify("user-a", proof);
+  await service(store).verification.verify("user-a", proof);
+  gate.resolve({ ...purchase, transactionId: "tx-0", startedAt: "2025-01-01T00:00:00.000Z",
+    expiresAt: "2025-02-01T00:00:00.000Z" });
+  await assert.rejects(pending, (error: unknown) =>
+    error instanceof ApplicationError && error.code === "BODYLOG_PURCHASE_INVALID");
+  assert.equal((await store.findActiveUserSubscription("bodylog", "user-a"))?.expiresAt, purchase.expiresAt);
+});
+
+test("a purchase returning after account removal cannot grant access", { timeout: 10000 }, async t => {
+  const seed = buildDefaultSeed();
+  const now = new Date().toISOString();
+  seed.appUsers!.push({ id: "bodylog_alice", appId: "bodylog", userId: "user_alice",
+    status: "ACTIVE", accountRegion: "CN", joinedAt: now });
+  const runtime = await createApplication({ seed });
+  const started = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<VerifiedBodyLogPurchase>();
+  t.mock.method(BodyLogStorePurchaseVerifier.prototype, "verify", async () => {
+    started.resolve();
+    return gate.promise;
+  });
+  try {
+    const pending = runtime.services.bodyLogBuddyService.verifyStorePurchase("user_alice",
+      { platform: "ios", productId: purchase.productId, signedTransaction: "jws" });
+    await started.promise;
+    await runtime.database.updateAppUserStatus("bodylog", "user_alice", "DELETED");
+    gate.resolve(purchase);
+    await assert.rejects(pending, (error: unknown) =>
+      error instanceof ApplicationError && error.code === "AUTH_APP_SCOPE_MISMATCH");
+  } finally {
+    gate.resolve(purchase);
+    await runtime.close();
+  }
+});
+
+test("replaying a valid original Apple receipt cannot undo its refund", async () => {
+  const { store, verification } = service();
+  const proof: BodyLogPurchaseProof = { platform: "ios", productId: purchase.productId, signedTransaction: "jws" };
+  await verification.verify("user-a", proof);
+  const refund = new BodyLogPurchaseVerificationService(store, {
+    verify: async () => ({ ...purchase, expiresAt: "2026-09-02T00:00:00.000Z" }),
+  } as never);
+  await refund.verify("user-a", proof);
+  await assert.rejects(verification.verify("user-a", proof), /more recent purchase/);
+  assert.equal(await store.findActiveUserSubscription("bodylog", "user-a"), null);
 });

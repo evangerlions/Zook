@@ -106,7 +106,7 @@ export class ThirdPartyAuthService {
     let issued: AuthSession | undefined;
     try {
       // Keep identity ownership serialized across accounts, before taking the account lock.
-      return await this.deps.database.withExclusiveSession(async () => {
+      return await this.deps.database.withTransaction(async () => {
         const { user } = await this.directory.resolveVerified({ appId, kind: identity.kind, subject: identity.subject,
           registry: this.deps.registry, hasher: this.deps.hasher, now: new Date(), displayName: identity.displayName });
         const email = identity.kind === "google" ? identity.authoritativeEmail : undefined;

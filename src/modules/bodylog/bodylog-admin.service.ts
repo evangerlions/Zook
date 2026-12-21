@@ -47,6 +47,7 @@ export class BodyLogAdminService {
     private readonly adminStore: BodyLogAdminStore,
     private readonly featureFlagStore: BodyLogFeatureFlagStore,
     readonly retention?: BodyLogRetentionService,
+    private readonly resetTransaction?: (appId: string, userId: string, work: () => Promise<void>) => Promise<void>,
   ) {}
 
   // ===== Operations Dashboard =====
@@ -172,7 +173,8 @@ export class BodyLogAdminService {
   }
 
   async resetUserData(appId: string, userId: string): Promise<void> {
-    await this.adminStore.resetUserData(appId, userId);
+    const reset = async () => this.adminStore.resetUserData(appId, userId);
+    return this.resetTransaction ? this.resetTransaction(appId, userId, reset) : reset();
   }
 
   // ===== Report Resolution =====

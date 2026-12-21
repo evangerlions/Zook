@@ -129,42 +129,48 @@ export class AuthService {
 
   async login(command: LoginCommand, now = new Date()): Promise<AuthSession> {
     const normalizedAccount = command.account.trim().toLowerCase();
-    await this.assertNotLocked(normalizedAccount, now);
+    return this.database.withResourceTransaction(["identity:" + sha256(normalizedAccount)], async () => {
+      await this.assertNotLocked(normalizedAccount, now);
 
-    const user = await new AuthIdentityDirectory(this.database).find(command.appId, normalizedAccount.includes("@") ? "email" : "phone", normalizedAccount);
-    if (!user) {
-      await this.registerFailure(normalizedAccount, now);
-      unauthorized(
-        "AUTH_ACCOUNT_NOT_FOUND",
-        "The account does not exist.",
-      );
-    }
+      const user = await new AuthIdentityDirectory(this.database).find(command.appId, normalizedAccount.includes("@") ? "email" : "phone", normalizedAccount);
+      if (!user) {
+        await this.registerFailure(normalizedAccount, now);
+        unauthorized(
+          "AUTH_ACCOUNT_NOT_FOUND",
+          "The account does not exist.",
+        );
+      }
 
-    if (this.isPasswordNotSet(user)) {
-      await this.registerFailure(normalizedAccount, now);
-      unauthorized(
-        "AUTH_PASSWORD_NOT_SET",
-        "No password is set. Please sign in with a verification code.",
-      );
-    }
+      return this.database.withResourceTransaction(["credential:" + user.id], async () => {
+        const current = await this.database.findUserById(user.id);
+        if (!current) unauthorized("AUTH_INVALID_CREDENTIAL", "Account or password is invalid.");
+        if (this.isPasswordNotSet(current)) {
+          await this.registerFailure(normalizedAccount, now);
+          unauthorized(
+            "AUTH_PASSWORD_NOT_SET",
+            "No password is set. Please sign in with a verification code.",
+          );
+        }
 
-    if (!this.verifyPassword(user, command.password)) {
-      await this.registerFailure(normalizedAccount, now);
-      unauthorized(
-        "AUTH_INVALID_CREDENTIAL",
-        "Account or password is invalid.",
-      );
-    }
+        if (!this.verifyPassword(current, command.password)) {
+          await this.registerFailure(normalizedAccount, now);
+          unauthorized(
+            "AUTH_INVALID_CREDENTIAL",
+            "Account or password is invalid.",
+          );
+        }
 
-    if (user.status === "BLOCKED") {
-      forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
-    }
+        if (current.status === "BLOCKED") {
+          forbidden("AUTH_USER_BLOCKED", "The user is blocked across all apps.");
+        }
 
-    await this.clearFailureState(normalizedAccount);
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    await this.appRegistryService.ensureMembership(app.id, user.id, now, true);
+        await this.clearFailureState(normalizedAccount);
+        const app = await this.appRegistryService.getAppOrThrow(command.appId);
+        await this.appRegistryService.ensureMembership(app.id, user.id, now, true);
 
-    return this.sessionManager.issueSession(user.id, app.id, now);
+        return this.sessionManager.issueSession(user.id, app.id, now);
+      });
+    });
   }
 
   async registerEmailCode(
@@ -366,72 +372,76 @@ export class AuthService {
     command: ChangePasswordCommand,
     now = new Date(),
   ): Promise<AuthSession> {
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const user = await this.userService.getById(command.userId);
-    await this.appRegistryService.ensureExistingMembership(app.id, user.id);
+    return this.database.withResourceTransaction(["credential:" + command.userId], async () => {
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const user = await this.userService.getById(command.userId);
+      await this.appRegistryService.ensureExistingMembership(app.id, user.id);
 
-    if (!this.passwordHasher.validateStrength(command.newPassword)) {
-      badRequest(
-        "REQ_INVALID_BODY",
-        "Password must be 8-64 characters and include both letters and numbers.",
+      if (!this.passwordHasher.validateStrength(command.newPassword)) {
+        badRequest(
+          "REQ_INVALID_BODY",
+          "Password must be 8-64 characters and include both letters and numbers.",
+        );
+      }
+
+      if (!this.canVerifyPassword(user)) {
+        badRequest(
+          "REQ_INVALID_BODY",
+          "This account does not have a password yet. Use the password reset flow instead.",
+        );
+      }
+
+      if (!this.verifyPassword(user, command.currentPassword)) {
+        unauthorized(
+          "AUTH_INVALID_CREDENTIAL",
+          "Account or password is invalid.",
+        );
+      }
+
+      await this.database.updateUserPassword(
+        user.id,
+        this.passwordHasher.hash(command.newPassword),
+        this.passwordHasher.algorithm,
       );
-    }
 
-    if (!this.canVerifyPassword(user)) {
-      badRequest(
-        "REQ_INVALID_BODY",
-        "This account does not have a password yet. Use the password reset flow instead.",
-      );
-    }
-
-    if (!this.verifyPassword(user, command.currentPassword)) {
-      unauthorized(
-        "AUTH_INVALID_CREDENTIAL",
-        "Account or password is invalid.",
-      );
-    }
-
-    await this.database.updateUserPassword(
-      user.id,
-      this.passwordHasher.hash(command.newPassword),
-      this.passwordHasher.algorithm,
-    );
-
-    return this.sessionManager.issueSession(user.id, app.id, now);
+      return this.sessionManager.issueSession(user.id, app.id, now);
+    });
   }
 
   async setPassword(
     command: SetPasswordCommand,
     now = new Date(),
   ): Promise<AuthSession> {
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const user = await this.userService.getById(command.userId);
-    await this.appRegistryService.ensureExistingMembership(app.id, user.id);
+    return this.database.withResourceTransaction(["credential:" + command.userId], async () => {
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const user = await this.userService.getById(command.userId);
+      await this.appRegistryService.ensureExistingMembership(app.id, user.id);
 
-    if (!this.passwordHasher.validateStrength(command.password)) {
-      badRequest(
-        "REQ_INVALID_BODY",
-        "Password must be 8-64 characters and include both letters and numbers.",
+      if (!this.passwordHasher.validateStrength(command.password)) {
+        badRequest(
+          "REQ_INVALID_BODY",
+          "Password must be 8-64 characters and include both letters and numbers.",
+        );
+      }
+
+      if (
+        user.passwordAlgo !== "email-code-only" &&
+        user.passwordAlgo !== "sms-code-only"
+      ) {
+        conflict(
+          "AUTH_PASSWORD_ALREADY_SET",
+          "This account already has a password. Use the change password flow.",
+        );
+      }
+
+      await this.database.updateUserPassword(
+        user.id,
+        this.passwordHasher.hash(command.password),
+        this.passwordHasher.algorithm,
       );
-    }
 
-    if (
-      user.passwordAlgo !== "email-code-only" &&
-      user.passwordAlgo !== "sms-code-only"
-    ) {
-      conflict(
-        "AUTH_PASSWORD_ALREADY_SET",
-        "This account already has a password. Use the change password flow.",
-      );
-    }
-
-    await this.database.updateUserPassword(
-      user.id,
-      this.passwordHasher.hash(command.password),
-      this.passwordHasher.algorithm,
-    );
-
-    return this.sessionManager.issueSession(user.id, app.id, now);
+      return this.sessionManager.issueSession(user.id, app.id, now);
+    });
   }
 
   getAccessTokenVersion(userId: string, appId: string): Promise<number> {

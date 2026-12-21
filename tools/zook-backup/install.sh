@@ -36,7 +36,7 @@ case "${1:-}" in
       if launchctl print "$domain/net.youwoai.zook-backup" >/dev/null 2>&1; then
         launchctl bootout "$domain/net.youwoai.zook-backup"
       fi
-      rm -f "$HOME/Library/LaunchAgents/net.youwoai.zook-backup.plist" "$job" "$app"/{layout,chain,archive,audit,backup,physical,recover}.py "$home/zook-backup"
+      rm -f "$HOME/Library/LaunchAgents/net.youwoai.zook-backup.plist" "$job" "$app"/{layout,chain,archive,audit,guard,backup,physical,recover}.py "$home/zook-backup"
       exit 0
     fi
     mkdir -p "$app" "$(dirname "$job")"
@@ -59,7 +59,7 @@ case "${1:-}" in
     test -x "$starter/Contents/MacOS/ZookBackup"
     py=$(command -v python3)
     "$py" -c 'import sys; assert sys.version_info >= (3,9)'
-    install -m 600 layout.py chain.py client/{archive,audit,backup,physical,recover}.py "$app/"
+    install -m 600 layout.py chain.py client/{archive,audit,guard,backup,physical,recover}.py "$app/"
     printf '#!/bin/bash\nexec %q -E -s %q "$@"\n' "$py" "$app/backup.py" > "$home/zook-backup"
     chmod 700 "$home/zook-backup"
     "$py" - "$home" "$job" "$starter" <<'PY'

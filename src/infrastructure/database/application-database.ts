@@ -105,6 +105,9 @@ export abstract class ApplicationDatabase extends ApplicationBodyLogDatabase {
   }
   abstract getPersonalSyncRepository(): PersonalSyncRepository;
   abstract getFrogSleepAdminStore(): FrogSleepAdminStore;
+  abstract withTransaction<T>(fn: () => Promise<T> | T): Promise<T>;
+  abstract withResourceTransaction<T>(keys: readonly string[], fn: () => Promise<T> | T): Promise<T>;
+  /** Initialization only. Business code must name its resource or use a short database transaction. */
   abstract withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T>;
   withOptionalIdentityBinding<T>(operation: () => Promise<T>): Promise<T> { return operation(); }
   abstract withNewUserTransaction<T>(userId: string, fn: () => Promise<T> | T): Promise<T>;

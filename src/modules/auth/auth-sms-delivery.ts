@@ -33,7 +33,7 @@ export async function prepareSmsCodeDelivery(input: SmsCodeDeliveryInput, depend
           expireMinutes: Math.floor(input.rateLimit.verificationCodeTtlMs / 60_000) });
         await records.markProviderAccepted(record.id, { providerRequestId: result.requestId, providerSerialNo: result.sendSerialNo });
       } catch (error) {
-        await database.withExclusiveSession(async () => {
+        await database.withResourceTransaction(["identity:" + sha256(input.phone)], async () => {
           const current = await limiter.getVerificationCodeEntry(input.cacheKey, input.now);
           if (current?.codeHash === entry.codeHash && current.sentAt === entry.sentAt) await limiter.deleteVerificationCodeEntry(input.cacheKey);
         });

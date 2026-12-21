@@ -34,7 +34,7 @@ export async function prepareEmailCodeDelivery(input: EmailCodeDeliveryInput, de
         expireMinutes: Math.floor(input.rateLimit.verificationCodeTtlMs / 60_000), templateName: VERIFICATION_EMAIL_TEMPLATE_NAME,
       });
     } catch (error) {
-      await database.withExclusiveSession(async () => {
+      await database.withResourceTransaction(["identity:" + sha256(input.email)], async () => {
         const current = await limiter.getVerificationCodeEntry(input.cacheKey, input.now);
         if (current?.codeHash === entry.codeHash && current.sentAt === entry.sentAt)
           await limiter.deleteVerificationCodeEntry(input.cacheKey);

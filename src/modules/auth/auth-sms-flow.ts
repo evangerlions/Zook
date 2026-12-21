@@ -60,7 +60,7 @@ export class AuthSmsFlow {
     command: RegisterSmsCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.assertSelfRegistrationAllowed(command.appId);
       const phone = this.normalizePhone(command.phone, command.phoneNa);
@@ -92,36 +92,38 @@ export class AuthSmsFlow {
     command: RegisterBySmsCommand,
     now = new Date(),
   ): Promise<AuthSession> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.assertSelfRegistrationAllowed(command.appId);
-    const phone = this.normalizePhone(command.phone, command.phoneNa);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumeRegistrationLimits(
-      app.id,
-      phone,
-      ipAddress,
-      rateLimit,
-      now,
-      "sms",
-    );
-    await this.assertSmsCodeValid({
-      appId: app.id,
-      subject: phone,
-      code: command.smsCode,
-      kind: "register",
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.assertSelfRegistrationAllowed(command.appId);
+      const phone = this.normalizePhone(command.phone, command.phoneNa);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumeRegistrationLimits(
+        app.id,
+        phone,
+        ipAddress,
+        rateLimit,
+        now,
+        "sms",
+      );
+      await this.assertSmsCodeValid({
+        appId: app.id,
+        subject: phone,
+        code: command.smsCode,
+        kind: "register",
+        maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+        now,
+      });
+      const { user } = await this.identities.resolveVerified({ appId: app.id, kind: "phone", subject: phone,
+        registry: this.appRegistryService, hasher: this.passwordHasher, now, mode: "register" });
+      return await this.issueSession(user.id, app.id, now);
     });
-    const { user } = await this.identities.resolveVerified({ appId: app.id, kind: "phone", subject: phone,
-      registry: this.appRegistryService, hasher: this.passwordHasher, now, mode: "register" });
-    return await this.issueSession(user.id, app.id, now);
   }
 
   async loginSmsCode(
     command: SmsLoginCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.appRegistryService.getAppOrThrow(command.appId);
       const phone = this.normalizePhone(command.phone, command.phoneNa);
@@ -156,63 +158,67 @@ export class AuthSmsFlow {
     command: SmsLoginCommand,
     now = new Date(),
   ): Promise<{ session: AuthSession; autoCreatedUser: boolean }> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const phone = this.normalizePhone(command.phone, command.phoneNa);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumeEmailLoginLimits(
-      app.id,
-      phone,
-      ipAddress,
-      rateLimit,
-      now,
-      "sms",
-    );
-    if (
-      await this.commonTestAccountService.verifyEnabledCode({
-        appId: app.id,
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const phone = this.normalizePhone(command.phone, command.phoneNa);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumeEmailLoginLimits(
+        app.id,
         phone,
-        code: command.smsCode,
+        ipAddress,
+        rateLimit,
         now,
-      })
-    ) {
+        "sms",
+      );
+      if (
+        await this.commonTestAccountService.verifyEnabledCode({
+          appId: app.id,
+          phone,
+          code: command.smsCode,
+          now,
+        })
+      ) {
+        return await this.loginWithVerifiedPhone({ app, phone, now });
+      }
+      await this.assertSmsCodeValid({
+        appId: app.id,
+        subject: phone,
+        code: command.smsCode,
+        kind: "login",
+        maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+        now,
+      });
       return await this.loginWithVerifiedPhone({ app, phone, now });
-    }
-    await this.assertSmsCodeValid({
-      appId: app.id,
-      subject: phone,
-      code: command.smsCode,
-      kind: "login",
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
     });
-    return await this.loginWithVerifiedPhone({ app, phone, now });
   }
 
   async loginWithOneClickPhone(
     command: OneClickLoginCommand,
     now = new Date(),
   ): Promise<{ session: AuthSession; autoCreatedUser: boolean }> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const phone = this.normalizePhone(command.phone, command.phoneNa);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumeEmailLoginLimits(
-      app.id,
-      phone,
-      ipAddress,
-      rateLimit,
-      now,
-      "sms",
-    );
-    return await this.loginWithVerifiedPhone({ app, phone, now });
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const phone = this.normalizePhone(command.phone, command.phoneNa);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumeEmailLoginLimits(
+        app.id,
+        phone,
+        ipAddress,
+        rateLimit,
+        now,
+        "sms",
+      );
+      return await this.loginWithVerifiedPhone({ app, phone, now });
+    });
   }
 
   async sendPasswordSmsCode(
     command: PasswordSmsCodeCommand,
     now = new Date(),
   ): Promise<RegisterEmailCodeResult> {
-    const deliver = await this.database.withExclusiveSession(async () => {
+    const deliver = await this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
       const rateLimit = await this.verificationLimiter.getRuntimeConfig();
       const app = await this.appRegistryService.getAppOrThrow(command.appId);
       const phone = this.normalizePhone(command.phone, command.phoneNa);
@@ -254,50 +260,57 @@ export class AuthSmsFlow {
     command: ResetPasswordBySmsCommand,
     now = new Date(),
   ): Promise<AuthSession> {
-    const rateLimit = await this.verificationLimiter.getRuntimeConfig();
-    const app = await this.appRegistryService.getAppOrThrow(command.appId);
-    const phone = this.normalizePhone(command.phone, command.phoneNa);
-    const ipAddress = this.normalizeIpAddress(command.ipAddress);
-    await this.verificationLimiter.consumePasswordResetLimits(
-      app.id,
-      phone,
-      ipAddress,
-      rateLimit,
-      now,
-      "sms",
-    );
-    if (!this.passwordHasher.validateStrength(command.password)) {
-      badRequest(
-        "REQ_INVALID_BODY",
-        "Password must be 8-64 characters and include both letters and numbers.",
+    return this.database.withResourceTransaction(["identity:" + sha256(this.normalizePhone(command.phone, command.phoneNa))], async () => {
+      const rateLimit = await this.verificationLimiter.getRuntimeConfig();
+      const app = await this.appRegistryService.getAppOrThrow(command.appId);
+      const phone = this.normalizePhone(command.phone, command.phoneNa);
+      const ipAddress = this.normalizeIpAddress(command.ipAddress);
+      await this.verificationLimiter.consumePasswordResetLimits(
+        app.id,
+        phone,
+        ipAddress,
+        rateLimit,
+        now,
+        "sms",
       );
-    }
-    await this.assertSmsCodeValid({
-      appId: app.id,
-      subject: phone,
-      code: command.smsCode,
-      kind: "password-reset",
-      maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
-      now,
+      if (!this.passwordHasher.validateStrength(command.password)) {
+        badRequest(
+          "REQ_INVALID_BODY",
+          "Password must be 8-64 characters and include both letters and numbers.",
+        );
+      }
+      await this.assertSmsCodeValid({
+        appId: app.id,
+        subject: phone,
+        code: command.smsCode,
+        kind: "password-reset",
+        maxFailedCodeAttempts: rateLimit.maxFailedCodeAttempts,
+        now,
+      });
+      const user = await this.identities.find(app.id, "phone", phone);
+      if (
+        !user ||
+        user.status === "BLOCKED" ||
+        !(await this.canUsePasswordFlow(app.id, user.id))
+      ) {
+        unauthorized(
+          "AUTH_VERIFICATION_CODE_INVALID",
+          "SMS verification code is invalid or expired.",
+        );
+      }
+      return this.database.withResourceTransaction(["credential:" + user.id], async () => {
+        const current = await this.identities.find(app.id, "phone", phone);
+        if (current?.id !== user.id || current.status !== "ACTIVE" || !await this.canUsePasswordFlow(app.id, user.id))
+          unauthorized("AUTH_VERIFICATION_CODE_INVALID", "Verification is no longer valid.");
+        await this.database.updateUserPassword(
+          user.id,
+          this.passwordHasher.hash(command.password),
+          this.passwordHasher.algorithm,
+        );
+        await this.appRegistryService.ensureMembership(app.id, user.id, now);
+        return await this.issueSession(user.id, app.id, now);
+      });
     });
-    const user = await this.identities.find(app.id, "phone", phone);
-    if (
-      !user ||
-      user.status === "BLOCKED" ||
-      !(await this.canUsePasswordFlow(app.id, user.id))
-    ) {
-      unauthorized(
-        "AUTH_VERIFICATION_CODE_INVALID",
-        "SMS verification code is invalid or expired.",
-      );
-    }
-    await this.database.updateUserPassword(
-      user.id,
-      this.passwordHasher.hash(command.password),
-      this.passwordHasher.algorithm,
-    );
-    await this.appRegistryService.ensureMembership(app.id, user.id, now);
-    return await this.issueSession(user.id, app.id, now);
   }
 
   private async issueSmsCode(input: SmsCodeDeliveryInput): Promise<() => Promise<RegisterEmailCodeResult>> {

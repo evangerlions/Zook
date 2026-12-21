@@ -1,3 +1,4 @@
+import { forbidden } from "./shared/errors.ts";
 import { BodyLogRewardLedger } from "./modules/bodylog/bodylog-reward-ledger.ts";
 import { BodyLogRetentionService } from "./modules/bodylog/bodylog-retention.service.ts";
 import type { ApplicationDatabase } from "./infrastructure/database/application-database.ts";
@@ -36,21 +37,28 @@ export function createBodyLogServices(input: {
 }) {
   const { database, contentSafetyService, notificationService, logger } = input;
   const stores = resolveBodyLogStores(database);
-  const execute = <T>(operation: () => Promise<T>) => database.withExclusiveSession(operation);
+  const execute = <T>(operation: () => Promise<T>) => database.withTransaction(operation);
   const bodyLogProfileService = new BodyLogProfileService(database, contentSafetyService);
-  const bodyLogSocialService = new BodyLogSocialService(database, bodyLogProfileService);
+  const bodyLogSocialService = withBodyLogExecution(new BodyLogSocialService(database, bodyLogProfileService), execute);
   const bodyLogLeaderboardService = withBodyLogExecution(new BodyLogLeaderboardService(database, bodyLogProfileService), execute);
   const ledger = new BodyLogRewardLedger(stores.retention, stores.subscription);
   const bodyLogInvitationService = withBodyLogExecution(new BodyLogInvitationService(database, stores.growth, ledger), execute);
   const bodyLogRetentionService = withBodyLogExecution(new BodyLogRetentionService(database, stores.growth, ledger, bodyLogInvitationService, stores.retention), execute);
-  const bodyLogChallengeService = new BodyLogChallengeService(database, bodyLogProfileService);
+  const bodyLogChallengeService = withBodyLogExecution(new BodyLogChallengeService(database, bodyLogProfileService), execute);
   const bodyLogGrowthService = withBodyLogExecution(new BodyLogGrowthService(stores.growth, bodyLogRetentionService), execute);
   const bodyLogNotificationService = withBodyLogExecution(new BodyLogNotificationService(stores.notification), execute);
   const bodyLogFeatureFlagService = new BodyLogFeatureFlagService(stores.flags);
-  const bodyLogAdminService = new BodyLogAdminService(stores.admin, stores.flags, bodyLogRetentionService);
+  const bodyLogAdminService = new BodyLogAdminService(stores.admin, stores.flags, bodyLogRetentionService,
+    (appId, userId, work) => database.withAppUserDataTransaction(appId, userId, work));
   const subscriptionService = new SubscriptionService(stores.subscription, ledger);
-  const purchaseVerificationService = new BodyLogPurchaseVerificationService(stores.subscription, new BodyLogStorePurchaseVerifier());
-  const bodyLogBuddyService = withBodyLogExecution(new BodyLogBuddyService(stores.buddy, database, notificationService, subscriptionService, purchaseVerificationService), execute);
+  const purchaseVerificationService = new BodyLogPurchaseVerificationService(stores.subscription, new BodyLogStorePurchaseVerifier(),
+    (userId, subscriptionId, write) => database.withAppUserDataTransaction("bodylog", userId, async () => {
+      const member = await database.findAppUser("bodylog", userId);
+      if (member?.status !== "ACTIVE") forbidden("AUTH_APP_SCOPE_MISMATCH", "Inactive subscription owner.");
+      return database.withResourceTransaction(["bodylog:purchase:" + subscriptionId], write);
+    }));
+  const bodyLogBuddyService = withBodyLogExecution(new BodyLogBuddyService(stores.buddy, database, notificationService, subscriptionService, purchaseVerificationService), execute,
+    (userId, operation) => database.withResourceTransaction(["bodylog:encourage:" + userId], operation));
   const bodyLogGroupService = withBodyLogExecution(new BodyLogGroupService(stores.group, database, notificationService, subscriptionService), execute);
   const bodyLogWorkerService = new BodyLogWorkerService(stores.jobs, bodyLogBuddyService, bodyLogGroupService, logger);
   return {

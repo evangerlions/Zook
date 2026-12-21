@@ -88,7 +88,7 @@ export class AuthSessionManager {
     try { await prepareResponse?.(session); }
     catch (error) {
       if (error instanceof ApplicationError && error.code === "AUTH_LOGIN_FORBIDDEN")
-        await this.refreshTokenStore.rotate(existingRecord, { ...record, revokedAt: now.toISOString() }, now);
+        await this.rotateSession(existingRecord, { ...record, revokedAt: now.toISOString() }, now);
       throw error;
     }
     const receipt: LightTickWebRefreshReceipt | undefined = attemptHash ? {
@@ -97,7 +97,7 @@ export class AuthSessionManager {
       accessTokenVersion,
     } : undefined;
     if (attemptHash) record.webRefreshAttemptHash = attemptHash;
-    if (await this.refreshTokenStore.rotate(existingRecord, record, now, receipt)) return session;
+    if (await this.rotateSession(existingRecord, record, now, receipt)) return session;
     if (attemptHash && webAttempt) {
       const committedReceipt = await this.refreshTokenStore.getWebRefreshReceipt(attemptHash);
       if (committedReceipt) {
@@ -105,6 +105,13 @@ export class AuthSessionManager {
       }
     }
     rejectRefresh();
+  }
+
+  // Prepare the response without locks. Serialize only the final CAS with
+  // logout and revoke-all so rotation cannot escape a concurrent revocation.
+  private rotateSession(...args: Parameters<RefreshTokenStore["rotate"]>) {
+    const [owner] = args;
+    return this.database.withAppUserDataTransaction(owner.appId, owner.userId, () => this.refreshTokenStore.rotate(...args));
   }
 
   private async validateRefreshIdentity(record: RefreshTokenRecord, now: Date) {
@@ -182,37 +189,39 @@ export class AuthSessionManager {
     auth: AuthContext,
     now = new Date(),
   ): Promise<number> {
-    if (command.appId !== auth.appId) {
-      forbidden(
-        "AUTH_APP_SCOPE_MISMATCH",
-        "Logout app scope does not match the access token.",
-      );
-    }
-    if (command.scope === "all") {
-      return await this.revokeAllSessions(auth.appId, auth.userId, now);
-    }
-    const rawRefreshToken = command.cookieRefreshToken ?? command.refreshToken;
-    if (!rawRefreshToken) {
-      unauthorized(
-        "AUTH_REFRESH_TOKEN_REQUIRED",
-        "Refresh token is required for current-device logout.",
-      );
-    }
-    const record = await this.getRefreshTokenRecord(rawRefreshToken);
-    if (
-      !record ||
-      record.revokedAt ||
-      record.userId !== auth.userId ||
-      record.appId !== auth.appId
-    ) {
-      unauthorized(
-        "AUTH_REFRESH_TOKEN_REVOKED",
-        "Refresh token is already invalid.",
-      );
-    }
-    record.revokedAt = now.toISOString();
-    await this.refreshTokenStore.update(record);
-    return 1;
+    return this.database.withAppUserDataTransaction(auth.appId, auth.userId, async () => {
+      if (command.appId !== auth.appId) {
+        forbidden(
+          "AUTH_APP_SCOPE_MISMATCH",
+          "Logout app scope does not match the access token.",
+        );
+      }
+      if (command.scope === "all") {
+        return await this.revokeAllSessions(auth.appId, auth.userId, now);
+      }
+      const rawRefreshToken = command.cookieRefreshToken ?? command.refreshToken;
+      if (!rawRefreshToken) {
+        unauthorized(
+          "AUTH_REFRESH_TOKEN_REQUIRED",
+          "Refresh token is required for current-device logout.",
+        );
+      }
+      const record = await this.getRefreshTokenRecord(rawRefreshToken);
+      if (
+        !record ||
+        record.revokedAt ||
+        record.userId !== auth.userId ||
+        record.appId !== auth.appId
+      ) {
+        unauthorized(
+          "AUTH_REFRESH_TOKEN_REVOKED",
+          "Refresh token is already invalid.",
+        );
+      }
+      record.revokedAt = now.toISOString();
+      await this.refreshTokenStore.update(record);
+      return 1;
+    });
   }
 
   async deleteCurrentAppAccount(
@@ -285,27 +294,29 @@ export class AuthSessionManager {
     appId: string,
     now = new Date(),
   ): Promise<AuthSession> {
-    const credentialVersion = await this.getCredentialVersion(userId);
-    const accessToken = this.tokenService.issueAccessToken(
-      userId,
-      appId,
-      await this.getAccessTokenVersion(userId, appId),
-      now,
-      credentialVersion,
-    );
-    const { rawToken: refreshToken } = await this.issueRefreshToken(
-      userId,
-      appId,
-      now,
-      credentialVersion,
-    );
-    return {
-      userId,
-      appId,
-      accessToken,
-      refreshToken,
-      expiresIn: this.tokenService.expiresInSeconds,
-    };
+    return this.database.withAppUserDataTransaction(appId, userId, async () => {
+      const credentialVersion = await this.getCredentialVersion(userId);
+      const accessToken = this.tokenService.issueAccessToken(
+        userId,
+        appId,
+        await this.getAccessTokenVersion(userId, appId),
+        now,
+        credentialVersion,
+      );
+      const { rawToken: refreshToken } = await this.issueRefreshToken(
+        userId,
+        appId,
+        now,
+        credentialVersion,
+      );
+      return {
+        userId,
+        appId,
+        accessToken,
+        refreshToken,
+        expiresIn: this.tokenService.expiresInSeconds,
+      };
+    });
   }
 
   async assertAccessTokenActive(auth: AuthContext): Promise<void> {
@@ -332,13 +343,15 @@ export class AuthSessionManager {
     userId: string,
     now = new Date(),
   ): Promise<number> {
-    const revoked = await this.refreshTokenStore.revokeAllByUserAndApp(
-      appId,
-      userId,
-      now.toISOString(),
-    );
-    await this.bumpAccessTokenVersion(userId, appId);
-    return revoked;
+    return this.database.withAppUserDataTransaction(appId, userId, async () => {
+      const revoked = await this.refreshTokenStore.revokeAllByUserAndApp(
+        appId,
+        userId,
+        now.toISOString(),
+      );
+      await this.bumpAccessTokenVersion(userId, appId);
+      return revoked;
+    });
   }
 
   async revokeIssuedSession(

@@ -306,6 +306,14 @@ export class InMemoryDatabase extends ApplicationDatabase {
     return appId==='lighttick'&&this.lightTickOwnerRepository?this.lightTickOwnerRepository.transaction({appId:'lighttick',userId},run):run();
   }
 
+  async withTransaction<T>(fn: () => Promise<T> | T): Promise<T> {
+    return this.withExclusiveSession(fn);
+  }
+
+  async withResourceTransaction<T>(_keys: readonly string[], fn: () => Promise<T> | T): Promise<T> {
+    return this.withTransaction(fn);
+  }
+
   async withExclusiveSession<T>(fn: () => Promise<T> | T): Promise<T> {
     if (this.exclusiveContext.getStore()) {
       return await fn();

@@ -7,6 +7,7 @@ import time
 import tempfile
 from pathlib import Path
 
+from guard import ProgressReader
 from chain import MiB, PART_SIZE, batches, check_file, read, validate
 
 
@@ -44,14 +45,15 @@ def fetch(cmd, directory, meta, check, deep=True, deadline=None):
                 with subprocess.Popen(cmd + ["fetch-v2 %s %d" % (meta["id"], offset)],
                                       stdout=subprocess.PIPE, stdin=subprocess.DEVNULL) as child:
                     try:
+                        stream = ProgressReader(child.stdout)
                         while offset < end:
                             check()
-                            data = child.stdout.read(min(end - offset, MiB))
+                            data = stream.read(min(end - offset, MiB))
                             if not data:
                                 raise ValueError("short transfer")
                             f.write(data)
                             offset += len(data)
-                        if child.stdout.read(1) or child.wait(timeout=15):
+                        if stream.read(1) or child.wait(timeout=15):
                             raise ValueError("bad transfer")
                     finally:
                         if child.poll() is None:

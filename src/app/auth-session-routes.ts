@@ -56,12 +56,13 @@ export async function handleConfirmQrLogin(
   const scanToken = this.validationPipe.requireString(body, "scanToken");
 
   try {
-    const result = await this.qrLoginService.confirm({
-      appId,
-      loginId,
-      scanToken,
-      userId: auth.userId,
-    });
+    const result = await this.database.withResourceTransaction(["qr-login:" + loginId], () =>
+      this.qrLoginService.confirm({
+        appId,
+        loginId,
+        scanToken,
+        userId: auth.userId,
+      }));
 
     await this.auditInterceptor.record({
       appId: auth.appId,
@@ -116,11 +117,12 @@ export async function handlePollQrLogin(
   );
 
   try {
-    const result = await this.qrLoginService.poll({
-      appId,
-      loginId,
-      pollToken,
-    });
+    const result = await this.database.withResourceTransaction(["qr-login:" + loginId], () =>
+      this.qrLoginService.poll({
+        appId,
+        loginId,
+        pollToken,
+      }));
 
     await this.auditInterceptor.record({
       appId,

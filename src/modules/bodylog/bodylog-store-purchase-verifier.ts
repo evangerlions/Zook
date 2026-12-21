@@ -19,6 +19,7 @@ export interface VerifiedBodyLogPurchase {
   autoRenew: boolean;
   transactionId: string;
   originalTransactionId: string;
+  signedAt?: string;
 }
 
 const APPLE_PRODUCTS: Record<string, "pro"> = {
@@ -87,6 +88,7 @@ export class BodyLogStorePurchaseVerifier {
       const expiresAt = revokedAt != null && Number.isFinite(revokedAt) ? new Date(Math.min(revokedAt, Date.now())).toISOString()
         : Number.isFinite(expiration) ? new Date(expiration).toISOString() : invalidProof();
       return { platform: "ios", productId, tier, startedAt: new Date(purchaseDate).toISOString(), expiresAt,
+        signedAt: payload.signedDate == null ? undefined : new Date(payload.signedDate).toISOString(),
         autoRenew: false, transactionId, originalTransactionId };
     } catch (error) {
       if (error instanceof ApplicationError) throw error;

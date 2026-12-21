@@ -62,25 +62,27 @@ export class BodyLogProfileService {
   ) {}
 
   async getOrCreate(userId: string): Promise<BodyLogProfileDocument> {
-    const existing = await this.database.findBodyLogProfile(
-      BODYLOG_APP_ID,
-      userId,
-    );
-    if (existing) {
-      return toDocument(existing);
-    }
+    return this.database.withAppUserDataTransaction(BODYLOG_APP_ID, userId, async () => {
+      const existing = await this.database.findBodyLogProfile(
+        BODYLOG_APP_ID,
+        userId,
+      );
+      if (existing) {
+        return toDocument(existing);
+      }
 
-    const now = new Date().toISOString();
-    const created = await this.database.upsertBodyLogProfile({
-      appId: BODYLOG_APP_ID,
-      userId,
-      nickname: DEFAULT_NICKNAME,
-      avatarKey: DEFAULT_AVATAR,
-      profileCompleted: false,
-      createdAt: now,
-      updatedAt: now,
+      const now = new Date().toISOString();
+      const created = await this.database.upsertBodyLogProfile({
+        appId: BODYLOG_APP_ID,
+        userId,
+        nickname: DEFAULT_NICKNAME,
+        avatarKey: DEFAULT_AVATAR,
+        profileCompleted: false,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return toDocument(created);
     });
-    return toDocument(created);
   }
 
   async update(
@@ -113,20 +115,22 @@ export class BodyLogProfileService {
       throw error;
     }
 
-    const existing = await this.database.findBodyLogProfile(
-      BODYLOG_APP_ID,
-      userId,
-    );
-    const now = new Date().toISOString();
-    const updated = await this.database.upsertBodyLogProfile({
-      appId: BODYLOG_APP_ID,
-      userId,
-      nickname,
-      avatarKey,
-      profileCompleted: true,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
+    return this.database.withAppUserDataTransaction(BODYLOG_APP_ID, userId, async () => {
+      const existing = await this.database.findBodyLogProfile(
+        BODYLOG_APP_ID,
+        userId,
+      );
+      const now = new Date().toISOString();
+      const updated = await this.database.upsertBodyLogProfile({
+        appId: BODYLOG_APP_ID,
+        userId,
+        nickname,
+        avatarKey,
+        profileCompleted: true,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      });
+      return toDocument(updated);
     });
-    return toDocument(updated);
   }
 }

@@ -69,7 +69,7 @@ export async function createSleepInvite(
   if (deps.kvManager) {
     await limitBuddyInviteCreation(deps.kvManager, command.userId);
   }
-  return await deps.database.withExclusiveSession(async () => {
+  return await deps.database.withTransaction(async () => {
     const invitee = command.invitee.trim();
     if (!invitee) {
       badRequest("REQ_INVALID_BODY", "invitee is required.");
@@ -166,7 +166,7 @@ export async function sleepInviteAction(
   inviteId: string,
   action: "decline" | "cancel",
 ) {
-  return await deps.database.withExclusiveSession(async () => {
+  return await deps.database.withTransaction(async () => {
     const invite = await deps.database.findFrogSleepEntity("sleep_invite", FROGSLEEP_APP_ID, inviteId);
     if (!invite || invite.status !== "pending") {
       badRequest("REQ_INVALID_BODY", "Pending invite not found.");
@@ -252,7 +252,7 @@ async function acceptInvite(
   invite: FrogSleepEntityRecord | undefined,
   source: string,
 ) {
-  return await database.withExclusiveSession(async () => {
+  return await database.withTransaction(async () => {
     const currentInvite = invite ? await refreshInviteStatus(database, invite) : undefined;
     if (currentInvite?.status === "expired") {
       badRequest("REQ_INVALID_BODY", "Invite has expired.");

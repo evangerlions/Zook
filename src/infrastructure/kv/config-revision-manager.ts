@@ -63,30 +63,31 @@ export class ConfigRevisionManager<T = string> {
   }
 
   async update(content: T, desc = ""): Promise<ConfigRevisionRecord<T>> {
-    const index = (await this.getIndex()) ?? this.createEmptyIndex();
-    const revision = index.latestRevision + 1;
-    const record: ConfigRevisionRecord<T> = {
-      revision,
-      content: this.serialize(content),
-      desc: desc.trim(),
-      createdAt: new Date().toISOString(),
-    };
+    return this.publish(content, desc);
+  }
 
-    await this.kvManager.setJson(this.scope, this.buildRevisionKey(revision), record);
-    await this.kvManager.setJson(this.scope, INDEX_KEY, {
-      version: 1,
-      latestRevision: revision,
-      versions: [
-        ...index.versions,
-        {
-          revision: record.revision,
-          desc: record.desc,
-          createdAt: record.createdAt,
-        },
-      ],
-    } satisfies ConfigRevisionIndexPayload);
-
-    return record;
+  private async publish(content: T, desc: string, initial?: { createdAt?: string }): Promise<ConfigRevisionRecord<T>> {
+    // Atomically append the revision and move its index, including lazy initialization on reads.
+    for (;;) {
+      const raw = await this.kvManager.getString(this.scope, INDEX_KEY);
+      const index: ConfigRevisionIndexPayload = raw ? JSON.parse(raw) : this.createEmptyIndex();
+      if (initial && index.latestRevision) {
+        const latest = await this.getVersion(index.latestRevision);
+        if (latest) return latest;
+        throw new Error("Missing indexed configuration revision");
+      }
+      const revision = index.latestRevision + 1;
+      const meta = { revision, desc: desc.trim(), createdAt: initial?.createdAt ?? new Date().toISOString() };
+      const record = { ...meta, content: this.serialize(content) };
+      const next = { version: 1, latestRevision: revision, versions: [...index.versions, meta] };
+      if (await this.kvManager.applyAtomic(this.scope, {
+        compare: [{ key: INDEX_KEY, value: raw ?? null }],
+        set: [
+          { key: this.buildRevisionKey(revision), value: JSON.stringify(record) },
+          { key: INDEX_KEY, value: JSON.stringify(next) },
+        ],
+      })) return record;
+    }
   }
 
   async restore(revision: number, desc?: string): Promise<ConfigRevisionRecord<T>> {
@@ -99,32 +100,7 @@ export class ConfigRevisionManager<T = string> {
   }
 
   async ensureInitial(content: T, desc = "", createdAt?: string): Promise<ConfigRevisionRecord<T>> {
-    const latest = await this.getLatest();
-    if (latest) {
-      return latest;
-    }
-
-    const record: ConfigRevisionRecord<T> = {
-      revision: 1,
-      content: this.serialize(content),
-      desc: desc.trim(),
-      createdAt: createdAt ?? new Date().toISOString(),
-    };
-
-    await this.kvManager.setJson(this.scope, this.buildRevisionKey(1), record);
-    await this.kvManager.setJson(this.scope, INDEX_KEY, {
-      version: 1,
-      latestRevision: 1,
-      versions: [
-        {
-          revision: record.revision,
-          desc: record.desc,
-          createdAt: record.createdAt,
-        },
-      ],
-    } satisfies ConfigRevisionIndexPayload);
-
-    return record;
+    return this.publish(content, desc, { createdAt });
   }
 
   async clear(): Promise<void> {

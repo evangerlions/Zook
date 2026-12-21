@@ -187,6 +187,10 @@ test("feedback diagnostics reject oversized metadata", async () => {
 
 test("AI Novel feedback remains accepted when its post-persistence alert callback throws", async () => {
   const database = new InMemoryDatabase();
+  database.insertAppUser({
+    id: "feedback_alert_user", appId: "ai_novel", userId: "feedback_alert_user",
+    status: "ACTIVE", accountRegion: "CN", joinedAt: new Date().toISOString(),
+  });
   const service = new FeedbackService(
     database,
     new PersistentFileStore(tempStorageRoot()),
@@ -206,6 +210,10 @@ test("AI Novel feedback remains accepted when its post-persistence alert callbac
 
 test("feedback remains accepted when diagnostic task creation fails", async () => {
   const database = new InMemoryDatabase();
+  database.insertAppUser({
+    id: "feedback_test_user", appId: "ai_novel", userId: "feedback_test_user",
+    status: "ACTIVE", accountRegion: "CN", joinedAt: new Date().toISOString(),
+  });
   const service = new FeedbackService(database, new PersistentFileStore(tempStorageRoot()), undefined,
     { createFeedbackSnapshot: async () => { throw new Error('diagnostic unavailable'); } } as never);
   const result = await service.submit({
