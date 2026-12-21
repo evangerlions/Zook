@@ -5421,6 +5421,15 @@ export const AiNovelCloudSyncRequestSchema = {
     "agreement": {
       "const": "cloud-v1"
     },
+    "bookIds": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9_.:-]{1,160}$"
+      },
+      "description": "Optional linked books to check on status."
+    },
     "book": {
       "type": "string"
     },
@@ -5619,6 +5628,7 @@ export type AiNovelCloudSyncRequest = (
   "modeVersion"?: number | null;
   "localOnly"?: boolean;
   "agreement"?: unknown;
+  "bookIds"?: string[];
   "book"?: string;
   "generation"?: number;
   "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
@@ -5640,6 +5650,7 @@ export type AiNovelCloudSyncRequest = (
   "modeVersion"?: number | null;
   "localOnly"?: boolean;
   "agreement"?: unknown;
+  "bookIds"?: string[];
   "book"?: string;
   "generation"?: number;
   "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
@@ -5661,6 +5672,7 @@ export type AiNovelCloudSyncRequest = (
   "modeVersion"?: number | null;
   "localOnly"?: boolean;
   "agreement"?: unknown;
+  "bookIds"?: string[];
   "book"?: string;
   "generation"?: number;
   "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
@@ -5682,6 +5694,7 @@ export type AiNovelCloudSyncRequest = (
   "modeVersion"?: number | null;
   "localOnly"?: boolean;
   "agreement"?: unknown;
+  "bookIds"?: string[];
   "book"?: string;
   "generation"?: number;
   "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
@@ -5703,6 +5716,7 @@ export type AiNovelCloudSyncRequest = (
   "modeVersion"?: number | null;
   "localOnly"?: boolean;
   "agreement"?: unknown;
+  "bookIds"?: string[];
   "book"?: string;
   "generation"?: number;
   "kind"?: "enroll" | "saveChapter" | "patchFields" | "completeTurn" | "dialogue" | "removeCloud" | "delete" | "restore" | "purge";
@@ -5800,6 +5814,14 @@ export const AiNovelCloudSyncResultSchema = {
     "seq": {
       "type": "string",
       "pattern": "^(0|[1-9][0-9]{0,17})$"
+    },
+    "bookVersions": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]{0,17})$"
+      },
+      "description": "Latest sequence per requested book including removals. Absent books have no changes."
     },
     "version": {
       "type": "string",
@@ -5929,6 +5951,9 @@ export type AiNovelCloudSyncResult = {
   "expiresAt"?: number;
   "object"?: string;
   "seq"?: string;
+  "bookVersions"?: {
+  [key: string]: string;
+};
   "version"?: string;
   "until"?: string;
   "next"?: string;

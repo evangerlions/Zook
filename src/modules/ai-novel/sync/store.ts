@@ -104,7 +104,23 @@ export async function syncCommand(
     overQuota: count > policy.maxBooks,
     maxBooks: policy.maxBooks,
   });
-  if (action === "status") return status();
+  if (action === "status") {
+    const result = status();
+    if (body.bookIds === undefined || !result.accepted || result.localOnly || result.overQuota)
+      return result;
+    const ids = body.bookIds;
+    if (!Array.isArray(ids) || ids.length > 256) invalid();
+    // One indexed lookup per requested book, including tombstones.
+    const { rows } = await db.query(
+      `SELECT b.book, latest.seq FROM unnest($2::text[]) AS b(book)
+       CROSS JOIN LATERAL (
+         SELECT seq FROM zook_ainovel_sync_changes
+         WHERE owner=$1 AND book=b.book ORDER BY seq DESC LIMIT 1
+       ) latest`,
+      [owner, ids.map(id)],
+    );
+    return { ...result, bookVersions: Object.fromEntries(rows.map(r => [r.book, String(r.seq)])) };
+  }
   // Only explicit management actions may proceed while transfers are frozen.
   // Check under the account lock, including retries of earlier operations.
   if (

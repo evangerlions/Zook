@@ -3856,7 +3856,8 @@ full 模式下，`POST /backups/preflight` 检查签名、账户、数据库结�
 `{"enabled":true,"maxBooks":{"free":1,"plus":10,"pro":50,"max":200}}`。
 仅在完成协议、冲突恢复和双端验收后开放。用户和区域取自已认证会话。
 POST `/api/v1/ai_novel/sync/{status,mode,consent,list,operations,changes}`，
-契约见工作区 `api/openapi/ainovel/cloud-sync.yaml`。先读 status，写入携带 modeVersion
+契约见 `api-contracts/openapi/ainovel/cloud-sync.yaml`。status 可选传 bookIds（最多 256 本）。已同意同步且未暂停时返回 bookVersions，按当前账号列出所请求作品的最新序号（十进制字符串，含删除事件），没有记录的作品省略。仅供判断是否需要更新，不能据此推进本地游标。
+先读 status，写入携带 modeVersion
 和唯一 opId，同一操作重试保持原参数。未同意或本地模式下禁止读写作品。
 changes 用 after、until 固定快照，落盘后用 next 翻页。计数仅含当前代有效作品。
 canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有上限并能容纳当前云端作品时为 true。仅设置 Max 名额不会开放 Max 购买入口。
