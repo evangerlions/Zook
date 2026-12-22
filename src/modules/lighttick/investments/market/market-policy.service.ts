@@ -17,6 +17,8 @@ export const DAILY_SUPPLIERS = [
   "eastmoney",
   "tencent",
 ] as const;
+const defaultEnabled = (supplier: DailySupplier) =>
+  supplier === "csv" || supplier === "eastmoney";
 export function validateMarketDeliveryConfig(appId: string, raw: string) {
   if (appId !== "lighttick") return;
   const root = JSON.parse(raw);
@@ -67,9 +69,9 @@ export class MarketPolicyService {
         ? await this.kv.getJson<Credential>(MARKET_SECRET_SCOPE, "tushare")
         : undefined;
     return {
-      enabled: setting?.enabled ?? supplier === "csv",
+      enabled: setting?.enabled ?? defaultEnabled(supplier),
       revision: digest([
-        setting ?? { enabled: supplier === "csv" },
+        setting ?? { enabled: defaultEnabled(supplier) },
         supplier,
         secret?.revision ?? 0,
       ]),

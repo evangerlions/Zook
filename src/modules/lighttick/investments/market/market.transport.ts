@@ -2,6 +2,7 @@ import { marketError, MarketDataError } from "./market.validation.ts";
 const HOSTS = new Set([
   "api.tushare.pro",
   "push2his.eastmoney.com",
+  "searchapi.eastmoney.com",
   "proxy.finance.qq.com",
 ]);
 export class MarketTransport {

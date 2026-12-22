@@ -3,6 +3,7 @@ import type { LightTickRepository } from "../modules/lighttick/lighttick.reposit
 import type { LightTickOwner } from "../modules/lighttick/lighttick.types.ts";
 import type { HttpRequest } from "../shared/types.ts";
 import { InvestmentService } from "../modules/lighttick/investments/investment.service.ts";
+import { InstrumentSearchService } from "../modules/lighttick/investments/market/instrument-search.service.ts";
 import {
   object,
   integer,
@@ -39,6 +40,10 @@ export async function handleInvestmentRequest(
     if(ledgerMatch&&r.method==='POST'&&ledgerMatch[2]==='events')return work.append(owner,ledgerMatch[1],b,key);
     if(workMatch&&r.method==='POST'&&workMatch[2]==='cancel')return work.cancel(owner,workMatch[1],b,key);
     fail(404,'Ledger route was not found.');
+  }
+  if (r.method === "GET" && path === "instruments/search") {
+    await authorize();
+    return new InstrumentSearchService().search(r.query?.q ?? "");
   }
   const match =
     /^(accounts|instruments)\/(inv-[a-zA-Z0-9_-]+)(?:\/(status))?$/.exec(path);
