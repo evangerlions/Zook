@@ -6,6 +6,7 @@ import type { LightTickOwner } from "../lighttick.types.ts";
 import { isPrivateLearningWork, isRouteDraft, type LearningWork, type LearningWorkKind, type TaskSummary } from "./learning-work.types.ts";
 import { LearningRouteService } from "./learning-route.service.ts";
 import { learningWorkContextCurrent } from "./learning-work-context.ts";
+import { learningWorkResultRef, learningWorkRetryRef } from "./learning-work-links.ts";
 import { chapterContinuity } from "./lesson-continuity.ts";
 import { courseBrief, courseLessonCount, routeFeedback, routeRefinementObservation } from "./learning-route.validation.ts";
 import { resolvedOutcomes } from "./course-outcomes.ts";
@@ -323,18 +324,10 @@ export class LearningWorkService {
     return `${routeName} · ${kindLabel}`;
   }
   private buildResultRef(w: LearningWork): { path: string; label: string } | null {
-    if (w.status !== "succeeded") return null;
-    if (w.kind === "route_draft" || w.kind === "route_refine") {
-      return { path: `/grow/learning?route=${w.routeId}`, label: "查看课程大纲" };
-    }
-    if (w.kind === "lesson_draft" && w.input?.number) {
-      return { path: `/grow/learning?route=${w.routeId}&lesson=${w.input.number}`, label: "查看课节内容" };
-    }
-    return null;
+    return learningWorkResultRef(w);
   }
   private buildRetryRef(w: LearningWork): { path: string; label: string } | null {
-    if (w.status !== "failed") return null;
-    return { path: `/grow/learning?create=course&route=${w.routeId}&retry=${w.id}`, label: "调整需求并重试" };
+    return learningWorkRetryRef(w);
   }
   private mapErrorCode(code: string): string {
     const errors: Record<string, string> = {
