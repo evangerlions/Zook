@@ -12,6 +12,12 @@ import {
   type Policy,
 } from "./protocol.ts";
 
+// Source details travel with each draft but do not make identical text diverge.
+function comparableChapter(content: Data) {
+  const { editedAtMs, editClient, ...chapter } = content;
+  return chapter;
+}
+
 type Query = Pick<PoolClient, "query">;
 
 // JSON object key order can change when a queued operation is restored.
@@ -313,6 +319,13 @@ export async function syncCommand(
       }
       if (kind === "saveChapter") {
         if (
+          (content.editedAtMs !== undefined &&
+            (!Number.isSafeInteger(content.editedAtMs) ||
+              Number(content.editedAtMs) <= 0 ||
+              Number(content.editedAtMs) > 253402300799999)) ||
+          (content.editClient !== undefined &&
+            (typeof content.editClient !== "string" ||
+              !/^[a-zA-Z0-9]{1,24}$/.test(content.editClient))) ||
           !Number.isSafeInteger(content.index) ||
           Number(content.index) < 1 ||
           typeof content.text !== "string" ||
@@ -381,7 +394,10 @@ export async function syncCommand(
         if (!conflict.rowCount)
           return { status: "STALE_VERSION", version: current.seq };
         data = { kind, content, resolved: conflictSeq };
-      } else if (current && isDeepStrictEqual(merged, current.data.content)) {
+      } else if (current &&
+        (kind === "saveChapter"
+          ? isDeepStrictEqual(comparableChapter(merged), comparableChapter(current.data.content))
+          : isDeepStrictEqual(merged, current.data.content))) {
         return save({ status: "ok", seq: current.seq, generation, object });
       } else if (
         kind === "saveChapter" &&
