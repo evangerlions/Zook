@@ -1,9 +1,11 @@
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
-export const LOW_REASONING_OPTION = "zookLowReasoning";
+// Check the actual selected route, including retries and fallbacks. Some older
+// model releases reject effort or map low to high.
 
 const openRouterLowEffortModels = new Set([
+  "deepseek/deepseek-v4.1-flash-1214",
   "deepseek/deepseek-v4-flash-0731",
   "deepseek/deepseek-v4.1-flash",
   "deepseek/deepseek-v4.1-flash-1017",
@@ -14,47 +16,77 @@ const openRouterLowEffortModels = new Set([
 ]);
 
 const bailianLowEffortModels = new Set([
+  "qwen4-max", "qwen3.6-flash", "qwen3.8-max-0902", "kimi-k3", "glm-5.3-flash",
   "deepseek-v4-flash-0731", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017",
   "deepseek-v4-pro-0813", "glm-5.3", "kimi-k3.1-pro", "qwen3.8-flash", "qwen3.8-max",
 ]);
 
 const arkLowEffortModels = new Set([
+  "doubao-seed-evolving", "doubao-seed-2.0-pro", "doubao-seed-2-0-pro-260215",
+  "doubao-seed-2.1-pro", "doubao-seed-2.1-lite", "doubao-seed-2.1-turbo",
+  "doubao-seed-2-1-pro-260915", "doubao-seed-2-1-lite-260915",
+  "doubao-seed-2-1-pro-260628", "doubao-seed-2-1-turbo-260628",
+  "glm-5.3", "glm-5-2-260617", "deepseek-v4-pro", "deepseek-v4-flash",
   "deepseek-v4-flash-ga-260731", "deepseek-v4-pro-ga-260813",
   "deepseek-v4.1-flash", "deepseek-v4.1-flash-economy",
   "deepseek-v4-1-flash-261017", "deepseek-v4-1-flash-260910", "deepseek-v4-1-flash-economy-261017",
   "glm-5.3-flash", "glm-5-3-flash-260828", "kimi-k3.1-pro", "kimi-k3-1-pro-261024",
 ]);
 
+const baiLowEffortModels = new Set([
+  "glm-5.3-flash", "glm-5.3", "deepseek-v4-pro", "deepseek-v4.1-flash", "qwen3.8-flash", "qwen3.8-max",
+]);
+
 export function resolveLowReasoningOptions(
   request: ResolvedLLMCompletionRequest,
 ): Record<string, unknown> | undefined {
   const options = request.providerOptions;
-  if (!options || !(LOW_REASONING_OPTION in options)) return options;
-
-  const forwarded = { ...options };
-  const scope = forwarded[LOW_REASONING_OPTION];
-  delete forwarded[LOW_REASONING_OPTION];
-  // true targets every supported model. A logical model key limits the override on fallback.
-  if (scope !== true && scope !== request.model.modelKey) {
-    return forwarded;
-  }
-  const reasoning = isRecord(forwarded.reasoning) ? forwarded.reasoning : {};
-  const thinking = isRecord(forwarded.thinking) ? forwarded.thinking : {};
-  if (forwarded.enable_thinking !== true && reasoning.enabled !== true && thinking.type !== "enabled") {
-    return forwarded;
+  const reasoning = isRecord(options?.reasoning) ? options.reasoning : {};
+  const thinking = isRecord(options?.thinking) ? options.thinking : {};
+  if (options?.enable_thinking === false || reasoning.enabled === false ||
+      thinking.type === "disabled" || options?.reasoning_effort != null ||
+      reasoning.effort != null || reasoning.max_tokens != null ||
+      options?.thinking_budget != null || thinking.budget_tokens != null) {
+    return options;
   }
 
-  const { provider, adapterType, providerModel } = request.model;
-  const adapter = adapterType ?? provider;
-  if (adapter === "openrouter" && openRouterLowEffortModels.has(providerModel)) {
-    delete forwarded.enable_thinking;
-    return { ...forwarded, reasoning: { ...reasoning, enabled: true, effort: "low" } };
+  const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
+  switch (adapterType ?? provider) {
+    case "openrouter": {
+      const budgetOnly = providerModel === "qwen/qwen3.7-flash";
+      if (!budgetOnly && !openRouterLowEffortModels.has(providerModel)) return options;
+      const effort = budgetOnly ? "minimal" : "low";
+      const forwarded = { ...options };
+      delete forwarded.enable_thinking;
+      return { ...forwarded, reasoning: { ...reasoning, enabled: true, effort } };
+    }
+    case "bailian":
+    case "bailian_token_plan":
+      // Budget-only Qwen routes. A one-token budget intermittently yielded empty text on 3.6 Plus.
+      if (["qwen3.6-plus", "qwen3.7-plus", "qwen3.7-max"].includes(providerModel)) {
+        return { ...options, thinking_budget: 512 };
+      }
+      // Bailian maps low and medium to high on GLM 5.2.
+      if (providerModel === "glm-5.2") {
+        return { ...options, reasoning_effort: "high" };
+      }
+      if (!bailianLowEffortModels.has(providerModel)) return options;
+      break;
+    case "volcengine":
+    case "volcengine_agent_plan": {
+      // Dedicated Ark endpoint IDs do not encode the upstream model name.
+      const model = providerModel.startsWith("ep-") ? resolvedModelKey : providerModel;
+      if (!arkLowEffortModels.has(model)) return options;
+      break;
+    }
+    case "bai":
+      if (providerModel === "glm-5.2") return { ...options, reasoning_effort: "high" };
+      // B.AI exposes only max on Kimi K3.
+      if (providerModel === "kimi-k3") return { ...options, reasoning_effort: "max" };
+      if (!baiLowEffortModels.has(providerModel)) return options;
+      break;
+    default:
+      return options;
   }
-  if (
-    ((adapter === "bailian" || adapter === "bailian_token_plan") && bailianLowEffortModels.has(providerModel)) ||
-    ((adapter === "volcengine" || adapter === "volcengine_agent_plan") && arkLowEffortModels.has(providerModel))
-  ) {
-    return { ...forwarded, reasoning_effort: "low" };
-  }
-  return forwarded;
+  return { ...options, reasoning_effort: "low" };
 }

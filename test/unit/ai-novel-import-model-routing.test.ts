@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AiNovelLlmService } from "../../src/modules/ai-novel/ai-novel-llm.service.ts";
-import { LOW_REASONING_OPTION } from "../../src/services/llm-low-reasoning.ts";
 import { estimateLlmContextRequestTokens } from "../../src/services/llm-usage-estimator.ts";
 import type { LLMCompletionRequest } from "../../src/services/llm-manager-types.ts";
 import { ApplicationError } from "../../src/shared/errors.ts";
@@ -63,7 +62,7 @@ test("Zook pins early summaries and requires the submit tool with thinking off",
   assert.deepEqual(models, ["deepseek-v4-flash", "deepseek-v4-flash"]);
   for (const { providerOptions } of dispatched) {
     assert.equal(providerOptions?.enable_thinking, false);
-    assert.equal(providerOptions?.[LOW_REASONING_OPTION], undefined);
+    assert.equal(providerOptions?.reasoning_effort, undefined);
     assert.equal(providerOptions?.tool_choice, "required");
     const tools = providerOptions?.tools as Array<{function: {name: string}}>;
     assert.deepEqual(tools.map((tool) => tool.function.name), ["submit_rolling_snapshot"]);
@@ -82,8 +81,7 @@ test("legacy import and other steps and scenes keep their normal model selection
   assert.deepEqual(models, [...Array(4).fill("manual-fixture"), "auto-fixture"]);
   assert.deepEqual(dispatched.map(({ maxTokens }) => maxTokens),
     [49_152, 49_152, 49_152, 49_152, 65_536]);
-  assert.deepEqual(dispatched.map(({ providerOptions }) => providerOptions?.[LOW_REASONING_OPTION]),
-    [true, true, true, true, undefined]);
+  for (const { providerOptions } of dispatched) assert.equal(providerOptions?.reasoning_effort, undefined);
 });
 
 test("a fixed summary batch does not switch to another logical model on an upstream timeout", async () => {

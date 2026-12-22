@@ -42,3 +42,14 @@ test("已存在课程的大纲改进与课节结果指向课程；失败任务�
     label: "调整需求并重试",
   });
 });
+
+test("失败的课节任务重试回到课程对应课次的内容面板，而不是空白的创建课程页", () => {
+  assert.deepEqual(learningWorkRetryRef({ ...base, kind: "lesson_draft", status: "failed", input: { number: 1 } }), {
+    path: "/grow/learning?route=plan-route1&lesson=1&retry=work-abc123",
+    label: "调整需求并重试",
+  });
+  assert.deepEqual(learningWorkRetryRef({ ...base, kind: "lesson_draft", status: "failed", input: {} }), {
+    path: "/grow/learning?route=plan-route1&retry=work-abc123",
+    label: "调整需求并重试",
+  });
+});

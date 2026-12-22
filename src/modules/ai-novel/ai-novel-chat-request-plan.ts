@@ -1,5 +1,4 @@
 import { isAiNovelColdBatch } from "./ai-novel-import-model-routing.ts";
-import { LOW_REASONING_OPTION } from "../../services/llm-low-reasoning.ts";
 import { webSearchTool } from "./tools/web-search-tool.ts";
 import { SEARCH_SCENES } from "./search/search-types.ts";
 import { assembleAiNovelSystemPrompt } from "./prompts/ai-novel-system-prompt-assembler.ts";
@@ -184,9 +183,6 @@ function optionalProviderOptions(
     providerOptions: {
       ...(profile === "import_chapter_segmentation" ? { zookLogBodyMode: "suppress" } : {}),
       ...(enableThinking ? { enable_thinking: true } : profile === "import_chapter_segmentation" ? { enable_thinking: false } : {}),
-      ...(enableThinking && profile === "chapter_draft" ? { [LOW_REASONING_OPTION]: "deepseek-v4-flash" } : {}),
-      ...(enableThinking && (profile === "import_book_agent" || profile === "import_chapter_segmentation" ||
-        profile === "kickoff_turn_imported_book") ? { [LOW_REASONING_OPTION]: true } : {}),
       ...(tools.length > 0
         ? {
             tools: toOpenAiToolDefinitions(tools),
