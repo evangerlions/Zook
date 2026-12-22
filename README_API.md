@@ -3871,3 +3871,7 @@ canUpgrade 仅在商品目录存在更高会员档位，且新上限高于现有
 登录后提交 `POST /api/v1/ai_novel/statistics/snapshot`。可附带按字数降序的前四本作品 `books: [{bookId, words}]`，不传标题和正文。可同时提交上海日期 `hourlyDate` 和从零点开始的 24 个整数 `hourlyWords`，合计必须与该日新增字数一致。旧版快照会清空这些扩展字段。
 
 `GET /api/v1/ai_novel/statistics` 返回对应的 `books`，以及截至上海当日的 365 个 `writingTrend.history` 日记录。保留原有 30 天 `writingTrend.days`，仅在 history 缺失时使用。每日 `chatTokens` 和 `embeddingTokens` 来自服务端，来源不完整时两项都省略。仅当当日字数与 Token 的小时明细均完整时返回 24 项 `writingTrend.hours: [{hour, words, tokens}]`。旧服务仅有 30 天，缺失明细表示未知。
+
+### OrangeWrite story ideas
+
+GET `/api/v1/ai_novel/public/story-ideas?locale=zh-CN` returns `data.locale` and `data.ideas` with localized `genre` and `prompt`. Use a supported canonical UI locale. Missing or unknown locales return 400. An empty genre means unclassified. Only the prompt is submitted. For public/config, X-App-Version 2.0.0 and later (including numeric +build) omit both legacy prompt arrays. Older, missing and malformed versions retain plain strings.
