@@ -68,6 +68,8 @@ paths:
     $ref: ../common/logs.yaml#/paths/~1api~1v1~1logs~1tasks~1%7BtaskId%7D~1ack
   /api/v1/logs/tasks/{taskId}/fail:
     $ref: ../common/logs.yaml#/paths/~1api~1v1~1logs~1tasks~1%7BtaskId%7D~1fail
+  /api/v1/ai_novel/public/story-ideas:
+    $ref: ./public-config.yaml#/paths/~1api~1v1~1ai_novel~1public~1story-ideas
   /api/v1/ai_novel/public/config:
     $ref: ./public-config.yaml#/paths/~1api~1v1~1ai_novel~1public~1config
   /api/v1/ai_novel/public/update:

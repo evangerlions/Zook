@@ -41,6 +41,7 @@ import type {
   NotificationSendRequest,
   OneClickLoginRequest,
   PasswordLoginRequest,
+  StoryIdeasData,
   PublicConfigData,
   AINovelNotice,
   AINovelAnnouncements,
@@ -98,6 +99,7 @@ import {
   NotificationSendRequestSchema,
   OneClickLoginRequestSchema,
   PasswordLoginRequestSchema,
+  StoryIdeasDataSchema,
   PublicConfigDataSchema,
   AINovelNoticeSchema,
   AINovelAnnouncementsSchema,
@@ -194,6 +196,7 @@ const validators = {
   logAck: ajv.compile(LogAckRequestSchema),
   logFail: ajv.compile(LogFailRequestSchema),
   notificationSend: ajv.compile(NotificationSendRequestSchema),
+  storyIdeas: ajv.compile(StoryIdeasDataSchema),
   publicConfig: ajv.compile(PublicConfigDataSchema),
   genericPublicConfig: ajv.compile(genericPublicConfigSchema),
   aiNovelAnnouncements: ajv.compile(AINovelAnnouncementsSchema),
@@ -354,6 +357,9 @@ export const PublicContractValidator = {
   },
   validateAiNovelNotice(input: unknown) {
     return validateWithSchema<AINovelNotice>(validators.aiNovelNotice, input);
+  },
+  validateStoryIdeasData(input: unknown) {
+    return validateWithSchema<StoryIdeasData>(validators.storyIdeas, input);
   },
   validatePublicConfigData(input: unknown, appId = "ai_novel") {
     const validator = appId === "ai_novel" ? validators.publicConfig : validators.genericPublicConfig;

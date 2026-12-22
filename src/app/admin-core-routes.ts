@@ -1,3 +1,5 @@
+import { projectKickoff } from "../modules/ai-novel/story-ideas.ts";
+import { storyIdeas, storyLocales } from "../shared/story-ideas.ts";
 import { ApplicationError } from "../shared/errors.ts";
 import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import { getHeader } from "../shared/utils.ts";
@@ -13,6 +15,15 @@ export async function tryHandleAdminCoreRoutes(
   this: BackendRouteContext,
   request: HttpRequest,
 ): Promise<HttpResponse<unknown> | undefined> {
+  if (request.method === "GET" && request.path === "/api/v1/ai_novel/public/story-ideas") {
+    await assertPublicAppScope.call(this, request, "ai_novel");
+    const locale = storyLocales.find(tag => tag === request.query?.locale);
+    if (!locale) throw new ApplicationError(400, "REQ_INVALID_QUERY", "Expected a supported locale.");
+    const { config } = await this.adminConsoleService.getPublicConfig("ai_novel");
+    const result = { locale, ideas: storyIdeas(config.kickoff, locale) };
+    this.requireValidPublicContract(PublicContractValidator.validateStoryIdeasData(result), request);
+    return this.ok(result, request.requestId as string, { "Cache-Control": "private, no-store" });
+  }
   const publicConfigMatch = request.path.match(/^\/api\/v1\/([^/]+)\/public\/config$/);
   if (request.method === "GET" && publicConfigMatch) {
     const productKey = decodeURIComponent(publicConfigMatch[1] as string);
@@ -129,6 +140,7 @@ export async function handleGetPublicAppConfig(this: BackendRouteContext,
   await assertPublicAppScope.call(this, request, appId);
 
   const config = await this.adminConsoleService.getPublicConfig(appId);
+  if (appId === "ai_novel") projectKickoff(config.config, getHeader(request.headers, "x-app-version"));
   if (appId === "ai_novel" && this.identityAuth) {
     config.config.auth = { ...(config.config.auth as Record<string, unknown> || {}), thirdPartyProviders: await this.identityAuth.thirdParty.capabilities(appId) };
   }
