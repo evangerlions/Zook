@@ -79983,10 +79983,68 @@ export type NotificationQueuedData = {
   "notificationJobId": string;
 };
 
+export const StoryIdeasDataSchema = {
+  "type": "object",
+  "required": [
+    "locale",
+    "ideas"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "locale": {
+      "type": "string"
+    },
+    "ideas": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "genre",
+          "prompt"
+        ],
+        "properties": {
+          "genre": {
+            "type": "string",
+            "description": "Empty for unclassified custom prompts"
+          },
+          "backgroundId": {
+            "type": "string",
+            "description": "Optional bundled artwork ID"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type StoryIdeasData = {
+  "locale": string;
+  "ideas": (
+{
+  "genre": string;
+  "backgroundId"?: string;
+  "prompt": string;
+}
+)[];
+};
+
 export const KickoffPublicConfigSchema = {
   "type": "object",
   "additionalProperties": true,
   "properties": {
+    "bookCoverIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Optional ordered selection of bundled artwork IDs for unassigned books."
+    },
     "recommendedPrompts": {
       "type": "array",
       "deprecated": true,
@@ -80166,6 +80224,7 @@ export const KickoffPublicConfigSchema = {
 } as const;
 
 export type KickoffPublicConfig = {
+  "bookCoverIds"?: string[];
   "recommendedPrompts"?: string[];
   "recommendedPromptsI18n"?: {
   "en-US"?: string[];
@@ -80371,6 +80430,13 @@ export const AINovelPublicConfigSchema = {
       "type": "object",
       "additionalProperties": true,
       "properties": {
+        "bookCoverIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Optional ordered selection of bundled artwork IDs for unassigned books."
+        },
         "recommendedPrompts": {
           "type": "array",
           "deprecated": true,
@@ -80904,6 +80970,7 @@ export type AINovelPublicConfig = {
 };
   "app"?: string;
   "kickoff"?: {
+  "bookCoverIds"?: string[];
   "recommendedPrompts"?: string[];
   "recommendedPromptsI18n"?: {
   "en-US"?: string[];
@@ -81298,6 +81365,13 @@ export const PublicConfigDataSchema = {
           "type": "object",
           "additionalProperties": true,
           "properties": {
+            "bookCoverIds": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Optional ordered selection of bundled artwork IDs for unassigned books."
+            },
             "recommendedPrompts": {
               "type": "array",
               "deprecated": true,
@@ -81841,6 +81915,7 @@ export type PublicConfigData = {
 };
   "app"?: string;
   "kickoff"?: {
+  "bookCoverIds"?: string[];
   "recommendedPrompts"?: string[];
   "recommendedPromptsI18n"?: {
   "en-US"?: string[];
@@ -294873,6 +294948,7 @@ export const GeneratedPublicContractNames = [
   "SetPasswordRequest",
   "SmsCodeRequest",
   "SmsLoginRequest",
+  "StoryIdeasData",
   "SyncData",
   "SyncRequest",
   "SyncStatus",

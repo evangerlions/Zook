@@ -12,6 +12,11 @@ security: []
 paths:
   /api/v1/ai_novel/public/config:
     get:
+      parameters:
+        - name: X-App-Version
+          in: header
+          description: Versions 2.0.0 and later omit legacy kickoff prompt lists. Missing or invalid versions keep them.
+          schema: { type: string }
       operationId: getAiNovelPublicConfig
       summary: Get AINovel public config
       tags: [ainovel, public-config]
@@ -24,6 +29,34 @@ paths:
                 $ref: "#/components/schemas/PublicConfigResponse"
         '400':
           description: Invalid request fields, headers or app scope.
+  /api/v1/ai_novel/public/story-ideas:
+    get:
+      operationId: getAiNovelStoryIdeas
+      summary: Get localized story ideas for the new book screen
+      tags: [ainovel, public-config]
+      parameters:
+        - name: locale
+          in: query
+          required: true
+          schema: { type: string, example: zh-CN }
+      responses:
+        "200":
+          description: Story ideas for the requested locale
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [code, message, data]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  requestId: { type: string }
+                  data:
+                    $ref: "#/components/schemas/StoryIdeasData"
+        "400":
+          description: Missing or unsupported locale
+        "403":
+          description: Invalid application scope
   /api/v1/ai_novel/public/update:
     get:
       operationId: getAiNovelPublicUpdate
@@ -188,10 +221,31 @@ components:
         requestId: { type: string }
         data:
           $ref: "#/components/schemas/PublicReleaseUpdateData"
+    StoryIdeasData:
+      type: object
+      required: [locale, ideas]
+      additionalProperties: false
+      properties:
+        locale: { type: string }
+        ideas:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required: [genre, prompt]
+            properties:
+              genre: { type: string, description: Empty for unclassified custom prompts }
+              backgroundId: { type: string, description: Optional bundled artwork ID }
+              prompt: { type: string, minLength: 1 }
     KickoffPublicConfig:
       type: object
       additionalProperties: true
       properties:
+        bookCoverIds:
+          type: array
+          items: { type: string }
+          description: Optional ordered selection of bundled artwork IDs for unassigned books.
         recommendedPrompts:
           type: array
           deprecated: true

@@ -90,6 +90,7 @@ SPECS: dict[str, list[str]] = {
         "NotificationQueuedData",
     ],
     "ainovel/public-config.yaml": [
+        "StoryIdeasData",
         "KickoffPublicConfig",
         "AINovelPublicConfig",
         "AINovelNotice",

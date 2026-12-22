@@ -1,3 +1,5 @@
+import { storyIdeasError } from "../../../../src/shared/story-ideas.ts";
+import { StoryIdeasEditor } from "../components/story-ideas-editor";
 import { CloudSyncSettings } from "../components/cloud-sync-settings";
 import { Button, Collapse, Input } from "antd";
 import { useEffect, useMemo, useState } from "react";
@@ -145,7 +147,14 @@ export default function ConfigRoute() {
     }
 
     try {
-      parseConfigText(value);
+      const draft = parseConfigText(value);
+      const issue = selectedAppId === "ai_novel" && storyIdeasError(draft);
+      if (issue) {
+        if (issue.locale === "bookCoverIds") throw new Error("请选择有效且不重复的新书封面。");
+        throw new Error(issue.row
+          ? `开书灵感（${issue.locale}）第 ${issue.row} 行有误。请检查背景、题材格式、空白或重复的提示词。`
+          : `请检查开书灵感的语言配置（${issue.locale || "storyIdeasI18n"}）。`);
+      }
       setEditorError("");
       setSaveModalOpen(true);
     } catch (error) {
@@ -239,6 +248,7 @@ export default function ConfigRoute() {
           </div>
 
           <div className="stack">
+            {selectedAppId === "ai_novel" && <StoryIdeasEditor value={previewValue} disabled={loading} onChange={setValue} />}
             <label className="field">
               <span className="field-label">JSON 配置</span>
               <JsonEditor
