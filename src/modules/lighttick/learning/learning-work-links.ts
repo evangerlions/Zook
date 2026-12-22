@@ -31,8 +31,18 @@ export function learningWorkResultRef(w: LinkWork): LearningWorkLink | null {
   return null;
 }
 
-/** 任务失败后的「调整需求并重试」链接。 */
+/**
+ * 任务失败后的「调整需求并重试」链接。
+ *
+ * 创建页的重试入口只靠 `input.brief` 回填表单；课节（lesson_draft）的输入不含 brief，
+ * 落到创建页只会得到一张空白「创建课程」表单（课程已存在，也没有新建入口）。
+ * 课节失败应回到该课程对应课次的内容生成面板（课程页 `?route=<id>&lesson=<n>`）。
+ */
 export function learningWorkRetryRef(w: LinkWork): LearningWorkLink | null {
   if (w.status !== "failed") return null;
+  if (w.kind === "lesson_draft") {
+    const lesson = w.input?.number ? `&lesson=${w.input.number}` : "";
+    return { path: `/grow/learning?route=${w.routeId}${lesson}&retry=${w.id}`, label: "调整需求并重试" };
+  }
   return { path: `/grow/learning?create=course&route=${w.routeId}&retry=${w.id}`, label: "调整需求并重试" };
 }

@@ -1,7 +1,7 @@
 import type { LightTickOwner } from "../lighttick.types.ts";
 import type { NativeLearningService } from "./native-learning.service.ts";
 import type { LearningRoute, RouteRefinementBasis } from "./learning-route.types.ts";
-import { assertRefinementPreservesStages, courseBrief, courseDocument } from "./learning-route.validation.ts";
+import { assertRefinementPreservesStages, courseBrief, courseDocument, courseLessonBand } from "./learning-route.validation.ts";
 import { identity, integer, text, keys, canonical, digest, fail } from "./native-learning.validation.ts";
 import { TutorObservations } from "./tutor-observations.ts";
 
@@ -50,8 +50,13 @@ export class LearningRouteService {
   save(owner: LightTickOwner, id: string, b: Record<string, unknown>, key: string, authorize?: () => Promise<void>,
     refinement?: RouteRefinementBasis) {
     this.routeId(id); keys(b, ["base_revision", "brief", "document"]);
-    const base = integer(b.base_revision, 0, 2147483646), brief = courseBrief(b.brief), document = courseDocument(b.document, brief);
+    const base = integer(b.base_revision, 0, 2147483646), brief = courseBrief(b.brief);
     return this.native.command(owner, key, "route:save", id, b, async () => {
+      // F5：目标先行（已确认课程目标）的课数由目标范围决定（2..容量），生成侧与落库侧必须同一口径；
+      // 否则 AI 按目标带内少上一节（如 4 周×2 课容量 8 只排 4 课）会在采纳/发布时被精确等值校验 422 拒掉。
+      // 没有确认目标的旧路径保持 weeks×sessions 精确等值。
+      const outcomes = await this.repo.getCourseOutcomes(owner, id);
+      const document = courseDocument(b.document, brief, outcomes?.status === "confirmed" ? courseLessonBand(brief) : undefined);
       const old = await this.repo.learningRoutes.getLearningRoute(owner, id);
       if ((old?.revision ?? 0) !== base || old?.status === "archived") fail(409, "Route changed or was archived; preserve and compare the draft.");
       let basis = refinement ?? old?.refinement;

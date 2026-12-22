@@ -325,7 +325,11 @@ export function validateLearningGeneration(
     const content = work.input.lesson.kind === "review"
       ? includeReviewCaseFacts(originalContent, work.input.course_continuity?.review_case, work.input.prior_lessons)
       : originalContent;
-    const references = text(raw.references, 100000, true);
+    // 没有上传/采集资料时（sources 为空），模型如实返回空 references 是合法的；
+    // 旧校验一律要求 references 非空，会把已经写完整的正文用泛化的「请检查文本内容与长度。」打回。
+    // 只有存在已核对资料时才要求 references 写出资料说明。
+    const references = text(raw.references ?? "", 100000);
+    if (sources.length && !references.trim()) fail(422, "Lesson references must summarize the reviewed sources.");
     for (const section of LESSON_BASE_SECTIONS) {
       if (!content.includes(section)) fail(422, "Lesson teaching sections are incomplete.");
     }
