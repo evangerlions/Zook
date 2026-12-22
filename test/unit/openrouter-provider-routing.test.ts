@@ -4,7 +4,7 @@ import { OpenRouterOpenAICompatibleProvider } from "../../src/services/openroute
 import type { ResolvedLLMCompletionRequest } from "../../src/services/llm-manager.ts";
 import { buildLlmSmokeChatRequest } from "../../src/services/llm-smoke-chat-request.ts";
 
-function createRequest(providerModel = "deepseek/deepseek-v4-flash"): ResolvedLLMCompletionRequest {
+function createRequest(providerModel = "deepseek/deepseek-v4-flash-0731"): ResolvedLLMCompletionRequest {
   return {
     model: {
       provider: "openrouter",
@@ -53,23 +53,21 @@ for (const mode of ["complete", "stream"] as const) {
     });
     assert.deepEqual(body.tools, request.providerOptions?.tools);
     assert.equal(body.tool_choice, "auto");
-    assert.equal(body.enable_thinking, true);
+    assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
     assert.equal(body.max_tokens, 32768);
     assert.equal(body.model, request.model.providerModel);
     assert.deepEqual(request, before);
   });
 
-  test(`OpenRouter ${mode} sends low only on supported import models`, async () => {
+  test(`OpenRouter ${mode} defaults supported routes to low`, async () => {
     for (const [model, supportsLow] of [
       ["deepseek/deepseek-v4.1-flash-1017", true],
-      ["deepseek/deepseek-v4-flash", false],
+      ["unknown/model", false],
     ] as const) {
       const request = createRequest(model);
       request.model.provider = "backup";
       request.model.adapterType = "openrouter";
-      request.providerOptions = { ...request.providerOptions, zookLowReasoning: true };
       const body = await captureBody(request);
-      assert.equal(body.zookLowReasoning, undefined);
       assert.deepEqual(body.reasoning, supportsLow ? { enabled: true, effort: "low" } : undefined);
       assert.deepEqual(body.tools, request.providerOptions.tools);
     }
@@ -105,7 +103,7 @@ for (const mode of ["complete", "stream"] as const) {
     ];
     const before = structuredClone(request);
     const body = await captureBody(request);
-    assert.deepEqual(body.reasoning, { enabled: true });
+    assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
     assert.equal(body.enable_thinking, undefined);
     const messages = body.messages as Array<Record<string, unknown>>;
     assert.equal(messages[1]?.reasoning_content, "prior reasoning");
@@ -142,7 +140,7 @@ for (const mode of ["complete", "stream"] as const) {
 
   test(`OpenRouter ${mode} applies routing to the shared smoke and circuit probe request`, async () => {
     const route = {
-      provider: "openrouter", providerModel: "deepseek/deepseek-v4-flash", enabled: true, weight: 100,
+      provider: "openrouter", providerModel: "deepseek/deepseek-v4-flash-0731", enabled: true, weight: 100,
       openRouter: { provider: { order: ["deepinfra", "gmicloud", "siliconflow"], allow_fallbacks: true } },
     };
     const request = buildLlmSmokeChatRequest({
@@ -162,7 +160,7 @@ for (const mode of ["complete", "stream"] as const) {
   });
 
   test(`OpenRouter ${mode} does not inject a hardcoded policy without route config`, async () => {
-    for (const model of ["deepseek/deepseek-v4-flash", "deepseek/deepseek-v4-pro", "openrouter/free"]) {
+    for (const model of ["deepseek/deepseek-v4-flash-0731", "deepseek/deepseek-v4-pro-0813", "openrouter/free"]) {
       const request = createRequest(model);
       delete request.model.openRouter;
       const body = await captureBody(request);

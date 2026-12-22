@@ -227,3 +227,44 @@ test("the outcome output validator rejects out-of-range and mislabeled outcomes"
     /bloom_process/,
   );
 });
+
+test("F5: saving a goal-first course accepts the outcome band instead of requiring exactly weeks × sessions", async () => {
+  const weekly = { title: "核对课", goal: "独立核对周报", level: "Beginner", minutes: 20, pacing: "weekly" as const, weeks: 2, sessions: 2 };
+  const doc = (count: number) => ({
+    prerequisites: "会用表格",
+    stages: [{ title: "基础", goal: "会核对" }],
+    lessons: Array.from({ length: count }, (_, i) => ({
+      number: i + 1, topic: `第${i + 1}课`, goal: "能完成核对", exercise: "照清单核对样例",
+      assessment: "给出结论", minutes: 15, stage: 1, kind: i === count - 1 ? "review" : "lesson",
+      requires: i === 0 ? [] : [i],
+    })),
+  });
+  const f = await setup();
+  // 没有目标记录时保持 weeks × sessions 精确等值（2×2=4）。
+  await assert.rejects(
+    f.routes.save(owner, routeId, { base_revision: 1, brief: weekly, document: doc(3) }, "route-save-band-0001"),
+    (e: any) => /Lesson count must match/.test(e.message) && e.statusCode === 422,
+  );
+  // 目标草案未确认（draft）仍不放开。
+  await f.inbox.saveDraft(owner, routeId, draftBody(0), "outcomes-save-band-1", async () => {});
+  await assert.rejects(
+    f.routes.save(owner, routeId, { base_revision: 1, brief: weekly, document: doc(3) }, "route-save-band-0002"),
+    (e: any) => /Lesson count must match/.test(e.message) && e.statusCode === 422,
+  );
+  await f.inbox.answer(owner, routeId, { n: 1, decision: "adopt" }, "outcomes-answer-band-1", async () => {});
+  await f.inbox.answer(owner, routeId, { n: 2, decision: "adopt" }, "outcomes-answer-band-2", async () => {});
+  await f.inbox.answer(owner, routeId, { n: 3, decision: "adopt" }, "outcomes-answer-band-3", async () => {});
+  // 目标确认后 3 课（落在 2..4 带宽内）可以采纳/保存，继续按精确 4 课校验就会 422。
+  const saved = await f.routes.save(owner, routeId, { base_revision: 1, brief: weekly, document: doc(3) }, "route-save-band-0003");
+  assert.equal(saved.document.lessons.length, 3);
+  assert.equal(saved.brief.pacing, "weekly");
+  // 超过容量（5 > 4）与少于下限（1 < 2）仍然被拒。
+  await assert.rejects(
+    f.routes.save(owner, routeId, { base_revision: 2, brief: weekly, document: doc(5) }, "route-save-band-0004"),
+    (e: any) => /Lesson count must match/.test(e.message) && e.statusCode === 422,
+  );
+  await assert.rejects(
+    f.routes.save(owner, routeId, { base_revision: 2, brief: weekly, document: doc(1) }, "route-save-band-0005"),
+    (e: any) => /Lesson count must match/.test(e.message) && e.statusCode === 422,
+  );
+});

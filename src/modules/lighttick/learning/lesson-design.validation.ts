@@ -119,7 +119,12 @@ function exerciseRubric(value: unknown): Array<{ id: string; title: string; stan
     const item = object(entry);
     // 允许带回服务端 id（发布态 design 回传再校验），但一律按顺序重算 c1..c8，不采信任何传入 id。
     keys(item, ["title", "standard", "id"]);
-    const title = text(item.title, 200, true), standard = text(item.standard, 400, true);
+    // 具名报错：通用 text() 的「请检查文本内容与长度。」看不出是哪一项导致整节课被打回。
+    if (typeof item.title !== "string" || !item.title.trim() || item.title.length > 200)
+      fail(422, `Lesson exercise_rubric item ${index + 1} needs a non-empty title (at most 200 characters).`);
+    if (typeof item.standard !== "string" || !item.standard.trim() || item.standard.length > 400)
+      fail(422, `Lesson exercise_rubric item ${index + 1} needs a non-empty standard (at most 400 characters).`);
+    const title = item.title, standard = item.standard;
     if (titles.has(title)) fail(422, "Lesson exercise_rubric titles must be unique.");
     titles.add(title);
     return { id: `c${index + 1}`, title, standard };
@@ -128,7 +133,11 @@ function exerciseRubric(value: unknown): Array<{ id: string; title: string; stan
 
 function stringArray(value: unknown, max: number, label: string): string[] {
   if (!Array.isArray(value) || value.length > max) fail(422, `${label} must be a bounded list.`);
-  return value.map(entry => text(entry, 400, true));
+  return value.map(entry => {
+    if (typeof entry !== "string" || !entry.trim() || entry.length > 400)
+      fail(422, `${label} entries must be non-empty text (at most 400 characters).`);
+    return entry;
+  });
 }
 
 /**
@@ -142,7 +151,9 @@ export function validateLessonDesign(raw: unknown, blueprint: LessonBlueprint, c
     "estimated_practice_minutes", "exercise_rubric", "covers", "design_check"]);
 
   // 2.2 主概念：必须是蓝图 topic 的开头，且本身是个概念而非单字。两者缺一都能靠「的」「是」这类碎片骗过门禁。
-  const primaryConcept = text(design.primary_concept, 200, true).trim();
+  if (typeof design.primary_concept !== "string" || !design.primary_concept.trim() || design.primary_concept.length > 200)
+    fail(422, "Lesson primary_concept must be non-empty text (at most 200 characters).");
+  const primaryConcept = design.primary_concept.trim();
   const cjkLength = (primaryConcept.match(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) ?? []).length;
   const latinWords = (primaryConcept.match(/[A-Za-z][A-Za-z'-]*/g) ?? []).length;
   if (cjkLength < 2 && latinWords < 1) {
@@ -168,7 +179,9 @@ export function validateLessonDesign(raw: unknown, blueprint: LessonBlueprint, c
   }
 
   // 2.3 目标：必须含可观察行为动词，「了解 / 熟悉」这类不可核对的表述判失败。
-  const objective = text(design.objective, 1000, true);
+  if (typeof design.objective !== "string" || !design.objective.trim() || design.objective.length > 1000)
+    fail(422, "Lesson objective must be non-empty text (at most 1000 characters).");
+  const objective = design.objective;
   const lower = objective.toLowerCase();
   // 目标写错是可以修的：把原话带进拒绝理由，并允许一次定向重出，而不是让措辞随机性否决整节课。
   const objectiveFailure = (message: string): never => {

@@ -23,7 +23,7 @@ export const ALIYUN_TOKEN_PLAN_CHAT_MODELS = [
   tokenPlanModel("qwen3.7-plus", "Qwen 3.7 Plus"),
   tokenPlanModel("qwen3.7-max", "Qwen 3.7 Max"),
   tokenPlanModel("qwen3.6-flash", "Qwen 3.6 Flash"),
-  tokenPlanModel("deepseek-v4-pro", "DeepSeek V4 Pro"),
+  tokenPlanModel("deepseek-v4-pro", "DeepSeek V4 Pro", "deepseek-v4-pro-0813"),
   tokenPlanModel("deepseek-v4-flash", "DeepSeek V4 Flash", "deepseek-v4-flash-0731"),
   tokenPlanModel("glm-5.2", "GLM 5.2"),
   tokenPlanModel("glm-5.3", "GLM 5.3"),

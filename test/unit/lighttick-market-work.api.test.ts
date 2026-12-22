@@ -76,6 +76,10 @@ test("market HTTP contract publishes owner-only CSV snapshots without requiring 
     cap.suppliers.find((p: any) => p.supplier === "tushare").enabled,
     false,
   );
+  assert.equal(
+    cap.suppliers.find((p: any) => p.supplier === "eastmoney").enabled,
+    true,
+  );
   const w = check("Work", await call("market/work", "POST", b));
   assert.equal(w.status, "queued");
   await runtime.worker!.market!.execute(owner, w.id);
@@ -131,7 +135,7 @@ test("market HTTP contract publishes owner-only CSV snapshots without requiring 
       {
         instrument_id: b.instrument_id,
         base_revision: 1,
-        supplier: "eastmoney",
+        supplier: "tencent",
         start: b.start,
         end: b.end,
       },

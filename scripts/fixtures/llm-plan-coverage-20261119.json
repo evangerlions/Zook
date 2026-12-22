@@ -15,7 +15,7 @@
     { "provider": "bailian_token_plan", "modelKey": "qwen3.7-plus", "providerModels": ["qwen3.7-plus"], "availability": "listed" },
     { "provider": "bailian_token_plan", "modelKey": "qwen3.7-max", "providerModels": ["qwen3.7-max"], "availability": "listed" },
     { "provider": "bailian_token_plan", "modelKey": "qwen3.6-flash", "providerModels": ["qwen3.6-flash"], "availability": "listed" },
-    { "provider": "bailian_token_plan", "modelKey": "deepseek-v4-pro", "providerModels": ["deepseek-v4-pro", "deepseek-v4-pro-0813"], "availability": "listed" },
+    { "provider": "bailian_token_plan", "modelKey": "deepseek-v4-pro", "providerModels": ["deepseek-v4-pro-0813"], "availability": "listed" },
     { "provider": "bailian_token_plan", "modelKey": "deepseek-v4-flash", "providerModels": ["deepseek-v4-flash-0731", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017"], "availability": "listed" },
     { "provider": "bailian_token_plan", "modelKey": "glm-5.2", "providerModels": ["glm-5.2"], "availability": "listed" },
     { "provider": "bailian_token_plan", "modelKey": "glm-5.3", "providerModels": ["glm-5.3"], "availability": "listed" },

@@ -227767,6 +227767,195 @@ export type LightTickInvestmentMarketCapabilitiesEnvelope = {
   "requestId": string;
 };
 
+export const LightTickInvestmentInstrumentCandidateSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "code",
+    "market",
+    "kind"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^\\d{6}$"
+    },
+    "market": {
+      "type": "string",
+      "enum": [
+        "SSE",
+        "SZSE"
+      ]
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "stock",
+        "etf"
+      ]
+    }
+  }
+} as const;
+
+export type LightTickInvestmentInstrumentCandidate = {
+  "name": string;
+  "code": string;
+  "market": "SSE" | "SZSE";
+  "kind": "stock" | "etf";
+};
+
+export const LightTickInvestmentInstrumentSearchSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "code",
+          "market",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          },
+          "market": {
+            "type": "string",
+            "enum": [
+              "SSE",
+              "SZSE"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "stock",
+              "etf"
+            ]
+          }
+        }
+      }
+    }
+  }
+} as const;
+
+export type LightTickInvestmentInstrumentSearch = {
+  "items": (
+{
+  "name": string;
+  "code": string;
+  "market": "SSE" | "SZSE";
+  "kind": "stock" | "etf";
+}
+)[];
+};
+
+export const LightTickInvestmentInstrumentSearchEnvelopeSchema = {
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "code",
+    "message",
+    "data",
+    "requestId"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "enum": [
+        "OK"
+      ]
+    },
+    "message": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "code",
+              "market",
+              "kind"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 60
+              },
+              "code": {
+                "type": "string",
+                "pattern": "^\\d{6}$"
+              },
+              "market": {
+                "type": "string",
+                "enum": [
+                  "SSE",
+                  "SZSE"
+                ]
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "stock",
+                  "etf"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "requestId": {
+      "type": "string"
+    }
+  }
+} as const;
+
+export type LightTickInvestmentInstrumentSearchEnvelope = {
+  "code": "OK";
+  "message": string;
+  "data": {
+  "items": (
+{
+  "name": string;
+  "code": string;
+  "market": "SSE" | "SZSE";
+  "kind": "stock" | "etf";
+}
+)[];
+};
+  "requestId": string;
+};
+
 export const LightTickInvestmentOpeningSchema = {
   "type": "object",
   "additionalProperties": false,
@@ -294110,9 +294299,12 @@ export const GeneratedPublicContractNames = [
   "LightTickInvestmentCash",
   "LightTickInvestmentFill",
   "LightTickInvestmentInstrument",
+  "LightTickInvestmentInstrumentCandidate",
   "LightTickInvestmentInstrumentCreate",
   "LightTickInvestmentInstrumentCreateEnvelope",
   "LightTickInvestmentInstrumentEnvelope",
+  "LightTickInvestmentInstrumentSearch",
+  "LightTickInvestmentInstrumentSearchEnvelope",
   "LightTickInvestmentInstrumentUpdate",
   "LightTickInvestmentInstrumentWrite",
   "LightTickInvestmentInstruments",

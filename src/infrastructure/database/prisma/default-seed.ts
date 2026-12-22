@@ -365,6 +365,14 @@ export function buildDefaultSeed(
           featureFlags: { guestSessions: false, accountUpgrade: false,
             aiPlanning: false, offlineSync: false, notifications: false },
           settings: { apiBasePath: "/api/v1/lighttick", runtimeScope: "full" },
+          investment_market: {
+            providers: {
+              csv: { enabled: true },
+              tushare: { enabled: false },
+              eastmoney: { enabled: true },
+              tencent: { enabled: false },
+            },
+          },
         }, null, 2),
         updatedAt: "2026-08-19T00:00:00.000Z",
       },

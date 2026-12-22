@@ -277,3 +277,21 @@ test("without given material the invented facts check is left unverified instead
   assert.ok(!result.repairable.some(reason => /teaching fiction/.test(reason)), JSON.stringify(result));
   assert.ok(result.unverified.includes("invented_facts:no_sources_to_check"));
 });
+
+// P0-2：无资料来源的课节，模型如实返回空 references 不应被「请检查文本内容与长度。」打回；
+// 只有存在已核对资料时才要求写 references。
+test("a lesson with no sources may return empty references", () => {
+  const work = { kind: "lesson_draft", input: { lesson: blueprint, sources: [] } } as unknown as LearningWork;
+  const prepared = { work, sources: [], quotes: [], sceneKey: "lighttick.learning_lesson.v1", promptVersion: "test" } as any;
+  const output = { text: JSON.stringify({ content: body({ visibleChars: 400 }), references: "", design: design() }), finishReason: "stop", provider: "fake", providerModel: "fake" };
+  const draft = validateLearningGeneration(prepared, output) as Record<string, any>;
+  assert.equal(draft.references, "");
+});
+
+test("a lesson with reviewed sources requires non-empty references", () => {
+  const source = { digest: "d1", source: { id: "s1", title: "资料", text: "资料来源正文" }, content: "资料来源正文" };
+  const work = { kind: "lesson_draft", input: { lesson: blueprint, sources: [source] } } as unknown as LearningWork;
+  const prepared = { work, sources: [source], quotes: [], sceneKey: "lighttick.learning_lesson.v1", promptVersion: "test" } as any;
+  const output = { text: JSON.stringify({ content: body({ visibleChars: 400 }), references: "", design: design() }), finishReason: "stop", provider: "fake", providerModel: "fake" };
+  assert.throws(() => validateLearningGeneration(prepared, output), (error: any) => error.statusCode === 422 && /references must summarize/.test(error.message));
+});

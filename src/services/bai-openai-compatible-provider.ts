@@ -7,10 +7,6 @@ export const DEFAULT_BAI_BASE_URL = "https://api.b.ai/v1";
 export const BAI_GLM_5_3_FLASH_MODEL = "glm-5.3-flash";
 export const BAI_MINIMAX_M3_MODEL = "minimax-m3";
 
-/**
- * B.AI's GLM-5.3-Flash keeps reasoning enabled and defaults it to `max`.
- * Its low-effort mode preserves room for visible text in ordinary chat calls.
- */
 export class BaiOpenAICompatibleProvider extends BailianOpenAICompatibleProvider {
   constructor(options: BailianOpenAICompatibleProviderOptions = {}) {
     super({
@@ -33,14 +29,11 @@ export class BaiOpenAICompatibleProvider extends BailianOpenAICompatibleProvider
     request: ResolvedLLMCompletionRequest,
   ): ResolvedLLMCompletionRequest {
     const providerOptions = request.providerOptions;
-    const needsGlmReasoningEffort =
-      request.model.providerModel === BAI_GLM_5_3_FLASH_MODEL &&
-      providerOptions?.reasoning_effort === undefined;
     const needsMinimaxReasoningSplit =
       request.model.providerModel === BAI_MINIMAX_M3_MODEL &&
       providerOptions?.reasoning_split === undefined;
 
-    if (!needsGlmReasoningEffort && !needsMinimaxReasoningSplit) {
+    if (!needsMinimaxReasoningSplit) {
       return request;
     }
 
@@ -48,8 +41,7 @@ export class BaiOpenAICompatibleProvider extends BailianOpenAICompatibleProvider
       ...request,
       providerOptions: {
         ...providerOptions,
-        ...(needsGlmReasoningEffort ? { reasoning_effort: "low" } : {}),
-        ...(needsMinimaxReasoningSplit ? { reasoning_split: true } : {}),
+        reasoning_split: true,
       },
     };
   }
