@@ -571,6 +571,32 @@ test("a repairable code gate violation triggers exactly one targeted regeneratio
   assert.equal(result.output.solvability.repairs, 1);
 });
 
+test("missing a required lesson section triggers one targeted regeneration", async () => {
+  // 线上第 3 课真实事故：模型把「迁移任务」写成「迁移练习」，正文其余部分完整。
+  const missing = {
+    content: tenSections().replace("## 迁移任务", "## 迁移练习"), references: source.title, design: design(),
+  };
+  const f = setup({ lesson: [missing, { content: tenSections(), references: source.title, design: design() }] });
+  const result = await draftLesson(f, "quality-missing-section-repair");
+  assert.equal(result.status, "succeeded", JSON.stringify(result));
+  assert.equal(f.calls.length, 3, "lesson, one targeted regeneration, one blind solve");
+  const repair = f.calls[1]!.instruction;
+  assert.match(repair, /repair_targets/);
+  assert.match(repair, /迁移任务/);
+  assert.equal(result.output.solvability.repairs, 1);
+});
+
+test("a missing section that survives all regenerations still fails", async () => {
+  const missing = {
+    content: tenSections().replace("## 迁移任务", "## 迁移练习"), references: source.title, design: design(),
+  };
+  const f = setup({ lesson: [missing, missing, missing, missing] });
+  const result = await draftLesson(f, "quality-missing-section-second-fail");
+  assert.equal(result.status, "failed", JSON.stringify(result));
+  assert.equal(result.error_code, "LEARNING_OUTPUT_INVALID");
+  assert.equal(f.calls.length, 4, "三次修复用尽后不再重出");
+});
+
 test("a code gate violation that survives all regenerations fails and is never published", async () => {
   const violation = { content: tenSections("以下哪项不属于已核实事实？"), references: source.title, design: design() };
   const f = setup({ lesson: [violation, violation, violation, violation] });
