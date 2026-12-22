@@ -130,14 +130,21 @@ export class LlmRequestResolver {
       );
     }
 
-    const modelKey = requestedModelKey || commonConfig.defaultModelKey;
-    if (!modelKey) {
+    const requestedKey = requestedModelKey || commonConfig.defaultModelKey;
+    if (!requestedKey) {
       throw new ApplicationError(
         503,
         "LLM_SERVICE_NOT_CONFIGURED",
         "LLM default modelKey is not configured.",
       );
     }
+
+    // 平台模型配置已收敛为统一逻辑标识后，仍被旧场景引用的模型键（如 LightTick 的
+    // novel-structured）可能已不在 models 中；缺失时回退到平台默认对话模型，避免整条
+    // 生成链路因单个历史别名不可用。配置校验保证 defaultModelKey 指向已存在的 chat 模型。
+    const modelKey = commonConfig.models.some((item) => item.key === requestedKey)
+      ? requestedKey
+      : commonConfig.defaultModelKey;
 
     const selection = await this.resolveConfiguredModel(
       commonConfig,

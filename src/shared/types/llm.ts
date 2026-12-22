@@ -255,6 +255,7 @@ export interface AdminLlmMetricsDocument {
   timezone: string;
   range: LlmMetricsRange;
   granularity: LlmMetricsGranularity;
+  appId?: string;
   operation?: LlmMetricsOperation;
   provider?: string;
   providerModel?: string;

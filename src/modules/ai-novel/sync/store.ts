@@ -12,6 +12,12 @@ import {
   type Policy,
 } from "./protocol.ts";
 
+// Source details travel with each draft but do not make identical text diverge.
+function comparableChapter(content: Data) {
+  const { editedAtMs, editClient, ...chapter } = content;
+  return chapter;
+}
+
 type Query = Pick<PoolClient, "query">;
 
 // JSON object key order can change when a queued operation is restored.
@@ -104,7 +110,23 @@ export async function syncCommand(
     overQuota: count > policy.maxBooks,
     maxBooks: policy.maxBooks,
   });
-  if (action === "status") return status();
+  if (action === "status") {
+    const result = status();
+    if (body.bookIds === undefined || !result.accepted || result.localOnly || result.overQuota)
+      return result;
+    const ids = body.bookIds;
+    if (!Array.isArray(ids) || ids.length > 256) invalid();
+    // One indexed lookup per requested book, including tombstones.
+    const { rows } = await db.query(
+      `SELECT b.book, latest.seq FROM unnest($2::text[]) AS b(book)
+       CROSS JOIN LATERAL (
+         SELECT seq FROM zook_ainovel_sync_changes
+         WHERE owner=$1 AND book=b.book ORDER BY seq DESC LIMIT 1
+       ) latest`,
+      [owner, ids.map(id)],
+    );
+    return { ...result, bookVersions: Object.fromEntries(rows.map(r => [r.book, String(r.seq)])) };
+  }
   // Only explicit management actions may proceed while transfers are frozen.
   // Check under the account lock, including retries of earlier operations.
   if (
@@ -297,6 +319,13 @@ export async function syncCommand(
       }
       if (kind === "saveChapter") {
         if (
+          (content.editedAtMs !== undefined &&
+            (!Number.isSafeInteger(content.editedAtMs) ||
+              Number(content.editedAtMs) <= 0 ||
+              Number(content.editedAtMs) > 253402300799999)) ||
+          (content.editClient !== undefined &&
+            (typeof content.editClient !== "string" ||
+              !/^[a-zA-Z0-9]{1,24}$/.test(content.editClient))) ||
           !Number.isSafeInteger(content.index) ||
           Number(content.index) < 1 ||
           typeof content.text !== "string" ||
@@ -365,7 +394,10 @@ export async function syncCommand(
         if (!conflict.rowCount)
           return { status: "STALE_VERSION", version: current.seq };
         data = { kind, content, resolved: conflictSeq };
-      } else if (current && isDeepStrictEqual(merged, current.data.content)) {
+      } else if (current &&
+        (kind === "saveChapter"
+          ? isDeepStrictEqual(comparableChapter(merged), comparableChapter(current.data.content))
+          : isDeepStrictEqual(merged, current.data.content))) {
         return save({ status: "ok", seq: current.seq, generation, object });
       } else if (
         kind === "saveChapter" &&

@@ -3532,6 +3532,7 @@ test("admin llm service API stores versioned common config and exposes metrics",
   await runtime.database.llmObservabilityStore.recordObservation({
     callId: "admin_metric_bailian",
     occurredAt: now.toISOString(),
+    appId: "ai_novel",
     routingModelKey: "kimi2.5",
     provider: "bailian",
     providerModel: "kimi/kimi-k2.5",
@@ -3549,6 +3550,7 @@ test("admin llm service API stores versioned common config and exposes metrics",
   await runtime.database.llmObservabilityStore.recordObservation({
     callId: "admin_metric_volcengine",
     occurredAt: now.toISOString(),
+    appId: "lighttick",
     routingModelKey: "kimi2.5",
     provider: "unavailable-fixture",
     providerModel: "kimi-2.5",
@@ -3591,6 +3593,17 @@ test("admin llm service API stores versioned common config and exposes metrics",
   assert.equal(defaultMetricsResponse.statusCode, 200);
   assert.equal(defaultMetricsResponse.body.data.range, "48h");
   assert.equal(defaultMetricsResponse.body.data.granularity, "hour");
+
+  const appMetricsResponse = await runtime.app.handle({
+    method: "GET",
+    path: "/api/v1/admin/apps/common/llm-service/metrics",
+    headers,
+    query: { range: "24h", appId: "lighttick" },
+  });
+  assert.equal(appMetricsResponse.statusCode, 200);
+  assert.equal(appMetricsResponse.body.data.appId, "lighttick");
+  assert.equal(appMetricsResponse.body.data.summary.requestCount, 1);
+  assert.equal(appMetricsResponse.body.data.healthFailures.items[0]?.errorCode, "upstream_unavailable");
 
   const chatMetricsResponse = await runtime.app.handle({
     method: "GET",

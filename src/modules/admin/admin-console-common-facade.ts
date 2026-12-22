@@ -117,8 +117,9 @@ export class AdminConsoleCommonFacade {
     provider?: string,
     operation?: "chat" | "embedding",
     providerModel?: string,
+    appId?: string,
   ): Promise<AdminLlmMetricsDocument> {
-    return this.commonConfig.getLlmMetrics(range, provider, operation, providerModel);
+    return this.commonConfig.getLlmMetrics(range, provider, operation, providerModel, appId);
   }
 
   async getLlmModelMetrics(

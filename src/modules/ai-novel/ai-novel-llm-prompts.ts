@@ -1,3 +1,4 @@
+import { editorSettingsTool } from "./tools/writing-page-tools.ts";
 import { WritingSystemPromptAssembler } from "./prompts/writing-system-prompt-assembler.ts";
 import { assembleWritingSystemPromptV2 } from "./prompts/writing-system-prompt-v2.ts";
 import { isAiNovelClientVersionAtLeast } from "./ai-novel-client-version.ts";
@@ -78,6 +79,7 @@ export function buildAiNovelPromptAssembly(input: {
     const usesWritingV2 = isPi && isAiNovelClientVersionAtLeast(input.appVersion, "1.9.0");
     const tools = usesWritingV2
       ? visibleTools.filter(tool => !legacyWritingContextToolNames.has(tool.name)).map(tool => {
+          if (tool.name === editorSettingsTool.name && isAiNovelClientVersionAtLeast(input.appVersion, "2.0.0")) return editorSettingsTool;
           if (tool === readDraftTool) return chapterTargetedReadDraftTool;
           if (tool === writeDraftTool) return chapterTargetedWriteDraftTool;
           if (tool.name === writingPageContextTool.name) return writingPageContextTool;

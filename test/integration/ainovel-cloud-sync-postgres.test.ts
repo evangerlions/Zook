@@ -76,6 +76,22 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
     run("operations", data, c, user);
   const accept = (user: string) => run("consent", { agreement }, a, user);
 
+  await t.test("status scopes version strings to requested books and owner", async () => {
+    const user = "CN:versions";
+    const status = (bookIds: unknown) => run("status", { bookIds }, a, user);
+    await accept(user);
+    await accept("CN:versions-other");
+    await write({ ...enroll, book: "other" }, a, "CN:versions-other");
+    await write(enroll, a, user);
+    const saved = await write(draft, a, user);
+    assert.deepEqual((await status(["b", "other"])).bookVersions, { b: saved.seq });
+    assert.deepEqual((await status(["other"])).bookVersions, {});
+    assert.equal((await run("status", {}, a, user)).bookVersions, undefined);
+    await assert.rejects(status(["bad id"]), { statusCode: 400 });
+    const deleted = await write({ book: "b", kind: "delete", generation: 1, baseVersion: saved.seq }, a, user);
+    assert.deepEqual((await status(["b"])).bookVersions, { b: deleted.seq });
+  });
+
   await t.test(
     "dialogues use independent progress, replay protection and clear precedence",
     async () => {
@@ -424,6 +440,9 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
       );
       assert.equal((await write({ ...draft, baseVersion: "2" })).seq, "2");
       assert.equal((await write(draft)).seq, "2");
+      assert.equal((await write({ ...draft, content: {
+        ...draft.content, editedAtMs: 1700000000000, editClient: "Web",
+      }})).seq, "2");
     },
   );
 
@@ -435,7 +454,7 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
           write(
             {
               ...draft,
-              content: { ...draft.content, text: "alternative" + i },
+              content: { ...draft.content, text: "alternative" + i, editClient: i ? "iOS" : "macOS", editedAtMs: 1700000000000 + i },
               baseVersion: "2",
             },
             c,
@@ -450,6 +469,10 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
         changes.map((r) => r.data.kind),
         ["saveChapter", "conflict"],
       );
+      const clash = changes[1].data as unknown as { original: Data; content: Data };
+      assert.deepEqual(clash.original, changes[0].data.content);
+      assert.notEqual(clash.original.editClient, clash.content.editClient);
+      assert.notEqual(clash.original.editedAtMs, clash.content.editedAtMs);
       assert.deepEqual(changes.map((r) => r.data.content.text).sort(), [
         "alternative0",
         "alternative1",

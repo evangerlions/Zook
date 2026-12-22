@@ -39,7 +39,7 @@ export const adminLlmApi={
     );
   },
 
-  getLlmMetrics(range: LlmMetricsRange, filters: { provider?: string; providerModel?: string; operation?: "chat" | "embedding" } = {}) {
+  getLlmMetrics(range: LlmMetricsRange, filters: { provider?: string; providerModel?: string; operation?: "chat" | "embedding"; appId?: string } = {}) {
     const query = new URLSearchParams(cleanQuery({ range, ...filters }));
     return requestJson<AdminLlmMetricsDocument>(adminPath(`/apps/common/llm-service/metrics?${query.toString()}`));
   },
