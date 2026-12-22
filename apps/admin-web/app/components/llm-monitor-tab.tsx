@@ -17,7 +17,7 @@ const RANGE_OPTIONS: LlmMetricsRange[] = ["24h", "48h", "7d", "30d"];
 
 export function LlmMonitorTab() {
   const dashboard = useLlmOperationsDashboard();
-  const { setNotice } = useAdminSession();
+  const { apps, setNotice } = useAdminSession();
   const [resettingCircuitKey, setResettingCircuitKey] = useState("");
   const metrics = dashboard.metrics;
 
@@ -30,6 +30,20 @@ export function LlmMonitorTab() {
             onChange={(value) => dashboard.setRange(value as LlmMetricsRange)}
             options={RANGE_OPTIONS}
             value={dashboard.range}
+          />
+          <Select
+            aria-label="应用"
+            className="llm-filter-select"
+            onChange={(value) => dashboard.setAppId(value)}
+            options={[
+              { label: "全部应用", value: "" },
+              ...apps.map((app) => ({
+                label: app.appId === "ai_novel" ? "AINovel" : app.appName,
+                value: app.appId,
+              })),
+            ]}
+            showSearch
+            value={dashboard.appId}
           />
           <Select
             aria-label="调用类型"
@@ -78,7 +92,7 @@ export function LlmMonitorTab() {
         <div className="llm-data-meta">
           <span>时区 {metrics.timezone}</span>
           <span>更新于 {formatTimestamp(metrics.generatedAt)}</span>
-          <span>当前内容：{metrics.operation ?? "全部类型"} · {metrics.provider ?? "全部 Provider"} · {metrics.providerModel ?? "全部 Model"}</span>
+          <span>当前内容：{metrics.appId ? `应用 ${metrics.appId}` : "全部应用"} · {metrics.operation ?? "全部类型"} · {metrics.provider ?? "全部 Provider"} · {metrics.providerModel ?? "全部 Model"}</span>
           {metrics.dataAvailableSince ? <Tag>数据自 {formatTimestamp(metrics.dataAvailableSince)} 起可用</Tag> : null}
           {metrics.models.truncated || metrics.providerMetrics.truncated || metrics.routes.truncated || metrics.crossMetrics.truncated
             ? <Tag color="warning">高基数结果已截断</Tag>

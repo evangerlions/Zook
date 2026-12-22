@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { buildDefaultSeed } from "../../src/infrastructure/database/prisma/default-seed.ts";
 import { createApplication } from "../support/create-test-application.ts";
 
 async function loginAiNovel(runtime: Awaited<ReturnType<typeof createApplication>>) {
@@ -307,4 +308,49 @@ test("Shanghai hourly statistics, sources and ranking stay scoped to complete sn
     { books: books.slice().reverse() }, { books: [books[1], books[1]] }]) {
     await assert.rejects(service.recordSnapshot(auth, { ...input, ...bad }, now), /Invalid statistics/);
   }
+});
+
+test("token usage records LightTick under its own app only", async () => {
+  const seed = buildDefaultSeed(undefined, { includeLightTick: true });
+  seed.appUsers!.push({
+    id: "app_user_alice_lighttick",
+    appId: "lighttick",
+    userId: "user_alice",
+    status: "ACTIVE",
+    accountRegion: "UNKNOWN",
+    joinedAt: "2026-07-02T00:00:00.000Z",
+  });
+  const runtime = await createApplication({ lighttickEnabled: true, seed });
+  const now = new Date("2026-07-02T10:00:00+08:00");
+
+  await runtime.services.aiNovelStatisticsService.recordTokenUsage({
+    appId: "lighttick",
+    userId: "user_alice",
+    totalTokens: 321,
+    occurredAt: now,
+    source: "chat",
+  });
+  await runtime.services.aiNovelStatisticsService.recordTokenUsage({
+    appId: "other_app",
+    userId: "user_alice",
+    totalTokens: 999,
+    occurredAt: now,
+    source: "chat",
+  });
+
+  const lightTickRows = await runtime.database.listAiNovelDailyStatistics({
+    appId: "lighttick",
+    userId: "user_alice",
+    dateFrom: "2026-07-02",
+    dateTo: "2026-07-02",
+  });
+  assert.equal(lightTickRows.length, 1);
+  assert.equal(lightTickRows[0]?.tokens, 321);
+  assert.equal(lightTickRows[0]?.chatTokens, 321);
+
+  const otherRows = await runtime.database.listAiNovelDailyStatistics({
+    appId: "other_app",
+    userId: "user_alice",
+  });
+  assert.equal(otherRows.length, 0);
 });

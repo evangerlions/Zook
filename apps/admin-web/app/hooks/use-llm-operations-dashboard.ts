@@ -12,6 +12,7 @@ const AUTO_REFRESH_MS = 60_000;
 
 export function useLlmOperationsDashboard() {
   const [range, setRange] = useState<LlmMetricsRange>("48h");
+  const [appId, setAppId] = useState("");
   const [operation, setOperation] = useState<"" | LlmMetricsOperation>("");
   const [provider, setProvider] = useState("");
   const [providerModel, setProviderModel] = useState("");
@@ -28,6 +29,7 @@ export function useLlmOperationsDashboard() {
     background ? setRefreshing(true) : setLoading(true);
     try {
       const next = await adminApi.getLlmMetrics(range, {
+        appId: appId || undefined,
         provider: provider || undefined,
         providerModel: providerModel || undefined,
         operation: operation || undefined,
@@ -50,7 +52,7 @@ export function useLlmOperationsDashboard() {
         setRefreshing(false);
       }
     }
-  }, [operation, provider, providerModel, range]);
+  }, [appId, operation, provider, providerModel, range]);
 
   useEffect(() => {
     void refresh(false);
@@ -79,6 +81,7 @@ export function useLlmOperationsDashboard() {
   }, [loading, providerModel, providerModelOptions]);
 
   return {
+    appId,
     autoRefresh,
     clearFilterNotice: () => setFilterNotice(""),
     error,
@@ -99,6 +102,7 @@ export function useLlmOperationsDashboard() {
       setProviderModel(nextProviderModel);
       if (nextOperation) setOperation(nextOperation);
     },
+    setAppId,
     setAutoRefresh,
     setOperation,
     setProvider,
