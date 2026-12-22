@@ -125,8 +125,8 @@ for (const [provider, providerModel] of [
     const model = { provider, providerModel, modelKey: "auto", resolvedModelKey: providerModel };
     const resolve = (providerOptions: Record<string, unknown>) =>
       resolveLowReasoningOptions({ model, messages: [], providerOptions });
-    assert.deepEqual(resolve({ enable_thinking: true }), { enable_thinking: true, thinking_budget: 50 });
-    for (const options of [{ enable_thinking: false }, { thinking_budget: 512 }, { reasoning_effort: "high" }]) {
+    assert.deepEqual(resolve({ enable_thinking: true }), { enable_thinking: true, thinking_budget: 512 });
+    for (const options of [{ enable_thinking: false }, { thinking_budget: 1024 }, { reasoning_effort: "high" }]) {
       assert.deepEqual(resolve(options), options);
     }
   });

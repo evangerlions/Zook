@@ -64,7 +64,7 @@ export function resolveLowReasoningOptions(
     case "bailian_token_plan":
       // Budget-only Qwen routes. A one-token budget intermittently yielded empty text on 3.6 Plus.
       if (["qwen3.6-plus", "qwen3.7-plus", "qwen3.7-max"].includes(providerModel)) {
-        return { ...options, thinking_budget: 50 };
+        return { ...options, thinking_budget: 512 };
       }
       // Bailian maps low and medium to high on GLM 5.2.
       if (providerModel === "glm-5.2") {
