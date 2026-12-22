@@ -206,6 +206,7 @@ export class AdminConsoleCommonConfig {
     provider?: string,
     operation?: "chat" | "embedding",
     providerModel?: string,
+    appId?: string,
   ): Promise<AdminLlmMetricsDocument> {
     const snapshot = await this.commonLlmConfigService.getRuntimeConfigSnapshot();
     const config = snapshot?.config ?? await this.commonLlmConfigService.getCurrentConfig();
@@ -217,6 +218,7 @@ export class AdminConsoleCommonConfig {
         provider,
         operation,
         providerModel,
+        appId,
         configRevision: snapshot?.revision,
         configUpdatedAt: snapshot?.updatedAt,
       },

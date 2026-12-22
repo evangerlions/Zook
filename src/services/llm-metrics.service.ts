@@ -82,6 +82,7 @@ export class LlmMetricsService {
       timezone: DEFAULT_TIMEZONE,
       range,
       granularity: window.granularity,
+      appId: query.appId,
       operation: query.operation,
       provider: query.provider,
       providerModel: query.providerModel,

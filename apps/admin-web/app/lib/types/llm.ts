@@ -221,6 +221,7 @@ export interface AdminLlmMetricsDocument {
   timezone: string;
   range: LlmMetricsRange;
   granularity: "hour" | "day";
+  appId?: string;
   operation?: LlmMetricsOperation;
   provider?: string;
   providerModel?: string;

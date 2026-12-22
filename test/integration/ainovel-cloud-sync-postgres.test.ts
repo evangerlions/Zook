@@ -440,6 +440,9 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
       );
       assert.equal((await write({ ...draft, baseVersion: "2" })).seq, "2");
       assert.equal((await write(draft)).seq, "2");
+      assert.equal((await write({ ...draft, content: {
+        ...draft.content, editedAtMs: 1700000000000, editClient: "Web",
+      }})).seq, "2");
     },
   );
 
@@ -451,7 +454,7 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
           write(
             {
               ...draft,
-              content: { ...draft.content, text: "alternative" + i },
+              content: { ...draft.content, text: "alternative" + i, editClient: i ? "iOS" : "macOS", editedAtMs: 1700000000000 + i },
               baseVersion: "2",
             },
             c,
@@ -466,6 +469,10 @@ test("AINovel cloud sync, independent PostgreSQL sessions", async (t) => {
         changes.map((r) => r.data.kind),
         ["saveChapter", "conflict"],
       );
+      const clash = changes[1].data as unknown as { original: Data; content: Data };
+      assert.deepEqual(clash.original, changes[0].data.content);
+      assert.notEqual(clash.original.editClient, clash.content.editClient);
+      assert.notEqual(clash.original.editedAtMs, clash.content.editedAtMs);
       assert.deepEqual(changes.map((r) => r.data.content.text).sort(), [
         "alternative0",
         "alternative1",

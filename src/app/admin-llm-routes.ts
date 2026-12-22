@@ -130,11 +130,13 @@ export async function handleAdminGetLlmMetrics(this: BackendRouteContext,
   const provider = parseLlmMetricsProvider(request.query?.provider);
   const operation = parseLlmMetricsOperation(request.query?.operation);
   const providerModel = parseLlmMetricsProvider(request.query?.providerModel);
+  const appId = request.query?.appId?.trim() || undefined;
   const result = await this.adminConsoleService.getLlmMetrics(
     range,
     provider,
     operation,
     providerModel,
+    appId,
   );
 
   await this.auditInterceptor.record({
@@ -148,6 +150,7 @@ export async function handleAdminGetLlmMetrics(this: BackendRouteContext,
       provider,
       operation,
       providerModel,
+      appId,
     },
   });
 

@@ -143,13 +143,18 @@ test("chapter switches preserve the Writing system prompt and tool definitions",
 });
 
 test("Writing uses the book settings schema and preserves old client support", () => {
-  const planFor = (name: string) => buildAiNovelStreamRequestPlan({
+  const planFor = (name: string, appVersion = "1.9.0") => buildAiNovelStreamRequestPlan({
     scene: resolveAiNovelChatScene("write_turn"),
     agentProtocol: "pi-v1",
-    appVersion: "1.9.0",
+    appVersion,
     context: { suppliedTools: [name] },
     messages: [{ role: "user", content: "Turn off first-line indentation." }],
   });
+  const current = planFor("update_book_settings", "2.0.0").providerOptions?.tools ?? [];
+  assert.equal(current.length, 1);
+  const schema = current[0]!.function.parameters as { properties: { patch: { properties: Record<string, { type: string }>; maxProperties: number } } };
+  assert.equal(schema.properties.patch.properties.showParagraphMarks?.type, "boolean");
+  assert.equal(schema.properties.patch.maxProperties, 1);
   const newTools = planFor("update_book_settings").providerOptions?.tools ?? [];
   assert.deepEqual(newTools.map(tool => tool.function.name), ["update_book_settings"]);
   assert.deepEqual(newTools[0]?.function.parameters, {

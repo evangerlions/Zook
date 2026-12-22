@@ -566,7 +566,7 @@ must stay outside Git and runtime images, with permissions restricted to its own
 
 - 工具统计支持 `appId`（默认 `ai_novel`）、`range`（`24h`、`48h` 默认、`7d`、`30d`）和可选 `scene`。返回 `from`、`to`、`totalToolExecutions`、`totalSkillLoads`、`distinctTools`、`distinctSkills` 及按次数排序的 `tools`、`skills`（每项含 `name` 和 `count`）。`scenes` 是当前应用和时间范围内有记录的场景，独立于已选场景。
 - `GET /api/v1/admin/apps/common/llm-service/metrics` 的 `models` 按实际 Provider Model 和调用类型统计，并按当前范围 Token/调用量返回有界结果。
-- metrics 默认范围为 `48h`；支持 `24h / 48h / 7d / 30d`，并可使用 `operation=chat|embedding`、`provider`、`providerModel` 组合筛选。短范围按小时、长范围按天返回一条筛选后的 timeline。
+- metrics 默认范围为 `48h`；支持 `24h / 48h / 7d / 30d`，并可使用 `appId`（按 `usageOwner.appId` 归属筛选，如 `ai_novel`、`lighttick`）、`operation=chat|embedding`、`provider`、`providerModel` 组合筛选。短范围按小时、长范围按天返回一条筛选后的 timeline。
 - `models` 按实际 `providerModel × operation` 汇总；`providerMetrics` 按 `provider × operation` 汇总；`crossMetrics` 按 Provider × Provider Model × operation 汇总矩阵；`routes` 按路由 Model × Provider × Provider Model × operation 汇总动态路由。
 - Provider/Provider Model 筛选不会重算动态路由历史流量分母；routing shares 和配置 revision 检测使用未被下钻筛选缩小的时间 cohort。
 - 响应包含 canonical total Token、Prompt、可见输出、Reasoning、未分类差额、Provider/估算/缺失 usage 数、上游调用成功率和 P50/P95。成功率为 `success / (success + failure + timeout)`，按每次上游调用计数，不代表一次用户请求的最终结果；客户端取消单独计数且不进入分母，没有可靠性样本时 `successRate` 省略。Chat 与 Embedding 不生成混合延迟百分位。

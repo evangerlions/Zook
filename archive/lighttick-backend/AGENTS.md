@@ -1,1 +1,1 @@
-本目录仅供历史追溯，不添加功能。所有 LightTick 后端修改转到 Zook 当前运行时，并遵循 [开发规范](../../AGENTS.md)。
+Keep this directory for historical reference only. Do not add features here. Make all LightTick backend changes in the current Zook runtime and follow the [development guidelines](../../AGENTS.md).

@@ -2,6 +2,8 @@
 
 # 当前后端实现概览
 
+OrangeWrite 2.0 起，写作助手通过现有 `update_book_settings` 工具设置本机换行标记可见性（`showParagraphMarks`），每次只修改一项。1.9 客户端仍仅接收首行缩进选项。
+
 OrangeWrite 反馈支持 [独立反馈运维权限和只读事件同步](ops-api-spec.md)。用户在结单后再次留言时自动回到处理中。
 
 ## 请求并发与事务
@@ -1099,3 +1101,5 @@ Friend and promotion codes share one namespace per billing environment and one r
 Migration 181 adds two reporting tables. The Redis worker starts the independent collector after 30 seconds and schedules another pass one hour after success or five minutes after deferral. The API serves precomputed Admin reports only. Both worker and API use their own single-connection pool per process, a 100 ms lock timeout and a two-second statement timeout. No triggers or extra analytics writes on the sync path. Service health counters are bounded in memory. Inspect sync.storage.start, published, deferred and skipped events, report age and skipped accounts. A slow account retains its previous totals until a later successful pass. See docs/admin-api-spec.md for scope and limitations.
 
 AINovel 创作统计保留 30 天 days，并新增最近 365 天 history、今日逐小时字数与 Token、按对话和向量化区分用量，以及快照中的前四本作品字数。升级需先运行迁移 183，既有 Token 仅保留原总数，无来源或小时明细时不推断。
+
+LightTick 平台模型调用沿用 `usageOwner.appId = "lighttick"`；LLM 观测与日 Token 统计按应用归属落库，`GET /api/v1/admin/apps/common/llm-service/metrics` 支持 `appId` 筛选并在管理后台 LLM 监控页按应用查看，不改变 AINovel 的点数定价与统计口径。

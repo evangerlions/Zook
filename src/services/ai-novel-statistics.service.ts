@@ -12,6 +12,7 @@ import type {
 import { enumerateDateKeys, toDateKey } from "../shared/utils.ts";
 
 const AI_NOVEL_APP_ID = "ai_novel";
+const TOKEN_USAGE_APP_IDS = new Set([AI_NOVEL_APP_ID, "lighttick"]);
 const DEFAULT_TIMEZONE = "Asia/Shanghai";
 const MAX_DAILY_SNAPSHOT_ITEMS = 400;
 const ALL_TIME_DATE_FROM = "1970-01-01";
@@ -116,7 +117,7 @@ export class AiNovelStatisticsService {
   }
 
   async recordTokenUsage(command: TokenUsageCommand): Promise<void> {
-    if (command.appId !== AI_NOVEL_APP_ID) {
+    if (!TOKEN_USAGE_APP_IDS.has(command.appId)) {
       return;
     }
     const totalTokens = Math.max(0, Math.floor(command.totalTokens));
