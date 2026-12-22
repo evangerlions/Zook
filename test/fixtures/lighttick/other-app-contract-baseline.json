@@ -1,7 +1,7 @@
 {
   "scope": "static_non_LightTick_public_schemas_only_not_mixed_load_or_admin_runtime_acceptance",
-  "source_revision": "bb46e981c780e59587dcd8dc5e591d9a287edf62",
-  "schema_count": 259,
+  "source_revision": "49bb1c69078e93c5ef484b7771468b39fc39f799",
+  "schema_count": 260,
   "schema_names": [
     "AINovelAnnouncementsSchema",
     "AINovelNoticeSchema",
@@ -232,6 +232,7 @@
     "SetPasswordRequestSchema",
     "SmsCodeRequestSchema",
     "SmsLoginRequestSchema",
+    "StoryIdeasDataSchema",
     "SyncDataSchema",
     "SyncRequestSchema",
     "SyncStatusSchema",
@@ -263,8 +264,8 @@
     "YaoheziHealthVerifyOperationRequestSchema",
     "YaoheziMeDataSchema"
   ],
-  "sha256": "eff42ad2d370a781f34a219eb2fd9d40ddf9d95da74871043d4e60a65888e776",
-  "admin_api_spec_sha256": "d8f9c37ebd7073d8b14b86f80b36af77eff8202a626741d23c4e81cf6765af48",
+  "sha256": "59269f75eb4e06d2462998a50043c4978caee2eafb76e0f49694fc8b063b7f74",
+  "admin_api_spec_sha256": "8896271f730ffc0f2325c8683a8d8f835fd8c9a2ea1b87e635703b6dcece6c80",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -272,7 +273,7 @@
   "reviewed_lighttick_prefix": {
     "bytes": 3066,
     "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
-    "remaining_document_sha256": "91c939137e4dffd0f6781f5a09eef1b94fc4da3b1e1e6c84c358b8bc7d29b97f"
+    "remaining_document_sha256": "bbd23aa538ab6cf9351803cd3c99eb404e26d2f64c9cc63e8d1536cb5b5360d1"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",
@@ -285,5 +286,6 @@
   "android_native_store_links_review": "Document the three supported Android native store links. The schema names and reviewed LightTick prefix are unchanged.",
   "billing_alipay_prepaid_upgrade_review": "Refresh the non-LightTick schema hash for the parallel billing line: AlipayCreateRequestSchema gains upgradeQuoteId (prepaid Alipay upgrades, ad0833a6/3c94dd7f). Schema names, count and the admin API document are unchanged; previous sha256 615e139ba8571ccc02e37ca1d91cccc43504cb88dfd1fa1ef24f9e584a2482c7. No behavior change here — keeps the baseline truthful on main.",
   "ainovel_sync_announcements_statistics_review": "Reviewed cloud sync (01dc1cef), announcements and public config (fa1a0f19), and statistics (bb46e981). The admin document also covers feedback triage (1ccbdd6f) and web update notices (80666176). The LightTick prefix is unchanged.",
-  "lighttick_token_attribution_review": "Document LLM metrics appId filtering used to attribute LightTick platform-model token usage. The reviewed LightTick prefix bytes and non-LightTick schema baseline are unchanged."
+  "lighttick_token_attribution_review": "Document LLM metrics appId filtering used to attribute LightTick platform-model token usage. The reviewed LightTick prefix bytes and non-LightTick schema baseline are unchanged.",
+  "ainovel_story_ideas_review": "Reviewed optional sync bookIds and bookVersions (18303c8b), StoryIdeasDataSchema, optional bookCoverIds and Admin story idea documentation (49bb1c69). The LightTick prefix remains unchanged."
 }
