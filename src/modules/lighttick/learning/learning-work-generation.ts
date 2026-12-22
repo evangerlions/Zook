@@ -15,6 +15,7 @@ import { LESSON_BASE_SECTIONS, LESSON_DESIGN_SCHEMA, LESSON_DESIGN_SECTIONS, val
 import { assertLessonCodeGates } from "./lesson-code-gates.ts";
 import { lessonRollout } from "./lesson-rollout.ts";
 import { compactLegacyPredecessor, includeReviewCaseFacts } from "./lesson-continuity.ts";
+import { ApplicationError } from "../../../shared/errors.ts";
 
 export const LESSON_REPAIR_LIMIT = 3;
 
@@ -330,14 +331,17 @@ export function validateLearningGeneration(
     // 只有存在已核对资料时才要求 references 写出资料说明。
     const references = text(raw.references ?? "", 100000);
     if (sources.length && !references.trim()) fail(422, "Lesson references must summarize the reviewed sources.");
-    for (const section of LESSON_BASE_SECTIONS) {
-      if (!content.includes(section)) fail(422, "Lesson teaching sections are incomplete.");
-    }
-    // 唯一一套课节设计校验：design 必填，先补齐十段再核算主概念、目标、评分维度、复习覆盖与工作量。
-    // 缺席即拒绝发布——不退回八段最低要求，否则质量门可被模型省略字段绕过。
+    // 模型偶发漏写某一个段落标题（如把「迁移任务」写成「迁移练习」）。过去直接判失败，
+    // 用户只能手动重试；现在把它当作可修复问题，由 runner 带上缺段清单定向再生成一次。
+    // 缺席仍拒绝入库——不退回八段最低要求，否则质量门可被模型省略字段绕过。
     if (raw.design === undefined) fail(422, "Lesson design block is required; the draft did not declare design.");
-    for (const section of LESSON_DESIGN_SECTIONS) {
-      if (!content.includes(section)) fail(422, `Lesson teaching sections are incomplete: missing ${section}.`);
+    const missingSections = [...LESSON_BASE_SECTIONS, ...LESSON_DESIGN_SECTIONS].filter(section => !content.includes(section));
+    if (missingSections.length) {
+      throw new ApplicationError(422, "VALIDATION_ERROR", `Lesson teaching sections are incomplete: missing ${missingSections.join(", ")}.`, {
+        lesson_code_gate: true,
+        repair_targets: missingSections.map(section =>
+          `Lesson is missing the required section "${section}". Return all ten sections in order: 引导问题、回忆检查、概念、示范、边界、练习、迁移任务、参考分析、自查、记忆提示, with the --- divider between 练习 and 参考分析.`),
+      });
     }
     const design: Record<string, unknown> =
       validateLessonDesign(raw.design, work.input.lesson, content) as unknown as Record<string, unknown>;
