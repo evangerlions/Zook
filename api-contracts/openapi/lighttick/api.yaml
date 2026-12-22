@@ -4009,6 +4009,40 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/LightTickInvestmentInstrumentWrite'
+  /api/v1/lighttick/investments/instruments/search:
+    get:
+      operationId: searchInvestmentInstruments
+      tags:
+      - lighttick-investments
+      summary: searchInvestmentInstruments
+      description: Registered owner only. Searches public A-share stocks and exchange traded funds
+        by name or code so a beginner does not need the numeric code first. Returns only exchange
+        identities accepted by instrument registration; no prices and no quote cache.
+      parameters:
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 30
+      responses:
+        '200':
+          description: Owner result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LightTickInvestmentInstrumentSearchEnvelope'
+        '400':
+          $ref: '#/components/responses/LightTickError'
+        '401':
+          $ref: '#/components/responses/LightTickError'
+        '403':
+          $ref: '#/components/responses/LightTickError'
+        '422':
+          $ref: '#/components/responses/LightTickError'
+        '503':
+          $ref: '#/components/responses/LightTickError'
   /api/v1/lighttick/investments/instruments/{resourceId}:
     get:
       operationId: readInvestmentInstrument
@@ -32553,6 +32587,61 @@ components:
               revision:
                 type: string
                 pattern: ^[a-f0-9]{64}$
+    LightTickInvestmentInstrumentCandidate:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - code
+      - market
+      - kind
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        code:
+          type: string
+          pattern: ^\d{6}$
+        market:
+          type: string
+          enum:
+          - SSE
+          - SZSE
+        kind:
+          type: string
+          enum:
+          - stock
+          - etf
+    LightTickInvestmentInstrumentSearch:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/LightTickInvestmentInstrumentCandidate'
+    LightTickInvestmentInstrumentSearchEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - data
+      - requestId
+      properties:
+        code:
+          type: string
+          enum:
+          - OK
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/LightTickInvestmentInstrumentSearch'
+        requestId:
+          type: string
     LightTickInvestmentMarketWorkEnvelope:
       type: object
       additionalProperties: false
