@@ -60,7 +60,7 @@ test("factory imports Aliyun Token Plan from PASSWORDS and resolves it at runtim
         "qwen3.7-plus",
         "qwen3.7-max",
         "qwen3.6-flash",
-        "deepseek-v4-pro",
+        "deepseek-v4-pro-0813",
         "deepseek-v4-flash-0731",
         "glm-5.2",
         "glm-5.3",

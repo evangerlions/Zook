@@ -53,12 +53,9 @@ export function resolveLowReasoningOptions(
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
   switch (adapterType ?? provider) {
     case "openrouter": {
-      // OpenRouter lists only high/xhigh/none for the original V4 aliases.
-      const originalV4 = providerModel === "deepseek/deepseek-v4-pro" ||
-        providerModel === "deepseek/deepseek-v4-flash";
       const budgetOnly = providerModel === "qwen/qwen3.7-flash";
-      if (!originalV4 && !budgetOnly && !openRouterLowEffortModels.has(providerModel)) return options;
-      const effort = originalV4 ? "high" : budgetOnly ? "minimal" : "low";
+      if (!budgetOnly && !openRouterLowEffortModels.has(providerModel)) return options;
+      const effort = budgetOnly ? "minimal" : "low";
       const forwarded = { ...options };
       delete forwarded.enable_thinking;
       return { ...forwarded, reasoning: { ...reasoning, enabled: true, effort } };
@@ -69,8 +66,8 @@ export function resolveLowReasoningOptions(
       if (["qwen3.6-plus", "qwen3.7-plus", "qwen3.7-max"].includes(providerModel)) {
         return { ...options, thinking_budget: 50 };
       }
-      // Bailian maps low and medium to high on these specific releases.
-      if (providerModel === "deepseek-v4-pro" || providerModel === "glm-5.2") {
+      // Bailian maps low and medium to high on GLM 5.2.
+      if (providerModel === "glm-5.2") {
         return { ...options, reasoning_effort: "high" };
       }
       if (!bailianLowEffortModels.has(providerModel)) return options;
@@ -79,9 +76,6 @@ export function resolveLowReasoningOptions(
     case "volcengine_agent_plan": {
       // Dedicated Ark endpoint IDs do not encode the upstream model name.
       const model = providerModel.startsWith("ep-") ? resolvedModelKey : providerModel;
-      if (model === "deepseek-v4-pro-260425" || model === "deepseek-v4-flash-260425") {
-        return { ...options, reasoning_effort: "high" };
-      }
       if (!arkLowEffortModels.has(model)) return options;
       break;
     }

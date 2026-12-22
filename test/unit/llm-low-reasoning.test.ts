@@ -85,12 +85,9 @@ for (const [provider, providerModel, Adapter] of [
 for (const [provider, providerModel, effort] of [
   ["bailian", "glm-5.2", "high"],
   ["bailian_token_plan", "glm-5.2", "high"],
-  ["bailian_token_plan", "deepseek-v4-pro", "high"],
   ["bailian_token_plan", "deepseek-v4-pro-0813", "low"],
   ["volcengine_agent_plan", "deepseek-v4-pro", "low"],
   ["volcengine_agent_plan", "deepseek-v4-flash", "low"],
-  ["volcengine", "deepseek-v4-flash-260425", "high"],
-  ["volcengine", "deepseek-v4-pro-260425", "high"],
   ["volcengine", "glm-5-2-260617", "low"],
   ["bai", "glm-5.2", "high"],
   ["bai", "deepseek-v4-pro", "low"],
@@ -107,10 +104,8 @@ for (const [provider, providerModel, effort] of [
   });
 }
 
-test("OpenRouter distinguishes original DeepSeek aliases, newer releases and budget-based models", () => {
+test("OpenRouter distinguishes dated DeepSeek models and budget-based models", () => {
   for (const [providerModel, effort] of [
-    ["deepseek/deepseek-v4-flash", "high"],
-    ["deepseek/deepseek-v4-pro", "high"],
     ["deepseek/deepseek-v4-flash-0731", "low"],
     ["deepseek/deepseek-v4-pro-0813", "low"],
     ["qwen/qwen3.7-flash", "minimal"],
