@@ -331,7 +331,7 @@ OrangeWrite telemetry 使用独立的 raw-body 网关，不进入 JSON 业务路
 3. 阿里云百炼 Token Plan 作为独立 Chat Provider `bailian_token_plan` 接入其套餐专属 OpenAI-compatible Base URL，与 `bailian_coding` 完全分离；`common.passwords` 中存在 `bailian.token_plan_api_key` 时，启动配置迁移会幂等加入 Token Plan Provider 和其支持的文本模型，不改变现有默认模型或既有模型路由；当前不使用 Anthropic 端点或依赖 Responses API 的内置 Harness
 4. B.AI 作为独立 Chat Provider `bai` 接入 `https://api.b.ai/v1`；`common.passwords` 中存在 `bai.api_key` 时，启动配置迁移会幂等加入 `bai-glm-5.3-flash`，通过 `{{zook.ps.bai.api_key}}` 动态解析密钥，不改变默认模型、AINovel 选模权重或 embedding 路由。GLM-5.3-Flash 默认使用 low reasoning effort，为用户可见输出保留预算；B.AI 可选择独立的 HMAC 透明代理配置，不读取本机 HTTP(S) proxy 环境变量。
 
-聊天请求在选定实际路由后统一应用思考强度默认值，流式和普通请求共用 `src/services/llm-low-reasoning.ts`。支持的百炼、百炼 Token Plan、火山方舟、方舟 Agent Plan、B.AI 模型使用 `reasoning_effort=low`，OpenRouter 使用 `reasoning.effort=low`。方舟专属接入点按实际路由的逻辑模型识别。切换备用路由时重新判断。明确关闭思考、明确指定强度或思考预算时保留调用方设置。未确认支持的模型不追加参数。新增模型路由时核对上游支持的档位并更新兼容列表和测试。向量请求不受影响。
+聊天请求在选定实际路由后统一应用思考强度默认值，流式和普通请求共用 `src/services/llm-low-reasoning.ts`。按服务商和模型版本选保留思考的最低档。通常为 `low`。百炼 GLM-5.2、DeepSeek V4 Pro（无日期）、B.AI GLM-5.2、OpenRouter 初版 DeepSeek V4 Pro/Flash 用 `high`，B.AI Kimi K3 仅有 `max`。OpenRouter 通过 `reasoning.effort` 设置，Qwen3.7 Flash 用 `minimal`。百炼 Qwen3.6 Plus 和 Qwen3.7 Plus/Max 用 `thinking_budget=50`，不改变正文输出上限。方舟专属接入点按实际路由的逻辑模型识别。切换备用路由时重新判断。明确关闭思考、明确指定强度或思考预算时保留调用方设置。未确认支持的模型不追加参数。新增模型路由时核对上游支持的档位并更新兼容列表和测试。向量请求不受影响。
 
 5. LLM 按 `auto / fixed` 两种策略路由；公共方法 `resolveLlmRoutingUnit(did, uid)` 直接接收两个可空字符串，各取清洗后的末尾 3 个 base36 字符，使用两者之和对 1,000 取模形成稳定 Provider 分桶；任一入参清洗后不足 3 位时，该项由方法内部 `Math.random()` 生成的 0–999 值替代
 6. PostgreSQL 脱敏 LLM call observation；每 route 健康窗口按 observation 时间顺序派生最近 100 个健康影响样本，客户端取消和内容业务拒绝不污染健康分

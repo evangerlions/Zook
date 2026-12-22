@@ -53,7 +53,7 @@ for (const mode of ["complete", "stream"] as const) {
     });
     assert.deepEqual(body.tools, request.providerOptions?.tools);
     assert.equal(body.tool_choice, "auto");
-    assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
+    assert.deepEqual(body.reasoning, { enabled: true, effort: "high" });
     assert.equal(body.max_tokens, 32768);
     assert.equal(body.model, request.model.providerModel);
     assert.deepEqual(request, before);
@@ -103,7 +103,7 @@ for (const mode of ["complete", "stream"] as const) {
     ];
     const before = structuredClone(request);
     const body = await captureBody(request);
-    assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
+    assert.deepEqual(body.reasoning, { enabled: true, effort: "high" });
     assert.equal(body.enable_thinking, undefined);
     const messages = body.messages as Array<Record<string, unknown>>;
     assert.equal(messages[1]?.reasoning_content, "prior reasoning");
