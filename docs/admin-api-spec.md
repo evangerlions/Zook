@@ -951,3 +951,9 @@ GET /api/v1/admin/apps/ai_novel/cloud-sync 读取 enabled、maxBooks（free/plus
 - data.latest 首次采集前为 null。成功后包含 at、total（bytes/active/activeBytes/deleted/chapters/fields/history/chat/trash/conflicts/revisions/chapterCount）、users、accepted、local、tiers、limits、enabled、percentiles、max、overdue、overdueBytes、sizes、overhead、duration、updated、skipped。大小单位为字节，耗时为毫秒，时间为 UTC。生产会员表为估算来源，不用于授权。单本平均值为 activeBytes / active，分母为零时不展示。
 - trend 最多 91 个日点，包含 at、physical、bytes、users、books、skipped。rows 为 uid、book（账号行为空字符串）、details（计数与大小、账号模式/会员信息或作品到期时间）。不提供正文或对话。health 仅为当前进程自 since 起的分区同步响应统计，重启清空。无会话级追踪或推断设备 ID。
 - 分组缓存共享 15 秒过期时间。明细按账号更新，汇总在采集结束后发布。skipped 大于零表示部分账号缺失或沿用旧值。查询不触发采集。
+
+### OrangeWrite story ideas
+
+In Config → 开书灵感, select a locale and edit genre and prompt. Save with the existing versioned app config action. Each optional `kickoff.storyIdeasI18n` locale override is a nonempty list of objects with a string genre (empty allowed) and distinct nonblank prompts. Removing an override returns to the original localized prompt source. Chinese overrides also supply the legacy flat list. Revision restore applies the same validation.
+
+Select one optional `backgroundId` per localized idea and an ordered, unique `kickoff.bookCoverIds` list for unassigned books across locales. Clear a selection to return to automatic artwork. IDs reference bundled files without extensions, for example `jade` or `train`. New clients receive the pool in public config and individual backgrounds in story ideas at startup. Older clients receive neither. To extend the catalog, ship the PNG and WebP in Flutter, copy the WebP to `apps/admin-web/public/story-art/`, and register the ID in `src/shared/story-ideas.ts`.

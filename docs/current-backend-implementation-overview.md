@@ -1106,3 +1106,5 @@ Migration 181 adds two reporting tables. The Redis worker starts the independent
 AINovel 创作统计保留 30 天 days，并新增最近 365 天 history、今日逐小时字数与 Token、按对话和向量化区分用量，以及快照中的前四本作品字数。升级需先运行迁移 183，既有 Token 仅保留原总数，无来源或小时明细时不推断。
 
 LightTick 平台模型调用沿用 `usageOwner.appId = "lighttick"`；LLM 观测与日 Token 统计按应用归属落库，`GET /api/v1/admin/apps/common/llm-service/metrics` 支持 `appId` 筛选并在管理后台 LLM 监控页按应用查看，不改变 AINovel 的点数定价与统计口径。
+
+OrangeWrite serves localized story cards from the public story-ideas endpoint using the same versioned delivery config as Admin. Only older clients receive prompt lists in public config. The client version affects response size only, never access control.
