@@ -30,15 +30,16 @@ export async function handleAnalyticsBatch(this: BackendRouteContext,
 export async function handleMetricsOverview(this: BackendRouteContext, 
   request: HttpRequest,
 ): Promise<HttpResponse<unknown>> {
-  const auth = await this.authenticate(request);
-  await this.rbacGuard.assertPermission(
-    auth.appId,
-    auth.userId,
-    "metrics:read",
-  );
-
-  const requestedAppId = request.query?.appId ?? auth.appId;
-  this.appAccessGuard.assertScope(requestedAppId, auth.appId);
+  let appId: string;
+  if (request.adminSession && "opsRole" in request.adminSession) {
+    // resolveAdminSession already verified the bearer and exact route scope.
+    appId = this.validationPipe.requireQueryString(request.query, "appId");
+  } else {
+    const auth = await this.authenticate(request);
+    await this.rbacGuard.assertPermission(auth.appId, auth.userId, "metrics:read");
+    this.appAccessGuard.assertScope(request.query?.appId ?? auth.appId, auth.appId);
+    appId = auth.appId;
+  }
 
   const dateFrom = this.validationPipe.requireQueryString(
     request.query,
@@ -49,7 +50,7 @@ export async function handleMetricsOverview(this: BackendRouteContext,
     "dateTo",
   );
   const result = await this.analyticsService.getOverview(
-    auth.appId,
+    appId,
     dateFrom,
     dateTo,
   );

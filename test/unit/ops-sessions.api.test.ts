@@ -38,6 +38,16 @@ test("operations sessions rotate, preserve operator Admin access, and enforce mo
   assert.equal((await call("GET", root + "/feedback", auth(feedback.accessToken))).body.data.pendingReplies, 5);
   assert.equal((await call("GET", root + "/llm", auth(feedback.accessToken))).body.data.business.p95Ms, 250);
   assert.equal(monitor.role, "monitor");
+  const overview = adminRoot + "/metrics/overview";
+  const query = { appId: "ai_novel", dateFrom: "2026-12-22", dateTo: "2026-12-22" };
+  for (const session of [monitor, feedback, operator]) {
+    const response = await runtime.app.handle({ method: "GET", path: overview, headers: auth(session.accessToken), query });
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.data.items[0].date, query.dateFrom);
+    assert.equal(typeof response.body.data.items[0].newUsers, "number");
+  }
+  assert.equal((await call("GET", overview)).statusCode, 401);
+  assert.equal((await call("GET", overview, auth(monitor.accessToken))).statusCode, 400);
   const nextPage = await runtime.app.handle({ method: "GET", path: root + "/feedback",
     headers: auth(monitor.accessToken), query: { cursor: "opaque" } });
   assert.equal(nextPage.statusCode, 200);
@@ -54,7 +64,7 @@ test("operations sessions rotate, preserve operator Admin access, and enforce mo
   for (const [method, path] of [
     ["GET", adminRoot + "/bootstrap"], ["PUT", adminRoot + "/apps/common/llm-service"],
     ["POST", root + "/sessions"], ["GET", "/api/health"], ["DELETE", root + "/" + operator.sessionId],
-    ["POST", root + "/feedback"],
+    ["POST", root + "/feedback"], ["POST", overview], ["GET", adminRoot + "/metrics/pages"],
   ]) assert.equal((await call(method, path, { cookie, ...auth(monitor.accessToken) })).statusCode, 403);
   const refresh = () => call("POST", root + "/sessions/refresh", {}, { refreshToken: monitor.refreshToken });
   const results = await Promise.all([refresh(), refresh()]);

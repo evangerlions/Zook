@@ -1048,7 +1048,7 @@
     "method": "GET",
     "path": "/api/v1/admin/metrics/overview",
     "source": "admin-api-spec",
-    "description": "概览指标"
+    "description": "概览指标。运维 read（含继承该权限的角色）须传 appId、dateFrom、dateTo（YYYY-MM-DD）。newUsers 按应用成员 joinedAt 统计。"
   },
   {
     "method": "GET",

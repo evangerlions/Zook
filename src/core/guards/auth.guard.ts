@@ -15,7 +15,12 @@ export class AuthGuard {
       unauthorized("AUTH_BEARER_REQUIRED", "Authorization header must use Bearer tokens.");
     }
 
-    const auth = this.tokenService.verifyAccessToken(authorization.slice(7), now);
+    // Older ai_novel clients clear their persisted session on AUTH_INVALID_TOKEN
+    // when a profile read races with a refresh. Still reject expired access.
+    const profileRead = request.method === "GET" && request.path === "/api/v1/users/me";
+    const auth = this.tokenService.verifyAccessToken(
+      authorization.slice(7), now, profileRead ? "ai_novel" : undefined,
+    );
     request.auth = auth;
     return auth;
   }
