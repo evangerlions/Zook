@@ -6,7 +6,7 @@ import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 
 const root = "/api/v1/ops";
 export const isOpsPath = (path: string) => path.startsWith(`${root}/`);
-const monitorReads = new Set([`${root}/sql`, `${root}/feedback`, `${root}/llm`]);
+const monitorReads = new Set([`${root}/sql`, `${root}/feedback`, `${root}/llm`, "/api/v1/admin/metrics/overview"]);
 
 const feedbackRoot = "/api/v1/admin/apps/ai_novel/feedback";
 
