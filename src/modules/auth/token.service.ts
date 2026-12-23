@@ -23,8 +23,9 @@ export class TokenService {
     this.accessTokenTtlSeconds = options.accessTokenTtlSeconds ?? 15 * 60;
   }
 
-  deriveLightTickWebRefreshTokens(predecessor: string, attempt: string): string[] {
-    const input = JSON.stringify(["lighttick.web.refresh-receipt.v1", predecessor, attempt]);
+  deriveRefreshSuccessors(appId: string, predecessor: string, attempt: string): string[] {
+    const domain = appId === "ai_novel" ? "ai_novel.app.refresh-receipt.v1" : "lighttick.web.refresh-receipt.v1";
+    const input = JSON.stringify([domain, predecessor, attempt]);
     return this.verifySecrets.map(secret => `rt_${signValue(secret, input)}`);
   }
 

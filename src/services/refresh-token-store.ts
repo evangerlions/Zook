@@ -11,7 +11,9 @@ const HASH_PREFIX = "hash";
 const ROTATION_PREFIX = "rotation";
 const WEB_RECEIPT_PREFIX = "web-refresh-receipt";
 
-export const LIGHTTICK_WEB_REFRESH_RECEIPT_SECONDS = 20;
+export function refreshReceiptSeconds(appId: string): number {
+  return appId === "ai_novel" ? 120 : 20;
+}
 
 export class RefreshTokenStore {
   constructor(private readonly kvManager: KVManager) {}
@@ -37,7 +39,7 @@ export class RefreshTokenStore {
       change.set.push({
         key,
         value: JSON.stringify(webReceipt),
-        ttlSeconds: LIGHTTICK_WEB_REFRESH_RECEIPT_SECONDS,
+        ttlSeconds: refreshReceiptSeconds(next.appId),
       });
     }
     return await this.kvManager.applyAtomic(REFRESH_TOKEN_SCOPE, change);

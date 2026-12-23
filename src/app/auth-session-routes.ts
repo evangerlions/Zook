@@ -180,6 +180,9 @@ export async function handleRefresh(
     refreshToken: validated.refreshToken?.trim(),
     cookieRefreshToken: request.cookies?.refreshToken,
     lightTickWebRefreshAttempt,
+    aiNovelAppRefreshAttempt: appId === "ai_novel" && validated.clientType === "app"
+      && validated.refreshToken && !request.cookies?.refreshToken
+      ? getHeader(request.headers, "x-refresh-attempt") : undefined,
   }, candidate => this.toAuthPayload(candidate, clientType, request, { revokeOnRegionDenied: false }));
 
   return this.ok(
