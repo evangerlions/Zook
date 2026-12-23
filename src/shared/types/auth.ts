@@ -20,6 +20,7 @@ export interface RefreshCommand {
   refreshToken?: string;
   cookieRefreshToken?: string;
   lightTickWebRefreshAttempt?: string;
+  aiNovelAppRefreshAttempt?: string;
 }
 
 export interface LightTickWebRefreshReceipt {

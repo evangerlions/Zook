@@ -492,6 +492,19 @@ paths:
       summary: Refresh access token
       tags: [common, auth]
       parameters:
+        - name: X-Refresh-Attempt
+          in: header
+          required: false
+          description: >
+            Native ai_novel only (appId ai_novel, clientType app, refreshToken
+            in the body, no refresh cookie). Generate 32 cryptographically random
+            bytes as unpadded base64url before sending. Keep the same value and
+            original credential only for retries of that attempt. Within 120 seconds
+            a lost response may be recovered without extending the active successor.
+            Never log this value. Omission preserves single-use rotation.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
         - name: Idempotency-Key
           in: header
           required: false

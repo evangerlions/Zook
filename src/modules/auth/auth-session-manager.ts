@@ -17,7 +17,7 @@ import type {
   RefreshTokenRecord,
 } from "../../shared/types.ts";
 import { createOpaqueToken, randomId, sha256 } from "../../shared/utils.ts";
-import { LIGHTTICK_WEB_REFRESH_RECEIPT_SECONDS, RefreshTokenStore } from "../../services/refresh-token-store.ts";
+import { refreshReceiptSeconds, RefreshTokenStore } from "../../services/refresh-token-store.ts";
 import { AppRegistryService } from "../app-registry/app-registry.service.ts";
 import { UserService } from "../user/user.service.ts";
 import { TokenService } from "./token.service.ts";
@@ -59,9 +59,15 @@ export class AuthSessionManager {
     if (webAttempt !== undefined && (webAttempt.length !== 36 || !UUID_V4.test(webAttempt))) {
       badRequest("REQ_FIELD_INVALID", "Idempotency-Key must be a UUIDv4.");
     }
-    const attemptHash = webAttempt === undefined ? undefined : sha256(webAttempt);
+    const appAttempt = command.appId === "ai_novel" && command.refreshToken && !command.cookieRefreshToken
+      ? command.aiNovelAppRefreshAttempt : undefined;
+    if (appAttempt !== undefined && (appAttempt.length !== 43 || !/^[A-Za-z0-9_-]+$/.test(appAttempt))) {
+      badRequest("REQ_FIELD_INVALID", "X-Refresh-Attempt must be a 43-character base64url value.");
+    }
+    const attempt = appAttempt ?? webAttempt;
+    const attemptHash = appAttempt ? sha256("ai_novel.app:" + appAttempt) : webAttempt ? sha256(webAttempt) : undefined;
     const existingRecord = await this.getRefreshTokenRecord(rawRefreshToken);
-    if (!existingRecord || (existingRecord.revokedAt && (!attemptHash || existingRecord.appId !== "lighttick"))) rejectRefresh();
+    if (!existingRecord || (existingRecord.revokedAt && (!attemptHash || existingRecord.appId !== command.appId))) rejectRefresh();
     if (new Date(existingRecord.expiresAt) <= now) {
       unauthorized("AUTH_REFRESH_TOKEN_REVOKED", "Refresh token is expired.");
     }
@@ -71,10 +77,10 @@ export class AuthSessionManager {
         "Refresh token app scope does not match the request.",
       );
     }
-    if (webAttempt && attemptHash) {
+    if (attempt && attemptHash) {
       const receipt = await this.refreshTokenStore.getWebRefreshReceipt(attemptHash);
       if (receipt) {
-        return await this.recoverWebRefresh(existingRecord, rawRefreshToken, webAttempt, attemptHash, receipt, now, prepareResponse);
+        return await this.recoverRefresh(existingRecord, rawRefreshToken, attempt, attemptHash, receipt, now, prepareResponse);
       }
       if (existingRecord.webRefreshAttemptHash === attemptHash) rejectRefresh();
     }
@@ -82,7 +88,7 @@ export class AuthSessionManager {
     const { credentialVersion, accessTokenVersion } = await this.validateRefreshIdentity(existingRecord, now);
     const { rawToken: refreshToken, record } = this.prepareRefreshToken(
       existingRecord.userId, existingRecord.appId, credentialVersion, now,
-      webAttempt ? this.tokenService.deriveLightTickWebRefreshTokens(rawRefreshToken, webAttempt)[0] : undefined,
+      attempt ? this.tokenService.deriveRefreshSuccessors(existingRecord.appId, rawRefreshToken, attempt)[0] : undefined,
     );
     const session = this.prepareRefreshedSession(record, refreshToken, credentialVersion, accessTokenVersion, now, now);
     try { await prepareResponse?.(session); }
@@ -93,15 +99,15 @@ export class AuthSessionManager {
     }
     const receipt: LightTickWebRefreshReceipt | undefined = attemptHash ? {
       predecessorId: existingRecord.id, successorId: record.id, issuedAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + LIGHTTICK_WEB_REFRESH_RECEIPT_SECONDS * 1000).toISOString(),
+      expiresAt: new Date(now.getTime() + refreshReceiptSeconds(record.appId) * 1000).toISOString(),
       accessTokenVersion,
     } : undefined;
     if (attemptHash) record.webRefreshAttemptHash = attemptHash;
     if (await this.rotateSession(existingRecord, record, now, receipt)) return session;
-    if (attemptHash && webAttempt) {
+    if (attemptHash && attempt) {
       const committedReceipt = await this.refreshTokenStore.getWebRefreshReceipt(attemptHash);
       if (committedReceipt) {
-        return await this.recoverWebRefresh(existingRecord, rawRefreshToken, webAttempt, attemptHash, committedReceipt, now, prepareResponse);
+        return await this.recoverRefresh(existingRecord, rawRefreshToken, attempt, attemptHash, committedReceipt, now, prepareResponse);
       }
     }
     rejectRefresh();
@@ -130,7 +136,7 @@ export class AuthSessionManager {
     };
   }
 
-  private async recoverWebRefresh(
+  private async recoverRefresh(
     presented: RefreshTokenRecord,
     token: string,
     attempt: string,
@@ -141,7 +147,7 @@ export class AuthSessionManager {
   ): Promise<AuthSession> {
     const issuedAt = new Date(receipt.issuedAt);
     if (!(new Date(receipt.expiresAt) > now)
-      || (presented.id !== receipt.predecessorId && presented.id !== receipt.successorId)) rejectRefresh();
+      || (presented.id !== receipt.predecessorId && (presented.appId !== "lighttick" || presented.id !== receipt.successorId))) rejectRefresh();
 
     // Re-read the predecessor because a concurrent request can win after our first token read.
     const [predecessor, successor] = await Promise.all([
@@ -150,11 +156,11 @@ export class AuthSessionManager {
     ]);
     if (!predecessor || !successor || predecessor.replacedBy !== successor.id || !predecessor.revokedAt
       || successor.revokedAt || successor.webRefreshAttemptHash !== attemptHash
-      || successor.appId !== "lighttick" || predecessor.appId !== successor.appId
+      || successor.appId !== presented.appId || predecessor.appId !== successor.appId
       || predecessor.userId !== successor.userId || (predecessor.credentialVersion ?? 1) !== (successor.credentialVersion ?? 1)
       || !(new Date(predecessor.expiresAt) > now) || !(new Date(successor.expiresAt) > now)) rejectRefresh();
 
-    const candidates = presented.id === successor.id ? [token] : this.tokenService.deriveLightTickWebRefreshTokens(token, attempt);
+    const candidates = presented.id === successor.id ? [token] : this.tokenService.deriveRefreshSuccessors(presented.appId, token, attempt);
     const refreshToken = candidates.find(value => sha256(value) === successor.tokenHash);
     if (!refreshToken) rejectRefresh();
 
