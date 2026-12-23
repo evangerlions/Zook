@@ -92,3 +92,18 @@ test("AuthGuard case-insensitively reads the authorization header", () => {
   const ctx = guard.canActivate(request, now);
   assert.equal(ctx.userId, "user_1");
 });
+
+test("expired ai_novel bearer is rejected at expiry and never authenticates another route", () => {
+  const now = new Date("2026-12-23T04:00:00Z");
+  const token = new TokenService("test-secret").issueAccessToken("user_1", "ai_novel", 1, now);
+  const guard = createGuard();
+  for (const [method, path, code] of [
+    ["GET", "/api/v1/users/me", "AUTH_ACCESS_TOKEN_EXPIRED"],
+    ["POST", "/api/v1/users/me/delete", "AUTH_INVALID_TOKEN"],
+    ["GET", "/api/v1/admin/metrics/overview", "AUTH_INVALID_TOKEN"],
+  ]) {
+    const request = { method, path, headers: { authorization: `Bearer ${token}` } };
+    assert.throws(() => guard.canActivate(request, new Date(now.getTime() + 900000)), { statusCode: 401, code });
+    assert.equal("auth" in request, false);
+  }
+});

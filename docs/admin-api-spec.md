@@ -593,7 +593,7 @@ must stay outside Git and runtime images, with permissions restricted to its own
 
 | 方法 | Path | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/v1/admin/metrics/overview` | 概览指标 |
+| `GET` | `/api/v1/admin/metrics/overview` | 概览指标。运维 read（含继承该权限的角色）须传 appId、dateFrom、dateTo（YYYY-MM-DD）。newUsers 按应用成员 joinedAt 统计。 |
 | `GET` | `/api/v1/admin/metrics/pages` | 页面指标 |
 
 ### 3.13 FrogSleep 搭子邀请投递诊断

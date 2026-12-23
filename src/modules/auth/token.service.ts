@@ -46,7 +46,7 @@ export class TokenService {
     return `${serializedPayload}.${signature}`;
   }
 
-  verifyAccessToken(token: string, now = new Date()): AuthContext {
+  verifyAccessToken(token: string, now = new Date(), reportExpiryForApp?: string): AuthContext {
     const parts = token.split(".");
     const [serializedPayload, signature] = parts;
     if (parts.length !== 2 || !serializedPayload || !signature ||
@@ -82,9 +82,15 @@ export class TokenService {
       !Number.isFinite(new Date(payload.exp * 1000).getTime()) ||
       !Number.isInteger(payload.ver) ||
       payload.ver <= 0 ||
-      (payload.credential_ver !== undefined && (!Number.isInteger(payload.credential_ver) || payload.credential_ver <= 0)) ||
-      payload.exp <= Math.floor(now.getTime() / 1000)
+      (payload.credential_ver !== undefined && (!Number.isInteger(payload.credential_ver) || payload.credential_ver <= 0))
     ) {
+      unauthorized("AUTH_INVALID_TOKEN", "Bearer token is expired or malformed.");
+    }
+
+    if (payload.exp <= Math.floor(now.getTime() / 1000)) {
+      if (payload.app_id === reportExpiryForApp && payload.exp > payload.iat) {
+        unauthorized("AUTH_ACCESS_TOKEN_EXPIRED", "Access token expired. Refresh and retry.");
+      }
       unauthorized("AUTH_INVALID_TOKEN", "Bearer token is expired or malformed.");
     }
 

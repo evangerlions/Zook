@@ -25,7 +25,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/CurrentUserResponse"
         "401":
-          description: Missing or invalid auth
+          description: >-
+            Missing or invalid auth. For ai_novel, AUTH_ACCESS_TOKEN_EXPIRED means the
+            signed access token expired. Await session refresh before retrying the
+            profile read. This response alone does not revoke the refresh token.
           content:
             application/json:
               schema:
