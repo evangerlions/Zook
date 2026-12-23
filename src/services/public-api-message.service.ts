@@ -35,6 +35,7 @@ const PUBLIC_ERROR_MESSAGE_KEYS: Partial<Record<ErrorCode, PublicApiMessageKey>>
   AUTH_APP_SCOPE_MISMATCH: "error.auth.app_scope_mismatch",
   AUTH_BEARER_REQUIRED: "error.auth.bearer_required",
   AUTH_INVALID_CREDENTIAL: "error.auth.invalid_credential",
+  AUTH_ACCESS_TOKEN_EXPIRED: "error.auth.access_token_expired",
   AUTH_INVALID_TOKEN: "error.auth.invalid_token",
   AUTH_LOGIN_FORBIDDEN: "error.auth.login_forbidden",
   AUTH_LOGIN_TEMPORARILY_LOCKED: "error.auth.login_temporarily_locked",

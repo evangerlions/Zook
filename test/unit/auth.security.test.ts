@@ -121,3 +121,24 @@ test("password hasher rejects unsupported legacy hash formats", () => {
 
   assert.equal(hasher.verify("Password1234", bcryptHashForPassword1234), false);
 });
+
+test("ai_novel profile restore distinguishes access expiry without authenticating the request", async () => {
+  const secret = "unit-test-access-token-secret";
+  const runtime = await createApplication({ accessTokenSecret: secret });
+  const claims = { sub: "user_test", type: "access", jti: "test", ver: 1, iat: 1700000000, exp: 1700000900 };
+  for (const [appId, key, ver, expected] of [
+    ["ai_novel", secret, 1, "AUTH_ACCESS_TOKEN_EXPIRED"],
+    ["ai_novel", "different-test-secret", 1, "AUTH_INVALID_TOKEN"],
+    ["ai_novel", secret, 0, "AUTH_INVALID_TOKEN"],
+    ["app_a", secret, 1, "AUTH_INVALID_TOKEN"],
+  ] as const) {
+    const payload = encodeBase64Url(JSON.stringify({ ...claims, app_id: appId, ver }));
+    const response = await runtime.app.handle({
+      method: "GET", path: "/api/v1/users/me",
+      headers: { authorization: `Bearer ${payload}.${signValue(key, payload)}`, "x-app-id": appId },
+    });
+    assert.equal(response.statusCode, 401);
+    assert.equal(response.body.data, null);
+    assert.equal(response.body.code, expected);
+  }
+});
