@@ -147,6 +147,8 @@ export interface LightTickRepository extends NativeLearningRepository, ActionRep
   searchArticles(owner: LightTickOwner, q: string, limit: number): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickSearchHit[]>;
   searchCourses(owner: LightTickOwner, q: string, limit: number): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickSearchHit[]>;
   listTimeline(...args: Parameters<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').PostgresSearchStore['listTimeline']>): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').LightTickTimelineRow[]>;
+  /** L3 周复盘足迹计数：周区间 [fromIso, toIso) 内的 AI 新提案/接受/撤销（按提案去重）。 */
+  weeklyProposalSummary(owner: LightTickOwner, fromIso: string, toIso: string): Promise<import('../../infrastructure/database/postgres/postgres-lighttick-search-store.ts').WeeklyProposalSummary>;
   saveBehaviorApplication(owner: LightTickOwner, app: import('./lighttick-behavior.service.ts').BehaviorApplication): Promise<void>;
   listBehaviorApplications(owner: LightTickOwner, query: { date_from?: string; date_to?: string; module_id?: import('./lighttick-behavior.service.ts').BehaviorModule }): Promise<import('./lighttick-behavior.service.ts').BehaviorApplication[]>;
   getBehaviorApplication(owner: LightTickOwner, id: string): Promise<import('./lighttick-behavior.service.ts').BehaviorApplication | undefined>;

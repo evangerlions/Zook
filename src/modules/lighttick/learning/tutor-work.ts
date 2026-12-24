@@ -3,7 +3,7 @@ import type { LightTickOwner } from "../lighttick.types.ts";
 import { LEARNING_WORK_LIMITS, type LearningWorkService } from "./learning-work.service.ts";
 import type { LearningWork } from "./learning-work.types.ts";
 import { digest, fail, identity, integer, keys, text, version } from "./native-learning.validation.ts";
-import { tutorMaterial, tutorPublication } from "./tutor-material.ts";
+import { publishedTutorMaterial, tutorMaterial, tutorPublication } from "./tutor-material.ts";
 import { TutorObservations } from "./tutor-observations.ts";
 
 const actions = ["explain", "example", "hint", "ask", "feedback", "reference"] as const;
@@ -18,8 +18,12 @@ export class TutorWork {
     const authority = await this.work.native.requireActive(owner);
     if (!authority.privateEnabled) fail(403, "Private learning consent is required.");
     const { lesson, publication } = await this.work.native.publication(owner, lessonId, contentVersion);
-    if (!publication.tutorTopic) fail(404, "This lesson version has no tutor material.");
-    return { authority, lesson, publication, material: tutorMaterial(publication.tutorTopic) };
+    const material = publication.tutorTopic
+      ? tutorMaterial(publication.tutorTopic)
+      : publishedTutorMaterial(publication,
+          (await this.work.native.repository.getLessonDesign(owner, lessonId, contentVersion))?.design,
+          lesson.collectionId);
+    return { authority, lesson, publication, material };
   }
 
   async read(owner: LightTickOwner, lessonId: string, contentVersion: string) {
@@ -147,9 +151,13 @@ export class TutorWork {
         input.model_selection = selection;
       }
       if (action !== "reference") {
+        const compacted = rows.some(row => row.status === "succeeded" && row.id !== parentId);
+        if (compacted) input.context_note = "Conversation history was compacted: only the latest exchange is included and earlier turns are omitted. Do not claim to remember omitted turns; ask the learner to restate anything you need.";
         input.material = {
           source: material.source.text,
-          excerpt: tutorPublication(material.topic, publication.content).body.slice(0, 900),
+          excerpt: ("excerpt" in material && typeof material.excerpt === "string"
+            ? material.excerpt
+            : tutorPublication(material.topic, publication.content).body).slice(0, 1800),
           concept: material.concept, question: material.question,
         };
         if (parent?.output && helpActions.includes(action)) input.previous = {

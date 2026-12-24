@@ -136,6 +136,7 @@ export function prepareLearningGeneration(
     material: work.input.material,
     message: work.input.message,
     previous: work.input.previous,
+    context_note: work.input.context_note,
     submitted_answer: work.input.submission,
     assistance: work.input.assistance,
     dispute: work.input.dispute,

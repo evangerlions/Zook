@@ -36,6 +36,7 @@ export async function handleSearchRequest(
       q: query.q,
       from: query.from,
       to: query.to,
+      event: query.event,
     });
   }
   return undefined;
