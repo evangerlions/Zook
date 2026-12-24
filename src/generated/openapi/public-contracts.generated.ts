@@ -164737,6 +164737,7 @@ export const LightTickWeeklyReviewDataSchema = {
     "is_partial",
     "timezone",
     "stats",
+    "footprint_summary",
     "records",
     "tasks",
     "reflections"
@@ -164840,6 +164841,30 @@ export const LightTickWeeklyReviewDataSchema = {
               "minimum": 0
             }
           }
+        }
+      }
+    },
+    "footprint_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "L3 proposal footprint counts in the review week [week_start 00:00 UTC, week_end+1 00:00 UTC), deduplicated by proposal and matching the footprint proposal transitions.",
+      "required": [
+        "ai_generated",
+        "accepted",
+        "undone"
+      ],
+      "properties": {
+        "ai_generated": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "accepted": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "undone": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -165062,6 +165087,11 @@ export type LightTickWeeklyReviewData = {
   "unrecorded_tasks": number;
 };
 };
+  "footprint_summary": {
+  "ai_generated": number;
+  "accepted": number;
+  "undone": number;
+};
   "records": (
 {
   "id": string;
@@ -165136,6 +165166,7 @@ export const LightTickWeeklyReviewEnvelopeSchema = {
         "is_partial",
         "timezone",
         "stats",
+        "footprint_summary",
         "records",
         "tasks",
         "reflections"
@@ -165239,6 +165270,30 @@ export const LightTickWeeklyReviewEnvelopeSchema = {
                   "minimum": 0
                 }
               }
+            }
+          }
+        },
+        "footprint_summary": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "L3 proposal footprint counts in the review week [week_start 00:00 UTC, week_end+1 00:00 UTC), deduplicated by proposal and matching the footprint proposal transitions.",
+          "required": [
+            "ai_generated",
+            "accepted",
+            "undone"
+          ],
+          "properties": {
+            "ai_generated": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "accepted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "undone": {
+              "type": "integer",
+              "minimum": 0
             }
           }
         },
@@ -165468,6 +165523,11 @@ export type LightTickWeeklyReviewEnvelope = {
   "estimated_minutes": number;
   "unrecorded_tasks": number;
 };
+};
+  "footprint_summary": {
+  "ai_generated": number;
+  "accepted": number;
+  "undone": number;
 };
   "records": (
 {

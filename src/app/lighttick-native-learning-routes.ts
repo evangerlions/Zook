@@ -2,7 +2,7 @@ import { WorkReportPracticeService } from "../modules/lighttick/learning/work-re
 import { LessonIssueReportService } from "../modules/lighttick/learning/lesson-issue-report.ts";
 import { CourseOutcomesService } from "../modules/lighttick/learning/course-outcomes.ts";
 import { publicationQuestions } from "../modules/lighttick/learning/learning-questions.ts";
-import { STRUCTURED_THINKING, tutorMaterial, tutorPublication } from "../modules/lighttick/learning/tutor-material.ts";
+import { STRUCTURED_THINKING, publishedTutorPublication, tutorMaterial, tutorPublication } from "../modules/lighttick/learning/tutor-material.ts";
 import { TutorWork } from "../modules/lighttick/learning/tutor-work.ts";
 import { TutorObservations } from "../modules/lighttick/learning/tutor-observations.ts";
 import { LearningRouteService } from "../modules/lighttick/learning/learning-route.service.ts";
@@ -281,7 +281,12 @@ export async function tryHandleNativeLearningRoutes(
         );
       else if ((content || currentLesson) && r.method === "GET") {
         const x = await service.publication(owner, content?.[1] ?? currentLesson![1], content?.[2]);
-        const tutor = x.publication.tutorTopic && tutorPublication(x.publication.tutorTopic, x.publication.content);
+        const design = x.publication.tutorTopic
+          ? undefined
+          : await service.lessonDesign(owner, x.lesson.id, x.publication.contentVersion);
+        const tutor = x.publication.tutorTopic
+          ? tutorPublication(x.publication.tutorTopic, x.publication.content)
+          : design ? publishedTutorPublication(x.publication, design, x.lesson.collectionId) : undefined;
         result = {
           ...service.lessonData(x.lesson),
           content_version: x.publication.contentVersion,

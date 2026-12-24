@@ -671,6 +671,35 @@ export class InMemoryLightTickRepository implements LightTickRepository {
     const saved = this.versioned(this.proposals.get(rowKey(row)), row, expectedVersion);
     this.proposals.set(rowKey(row), saved); return clone(saved);
   }
+  async weeklyProposalSummary(owner: LightTickOwner, fromIso: string, toIso: string) {
+    const key = ownerKey(owner);
+    const fromMs = Date.parse(fromIso), toMs = Date.parse(toIso);
+    const inWindow = (value?: string) => {
+      const ms = value ? Date.parse(value) : NaN;
+      return Number.isFinite(ms) && ms >= fromMs && ms < toMs;
+    };
+    const plans = [...this.plans.values()].filter(p => ownerKey(p) === key);
+    const appliedByProposal = new Map<string, string>();
+    for (const plan of plans) {
+      if (plan.source?.startsWith("proposal:")) appliedByProposal.set(plan.source.slice("proposal:".length), plan.id);
+    }
+    let aiGenerated = 0, accepted = 0, undone = 0;
+    for (const p of this.proposals.values()) {
+      if (ownerKey(p) !== key) continue;
+      const sourcePlan = plans.find(plan => plan.id === p.planId);
+      if (!sourcePlan || sourcePlan.source === "learning_schedule") continue;
+      const appliedPlanId = appliedByProposal.get(p.id);
+      const undo = this.events
+        .filter(e => ownerKey(e) === key && (
+          (e.aggregateType === "plan" && e.aggregateId === appliedPlanId && e.eventType === "plan_proposal_undone") ||
+          (e.aggregateType === "proposal" && e.aggregateId === p.id && e.eventType === "proposal_undone")))
+        .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))[0];
+      if (inWindow(p.createdAt) && p.impact && typeof p.impact === "object" && "ai_run_id" in p.impact) aiGenerated += 1;
+      if (inWindow(p.decidedAt ?? undefined) && (p.status === "accepted" || p.status === "undone")) accepted += 1;
+      if (inWindow(undo?.occurredAt)) undone += 1;
+    }
+    return { ai_generated: aiGenerated, accepted, undone };
+  }
   async getAiRun(owner: LightTickOwner, id: string) { return clone(this.aiRuns.get(`${ownerKey(owner)}:${id}`)); }
   async getLatestNextWeekAdvice(owner: LightTickOwner, goalId: string, periodStart: string, periodEnd: string) {
     return clone([...this.aiRuns.values()].filter(run => {

@@ -1,7 +1,7 @@
 import type { LightTickOwner } from "./lighttick.types.ts";
 import type { LightTickRepository } from "./lighttick.repository.ts";
 import { ApplicationError } from "../../shared/errors.ts";
-import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor, TimelineFilter, TimelineScope } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
+import type { LightTickSearchHit, LightTickTimelineItem, TimelineCursor, TimelineEvent, TimelineFilter, TimelineScope } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
 import { timelineLowerBound, timelineUpperBound } from "../../infrastructure/database/postgres/postgres-lighttick-search-store.ts";
 
 export type LightTickSearchScope = 'record' | 'goal' | 'task' | 'article' | 'course';
@@ -26,6 +26,7 @@ export interface LightTickTimelineQuery {
   q?: string;
   from?: string;
   to?: string;
+  event?: string;
 }
 
 export interface LightTickTimelinePage {
@@ -35,18 +36,26 @@ export interface LightTickTimelinePage {
 
 const VALID_SCOPES: ReadonlySet<LightTickSearchScope> = new Set(['record', 'goal', 'task', 'article', 'course']);
 const timelineKinds = ['record', 'goal', 'task', 'proposal'] as const;
+const timelineEvents = ['generated', 'confirmed', 'modified', 'undone', 'applied'] as const;
 const filters: readonly TimelineFilter[] = ['all', 'ai', 'mine'];
 const isFilter = (value: unknown): value is TimelineFilter => filters.some(filter => filter === value);
 const isTimelineKind = (value: unknown): value is TimelineScope['kind'] => timelineKinds.some(kind => kind === value);
+const isTimelineEvent = (value: unknown): value is TimelineEvent => timelineEvents.some(event => event === value);
 
-/** F4 筛选范围归一化：空值省略、q 去首尾空白，from/to 校验时刻或日期形态。 */
-function normalizeTimelineScope(query: { kind?: string; q?: string; from?: string; to?: string }): TimelineScope {
+/** F4/L3 筛选范围归一化：空值省略、q 去首尾空白，from/to 校验时刻或日期形态，event 限定转变类型。 */
+function normalizeTimelineScope(query: { kind?: string; q?: string; from?: string; to?: string; event?: string }): TimelineScope {
   const scope: TimelineScope = {};
   const kind = typeof query.kind === 'string' && query.kind !== '' ? query.kind : undefined;
   if (kind !== undefined) {
     if (!isTimelineKind(kind))
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'kind must be record, goal, task, or proposal.');
     scope.kind = kind;
+  }
+  const event = typeof query.event === 'string' && query.event !== '' ? query.event : undefined;
+  if (event !== undefined) {
+    if (!isTimelineEvent(event))
+      throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'event must be generated, confirmed, modified, undone, or applied.');
+    scope.event = event;
   }
   const q = typeof query.q === 'string' ? query.q.trim() : '';
   if (q !== '') {
@@ -75,11 +84,12 @@ function normalizeTimelineScope(query: { kind?: string; q?: string; from?: strin
 
 function scopeEquals(a: TimelineScope | undefined, b: TimelineScope): boolean {
   return (a?.kind ?? undefined) === b.kind && (a?.q ?? undefined) === b.q
-    && (a?.from ?? undefined) === b.from && (a?.to ?? undefined) === b.to;
+    && (a?.from ?? undefined) === b.from && (a?.to ?? undefined) === b.to
+    && (a?.event ?? undefined) === b.event;
 }
 
 function normalizeScopeField(scope: Partial<TimelineScope>): TimelineScope {
-  return normalizeTimelineScope({ kind: scope.kind, q: scope.q, from: scope.from, to: scope.to });
+  return normalizeTimelineScope({ kind: scope.kind, q: scope.q, from: scope.from, to: scope.to, event: scope.event });
 }
 
 export class LightTickSearchService {
@@ -150,7 +160,7 @@ export class LightTickSearchService {
     const items = page.map(({ cursor_occurred_at: _cursor, ...item }) => item);
     const hasMore = rows.length > limit;
     const last = page.at(-1);
-    const hasScope = scope.kind !== undefined || scope.q !== undefined || scope.from !== undefined || scope.to !== undefined;
+    const hasScope = scope.kind !== undefined || scope.q !== undefined || scope.from !== undefined || scope.to !== undefined || scope.event !== undefined;
     const next_cursor = hasMore && last
       ? encodeCursor({ occurred_at: last.cursor_occurred_at, kind: last.kind, id: last.id,
         ...(filter === 'all' ? {} : { filter }), ...(hasScope ? { scope } : {}) })
@@ -177,7 +187,8 @@ export function decodeCursor(value: string): TimelineCursor {
         (parsed.scope.kind !== undefined && !isTimelineKind(parsed.scope.kind)) ||
         (parsed.scope.q !== undefined && (typeof parsed.scope.q !== 'string' || parsed.scope.q.trim() === '' || parsed.scope.q.length > 100)) ||
         (parsed.scope.from !== undefined && (typeof parsed.scope.from !== 'string' || !timelineLowerBound(parsed.scope.from))) ||
-        (parsed.scope.to !== undefined && (typeof parsed.scope.to !== 'string' || !timelineUpperBound(parsed.scope.to)))
+        (parsed.scope.to !== undefined && (typeof parsed.scope.to !== 'string' || !timelineUpperBound(parsed.scope.to))) ||
+        (parsed.scope.event !== undefined && !isTimelineEvent(parsed.scope.event))
       ))
     ) {
       throw new ApplicationError(400, 'REQ_FIELD_INVALID', 'cursor is malformed.');

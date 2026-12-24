@@ -8566,7 +8566,7 @@ paths:
     get:
       operationId: listLightTickTimeline
       summary: Owner activity timeline
-      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter scope (filter, kind, q, from, to) apply before pagination, and cursors are bound to that scope. Stable event IDs distinguish multiple decisions on the same proposal.
+      description: Owner-only reverse-chronological snapshots and attributable proposal events. Reading authority and the selected filter scope (filter, kind, q, from, to, event) apply before pagination, and cursors are bound to that scope. Stable event IDs distinguish multiple decisions on the same proposal.
       tags:
       - lighttick-search
       parameters:
@@ -8581,7 +8581,7 @@ paths:
       - in: query
         name: cursor
         required: false
-        description: Opaque base64url cursor returned from a previous response with the same filter scope (filter, kind, q, from, to).
+        description: Opaque base64url cursor returned from a previous response with the same filter scope (filter, kind, q, from, to, event).
         schema:
           type: string
           minLength: 1
@@ -8611,6 +8611,19 @@ paths:
           type: string
           minLength: 1
           maxLength: 100
+      - in: query
+        name: event
+        required: false
+        description: >
+          Restricts rows to one transition event (proposal lifecycle steps and goal
+          confirmation changes share this vocabulary). Rows without a transition event
+          never match; combine with kind=proposal to scope to proposal transitions.
+          With aggregate=proposals each card is anchored at the proposal's latest
+          transition matching this event, and carries the full step history. Cursors
+          are bound to the selected event.
+        schema:
+          type: string
+          enum: [generated, confirmed, modified, undone, applied]
       - in: query
         name: from
         required: false
@@ -33400,10 +33413,19 @@ components:
         id: { type: string, minLength: 1, maxLength: 128 }
         content: { type: string, maxLength: 500 }
         created_at: { type: string, format: date-time }
+    LightTickWeeklyFootprintSummary:
+      type: object
+      additionalProperties: false
+      description: 'L3 proposal footprint counts in the review week [week_start 00:00 UTC, week_end+1 00:00 UTC), deduplicated by proposal and matching the footprint proposal transitions.'
+      required: [ai_generated, accepted, undone]
+      properties:
+        ai_generated: { type: integer, minimum: 0 }
+        accepted: { type: integer, minimum: 0 }
+        undone: { type: integer, minimum: 0 }
     LightTickWeeklyReviewData:
       type: object
       additionalProperties: false
-      required: [week_start, week_end, as_of, is_partial, timezone, stats, records, tasks, reflections]
+      required: [week_start, week_end, as_of, is_partial, timezone, stats, footprint_summary, records, tasks, reflections]
       properties:
         week_start: { type: string, format: date }
         week_end: { type: string, format: date }
@@ -33411,6 +33433,7 @@ components:
         is_partial: { type: boolean }
         timezone: { type: string, maxLength: 64 }
         stats: { $ref: '#/components/schemas/LightTickWeeklyStats' }
+        footprint_summary: { $ref: '#/components/schemas/LightTickWeeklyFootprintSummary' }
         records: { type: array, items: { $ref: '#/components/schemas/LightTickWeeklyRecord' } }
         tasks: { type: array, items: { $ref: '#/components/schemas/LightTickWeeklyTask' } }
         reflections: { type: array, items: { $ref: '#/components/schemas/LightTickWeeklyReflection' } }

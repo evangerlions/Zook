@@ -1,4 +1,6 @@
 import { digest, fail } from "./native-learning.validation.ts";
+import { conceptId } from "./concept-ledger.types.ts";
+import { learningQuestions } from "./learning-questions.ts";
 
 export const STRUCTURED_THINKING = "structured-thinking-v1";
 export const STRUCTURED_THINKING_FOLLOWUP = "structured-thinking-followup-v1";
@@ -47,8 +49,7 @@ export function tutorMaterial(topic: unknown) {
   };
 }
 
-export function tutorPublication(topic: string, content: string) {
-  const material = tutorMaterial(topic);
+function splitTutorContent(content: string) {
   const headings: { depth: number; title: string; start: number; end: number }[] = [];
   let fence: string | undefined;
   let offset = 0;
@@ -74,13 +75,100 @@ export function tutorPublication(topic: string, content: string) {
   const end = headings.find(heading => heading.start > start && heading.depth <= analysis.depth)?.start ?? content.length;
   if (!content.slice(analysis.end, end).trim()) fail(422, "家教参考分析缺少正文。");
   return {
+    body: (content.slice(0, start) + content.slice(end)).trim(),
+    reference_analysis: content.slice(start, end).trim(),
+  };
+}
+
+export function tutorPublication(topic: string, content: string) {
+  const material = tutorMaterial(topic);
+  const split = splitTutorContent(content);
+  return {
     topic: material.topic,
     source_title: material.source.title,
     source_digest: material.source_digest,
     concept: material.concept,
     question: material.question,
-    body: (content.slice(0, start) + content.slice(end)).trim(),
+    body: split.body,
     reference_analysis: (topic === STRUCTURED_THINKING_FOLLOWUP ? followup.practice.reference : practice.reference) +
-      "\n\n" + content.slice(start, end).trim(),
+      "\n\n" + split.reference_analysis,
+  };
+}
+
+/** 普通课节的发布态家教载荷：正文与参考分析都来自本课已发布内容，来源注记来自发布态 design。 */
+export function publishedTutorPublication(
+  publication: { content: string; references: string; sourceUrl?: string },
+  design: Record<string, unknown> | undefined,
+  routeId: string,
+) {
+  const material = publishedTutorMaterial(publication, design, routeId);
+  const split = splitTutorContent(publication.content);
+  return {
+    topic: material.topic,
+    source_title: material.source.title,
+    source_digest: material.source_digest,
+    concept: material.concept,
+    question: material.question,
+    body: split.body,
+    reference_analysis: split.reference_analysis,
+  };
+}
+
+/** 正文里按 ## 标题取一段可见内容（到下一个同级/更高级标题为止）。 */
+function markdownSection(content: string, title: string) {
+  const lines = content.split("\n");
+  let start = -1, level = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const match = /^(#{2,6})\s+(.+?)\s*$/.exec(lines[i]!.replace(/\r$/, ""));
+    if (!match) continue;
+    if (start < 0) {
+      if (match[2] === title) { start = i + 1; level = match[1]!.length; }
+      continue;
+    }
+    if (match[1]!.length <= level) return lines.slice(start, i).join("\n").trim();
+  }
+  return start < 0 ? "" : lines.slice(start).join("\n").trim();
+}
+
+const clip = (value: string, max: number) => Array.from(value).slice(0, max).join("");
+
+/**
+ * 通用课节家教的第二路径：从发布态 design 与已核对来源构造家教材料。
+ * 内置主题（tutorTopic 非空）仍走 tutorMaterial；无 design 的历史课节没有家教。
+ */
+export function publishedTutorMaterial(
+  publication: { content: string; references: string; sourceUrl?: string },
+  design: Record<string, unknown> | undefined,
+  routeId: string,
+) {
+  if (!design) fail(404, "This lesson version has no tutor material.");
+  const primaryConcept = typeof design.primary_concept === "string" ? design.primary_concept.trim() : "";
+  const objective = typeof design.objective === "string" ? design.objective.trim() : "";
+  const rubric = Array.isArray(design.exercise_rubric)
+    ? design.exercise_rubric.map((entry: any) => typeof entry?.standard === "string" ? entry.standard.trim() : "").filter(Boolean)
+    : [];
+  if (!primaryConcept || !objective || !rubric.length) fail(404, "This lesson version has no tutor material.");
+  const references = publication.references.trim();
+  const sourceUrl = (publication.sourceUrl ?? "").trim();
+  const sourceText = clip([references, sourceUrl].filter(Boolean).join("\n"), 6000) || clip(publication.content, 6000);
+  const sourceTitleLine = references.split("\n").find(line => line.trim());
+  const question = learningQuestions(publication.content)[0]!;
+  const excerpt = clip(
+    [markdownSection(publication.content, "概念"), markdownSection(publication.content, "示范")]
+      .filter(Boolean).join("\n\n"),
+    1800,
+  );
+  return {
+    topic: "lesson:" + conceptId(routeId, primaryConcept),
+    title: primaryConcept,
+    source: {
+      kind: "text" as const,
+      title: clip((sourceTitleLine ?? "本课已核对来源").replace(/^[#>*\-\s]+/, ""), 200),
+      text: sourceText,
+    },
+    source_digest: digest(sourceText),
+    concept: { id: conceptId(routeId, primaryConcept), title: primaryConcept },
+    question: { id: question.id, prompt: question.prompt, standard: clip([...rubric, objective].join("；"), 2000) },
+    excerpt,
   };
 }

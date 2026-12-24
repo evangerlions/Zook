@@ -50,12 +50,20 @@ export interface WeeklyStats {
   effort: GrowthEffortSummary;
 }
 
+/** L3：周复盘引用的足迹计数，口径与足迹提案转变一致（可按同周窗口下钻到足迹）。 */
+export interface WeeklyFootprintSummary {
+  ai_generated: number;
+  accepted: number;
+  undone: number;
+}
+
 export interface WeeklyReviewResult {
   week_start: string;
   week_end: string;
   as_of: string;
   is_partial: boolean;
   stats: WeeklyStats;
+  footprint_summary: WeeklyFootprintSummary;
   records: WeeklyRecordSummary[];
   tasks: WeeklyTaskSummary[];
   reflections: WeeklyReflectionSummary[];
@@ -116,12 +124,21 @@ export class LightTickRhythmWeeklyService {
     const isPartial = end > now;
     const asOf = isPartial ? nowStr : endStr;
 
+    // L3：周区间＝用户时区的 [周一 00:00, 下周一 00:00)，与 Web 足迹按本地日 from/to 下钻的窗口一致
+    const { fromIso, toIso } = weeklyFootprintWindow(weekStart, timezone);
+    const footprintSummary = await this.repository.weeklyProposalSummary(owner, fromIso, toIso);
+
     return {
       week_start: weekStart,
       week_end: endStr,
       as_of: asOf,
       is_partial: isPartial,
       timezone,
+      footprint_summary: {
+        ai_generated: footprintSummary.ai_generated,
+        accepted: footprintSummary.accepted,
+        undone: footprintSummary.undone,
+      },
       stats: {
         record_count: weekRecords.length,
         task_completed_count: completedTasks.length,
@@ -192,4 +209,38 @@ function parseMonday(weekStart: string): Date {
 
 function toIsoDate(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+/** 周复盘足迹计数窗口：weekStart 当地 00:00 至下周一当地 00:00，换算为 UTC 时刻。非法时区回退 UTC。 */
+export function weeklyFootprintWindow(weekStart: string, timezone: string): { fromIso: string; toIso: string } {
+  const nextMonday = new Date(Date.parse(`${weekStart}T00:00:00.000Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  try {
+    return {
+      fromIso: zonedMidnightUtc(weekStart, timezone).toISOString(),
+      toIso: zonedMidnightUtc(nextMonday, timezone).toISOString(),
+    };
+  } catch {
+    return {
+      fromIso: `${weekStart}T00:00:00.000Z`,
+      toIso: `${nextMonday}T00:00:00.000Z`,
+    };
+  }
+}
+
+function zonedMidnightUtc(date: string, timezone: string): Date {
+  const target = Date.parse(`${date}T00:00:00.000Z`);
+  let instant = target;
+  // 两次迭代足以收敛 DST 切换点（首次用目标时刻偏移，第二次用校正后偏移）
+  for (let i = 0; i < 2; i += 1) instant = target - timezoneOffsetMs(new Date(instant), timezone);
+  return new Date(instant);
+}
+
+function timezoneOffsetMs(instant: Date, timezone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(instant);
+  const value = (type: string) => Number(parts.find(part => part.type === type)?.value ?? 0);
+  const wall = Date.UTC(value("year"), value("month") - 1, value("day"), value("hour"), value("minute"), value("second"));
+  return wall - Math.floor(instant.getTime() / 1000) * 1000;
 }
