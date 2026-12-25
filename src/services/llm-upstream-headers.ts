@@ -166,9 +166,9 @@ export function buildLlmUpstreamWireHeaders(
     ...(stream ? { Accept: "text/event-stream" } : {}),
     "X-Client-Request-Id": requestId,
     "X-Zook-Upstream-Attempt-Id": randomUUID(),
-    "X-Zook-Turn-Metadata": JSON.stringify(metadata).replace(/[^\x20-\x7E]/g, (character) =>
+    "X-Codex-Turn-Metadata": JSON.stringify(metadata).replace(/[^\x20-\x7E]/g, (character) =>
       `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`),
     ...(metadata.session_id ? { "Session-Id": metadata.session_id, "Thread-Id": metadata.session_id } : {}),
-    ...(metadata.window_id ? { "X-Zook-Window-Id": metadata.window_id } : {}),
+    ...(metadata.window_id ? { "X-Codex-Window-Id": metadata.window_id } : {}),
   };
 }

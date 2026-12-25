@@ -21,9 +21,11 @@ const IDs = { did: "raw-fixture-did", userId: "raw-fixture-user", requestId: "ra
 const TURN_STARTED = 1_798_194_560_123;
 const NEW_HEADER_NAMES = [
   "originator", "session-id", "thread-id", "x-client-request-id",
-  "x-zook-window-id", "x-zook-upstream-attempt-id", "x-zook-turn-metadata",
+  "x-codex-window-id", "x-zook-upstream-attempt-id", "x-codex-turn-metadata",
 ];
+// Deprecated Zook aliases and unimplemented Codex control/diagnostic names must not leak.
 const OMITTED_CODEX_HEADERS = [
+  "x-zook-turn-metadata", "x-zook-window-id", "x-codex-upstream-attempt-id", "x-codex-diagnostic-id",
   "x-codex-beta-features", "x-codex-exclude", "x-codex-exclude-stream-fields",
 ];
 
@@ -348,7 +350,7 @@ function assertEnabled(headers: IncomingHttpHeaders, hasThread = true) {
   assert.equal(headers["content-type"], "application/json");
   assert.ok(headers["x-client-request-id"]);
   assert.ok(headers["x-zook-upstream-attempt-id"]);
-  const metadata = JSON.parse(String(headers["x-zook-turn-metadata"]));
+  const metadata = JSON.parse(String(headers["x-codex-turn-metadata"]));
   assert.equal(Object.keys(metadata).length, 22);
   assert.equal(metadata.sandbox, null);
   assert.equal(metadata.analytics_enabled, null);
@@ -361,7 +363,7 @@ function assertEnabled(headers: IncomingHttpHeaders, hasThread = true) {
     assert.equal(metadata.window_id, `${metadata.thread_id}:0`);
     assert.equal(metadata.root_turn_id, metadata.turn_id);
     assert.equal(metadata.window_id, metadata.context_window_id);
-    assert.equal(metadata.window_id, headers["x-zook-window-id"]);
+    assert.equal(metadata.window_id, headers["x-codex-window-id"]);
     assert.equal(metadata.window_number, 0);
   } else {
     assert.equal(headers["session-id"], undefined);
