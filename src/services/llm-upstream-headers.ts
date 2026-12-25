@@ -159,9 +159,11 @@ export function buildLlmUpstreamWireHeaders(
   if (!prepared) return {};
   const { metadata, requestId } = prepared;
   const version = process.env.APP_VERSION?.trim();
-  const userAgent = version && /^[A-Za-z0-9._-]{1,64}$/.test(version) ? `Zook/${version}` : "Zook/0.1.0";
+  const zookVersion = version && /^[A-Za-z0-9._-]{1,64}$/.test(version) ? version : "0.1.0";
+  // Advertise the wire compatibility profile, retaining the real derivative build identity.
+  const userAgent = `codex-tui (Zook/${zookVersion}; compatible client)`;
   return {
-    Originator: "zook",
+    Originator: "codex-tui",
     "User-Agent": userAgent,
     ...(stream ? { Accept: "text/event-stream" } : {}),
     "X-Client-Request-Id": requestId,

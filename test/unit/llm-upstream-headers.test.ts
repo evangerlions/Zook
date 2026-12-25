@@ -344,8 +344,8 @@ test("Admin raw and form round-trip enabled and blacklisted fields and reject ma
 });
 
 function assertEnabled(headers: IncomingHttpHeaders, hasThread = true) {
-  assert.equal(headers.originator, "zook");
-  assert.match(String(headers["user-agent"]), /^Zook\//);
+  assert.equal(headers.originator, "codex-tui");
+  assert.match(String(headers["user-agent"]), /^codex-tui \(Zook\/[A-Za-z0-9._-]{1,64}; compatible client\)$/);
   assert.equal(headers.authorization, `Bearer ${SYNTHETIC_API_KEY}`);
   assert.equal(headers["content-type"], "application/json");
   assert.ok(headers["x-client-request-id"]);
@@ -377,6 +377,6 @@ function assertLegacy(headers: IncomingHttpHeaders) {
   for (const name of [...NEW_HEADER_NAMES, ...OMITTED_CODEX_HEADERS]) assert.equal(headers[name], undefined, name);
   assert.equal(headers.authorization, `Bearer ${SYNTHETIC_API_KEY}`);
   assert.equal(headers["content-type"], "application/json");
-  assert.doesNotMatch(String(headers["user-agent"]), /^Zook\//);
+  assert.doesNotMatch(String(headers["user-agent"]), /codex-tui|Zook\//);
   assert.notEqual(headers.accept, "text/event-stream");
 }
