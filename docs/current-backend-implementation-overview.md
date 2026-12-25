@@ -1108,3 +1108,9 @@ AINovel 创作统计保留 30 天 days，并新增最近 365 天 history、今�
 LightTick 平台模型调用沿用 `usageOwner.appId = "lighttick"`；LLM 观测与日 Token 统计按应用归属落库，`GET /api/v1/admin/apps/common/llm-service/metrics` 支持 `appId` 筛选并在管理后台 LLM 监控页按应用查看，不改变 AINovel 的点数定价与统计口径。
 
 OrangeWrite serves localized story cards from the public story-ideas endpoint using the same versioned delivery config as Admin. Only older clients receive prompt lists in public config. The client version affects response size only, never access control.
+
+## 公共 HTTP 诊断上下文
+
+第一方入口在 body/guard 前解析白名单请求头；保留唯一 server requestId 和可选 clientRequestId，不把无效头用作权限。实际 response finish/close 单次终态日志覆盖认证失败、入口拒绝及 SSE 中断；正常 OPTIONS 明确跳过，健康成功日志节流。记录真实可得 DID、认证 UID、客户端 UID 提示及匹配状态、平台版本和安全错误码。登录/刷新用非凭证的内部 refresh record ID 派生别名，前驱/后继可串联轮转；attempt 只记录派生标识，不记录原值。诊断字段仅用于受保护内部运维。
+
+业务协议内的显式失败（AINovel 加密响应、SSE error/确定的配额终止、LightTick discovery NDJSON error）在协议生成处通过安全原因码标记，终态显示 `business_error`，不读取/解密/记录正文，也不改变 HTTP 200 的既有 wire 合同。遥测代理只记录可得设备元数据；客户端批次提示 UID 不代表认证，诊断头不向 GA4/Sentry 上游转发。

@@ -432,6 +432,8 @@ X-App-Id: my-todo
 X-Platform: ios
 X-App-Version: 1.2.0
 X-Request-Id: xxxxxx
+X-Did: <known-installation-id>
+X-Uid: <known-user-id>
 X-App-Locale: zh-CN
 X-App-Country-Code: CN
 Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
@@ -439,6 +441,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 
 说明：
 
+0. 公共诊断头：`X-Did`、`X-Uid`（仅客户端提示）、`X-Platform`、`X-App-Version` 和 `X-Request-Id` 应由第一方 SDK 在已知时统一发送，未知则省略，不等待初始化。认证始终使用实际令牌/授权结果；无认证 UID 时为空，严禁使用 DID 或客户端 UID 猜测身份。服务端独立生成唯一 requestId，记录合法 clientRequestId；不向第三方供应商转发设备或账号标识。
 1. `X-App-Id` 可用于日志、埋点、网关或前置校验
 2. `X-App-Locale` 推荐传 BCP 47，如 `zh-CN`、`en-US`
 3. `X-App-Country-Code` 推荐传 ISO 3166-1 alpha-2 大写值，如 `CN`、`US`
@@ -1687,6 +1690,8 @@ X-App-Id: my-todo
 X-Platform: ios
 X-App-Version: 1.2.0
 X-Request-Id: xxxxxx
+X-Did: <known-installation-id>
+X-Uid: <known-user-id>
 X-App-Locale: zh-CN
 X-App-Country-Code: CN
 Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
@@ -1694,6 +1699,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 
 说明：
 
+0. 公共诊断头：`X-Did`、`X-Uid`（仅客户端提示）、`X-Platform`、`X-App-Version` 和 `X-Request-Id` 应由第一方 SDK 在已知时统一发送，未知则省略，不等待初始化。认证始终使用实际令牌/授权结果；无认证 UID 时为空，严禁使用 DID 或客户端 UID 猜测身份。服务端独立生成唯一 requestId，记录合法 clientRequestId；不向第三方供应商转发设备或账号标识。
 1. `X-App-Id` 可用于日志、埋点、网关或前置校验
 2. `X-App-Locale` 推荐传 BCP 47，如 `zh-CN`、`en-US`
 3. `X-App-Country-Code` 推荐传 ISO 3166-1 alpha-2 大写值，如 `CN`、`US`

@@ -265,7 +265,7 @@
     "YaoheziMeDataSchema"
   ],
   "sha256": "59269f75eb4e06d2462998a50043c4978caee2eafb76e0f49694fc8b063b7f74",
-  "admin_api_spec_sha256": "f9e2501e143f21817a55ce8710273fc313c8abb3479d9dce940d83b83b46e808",
+  "admin_api_spec_sha256": "3801b6db8210cd88034421754e34f38b9402cee3ab728e0438dc7f6fdaff9ea3",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -273,7 +273,7 @@
   "reviewed_lighttick_prefix": {
     "bytes": 3066,
     "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
-    "remaining_document_sha256": "ccc5eaf0ebea03a1b7d7d9ae85ef99442a6d3c27eeb138f7bc159e7e7787ce33"
+    "remaining_document_sha256": "cfe66d241caad577545102d13747fee460620c6dfa53390a5b076c8dc1ef4ef7"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",

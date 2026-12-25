@@ -957,3 +957,7 @@ GET /api/v1/admin/apps/ai_novel/cloud-sync 读取 enabled、maxBooks（free/plus
 In Config → 开书灵感, select a locale and edit genre and prompt. Save with the existing versioned app config action. Each optional `kickoff.storyIdeasI18n` locale override is a nonempty list of objects with a string genre (empty allowed) and distinct nonblank prompts. Removing an override returns to the original localized prompt source. Chinese overrides also supply the legacy flat list. Revision restore applies the same validation.
 
 Select one optional `backgroundId` per localized idea and an ordered, unique `kickoff.bookCoverIds` list for unassigned books across locales. Clear a selection to return to automatic artwork. IDs reference bundled files without extensions, for example `jade` or `train`. New clients receive the pool in public config and individual backgrounds in story ideas at startup. Older clients receive neither. To extend the catalog, ship the PNG and WebP in Flutter, copy the WebP to `apps/admin-web/public/story-art/`, and register the ID in `src/shared/story-ideas.ts`.
+
+## HTTP 故障排查字段
+
+服务端终态结构化日志用唯一 requestId，合法客户端 X-Request-Id 单独记为 clientRequestId。可按真实 DID、已认证 uid（缺失为空）和 appId、平台、版本联查授权范围内的日志和认证审计；clientUidHint 非认证身份，clientUidMatches 只供核对。认证成功日志与审计共用服务端 requestId。刷新尝试和前驱/后继记录仅使用派生别名，不输出实际 token、attempt、验证码、手机号、IP 或请求正文到终态日志。SSE/入口拒绝按 HTTP 终态记录。旧客户端缺字段不影响业务响应。

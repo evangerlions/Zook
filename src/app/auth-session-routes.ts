@@ -1,3 +1,5 @@
+import { issuedRefreshRecordAlias, refreshRecordAlias } from "../modules/auth/auth-session-diagnostics.ts";
+import { captureVerifiedIdentity, diagnosticAuditFields } from "../core/interceptors/request-diagnostics.ts";
 import { ApplicationError } from "../shared/errors.ts";
 import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import { getHeader, maskSensitiveString } from "../shared/utils.ts";
@@ -25,6 +27,7 @@ export async function handleCreateQrLogin(
       resourceType: "qr_login_session",
       resourceId: result.loginId,
       payload: {
+        ...diagnosticAuditFields(request),
         expiresInSeconds: result.expiresInSeconds,
       },
     });
@@ -36,6 +39,7 @@ export async function handleCreateQrLogin(
       action: "auth.qr_login.create",
       resourceType: "qr_login_session",
       payload: {
+        ...diagnosticAuditFields(request),
         errorCode:
           error instanceof ApplicationError ? error.code : "SYS_INTERNAL_ERROR",
       },
@@ -72,6 +76,7 @@ export async function handleConfirmQrLogin(
       resourceId: loginId,
       resourceOwnerUserId: auth.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         confirmed: true,
       },
     });
@@ -96,6 +101,7 @@ export async function handleConfirmQrLogin(
       resourceId: loginId,
       resourceOwnerUserId: auth.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         confirmed: false,
         errorCode:
           error instanceof ApplicationError ? error.code : "SYS_INTERNAL_ERROR",
@@ -130,6 +136,7 @@ export async function handlePollQrLogin(
       resourceType: "qr_login_session",
       resourceId: loginId,
       payload: {
+        ...diagnosticAuditFields(request),
         status: result.status,
       },
     });
@@ -153,6 +160,7 @@ export async function handlePollQrLogin(
       resourceType: "qr_login_session",
       resourceId: loginId,
       payload: {
+        ...diagnosticAuditFields(request),
         errorCode:
           error instanceof ApplicationError ? error.code : "SYS_INTERNAL_ERROR",
       },
@@ -180,10 +188,15 @@ export async function handleRefresh(
     refreshToken: validated.refreshToken?.trim(),
     cookieRefreshToken: request.cookies?.refreshToken,
     lightTickWebRefreshAttempt,
+    onDiagnosticRecord: (id) => {
+      if (request.diagnostics) request.diagnostics.credentialRecordAlias = refreshRecordAlias(id);
+    },
     aiNovelAppRefreshAttempt: appId === "ai_novel" && validated.clientType === "app"
       && validated.refreshToken && !request.cookies?.refreshToken
       ? getHeader(request.headers, "x-refresh-attempt") : undefined,
-  }, candidate => this.toAuthPayload(candidate, clientType, request, { revokeOnRegionDenied: false }));
+  }, candidate => this.toAuthPayload(candidate, clientType, request, { revokeOnRegionDenied: false, captureDiagnosticIdentity: false }));
+  captureVerifiedIdentity(request, session.userId, session.appId);
+  request.diagnostics!.issuedCredentialRecordAlias = issuedRefreshRecordAlias(session);
 
   return this.ok(
     payload,
@@ -215,6 +228,7 @@ export async function handleGetCurrentUser(
     resourceId: auth.userId,
     resourceOwnerUserId: auth.userId,
     payload: {
+        ...diagnosticAuditFields(request),
       self: true,
     },
   });
@@ -255,6 +269,7 @@ export async function handleLogout(
     resourceType: "user_session",
     resourceOwnerUserId: auth.userId,
     payload: {
+        ...diagnosticAuditFields(request),
       scope,
       revoked,
     },
@@ -289,6 +304,7 @@ export async function handleDeleteCurrentAppAccount(
       resourceType: "app_user",
       resourceOwnerUserId: auth.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         ...(appId === "ai_novel" ? { pendingDeletion: true } : { deleted: true }),
         revokedSessions: result.revokedSessions,
       },
@@ -305,6 +321,7 @@ export async function handleDeleteCurrentAppAccount(
       resourceType: "app_user",
       resourceOwnerUserId: auth.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         deleted: false,
         errorCode:
           error instanceof ApplicationError ? error.code : "SYS_INTERNAL_ERROR",

@@ -1,3 +1,4 @@
+import { markBusinessFailure } from "../core/interceptors/request-diagnostics.ts";
 import { ApplicationError, isApplicationError } from "../shared/errors.ts";
 import type {
   AuthContext,
@@ -161,6 +162,14 @@ async function *createEncryptedAiSseStream(
   try {
     const modernStream = supportsModernAiStream(getHeader(request.headers, "x-app-version"));
     for await (const item of stream) {
+      // Server-defined event types, not encrypted payload content or provider text.
+      if (item && typeof item === "object" && !Array.isArray(item)) {
+        const event = item as { type?: string; payload?: { code?: unknown }; completion?: { finishReason?: string } };
+        if (event.type === "error") markBusinessFailure(request, event.payload?.code);
+        if (event.type === "done" && event.completion?.finishReason === "quota_insufficient") {
+          markBusinessFailure(request, "AINOVEL_QUOTA_INSUFFICIENT");
+        }
+      }
       if (!modernStream && !supportsLegacyAiStreamEvent(item)) continue;
       const payload = {
         code: "OK",
@@ -234,6 +243,7 @@ export function logEncryptedAiBusinessError(this: BackendRouteContext,
   error: ApplicationError,
   transport: "response" | "stream",
 ): void {
+  markBusinessFailure(request, error.code);
   this.logger.error("encrypted ai business error", {
     requestId: request.requestId,
     appId: request.auth?.appId,

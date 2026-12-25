@@ -1,3 +1,5 @@
+import { issuedRefreshRecordAlias } from "../modules/auth/auth-session-diagnostics.ts";
+import { captureVerifiedIdentity } from "../core/interceptors/request-diagnostics.ts";
 import { CompactionCounters } from "../modules/ops/compaction-counters.ts";
 import type { AiNovelInvitationService } from "../modules/ai-novel/invitations/invitation-service.ts";
 import type { WebSearchService } from "../modules/ai-novel/search/web-search.service.ts";
@@ -365,11 +367,16 @@ export class BackendRouteContext {
       revokeOnRegionDenied?: boolean;
       verifiedLogin?: boolean;
       afterRegionApproval?: () => Promise<void>;
+      captureDiagnosticIdentity?: boolean;
     } = {},
   ): Promise<AuthSuccessPayload> {
     const appId = session.appId ?? options.appIdOverride;
     if (!appId) {
       throw new Error('Authenticated session is missing app scope.');
+    }
+    if (options.captureDiagnosticIdentity !== false) {
+      captureVerifiedIdentity(request, session.userId, appId);
+      request.diagnostics!.issuedCredentialRecordAlias = issuedRefreshRecordAlias(session);
     }
     let accountRegion: AccountRegion;
     try {
