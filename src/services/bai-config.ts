@@ -25,7 +25,8 @@ export async function importBaiConfig(
     return false;
   }
 
-  await llmConfigService.updateConfig(imported, "import B.AI from PASSWORDS");
+  // This importer owns providers/models, not the latest Admin header policy.
+  await llmConfigService.updateConfig({ ...imported, upstreamHeaders: undefined }, "import B.AI from PASSWORDS");
   return true;
 }
 

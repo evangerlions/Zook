@@ -46,8 +46,9 @@ export async function importAliyunTokenPlanConfig(
     return false;
   }
 
+  // This importer owns providers/models, not the latest Admin header policy.
   await llmConfigService.updateConfig(
-    imported,
+    { ...imported, upstreamHeaders: undefined },
     "import Aliyun Bailian Token Plan from PASSWORDS",
   );
   return true;

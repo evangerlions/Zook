@@ -1,3 +1,4 @@
+import { prepareLlmUpstreamHeaders } from "./llm-upstream-headers.ts";
 import type { LlmRouteRef } from "./llm-health.service.ts";
 import type {
   LLMCompletionRequest,
@@ -157,8 +158,7 @@ export class LlmRequestResolver {
       providerModel: selection.route.providerModel,
       operation: "chat" as const,
     };
-    const { routingIdentity: _routingIdentity, ...providerRequest } = request;
-    void _routingIdentity;
+    const { routingIdentity, upstreamTrace, ...providerRequest } = request;
     const pointPricing = await this.resolvePointPricing(
       request.usageOwner?.appId,
       modelKey,
@@ -170,6 +170,15 @@ export class LlmRequestResolver {
         model: {
           provider: selection.provider.key,
           adapterType: selection.provider.type ?? selection.provider.key,
+          upstreamHeaders: await prepareLlmUpstreamHeaders({
+            provider: selection.provider.key,
+            providerModel: selection.route.providerModel,
+            config: commonConfig.upstreamHeaders,
+            kind: "chat",
+            usageOwner: request.usageOwner,
+            did: routingIdentity?.did,
+            trace: upstreamTrace,
+          }, this.options.managerOptions.upstreamIdentityKey),
           modelKey,
           resolvedModelKey: selection.routeModelKey,
           providerModel: selection.route.providerModel,
@@ -202,8 +211,7 @@ export class LlmRequestResolver {
       internalError(`LLM provider ${resolvedModel.provider} is not configured.`);
     }
 
-    const { routingIdentity: _routingIdentity, ...providerRequest } = request;
-    void _routingIdentity;
+    const { routingIdentity, upstreamTrace, ...providerRequest } = request;
     const pointPricing = await this.resolvePointPricing(
       request.usageOwner?.appId,
       modelKey,
@@ -214,6 +222,13 @@ export class LlmRequestResolver {
         messages,
         model: {
           provider: resolvedModel.provider,
+          upstreamHeaders: await prepareLlmUpstreamHeaders({
+            ...resolvedModel,
+            kind: "chat",
+            usageOwner: request.usageOwner,
+            did: routingIdentity?.did,
+            trace: upstreamTrace,
+          }, this.options.managerOptions.upstreamIdentityKey),
           modelKey,
           resolvedModelKey: modelKey,
           providerModel: resolvedModel.providerModel,

@@ -1,3 +1,4 @@
+import type { LlmUpstreamTrace } from "../../services/llm-upstream-headers.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import type {
   LLMCompletionResult,
@@ -29,6 +30,7 @@ export async function completeRequiredToolViaStream(
     onContextCompacted?: () => void;
     usageOwner?: { appId: string; userId: string };
     routingIdentity?: LlmRoutingIdentity;
+    upstreamTrace?: LlmUpstreamTrace;
     forcedToolName: string;
     onUsageFinalized?: import("../../services/llm-manager-types.ts").LLMCompletionRequest["onUsageFinalized"];
     requirePointPricing?: boolean;
@@ -71,6 +73,7 @@ export async function completeRequiredToolViaStream(
         maxTokens: input.maxTokens,
         ...(input.providerOptions ? { providerOptions: input.providerOptions } : {}),
         ...(input.usageOwner ? { usageOwner: input.usageOwner } : {}),
+        ...(input.upstreamTrace ? { upstreamTrace: input.upstreamTrace } : {}),
         ...(input.routingIdentity
           ? { routingIdentity: input.routingIdentity }
           : {}),

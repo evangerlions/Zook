@@ -1,3 +1,4 @@
+import type { LlmUpstreamHeaderConfig } from "../llm-upstream-header-config.ts";
 import type { OpenRouterRouteConfig } from "../openrouter-route-config.ts";
 import type {
   LlmMetricsGranularity,
@@ -81,8 +82,16 @@ export interface LlmServiceConfig {
   bai: BaiConfig;
   routeCircuitBreaker: LlmRouteCircuitBreakerConfig;
   emailAlerts: LlmEmailAlertConfig;
+  upstreamHeaders?: LlmUpstreamHeaderConfig;
   providers: LlmProviderConfig[];
   models: LlmModelConfig[];
+}
+
+/** Admin PUT; omission of expectedRevision is legacy-only and cannot change upstreamHeaders. */
+export interface AdminLlmServiceUpdateRequest extends Omit<LlmServiceConfig, "upstreamHeaders"> {
+  upstreamHeaders?: Partial<LlmUpstreamHeaderConfig>;
+  expectedRevision?: number;
+  desc?: string;
 }
 
 export interface LlmRouteRuntimeStatus {

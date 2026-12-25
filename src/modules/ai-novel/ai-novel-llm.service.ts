@@ -97,6 +97,8 @@ import {
   streamWithAiNovelModelRetry,
 } from "./ai-novel-stream-retry.ts";
 
+import type { LlmUpstreamTrace } from "../../services/llm-upstream-headers.ts";
+
 type AiNovelStreamRequestPlan = ReturnType<typeof buildAiNovelStreamRequestPlan>;
 
 interface AiNovelLlmRequestContext {
@@ -104,6 +106,7 @@ interface AiNovelLlmRequestContext {
   requirePointPricing?: boolean;
   usageOwner?: { appId: "ai_novel"; userId: string };
   routingIdentity?: LlmRoutingIdentity;
+  upstreamTrace?: LlmUpstreamTrace;
   signal?: AbortSignal;
 }
 
@@ -119,6 +122,7 @@ interface AiNovelRequestOptions {
   exposeLocalDebug?: boolean;
   captureConversationDebug?: boolean;
   requestId?: string;
+  turnStartedAtMs?: number;
   userId?: string;
   routingIdentity?: LlmRoutingIdentity;
   locale?: string;
@@ -148,7 +152,7 @@ export class AiNovelLlmService {
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): Promise<AiNovelChatResponse> {
-    return this.creditsFlow.complete(body, options, (measured) =>
+    return this.creditsFlow.complete(body, { ...options, turnStartedAtMs: Date.now() }, (measured) =>
       new CompactionRecovery(this.contentSafetyService, this.logger, this.compactionCounters).complete(body, measured,
         messages => this.executeChatCompletion(body, measured, messages)));
   }
@@ -240,6 +244,12 @@ export class AiNovelLlmService {
       serverCompacted = compactedPlan.compaction.didCompact;
       const shouldUseStreamedCompletion = Boolean(scene.completeViaStream);
       const llmRequestContext: AiNovelLlmRequestContext = {
+        upstreamTrace: {
+          requestId: options.requestId,
+          sessionId: conversationRecordIds.sessionId,
+          turnId: conversationRecordIds.turnId,
+          turnStartedAtMs: options.turnStartedAtMs,
+        },
         onUsageFinalized: options.onUsageFinalized,
         requirePointPricing: Boolean(options.onUsageFinalized),
         ...aiNovelUsageOwner(options),
@@ -357,7 +367,7 @@ export class AiNovelLlmService {
     body: Record<string, unknown>,
     options: AiNovelRequestOptions = {},
   ): AsyncIterable<AiNovelChatStreamChunk> {
-    yield* this.creditsFlow.stream(body, options, (measured) =>
+    yield* this.creditsFlow.stream(body, { ...options, turnStartedAtMs: Date.now() }, (measured) =>
       new CompactionRecovery(this.contentSafetyService, this.logger, this.compactionCounters).stream(body, measured,
         messages => this.executeChatCompletionStream(body, measured, messages)));
   }
@@ -401,6 +411,12 @@ export class AiNovelLlmService {
       userText,
     };
     const llmRequestContext: AiNovelLlmRequestContext = {
+      upstreamTrace: {
+        requestId: options.requestId,
+        sessionId: conversationRecordIds.sessionId,
+        turnId: conversationRecordIds.turnId,
+        turnStartedAtMs: options.turnStartedAtMs,
+      },
       onUsageFinalized: options.onUsageFinalized,
       requirePointPricing: Boolean(options.onUsageFinalized),
       ...aiNovelUsageOwner(options),
@@ -638,6 +654,7 @@ export class AiNovelLlmService {
 
     try {
       const result = await this.embeddingManager.embed({
+        upstreamTrace: { requestId: options.requestId },
         signal: options.signal,
         onUsageFinalized: options.onUsageFinalized,
         requirePointPricing: Boolean(options.onUsageFinalized),

@@ -4,6 +4,7 @@ import type {
   AdminLlmRouteCircuitResetDocument,
   AdminLlmRouteCircuitResetRequest,
   AdminLlmServiceDocument,
+  AdminLlmServiceUpdateRequest,
   AdminLlmSmokeTestDocument,
   AdminLlmSmokeTestRunRequest,
   LlmMetricsRange,
@@ -20,7 +21,7 @@ export const adminLlmApi={
     return requestJson<AdminLlmServiceDocument>(adminPath(`/apps/common/llm-service/revisions/${revision}`));
   },
 
-  updateLlmService(input: Record<string, unknown>) {
+  updateLlmService(input: AdminLlmServiceUpdateRequest) {
     return requestJson<AdminLlmServiceDocument>(adminPath("/apps/common/llm-service"), {
       method: "PUT",
       body: input,

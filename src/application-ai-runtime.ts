@@ -22,6 +22,7 @@ import type { LlmMetricsService } from "./services/llm-metrics.service.ts";
 import { LlmSmokeTestService } from "./services/llm-smoke-test.service.ts";
 import type { LlmRouteCircuitBreakerService } from "./services/llm-route-circuit-breaker.service.ts";
 import { LlmRouteCircuitRecoveryService } from "./services/llm-route-circuit-recovery.service.ts";
+import { LlmUpstreamIdentityKey } from "./services/llm-upstream-headers.ts";
 import { LlmUpstreamDiagnosticsService } from "./services/llm-upstream-diagnostics.service.ts";
 import {
   LocalAiNovelE2eProvider,
@@ -128,6 +129,7 @@ export function createApplicationAiRuntime(
   );
   const managerOptions = {
     commonLlmConfigService: options.commonLlmConfigService,
+    upstreamIdentityKey: new LlmUpstreamIdentityKey(options.kvManager),
     pointPricingResolver: ({ appId, modelKey }: { appId?: string; modelKey: string }) =>
       options.aiNovelModelPointPricingConfigService.resolveModelPointPricing(appId, modelKey),
     llmHealthService: options.llmHealthService,

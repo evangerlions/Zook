@@ -1,3 +1,4 @@
+import { defaultLlmUpstreamHeaderConfig, normalizeLlmUpstreamHeaderConfig, type LlmUpstreamHeaderConfig } from "../../../../src/shared/llm-upstream-header-config.ts";
 import { normalizeRoutes, parseOpenRouterRouteText } from "./llm-route-config.ts";
 import { resolveLlmProviderType } from "../../../../src/shared/llm-provider-type.ts";
 import type {
@@ -32,6 +33,7 @@ export function createDefaultLlmConfig(): LlmConfigDraft {
     bai: createDefaultBaiConfig(),
     routeCircuitBreaker: { enabled: false },
     emailAlerts: { llmEnabled: true, aiNovelFeedbackEnabled: true },
+    upstreamHeaders: defaultLlmUpstreamHeaderConfig(),
     providers: [],
     models: [],
   };
@@ -79,6 +81,10 @@ export function cloneLlmConfig(config: LlmConfigDraft | LlmServiceConfig = creat
     emailAlerts: {
       llmEnabled: config?.emailAlerts?.llmEnabled !== false,
       aiNovelFeedbackEnabled: config?.emailAlerts?.aiNovelFeedbackEnabled !== false,
+    },
+    upstreamHeaders: {
+      enabled: config?.upstreamHeaders?.enabled !== false,
+      providerBlacklist: [...(config?.upstreamHeaders?.providerBlacklist ?? [])],
     },
     providers: Array.isArray(config?.providers)
       ? config.providers.map((item) => ({
@@ -159,6 +165,7 @@ export function serializeLlmDraft(draft: LlmConfigDraft) {
       llmEnabled: Boolean(draft.emailAlerts?.llmEnabled),
       aiNovelFeedbackEnabled: Boolean(draft.emailAlerts?.aiNovelFeedbackEnabled),
     },
+    upstreamHeaders: draft.upstreamHeaders,
     providers: draft.providers.map((item) => ({
       key: String(item?.key ?? "").trim(),
       ...(item?.type?.trim() ? { type: item.type.trim() } : {}),
@@ -195,6 +202,7 @@ export function serializeLlmDraftForPreview(draft: LlmConfigDraft) {
       bai: draft.bai,
       routeCircuitBreaker: draft.routeCircuitBreaker,
       emailAlerts: draft.emailAlerts,
+      upstreamHeaders: draft.upstreamHeaders,
       providers: draft.providers,
       models: draft.models,
     };
@@ -214,9 +222,9 @@ export function getLlmDraftValidationError(draft: LlmConfigDraft) {
   }
 }
 
-export function parseLlmConfigText(rawText: string) {
+export function parseLlmConfigText(rawText: string, fallbackUpstreamHeaders?: LlmUpstreamHeaderConfig) {
   const parsed = parseLlmJsonObject(rawText);
-  const config = normalizeLlmConfigInput(parsed);
+  const config = normalizeLlmConfigInput(parsed, fallbackUpstreamHeaders);
 
   return {
     config,
@@ -236,6 +244,7 @@ export function safeSerializeLlmDraft(draft: LlmConfigDraft) {
       bai: draft.bai,
       routeCircuitBreaker: draft.routeCircuitBreaker,
       emailAlerts: draft.emailAlerts,
+      upstreamHeaders: draft.upstreamHeaders,
       providers: draft.providers,
       models: draft.models,
     };
@@ -267,7 +276,7 @@ function assertUniqueValues(values: string[], message: string) {
   }
 }
 
-function normalizeLlmConfigInput(input: unknown): LlmServiceConfig {
+function normalizeLlmConfigInput(input: unknown, fallbackUpstreamHeaders?: LlmUpstreamHeaderConfig): LlmServiceConfig {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("LLM 配置根节点必须是 JSON object。");
   }
@@ -286,6 +295,7 @@ function normalizeLlmConfigInput(input: unknown): LlmServiceConfig {
       llmEnabled: (source.emailAlerts as Record<string, unknown> | undefined)?.llmEnabled !== false,
       aiNovelFeedbackEnabled: (source.emailAlerts as Record<string, unknown> | undefined)?.aiNovelFeedbackEnabled !== false,
     },
+    upstreamHeaders: normalizeLlmUpstreamHeaderConfig(source.upstreamHeaders, providers.map(({ key }) => key), fallbackUpstreamHeaders),
     providers,
     models,
   };

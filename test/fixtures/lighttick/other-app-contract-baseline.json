@@ -265,7 +265,7 @@
     "YaoheziMeDataSchema"
   ],
   "sha256": "59269f75eb4e06d2462998a50043c4978caee2eafb76e0f49694fc8b063b7f74",
-  "admin_api_spec_sha256": "f9e2501e143f21817a55ce8710273fc313c8abb3479d9dce940d83b83b46e808",
+  "admin_api_spec_sha256": "1f28ad4b356dcfe3bc533ffdc58b25461f1cb3b0480e473f2b96bcba12de1cef",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -273,7 +273,7 @@
   "reviewed_lighttick_prefix": {
     "bytes": 3066,
     "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
-    "remaining_document_sha256": "ccc5eaf0ebea03a1b7d7d9ae85ef99442a6d3c27eeb138f7bc159e7e7787ce33"
+    "remaining_document_sha256": "53805f1624cf9239ee124475a2c6321580f21c2913c785dcb212555a94c842ac"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",
@@ -288,5 +288,6 @@
   "ainovel_sync_announcements_statistics_review": "Reviewed cloud sync (01dc1cef), announcements and public config (fa1a0f19), and statistics (bb46e981). The admin document also covers feedback triage (1ccbdd6f) and web update notices (80666176). The LightTick prefix is unchanged.",
   "lighttick_token_attribution_review": "Document LLM metrics appId filtering used to attribute LightTick platform-model token usage. The reviewed LightTick prefix bytes and non-LightTick schema baseline are unchanged.",
   "ainovel_story_ideas_review": "Reviewed optional sync bookIds and bookVersions (18303c8b), StoryIdeasDataSchema, optional bookCoverIds and Admin story idea documentation (49bb1c69). The LightTick prefix remains unchanged.",
-  "metrics_read_review": "2e2d68ad documents read access and the joinedAt definition on the metrics overview row. No schema or LightTick prefix changes."
+  "metrics_read_review": "2e2d68ad documents read access and the joinedAt definition on the metrics overview row. No schema or LightTick prefix changes.",
+  "llm_upstream_headers_review": "Document the versioned Admin LLM header switch, Provider-instance blacklist, outbound metadata behavior and revision-checked PUT with backward-compatible policy preservation. Published schemas and the exact reviewed LightTick prefix are unchanged."
 }
