@@ -184,8 +184,8 @@ BodyLog worker 以 UTC 日期结算已结束的前一天，周一生成上一周
 已实现以下认证与鉴权能力：
 
 1. Bearer 单轨认证。
-2. Access Token 签发与校验。
-3. Refresh Token 轮换与撤销。
+2. Access Token 签发与校验，新签发默认 60 分钟（3600 秒），已签发 Token 按原 `exp` 校验。
+3. Refresh Token 轮换与撤销，60 天滚动有效期不变。
 4. Web / App 两类客户端返回数据差异。
 5. 登录失败次数限制与临时锁定。
 6. `appId` 作用域校验。
