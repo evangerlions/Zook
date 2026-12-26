@@ -265,7 +265,7 @@
     "YaoheziMeDataSchema"
   ],
   "sha256": "59269f75eb4e06d2462998a50043c4978caee2eafb76e0f49694fc8b063b7f74",
-  "admin_api_spec_sha256": "828b0c8a95e5e870d4b057994b53706b9a2212aa78375c833df2688bc896f4a2",
+  "admin_api_spec_sha256": "0065a244aa8d40dd8dc67b16e48b581429c3c466cf7a6d87194ac72f22f893d8",
   "previous_hash_including_name_index": "9b73560c5984ce5c25316f2784dca434dcb5348ae42083e4e2b0af662039d55e",
   "correction": "Exclude GeneratedPublicContractNames metadata; actual schema payloads verified unchanged against bfeb2e6f",
   "previous_admin_api_spec_sha256": "33c9826f44736b2d4166d3e88ed927b52594c732541de85372e7d0dce3a39cf6",
@@ -273,7 +273,7 @@
   "reviewed_lighttick_prefix": {
     "bytes": 3066,
     "sha256": "4f6b66cce2970dd3541fb77f0096dfe4d5fca30ab01c91adfdef2630e001ea29",
-    "remaining_document_sha256": "1a8d4828719fec0cca7656a265118bf65d96b708fd9fd74eb4cc2f184af32563"
+    "remaining_document_sha256": "fe10f96c80349fb46f6ace26d36a0e6c86fcb32639cbe1b9800e5489657a75b0"
   },
   "feishu_baseline_integration": "Add 12 Feishu schemas and append billing/Feishu Admin API documentation; all prior schema payloads and prior Admin document bytes verified unchanged.",
   "web_search_merge_review": "Combined the web search additions with the Feishu baseline; preserved both schema sets and admin documentation.",
@@ -290,5 +290,6 @@
   "ainovel_story_ideas_review": "Reviewed optional sync bookIds and bookVersions (18303c8b), StoryIdeasDataSchema, optional bookCoverIds and Admin story idea documentation (49bb1c69). The LightTick prefix remains unchanged.",
   "metrics_read_review": "2e2d68ad documents read access and the joinedAt definition on the metrics overview row. No schema or LightTick prefix changes.",
   "llm_upstream_headers_review": "OpenCode session and Zook identity headers documented separately from the generic Codex profile. Public schemas and reviewed LightTick prefix unchanged.",
-  "opencode_go_billing_review": "Document OpenCode Go billing accounts and quota windows. Public schemas and reviewed LightTick prefix unchanged."
+  "opencode_go_billing_review": "Document OpenCode Go billing accounts and quota windows. Public schemas and reviewed LightTick prefix unchanged.",
+  "opendesign_review": "Admin provider configuration only. Public schemas and reviewed LightTick prefix unchanged."
 }

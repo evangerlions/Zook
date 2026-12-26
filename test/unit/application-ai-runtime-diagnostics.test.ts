@@ -34,6 +34,8 @@ test("application runtime injects upstream diagnostics into Token Plan and Volce
   assert.ok(tokenPlanDiagnostics);
   assert.strictEqual(providers.opencode_go?.diagnostics, tokenPlanDiagnostics);
   const embeddings = (runtime.embeddingManager as unknown as { providers: Record<string, unknown> }).providers;
+  assert.strictEqual(providers.opendesign?.diagnostics, tokenPlanDiagnostics);
+  assert.equal(embeddings.opendesign, undefined);
   assert.strictEqual(embeddings.opencode_go, providers.opencode_go);
   assert.strictEqual(volcengineDiagnostics, tokenPlanDiagnostics);
 });
