@@ -112,3 +112,38 @@ test("cached checks never count as new strikes; history drops old samples", asyn
   await ticks(1);
   assert.equal(monitor.network.history.length, 1);
 });
+
+test("isolated config timeout defers critical, recovers silently, then escalates persistent loss", async t => {
+  const { incidents, state, ticks, monitor } = await fixture(t);
+  state.origin = { status: "ok", process: ok, appConfig: ok };
+  state.fast = { ...normal, appConfig: down };
+  await ticks(11);
+  assert.equal(incidents.active("service"), undefined);
+  assert.equal(monitor.latest.appConfig.reason, "timeout");
+  state.fast = normal;
+  await ticks(3);
+  assert.equal(incidents.latest().length, 0);
+  state.fast = { ...normal, appConfig: down };
+  await ticks(12);
+  assert.equal(incidents.active("service").severity, "critical");
+  assert.equal(monitor.network.latest.emergencyAllowed, false);
+  state.fast = normal;
+  await ticks(3);
+  assert.equal(incidents.active("service"), undefined);
+});
+
+test("confirmed failures and ambiguous origin are not delayed by the isolated timeout rule", async t => {
+  for (const [fast, origin] of [
+    [{ ...normal, appConfig: down }, down],
+    [{ ...normal, appConfig: down }, unknown],
+    [{ ...normal, appConfig: down, sql: down }, ok],
+    [{ ...normal, appConfig: { ...down, httpStatus: 503 } }, ok],
+    [{ ...normal, appConfig: { status: "down", reason: "invalid_response" } }, ok],
+    [{ ...normal, process: down }, ok],
+  ]) {
+    const f = await fixture(t);
+    Object.assign(f.state, { fast, origin });
+    await f.ticks(3);
+    assert.equal(f.incidents.active("service")?.severity, "critical");
+  }
+});

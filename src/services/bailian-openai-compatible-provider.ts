@@ -386,6 +386,10 @@ export class BailianOpenAICompatibleProvider
     };
   }
 
+  protected buildUpstreamHeaders(model: ResolvedLLMModel, body: Record<string, unknown>) {
+    return buildLlmUpstreamWireHeaders(model.upstreamHeaders, body.stream === true);
+  }
+
   private buildRequestInit(
     apiKey: string, body: Record<string, unknown>, model: ResolvedLLMModel, signal?: AbortSignal,
     diagnosticId?: string,
@@ -394,7 +398,7 @@ export class BailianOpenAICompatibleProvider
       method: "POST",
       headers: {
         ...this.buildHeaders(apiKey),
-        ...buildLlmUpstreamWireHeaders(model.upstreamHeaders, body.stream === true),
+        ...this.buildUpstreamHeaders(model, body),
         ...(diagnosticId ? buildUpstreamDiagnosticHeader(this.providerName, diagnosticId) : {}),
       },
       body: JSON.stringify(body),

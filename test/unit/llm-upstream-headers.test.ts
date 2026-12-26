@@ -29,7 +29,7 @@ const OMITTED_CODEX_HEADERS = [
   "x-codex-beta-features",
 ];
 
-test("Admin versioned policy controls real loopback wire for all seven adapter types", async (t) => {
+test("Admin versioned policy controls real loopback wire for all registered adapter types", async (t) => {
   const calls: Array<{ headers: IncomingHttpHeaders; url: string | undefined; model: string }> = [];
   const providerMock = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
@@ -96,12 +96,32 @@ test("Admin versioned policy controls real loopback wire for all seven adapter t
 
   for (let index = 0; index < providerTypes.length; index++) {
     await runtime.services.llmManager.complete(request(chatKey(index)));
-    assertEnabled(calls.at(-1)!.headers);
+    const completeHeaders = calls.at(-1)!.headers;
     const events = [];
     for await (const event of runtime.services.llmManager.stream(request(chatKey(index)))) events.push(event);
     assert.ok(events.some((event) => event.type === "content_delta"));
-    assertEnabled(calls.at(-1)!.headers);
-    assert.equal(calls.at(-1)!.headers.accept, "text/event-stream");
+    const streamHeaders = calls.at(-1)!.headers;
+    assert.equal(streamHeaders.accept, "text/event-stream");
+    if (providerTypes[index] === "opencode_go") {
+      for (const headers of [completeHeaders, streamHeaders]) {
+        assert.equal(headers["user-agent"], "Zook/1.0");
+        assert.ok(headers["x-opencode-session"]);
+        assert.notEqual(headers["x-opencode-session"], IDs.sessionId);
+        for (const name of NEW_HEADER_NAMES) assert.equal(headers[name], undefined);
+      }
+      assert.equal(completeHeaders["x-opencode-session"], streamHeaders["x-opencode-session"]);
+      const next = request(chatKey(index), "next-request");
+      next.upstreamTrace.turnId = "next-turn";
+      await runtime.services.llmManager.complete(next);
+      assert.equal(calls.at(-1)!.headers["x-opencode-session"], completeHeaders["x-opencode-session"]);
+      next.upstreamTrace.sessionId = "different-conversation";
+      await runtime.services.llmManager.complete(next);
+      assert.notEqual(calls.at(-1)!.headers["x-opencode-session"], completeHeaders["x-opencode-session"]);
+    } else {
+      assertEnabled(completeHeaders);
+      assertEnabled(streamHeaders);
+      assert.equal(completeHeaders["x-opencode-session"], undefined);
+    }
   }
   const [first, sameRequest, otherProvider] = calls;
   const firstMeta = assertEnabled(first.headers);
