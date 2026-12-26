@@ -297,9 +297,15 @@ export class PostgresDatabase extends ApplicationDatabase {
     if (existingClient) return await fn();
     return await this.pool.withRequestClient(async client => {
       try {
+<<<<<<< HEAD
         await client.query(mode === "serializable" ? "BEGIN ISOLATION LEVEL SERIALIZABLE" : "BEGIN");
         if (mode === "maintenance") await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
         const result = await this.runOnClient(client, fn);
+=======
+        await client.query("BEGIN");
+        if (globallySerialized) await client.query("SELECT pg_advisory_xact_lock($1)", [zookRequestLockKey]);
+        const result = await this.sessionContext.run(client, async () => await fn());
+>>>>>>> feature/lighttick-november-integration
         await client.query("COMMIT");
         return result;
       } catch (error) {
