@@ -70,13 +70,51 @@ async function probeGateway(deadlineMs, run) {
   }
 }
 
+// Same fixed-size object on two independent CDNs. Never execute or retain the body.
+async function download(host, deadlineMs, run) {
+  const args = ["-q", "--silent", "--http1.1", "--noproxy", "*", "--output", "/dev/null",
+    "--max-filesize", "98304", "--max-time", String(deadlineMs / 1000),
+    "--write-out", metrics + " %{size_download} %{speed_download}",
+    "https://" + host + "/ajax/libs/jquery/3.7.1/jquery.min.js"];
+  let line, timedOut = false;
+  try {
+    line = (await run("/usr/bin/curl", args, options(deadlineMs + 300))).stdout;
+  } catch (e) {
+    timedOut = e.code === 28;
+    if (!timedOut) return { host, status: "unknown", reason: reasons.get(e.code) ?? "probe_error" };
+    line = e.stdout;
+  }
+  const values = line?.trim().split(/\s+/).map(Number);
+  if (values?.length !== 8 || values.some(n => !Number.isFinite(n) || n < 0)) {
+    return { host, status: "unknown", reason: "invalid_result" };
+  }
+  const times = timings(values.slice(0, 6).join(" "));
+  const [first, total, bytes, speed] = values.slice(4);
+  const transferMs = first > 0 && total >= first ? Math.round((total - first) * 1000) : null;
+  const evidence = { host, ...times, ttfbMs: first ? Math.round(first * 1000) : null,
+    transferMs, bytes, bytesPerSecond: Math.round(speed) };
+  if (timedOut && (!times.httpStatus || times.httpStatus === 200)) {
+    return { ...evidence, status: "down", reason: "timeout" };
+  }
+  if (times.httpStatus !== 200 || bytes !== 87533 || transferMs === null) {
+    return { ...evidence, status: "unknown", reason: "unexpected_resource" };
+  }
+  return transferMs >= 3000 && speed < 16384
+    ? { ...evidence, status: "down", reason: "slow_transfer" }
+    : { ...evidence, status: "ok" };
+}
+
 export async function sampleNetwork({ deadlineMs = 3000, diagnostics = false } = {}, run = execute) {
   const direct = host => probe(host, false, deadlineMs, run);
-  const [cn, global, gateway, proxy] = await Promise.all([
+  const [cn, global, gateway, proxy, downloads] = await Promise.all([
     Promise.all(domestic.map(direct)),
     Promise.all(overseas.map(direct)),
     probeGateway(deadlineMs, run),
     diagnostics ? probe("www.cloudflare.com", true, deadlineMs, run) : { status: "unknown", reason: "not_sampled" },
+    diagnostics ? Promise.all(["cdn.bootcdn.net", "cdnjs.cloudflare.com"].map(
+      host => download(host, deadlineMs, run))) : undefined,
   ]);
-  return { domestic: cn, global, gateway, proxy };
+  return { domestic: cn, global, gateway, proxy,
+    ...(downloads && { downloads: { domestic: downloads[0], global: downloads[1] } }) };
+
 }

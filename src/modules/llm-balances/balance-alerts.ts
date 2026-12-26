@@ -13,6 +13,7 @@ interface AlertState { level: Level; sentAt?: number; queryFailed: boolean; pend
 
 const vendorNames = new Map<string, string>([
   ["token-plan", "Alibaba Cloud Bailian"],
+  ["opencode-go", "OpenCode Go"],
   ["agent-plan", "Volcengine Ark"],
   ["openrouter", "OpenRouter"],
   ["bai", "B.AI"],

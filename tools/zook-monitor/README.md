@@ -87,3 +87,15 @@ HTTP errors, invalid JSON, origin failure and process outages keep the
 normal threshold. Recovery requires the usual consecutive healthy samples.
 Email summaries include allowlisted initial and recovery measurements.
 Never include response bodies, credentials or feedback text.
+
+During public failures and active network incident recovery only, two direct,
+size-bounded GETs check the same 87,533-byte static resource on BootCDN and
+cdnjs. DNS, TCP, TLS, TTFB, body time, bytes and average B/s appear in the
+network evidence. The monitor never stores or executes downloaded content.
+A timeout, or at least 3 seconds of body transfer below 16 KiB/s on average,
+counts as degraded. Unexpected HTTP responses or sizes are inconclusive.
+Both downloads degraded, or a degraded download plus a failed HEAD in the
+same region, contribute to the network warning instead of treating a public
+timeout as proof of a service outage. Only successful service checks recover
+an open service incident. Origin failure and explicit public HTTP errors
+remain service failures. Degraded network evidence bars emergency handling.

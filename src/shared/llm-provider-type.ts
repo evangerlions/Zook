@@ -1,10 +1,13 @@
 export const OPENCODE_GO_PROVIDER_KEY = "opencode_go";
 export const OPENCODE_GO_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
 
+export const OPENDESIGN_PROVIDER_KEY = "opendesign";
+export const OPENDESIGN_BASE_URL = "https://amr-link.open-design.ai/v1";
+
 /** Existing provider keys are also their historical adapter identifiers. */
 export const LLM_PROVIDER_TYPES = [
   "bailian", "bailian_coding", "bai", "openrouter", OPENCODE_GO_PROVIDER_KEY,
-  "bailian_token_plan", "volcengine_agent_plan", "volcengine",
+  "bailian_token_plan", "volcengine_agent_plan", "volcengine", OPENDESIGN_PROVIDER_KEY,
 ] as const;
 
 export type LlmProviderType = typeof LLM_PROVIDER_TYPES[number];

@@ -1,6 +1,6 @@
 import { DatabaseOutlined, DeleteOutlined, DownOutlined, RightOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button, Input, Select, Tag } from "antd";
-import { LLM_PROVIDER_TYPES, OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
+import { LLM_PROVIDER_TYPES, OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
 
 import { Field } from "./field";
 import { LlmRouteCard } from "./llm-route-card";
@@ -11,6 +11,11 @@ import {
 } from "../lib/llm-config";
 import { getLlmSeriesToneClass } from "../lib/llm-series-tone";
 import type { LlmModelDraft, LlmProviderDraft, LlmRouteDraft } from "../lib/types";
+
+const providerPresets: Record<string, { label: string; baseUrl: string }> = {
+  [OPENCODE_GO_PROVIDER_KEY]: { label: "OpenCode Go", baseUrl: OPENCODE_GO_BASE_URL },
+  [OPENDESIGN_PROVIDER_KEY]: { label: "OpenDesign", baseUrl: OPENDESIGN_BASE_URL },
+};
 
 export function LlmProviderCard({
   provider,
@@ -47,7 +52,7 @@ export function LlmProviderCard({
         <Field className="field--provider-type" label="类型">
           <Select
             onChange={(value) => onChange("type", value)}
-            options={LLM_PROVIDER_TYPES.map((value) => ({ label: value === OPENCODE_GO_PROVIDER_KEY ? "OpenCode Go" : value, value }))}
+            options={LLM_PROVIDER_TYPES.map((value) => ({ label: providerPresets[value]?.label ?? value, value }))}
             value={provider.type || undefined}
           />
         </Field>
@@ -68,7 +73,7 @@ export function LlmProviderCard({
         <Field className="field--provider-url" label="Base URL">
           <Input
             onChange={(event) => onChange("baseUrl", event.target.value)}
-            placeholder={provider.type === OPENCODE_GO_PROVIDER_KEY ? OPENCODE_GO_BASE_URL : "https://dashscope.aliyuncs.com/compatible-mode/v1"}
+            placeholder={providerPresets[provider.type ?? ""]?.baseUrl ?? "https://dashscope.aliyuncs.com/compatible-mode/v1"}
             value={provider.baseUrl}
           />
         </Field>

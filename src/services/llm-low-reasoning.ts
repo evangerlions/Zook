@@ -1,4 +1,4 @@
-import { OPENCODE_GO_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
+import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
@@ -63,6 +63,9 @@ export function resolveLowReasoningOptions(
 
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
   switch (adapterType ?? provider) {
+    case OPENDESIGN_PROVIDER_KEY:
+      if (!["deepseek-v4.1-flash-eco", "deepseek-v4.1-flash-eco-1214"].includes(providerModel)) return options;
+      break;
     case OPENCODE_GO_PROVIDER_KEY:
       if (providerModel === "qwen3.7-plus") return { ...options, thinking_budget: 512 };
       if (providerModel === "kimi-k3") return { ...options, reasoning_effort: "max" };

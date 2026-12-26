@@ -1,5 +1,9 @@
 # API Interface Specification
 
+## OpenDesign
+
+Zook 通过 [OpenDesign Router](https://router.open-design.ai/docs/text-models/) 接入 DeepSeek Flash Eco。客户端继续使用原有逻辑模型。路由和密钥见 [Admin API](docs/admin-api-spec.md#opendesign)。
+
 ## OpenCode Go
 
 Zook 可通过 [OpenCode Go](https://opencode.ai/docs/console/go/) 的 OpenAI 兼容接口处理普通对话、流式对话和向量请求。服务端为 OpenCode 对话请求统一设置 `x-opencode-session`，客户端无需传供应商或密钥。配置步骤见 [Admin API](docs/admin-api-spec.md#opencode-go)。

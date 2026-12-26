@@ -56,3 +56,15 @@ test("balance widget labels each Ark Agent Plan quota window", () => {
   assert.match(html, /一周剩余：89\.88%/);
   assert.match(html, /一月剩余：85\.71%/);
 });
+
+test("OpenCode Go displays all three remaining percentages with separate resets", () => {
+  const metrics = ["5h", "weekly", "monthly"].map((period, i) => ({
+    kind: `opencode_go_${period}_remaining`, remaining: [100, 0, 72][i], unit: "%",
+    resetAt: `2026-12-2${i}T12:00:00Z`,
+  }));
+  const html = renderToStaticMarkup(createElement(BillingBalanceMetrics, { metrics }));
+  assert.match(html, /5 小时剩余：100%/);
+  assert.match(html, /本周剩余：0%/);
+  assert.match(html, /月度剩余：72%/);
+  assert.equal(html.match(/重置时间/g)?.length, 3);
+});

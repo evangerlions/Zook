@@ -5,6 +5,7 @@ import { getJson } from "./incidents.mjs";
 // Incident evidence may contain user input, URLs, error bodies or credentials.
 // Only render fixed labels, recognized enums and finite measurements.
 const reasons = new Map(Object.entries({
+  shared_transfer_failure: "国内外下载均异常", slow_transfer: "下载缓慢",
   timeout: "超时", network: "连接失败", invalid_response: "响应结构异常",
   origin_failure: "源站异常", public_response_error: "公网响应异常",
   public_path_failure: "公网链路异常", isolated_zook_failure: "公网探测异常",
@@ -46,6 +47,13 @@ function details(checks) {
   const net = checks?.network?.data;
   if (net) {
     lines.push(`网络对照 国内 ${number(net.domesticOk)}/3，海外 ${number(net.globalOk)}/3，${reasons.get(net.reason) ?? "未定性"}`);
+    for (const [key, label] of [["domestic", "国内"], ["global", "海外"]]) {
+      const d = net.downloads?.[key];
+      if (!d) continue;
+      lines.push(probeLine(label + "下载", d),
+        `DNS/TCP/TLS/首字节/下载(ms) ${[d.dnsMs,d.tcpMs,d.tlsMs,d.ttfbMs,d.transferMs].map(number).join("/")}，` +
+        `${number(d.bytes)} B，平均 ${number(d.bytesPerSecond)} B/s`);
+    }
     if (net.origin?.appConfig || net.origin?.process) {
       lines.push(probeLine("源站 appConfig", net.origin?.appConfig), probeLine("源站 process", net.origin?.process));
     } else lines.push(`源站 ${state(net.origin)}`);

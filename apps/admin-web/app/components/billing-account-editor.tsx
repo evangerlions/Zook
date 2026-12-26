@@ -7,23 +7,32 @@ export function BillingAccountEditor({ account, accounts, providerOptions, open,
   const secretKey = Form.useWatch("secretKey", form);
   const tokenPlan = type === "token-plan";
   const arkPlan = type === "agent-plan";
+  const openCode = type === "opencode-go";
   const plan = tokenPlan || arkPlan;
+  const percentage = plan || openCode;
   const enteringKeys = plan && Boolean(accessKey?.trim() || secretKey?.trim());
   const manual = manualTypes.includes(type) && !(plan && (account?.mode === "automatic" || enteringKeys));
-  const thresholdUnit = type === "openrouter" ? "USD" : type === "bai" ? "Credits" : plan ? "%" : "账号币种";
+  const thresholdUnit = type === "openrouter" ? "USD" : type === "bai" ? "Credits" : percentage ? "%" : "账号币种";
   const linkedProviders = Form.useWatch("providers", form);
-  const reuseLlm = type === "bai" && Boolean(linkedProviders?.length);
+  const reuseLlm = openCode || (type === "bai" && Boolean(linkedProviders?.length));
   useEffect(() => { form.resetFields(); form.setFieldsValue(account ? { ...account, providers: [...account.providers] } : { type: "openrouter", warning: 20, critical: 5, alerts: true, providers: [] }); }, [account, open, form]);
-  return <Modal title={account ? "编辑计费账号" : "新增计费账号"} open={open} confirmLoading={saving} onCancel={onCancel} onOk={() => void form.validateFields().then(v => onSave({
+  return <Modal title={account ? "编辑计费账号" : "新增计费账号"} open={open} confirmLoading={saving} onCancel={onCancel} okText="保存" cancelText="取消" onOk={() => form.submit()}>
+    <Form form={form} layout="vertical" onFinish={v => onSave({
     ...(account ? { id: account.id } : {}), name: v.name, type: v.type, providers: v.providers ?? [],
     warning: manual ? 1 : v.warning, critical: manual ? 0 : v.critical, alerts: manual ? false : Boolean(v.alerts),
     ...(enteringKeys ? { credential: JSON.stringify({ accessKey: v.accessKey.trim(), secretKey: v.secretKey.trim() }) } :
       !manual && !reuseLlm && !plan && v.credential ? { credential: v.credential } : {}),
-    ...(manual && (v.loginUsername?.trim() || v.loginPassword) ? { login: { ...(v.loginUsername?.trim() ? { username: v.loginUsername.trim() } : {}), ...(v.loginPassword ? { password: v.loginPassword } : {}) } } : {}) }))}>
-    <Form form={form} layout="vertical">
+    ...(manual && (v.loginUsername?.trim() || v.loginPassword) ? { login: { ...(v.loginUsername?.trim() ? { username: v.loginUsername.trim() } : {}), ...(v.loginPassword ? { password: v.loginPassword } : {}) } } : {}) })}>
       <Form.Item name="name" label="账号名称" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item>
-      <Form.Item name="type" label="服务商" rules={[{ required: true }]}><Select onChange={v => { form.setFieldsValue({ providers: [], credential: undefined, alerts: v === "openrouter", warning: ["openrouter", "agent-plan"].includes(v) ? 20 : v === "token-plan" ? 1 : undefined, critical: ["openrouter", "agent-plan"].includes(v) ? 5 : v === "token-plan" ? 0 : undefined }); }} disabled={Boolean(account)} options={Object.entries(types).map(([value, label]) => ({ value, label }))} /></Form.Item>
-      <Form.Item name="providers" label="关联 LLM Provider"><Select mode="multiple" showSearch allowClear virtual={false} optionFilterProp="label" placeholder="选择 Provider" options={providerOptions.filter(p => p.accountType === type).map(p => {
+      <Form.Item name="type" label="服务商" rules={[{ required: true }]}><Select onChange={v => {
+        const preset = ["openrouter", "agent-plan", "opencode-go"].includes(v);
+        form.setFieldsValue({ providers: [], credential: undefined, alerts: v === "openrouter",
+          warning: preset ? 20 : v === "token-plan" ? 1 : undefined,
+          critical: preset ? 5 : v === "token-plan" ? 0 : undefined });
+      }} disabled={Boolean(account)} options={Object.entries(types).map(([value, label]) => ({ value, label }))} /></Form.Item>
+      <Form.Item name="providers" label="关联 LLM Provider"
+        rules={openCode ? [{ type: "array", required: true, min: 1, message: "请选择 OpenCode Go 供应商" }] : []}>
+        <Select mode="multiple" showSearch allowClear virtual={false} optionFilterProp="label" placeholder="选择 Provider" options={providerOptions.filter(p => p.accountType === type).map(p => {
         const owner = accounts.find(a => a.id !== account?.id && a.providers.includes(p.key));
         return { value: p.key, label: `${p.label === p.key ? p.key : `${p.label}（${p.key}）`}${owner ? ` · 已关联 ${owner.name}` : ""}`, disabled: Boolean(owner) };
       })} /></Form.Item>
@@ -36,8 +45,8 @@ export function BillingAccountEditor({ account, accounts, providerOptions, open,
       {reuseLlm && <Form.Item label="查询密钥">复用关联 LLM Provider 的密钥</Form.Item>}
       {!manual && !reuseLlm && !plan && <Form.Item name="credential" label={type === "openrouter" ? "Management Key" : type === "bai" ? "API Key" : '查询凭证 JSON：{"accessKey":"…","secretKey":"…"}'} extra={account?.credentialConfigured ? "已配置；留空保留现值" : undefined}><Input.Password autoComplete="new-password" /></Form.Item>}
       {!manual && <><Form.Item name="alerts" label="自动预警" valuePropName="checked"><Switch /></Form.Item>
-      <Form.Item name="warning" label={`预警阈值（${thresholdUnit}）`} rules={[{ required: true }]}><InputNumber min={0} max={plan ? 100 : undefined} /></Form.Item>
-      <Form.Item name="critical" label={`紧急阈值（${thresholdUnit}）`} rules={[{ required: true }]}><InputNumber min={0} max={plan ? 100 : undefined} /></Form.Item></>}
+      <Form.Item name="warning" label={`预警阈值（${thresholdUnit}）`} rules={[{ required: true }]}><InputNumber min={0} max={percentage ? 100 : undefined} /></Form.Item>
+      <Form.Item name="critical" label={`紧急阈值（${thresholdUnit}）`} rules={[{ required: true }]}><InputNumber min={0} max={percentage ? 100 : undefined} /></Form.Item></>}
     </Form>
   </Modal>;
 }

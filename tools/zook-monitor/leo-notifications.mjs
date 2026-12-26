@@ -75,10 +75,14 @@ export async function leoPayload(incidents, incident, event, now) {
   const diagnosis = net
     ? ` | CN ${net.domesticOk}/3, Global ${net.globalOk}/3, origin ${net.origin.status}, ${net.reason}`
     : "";
+  const transfer = net?.downloads ? ["domestic", "global"].map(key => {
+    const probe = net.downloads[key];
+    return ` | ${key} GET ${probe?.status} ${probe?.ms ?? "?"}ms ${probe?.bytesPerSecond ?? "?"}B/s`;
+  }).join("") : "";
   return {
     source: "zook-monitor", event,
     incident: { id, signal, severity, openedAt, durationMs, feedbackId },
-    summary: `[Zook ${severity}] ${signal} ${event} (${durationMs} ms)${diagnosis}`,
+    summary: `[Zook ${severity}] ${signal} ${event} (${durationMs} ms)${diagnosis}${transfer}`,
     evidence,
   };
 }
