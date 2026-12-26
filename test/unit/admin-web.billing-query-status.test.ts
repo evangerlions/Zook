@@ -11,3 +11,13 @@ test("expired cached balance cannot render healthy; manual sources require login
  const stale = render({ mode: "automatic", sample: { status: "ok", stale: true } }); assert.match(stale, /已过期/); assert.doesNotMatch(stale, /正常/);
  assert.match(render({ mode: "manual" }), /需登录查询/); assert.match(render({ mode: "automatic", credentialConfigured: false }), /缺少凭证/);
 });
+
+test("OpenDesign links to the official console without passing credentials or promising automatic quota checks", () => {
+  const html = renderToStaticMarkup(createElement(mod.exports.OpenDesignQuotaLink));
+  assert.match(html, /OpenDesign/);
+  assert.match(html, /暂不支持自动查询额度和预警/);
+  assert.match(html, /href="https:\/\/open-design\.ai\/cloud\/dashboard"/);
+  assert.match(html, /target="_blank"/);
+  assert.match(html, /rel="noopener noreferrer"/);
+  assert.doesNotMatch(html, /刷新余额|正常|%/);
+});
