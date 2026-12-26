@@ -5,9 +5,12 @@ import type { KVManager } from "../../infrastructure/kv/kv-manager.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import { strictObject } from "../../shared/strict-object.ts";
 import { parseBailianAccessKeys } from "./bailian-token-plan-query.ts";
-export const accountTypes = ["openrouter", "bai", "aliyun", "tencent", "volcengine", "token-plan", "agent-plan", "geyan"] as const;
+export const accountTypes = ["openrouter", "bai", "aliyun", "tencent", "volcengine", "token-plan", "agent-plan", "opencode-go", "geyan"] as const;
 export type AccountType = typeof accountTypes[number];
 export interface BillingAccount { id: string; name: string; type: AccountType; providers: string[]; alerts: boolean; warning: number; critical: number; updatedAt: string; credentialKind?: "bailian-openapi" | "ark-openapi"; }
+export function usesLlmCredential(type: AccountType, providers: string[]): boolean {
+  return type === "opencode-go" || (type === "bai" && providers.length > 0);
+}
 export function queryMode(account: Pick<BillingAccount, "type" | "credentialKind">): "manual" | "automatic" {
   if (account.type === "geyan") return "manual";
   if (account.type === "agent-plan") return account.credentialKind === "ark-openapi" ? "automatic" : "manual";
@@ -23,7 +26,7 @@ export class AccountStore {
   async list() {
     return (await this.records()).map(({ encryptedCredential, encryptedLogin, credentialKind, ...account }) => ({ ...account,
       credentialConfigured: Boolean(encryptedCredential), loginConfigured: Boolean(encryptedLogin),
-      credentialSource: account.type === "bai" && account.providers.length ? "llm" as const : "account" as const,
+      credentialSource: usesLlmCredential(account.type, account.providers) ? "llm" as const : "account" as const,
       mode: queryMode({ type: account.type, credentialKind }) }));
   }
   async get(id: string) { const account = (await this.records()).find(a => a.id === id); if (!account) throw new ApplicationError(404, "REQ_ROUTE_NOT_FOUND", "Billing account not found."); return account; }
@@ -66,13 +69,16 @@ export class AccountStore {
       if (!parseArkAccessKeys(b.credential)) throw new ApplicationError(400, "REQ_INVALID_BODY", "Agent Plan requires a Volcengine Access Key ID and Secret Access Key.");
       credentialKind = "ark-openapi";
     }
+    if (type === "opencode-go" && !b.providers.length) {
+      throw new ApplicationError(400, "REQ_INVALID_BODY", "Link an OpenCode Go provider to query usage.");
+    }
     const mode = queryMode({ type, credentialKind });
     if (mode === "manual" && b.alerts) throw new ApplicationError(400, "REQ_INVALID_BODY", "Manual accounts cannot enable automatic alerts.");
-    if (credentialKind && (b.warning as number) > 100) throw new ApplicationError(400, "REQ_INVALID_BODY", "Plan thresholds must be between 0 and 100 percent.");
+    if ((credentialKind || type === "opencode-go") && (b.warning as number) > 100) throw new ApplicationError(400, "REQ_INVALID_BODY", "Plan thresholds must be between 0 and 100 percent.");
     if (expected && JSON.stringify(old) !== JSON.stringify(expected)) throw new ApplicationError(409, "REQ_INVALID_BODY", "Account changed; reload and retry.");
     const id = old?.id ?? randomUUID();
-    const reusesLlm = b.type === "bai" && (b.providers as string[]).length > 0;
-    if (reusesLlm && b.credential !== undefined) throw new ApplicationError(400, "REQ_INVALID_BODY", "Linked B.AI accounts reuse LLM credentials.");
+    const reusesLlm = usesLlmCredential(type, b.providers as string[]);
+    if (reusesLlm && b.credential !== undefined) throw new ApplicationError(400, "REQ_INVALID_BODY", "Linked accounts reuse LLM credentials.");
     if (records.some(a => a.id !== id && a.providers.some(p => (b.providers as string[]).includes(p)))) throw new ApplicationError(400, "REQ_INVALID_BODY", "Provider already belongs to another account.");
     let encryptedLogin = old?.encryptedLogin;
     let loginRevision = old?.loginRevision;

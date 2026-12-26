@@ -26,8 +26,8 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
       import 'antd/dist/reset.css';
       import ${JSON.stringify(path.join(admin, 'app/app.css'))};
       import { LlmProviderCard } from ${JSON.stringify(path.join(admin, 'app/components/llm-config-cards.tsx'))};
-      const providers = ['bailian_token_plan', 'volcengine_agent_plan'].map(type => ({
-        type, key: type, label: type === 'bailian_token_plan' ? '百炼 Token Plan' : 'Volcengine Ark Agent Plan',
+      const providers = ['bailian_token_plan', 'volcengine_agent_plan', 'opendesign'].map(type => ({
+        type, key: type, label: type === 'bailian_token_plan' ? '百炼 Token Plan' : type === 'opendesign' ? 'OpenDesign' : 'Volcengine Ark Agent Plan',
         enabled: true, baseUrl: 'https://example.com/compatible-mode/v1',
         apiKey: '{{zook.ps.preview_api_key}}', timeoutMs: '12000',
       }));
@@ -45,6 +45,9 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
     const errors = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator('.field--provider-secret .ant-input-affix-wrapper').first().waitFor();
+    const design = page.locator('.provider-list .config-form-grid').last();
+    assert.match(await design.locator('.field--provider-type').innerText(), /OpenDesign/);
+    assert.equal(await design.locator('.field--provider-url input').getAttribute('placeholder'), 'https://amr-link.open-design.ai/v1');
     for (const width of [1600, 1300, 1180, 760, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const layout = await page.locator('.provider-list .config-form-grid').first().evaluate(form => {

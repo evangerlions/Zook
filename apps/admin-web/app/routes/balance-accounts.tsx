@@ -1,7 +1,7 @@
 import { useBillingAccountRefreshViewModel } from "../lib/billing-account-refresh-view-model";
 import { BillingBalanceMetrics } from "../components/billing-balance-metrics";
 import { useNavigate } from "react-router";
-import { BillingQueryStatus } from "../components/billing-query-status";
+import { BillingQueryStatus, OpenDesignQuotaLink } from "../components/billing-query-status";
 import { Alert, Button, Card, InputNumber, Space, Table, Tag, Tooltip, Typography } from "antd";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { accountsApi, manualQueryApi, types, type Account, type Document } from "../lib/billing-accounts";
@@ -27,7 +27,7 @@ export default function BalanceAccountsRoute() {
     {error && <Alert type="error" title={error} />}
     {refresh.notice && <Alert type={refresh.notice.type} title={refresh.notice.text} />}
     <Card title="计费账号" extra={<Space><Button onClick={() => void load()}>刷新展示</Button><Tooltip title="刷新所有自动查询账号；需登录账号请逐个刷新"><Button aria-label="全部刷新" loading={refresh.refreshingAll} disabled={busy || refresh.refreshingIds.size > 0 || !doc?.accounts.some(a => a.mode === "automatic")} onClick={() => void refresh.refreshAll(doc?.accounts ?? [])}>全部刷新</Button></Tooltip><Button type="primary" onClick={() => { setEditing(undefined); setOpen(true); }}>新增账号</Button></Space>}>
-      <Table<Account> rowKey="id" dataSource={doc?.accounts ?? []} pagination={false} scroll={{ x: 1000 }} columns={[
+      <Table<Account> footer={() => <OpenDesignQuotaLink />} rowKey="id" dataSource={doc?.accounts ?? []} pagination={false} scroll={{ x: 1000 }} columns={[
         { title: "账号", render: (_, a) => <>{a.name}<br /><Typography.Text type="secondary">{types[a.type]}</Typography.Text></> },
         { title: "模式", render: (_, a) => <Tag>{a.mode === "manual" ? "仅手动" : "自动查询"}</Tag> },
         { title: "余额", render: (_, a) => <BillingBalanceMetrics metrics={a.sample?.metrics} /> },

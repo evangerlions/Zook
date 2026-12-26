@@ -1,11 +1,12 @@
-import type { AccountStore, BillingAccount } from "./account-store.ts";
+import { usesLlmCredential, type AccountStore, type BillingAccount } from "./account-store.ts";
 import type { CommonLlmConfigService } from "../../services/common-llm-config.service.ts";
 import type { SecretReferenceResolver } from "../../services/secret-reference-resolver.ts";
 export function llmQueryCredential(store: AccountStore, llm: CommonLlmConfigService, resolver: SecretReferenceResolver) {
   return async (account: BillingAccount) => {
-    if (account.type !== "bai" || !account.providers.length) return store.credential(account.id);
+    if (!usesLlmCredential(account.type, account.providers)) return store.credential(account.id);
+    const providerType = account.type === "opencode-go" ? "opencode_go" : "bai";
     const providers = (await llm.getCurrentConfig()).providers;
-    const provider = providers.find(p => p.key === account.providers[0] && (p.type ?? p.key) === "bai");
+    const provider = providers.find(p => p.key === account.providers[0] && (p.type ?? p.key) === providerType);
     return provider?.apiKey ? resolver.resolveString(provider.apiKey) : undefined;
   };
 }
