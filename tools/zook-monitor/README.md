@@ -14,7 +14,7 @@ Build the React dashboard with `npm ci --prefix dashboard` and `npm run build --
 
 The launch agent uses `~/.zook/ops-monitor/config.json` for settings and writes transitions to `service.ndjson`. Public checks run with an empty config. Host-only settings take effect after restarting the launch agent. Incidents are grouped in `investigation/zookAlert/YYYY/MM-DD-signal-id/` under the state directory. The monitor keeps authoritative statuses, measurements, delivery receipts, and publishing journals under `incident-state`.
 
-Public and SQL checks run every 15 seconds with a 3-second deadline. Three consecutive bad samples open an incident and three healthy samples close it. Feedback and LLM summaries are checked every minute. The dashboard shows how long ago each latest result was recorded using the per-check timestamps in `GET /monitor/status` (`checkSampledAt`, Unix milliseconds). The default LLM threshold is 10% failed or timed-out LLM calls over the past 15 minutes with at least 30 completed calls. Business and moderation are evaluated separately. Cancelled requests do not enter the denominator. Monitor authentication failures are tracked separately.
+Public and SQL checks run every 15 seconds with a default 3-second deadline (configurable). Except for isolated config timeouts described below, three consecutive bad samples open an incident and three healthy samples close it. Feedback and LLM summaries are checked every minute. The dashboard shows how long ago each latest result was recorded using the per-check timestamps in `GET /monitor/status` (`checkSampledAt`, Unix milliseconds). The default LLM threshold is 10% failed or timed-out LLM calls over the past 15 minutes with at least 30 completed calls. Business and moderation are evaluated separately. Cancelled requests do not enter the denominator. Monitor authentication failures are tracked separately.
 
 ## CLI
 
@@ -67,3 +67,23 @@ Leo receives signed JSON for opening, escalation and recovery. Optional
 `suppress.json` rules apply only to Leo warnings. Each rule supplies id,
 signal, severity (warning), createdAt, expiresAt, maxDurationMs and
 maxOccurrencesPerHour. An expired or invalid rule cannot suppress a new alert.
+
+### Public config and mail
+
+The installed Mac mini overrides policy.deadlineMs to 6000. The main config
+check and SSH origin control request the 2.0.0 representation, with gzip
+negotiation on the public path. Time to headers and HTTP status survive a
+body timeout. The unversioned legacy response is sampled separately every
+five minutes after a healthy config check, with a 10-second budget. It is
+visible as checks.legacyConfig and legacy_config_sample in service.ndjson.
+It never authorizes emergency publication or creates an incident.
+
+Only when process, SQL and the independent origin are healthy and the
+diagnosis is public_path_failure does a config-only timeout wait for
+policy.configTimeoutStrikes (default 12 consecutive down samples, about
+three minutes). The normal strikes threshold still applies as a floor.
+Pending timeouts remain visible in status and log config_timeout_pending.
+HTTP errors, invalid JSON, origin failure and process outages keep the
+normal threshold. Recovery requires the usual consecutive healthy samples.
+Email summaries include allowlisted initial and recovery measurements.
+Never include response bodies, credentials or feedback text.

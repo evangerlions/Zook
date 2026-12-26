@@ -5,24 +5,35 @@ export const publicPaths = {
   appConfig: "/api/v1/ai_novel/public/config",
 };
 
-export async function probePublic(origin, path, { transport = fetch, deadlineMs = 3_000 } = {}) {
+export async function probePublic(origin, path, { transport = fetch, deadlineMs = 3_000, legacy = false } = {}) {
   const started = performance.now();
+  const config = path === publicPaths.appConfig;
+  const timing = { deadlineMs };
+  const headers = { accept: "application/json", "cache-control": "no-cache" };
+  if (config) {
+    headers["accept-encoding"] = "gzip";
+    if (!legacy) headers["x-app-version"] = "2.0.0";
+  }
   try {
     const response = await transport(new URL(path, origin), {
-      headers: { accept: "application/json", "cache-control": "no-cache" },
+      headers,
       signal: AbortSignal.timeout(deadlineMs), redirect: "error",
     });
+    timing.headersMs = Math.round(performance.now() - started);
+    timing.httpStatus = response.status;
+    const encoding = response.headers?.get?.("content-encoding") ?? "identity";
+    timing.encoding = ["gzip", "br", "zstd", "identity"].includes(encoding) ? encoding : "other";
     const body = await response.json().catch(error => {
       if (error.name !== "SyntaxError") throw error;
       return null;
     });
     const data = body?.data ?? body;
     const valid = path === publicPaths.process ? ["ok", "healthy"].includes(data?.status)
-      : data?.config && typeof data.config === "object";
-    return { status: response.ok && valid ? "ok" : "down", httpStatus: response.status,
+      : data?.config && typeof data.config === "object" && !Array.isArray(data.config);
+    return { ...timing, status: response.ok && valid ? "ok" : "down",
       reason: response.ok && !valid ? "invalid_response" : undefined, ms: Math.round(performance.now() - started) };
   } catch (error) {
-    return { status: "down", reason: ["TimeoutError", "AbortError"].includes(error.name) ? "timeout" : "network",
+    return { ...timing, status: "down", reason: ["TimeoutError", "AbortError"].includes(error.name) ? "timeout" : "network",
       ms: Math.round(performance.now() - started) };
   }
 }
