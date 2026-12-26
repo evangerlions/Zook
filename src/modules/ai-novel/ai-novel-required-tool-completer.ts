@@ -1,3 +1,4 @@
+import { reasoningExhausted } from "../../services/empty-generation.ts";
 import type { LlmUpstreamTrace } from "../../services/llm-upstream-headers.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import type {
@@ -9,6 +10,7 @@ import type {
   LLMToolCall,
 } from "../../services/llm-manager.ts";
 import {
+  AI_NOVEL_CONTEXT_MAX_TOKENS,
   compactAiNovelContext,
   latestUserMessageIndex,
 } from "./ai-novel-context-compaction.ts";
@@ -37,6 +39,8 @@ export async function completeRequiredToolViaStream(
   },
 ): Promise<LLMCompletionResult> {
   let messages = input.messages;
+  let maxTokens = input.maxTokens;
+  let attempts = 0;
   let lastResult: LLMCompletionResult | undefined;
   let aggregatedUsage: LLMUsage | undefined;
   let usageComplete = true;
@@ -56,6 +60,12 @@ export async function completeRequiredToolViaStream(
           ? {}
           : { latestRoundStartIndex: protectedRoundStartIndex }),
       });
+      // Spend only spare context on the retry, without evicting extra history.
+      if (attempt > 1) {
+        if (!compaction.withinBudget) break;
+        const spare = (input.maxContextTokens ?? AI_NOVEL_CONTEXT_MAX_TOKENS) - compaction.estimatedRequestTokens;
+        maxTokens = Math.min(maxTokens, input.maxTokens + spare);
+      }
       providerMessages = compaction.messages;
       if (compaction.didCompact) input.onContextCompacted?.();
     }
@@ -63,6 +73,7 @@ export async function completeRequiredToolViaStream(
       const latestIndex = latestUserMessageIndex(providerMessages);
       if (latestIndex >= 0) protectedRoundStartIndex = latestIndex;
     }
+    attempts = attempt;
     const result = await llmManager.completeViaStream(
       {
         sceneKey: input.sceneRouteKey,
@@ -71,7 +82,7 @@ export async function completeRequiredToolViaStream(
         requirePointPricing: input.requirePointPricing,
         messages: providerMessages,
         temperature: input.temperature,
-        maxTokens: input.maxTokens,
+        maxTokens,
         ...(input.providerOptions ? { providerOptions: input.providerOptions } : {}),
         ...(input.usageOwner ? { usageOwner: input.usageOwner } : {}),
         ...(input.upstreamTrace ? { upstreamTrace: input.upstreamTrace } : {}),
@@ -97,13 +108,19 @@ export async function completeRequiredToolViaStream(
       };
     }
 
+    // Only the pre-existing missing-tool retry can spend extra output tokens.
+    if (!result.text.trim() && !result.toolCalls?.length &&
+        reasoningExhausted(input.maxTokens, result.usage, result.finishReason)) {
+      maxTokens = Math.ceil(input.maxTokens * 1.5);
+    }
     messages = [
       ...providerMessages,
-      {
-        role: "assistant",
+      // Some providers report reasoning usage without returning reasoning text.
+      ...(result.text.trim() || result.reasoningText?.trim() ? [{
+        role: "assistant" as const,
         content: result.text,
         ...(result.reasoningText ? { reasoningContent: result.reasoningText } : {}),
-      },
+      }] : []),
       {
         role: "user",
         content: buildRequiredToolRetryMessage(input.forcedToolName),
@@ -118,7 +135,7 @@ export async function completeRequiredToolViaStream(
     {
       sceneRouteKey: input.sceneRouteKey,
       requiredToolName: input.forcedToolName,
-      attempts: REQUIRED_TOOL_STREAM_ATTEMPTS,
+      attempts,
       finishReason: lastResult?.finishReason,
       ...(aggregatedUsage
         ? {

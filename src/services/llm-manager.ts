@@ -1,3 +1,4 @@
+import { warnEmptyGeneration } from "./empty-generation.ts";
 import { withContextUsage } from "./llm-context-window.ts";
 import { LlmCallObservationSession } from "./llm-call-observation.ts";
 import { calculateLlmPointMicros } from "./llm-point-pricing.ts";
@@ -96,6 +97,9 @@ export class LLMManager {
         normalizeLlmUsage(result.usage) ?? estimateCompletionUsage(result, resolution.request),
       );
       const completedAt = this.getNow();
+      if (!result.text.trim() && !result.toolCalls?.length) {
+        warnEmptyGeneration(request, resolution.request.model, usage, result.finishReason);
+      }
       await observation?.finalize({ usage, completedAt, finishReason: result.finishReason });
       await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
@@ -131,6 +135,7 @@ export class LLMManager {
     let text = "";
     let reasoningText = "";
     let sawDone = false;
+    let hasOutput = false;
     let sawEffectiveChunk = false;
     const toolCalls: LLMToolCall[] = [];
     const usageEstimate = createUsageEstimateAccumulator(resolution.request);
@@ -154,6 +159,8 @@ export class LLMManager {
         }
 
         const event = next.value;
+        if (event.type === "tool_call" || event.type === "tool_call_delta" ||
+            (event.type === "content_delta" && event.text.trim())) hasOutput = true;
         if (!sawEffectiveChunk && isEffectiveStreamEvent(event)) {
           sawEffectiveChunk = true;
           await this.recordFirstEffectiveChunk(resolution);
@@ -215,6 +222,7 @@ export class LLMManager {
       usage ??= withContextUsage(
         usageEstimate.toUsageFallback(),
       );
+      if (!hasOutput) warnEmptyGeneration(request, resolution.request.model, usage, finishReason);
       await observation?.finalize({ usage, completedAt, finishReason });
       await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
@@ -258,6 +266,7 @@ export class LLMManager {
     let firstByteLatencyMs: number | undefined;
     let usage: LLMUsage | undefined;
     let sawDone = false;
+    let hasOutput = false;
     let sawEffectiveChunk = false;
     const usageEstimate = createUsageEstimateAccumulator(resolution.request);
 
@@ -266,6 +275,8 @@ export class LLMManager {
         resolution.request.model.adapterType ?? resolution.request.model.provider
       ].stream(resolution.request)) {
         if (resolution.request.signal?.aborted) return;
+        if (event.type === "tool_call" || event.type === "tool_call_delta" ||
+            (event.type === "content_delta" && event.text.trim())) hasOutput = true;
         if (!sawEffectiveChunk && isEffectiveStreamEvent(event)) {
           sawEffectiveChunk = true;
           await this.recordFirstEffectiveChunk(resolution);
@@ -305,6 +316,7 @@ export class LLMManager {
                 };
               }
             }
+            if (!hasOutput) warnEmptyGeneration(request, resolution.request.model, usage, event.finishReason);
             await observation?.finalize({ usage, completedAt, finishReason: event.finishReason });
             await this.recordOwnedUsage(resolution.request, usage, completedAt);
             sawDone = true;

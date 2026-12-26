@@ -4,6 +4,7 @@ import { AuthIdentityDirectory } from "./modules/auth/identity/auth-identity-dir
 import { InvitationRedeemLimiter } from "./modules/ai-novel/invitations/invitation-redeem-limiter.ts";
 import { AiNovelInvitationService } from "./modules/ai-novel/invitations/invitation-service.ts";
 import { createIdentityAuthRuntime } from "./modules/auth/identity/identity-auth-runtime.ts";
+import { configureGenerationAlerts } from "./services/empty-generation-alert.ts";
 import { createFeishuServices } from "./application-feishu-services.ts";
 import { createWebSearchService } from "./modules/ai-novel/search/search-factory.ts";
 import { createApplicationVerificationServices } from "./application-verification-services.ts";
@@ -523,6 +524,9 @@ export async function createApplication(options: CreateApplicationOptions = {}) 
     passwords: commonPasswordConfigService, emailSender: registrationEmailSender,
     smsSender: smsVerificationSender, smsRecords: smsVerificationRecordService,
     codeGenerator: options.registrationCodeGenerator, overrides: options.identityAuth });
+  if (["online", "production"].includes(options.appEnvironment ?? billingDeploymentEnvironment())) {
+    configureGenerationAlerts(feishuServices.client, logger);
+  }
   app.feishuServices = feishuServices;
   app.analyticsService = analyticsService;
   return {

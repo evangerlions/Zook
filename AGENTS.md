@@ -41,6 +41,8 @@ Only these scripts may update `release-dev` and `release-online` from origin/mai
 
 ## Project-specific rules
 
+- **Warning** — A small `max_tokens` can let reasoning consume the entire completion budget, leaving empty text or truncated tool calls even on HTTP 200. Keep all AI Novel generation scenes at the shared default of 65,536 tokens. Control thinking through supported reasoning settings. Preserve explicit request limits and model context safeguards.
+
 - **LLM** — Keep one logical identifier per model in `common.llm_service.models[].key`. AINovel also references only that identifier. Add upstreams under `routes[]`. Store provider details, credentials and the complete `providerModel` with required suffixes in route or provider configuration. Use `deepseek-v4-flash` for DeepSeek V4 Flash and `deepseek-v4-pro` for Pro.
 - **Admin** — Reuse Ant Design (antd) components and interactions in `apps/admin-web`. Do not introduce another component library.
 - **LightTick** — Develop the backend only in Zook using `.worktrees/lighttick-*-backend`. Clients live in `../plan/LightTick-{iOS,Android,Web}` and product materials in `../plan/docs`. For API, AI or persistence work, first check alignment with Zook's implementation and contracts. Keep `archive/lighttick-backend` for historical reference only. Never develop there, depend on it at runtime or deploy it separately.
