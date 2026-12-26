@@ -28,7 +28,7 @@ test("Step Plan uses existing chat models and PASSWORDS without adding an embedd
   assert.ok(!keys.embedding.has(model.adapterType));
 });
 
-test("Step Plan uses subscription URL and route credentials, keeps explicit effort and handles thinking flags", async () => {
+test("Step Plan uses subscription URL and route credentials, enforces low Flash effort and handles thinking flags", async () => {
   const provider = new StepCodingPlanProvider({ apiKey: "not-used", fetchImplementation: async (url, init) => {
     assert.equal(String(url), baseUrl + "/chat/completions");
     assert.equal(new Headers(init?.headers).get("authorization"), "Bearer route-test");
@@ -45,8 +45,8 @@ test("Step Plan uses subscription URL and route credentials, keeps explicit effo
     [model.providerModel, { enable_thinking: false }, "none"],
     [model.providerModel, { thinking: { type: "disabled" } }, "none"],
     ["step-5", { enable_thinking: false }, "low"],
-    [model.providerModel, { reasoning: { effort: "high" } }, "high"],
-    [model.providerModel, { reasoning_effort: "max" }, "max"],
+    [model.providerModel, { reasoning: { effort: "high" } }, "low"],
+    [model.providerModel, { reasoning_effort: "max" }, "low"],
     ["future-model", {}, undefined],
   ];
   for (const [providerModel, providerOptions, effort] of cases) {

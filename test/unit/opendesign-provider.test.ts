@@ -24,7 +24,7 @@ test("OpenDesign is a named chat provider with a secret reference in Admin", () 
   assert.ok(!keys.embedding.has("opendesign"));
 });
 
-test("Flash Eco uses the selected key, preserves the logical model and respects explicit reasoning choices", async () => {
+test("Flash Eco uses the selected key, preserves the logical model and caps active reasoning at low", async () => {
   const bodies: Record<string, unknown>[] = [];
   const provider = new OpenDesignProvider({ fetchImplementation: async (url, init) => {
     assert.equal(String(url), endpoint + "/chat/completions");
@@ -43,7 +43,7 @@ test("Flash Eco uses the selected key, preserves the logical model and respects 
     assert.equal(result.modelKey, model.modelKey);
     assert.equal(result.text, "OK");
   }
-  assert.deepEqual(bodies.map(b => b.reasoning_effort), ["low", "high", undefined]);
+  assert.deepEqual(bodies.map(b => b.reasoning_effort), ["low", "low", undefined]);
   assert.deepEqual(bodies[2].thinking, { type: "disabled" });
 });
 

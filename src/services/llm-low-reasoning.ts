@@ -1,4 +1,4 @@
-import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
+import { OPENCODE_GO_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
@@ -8,7 +8,7 @@ import { isRecord } from "./bailian-openai-compatible-utils.ts";
 // Go IDs and supported effort levels from https://opencode.ai/inference/go/v1/models.
 // Leave unknown and toggle-only models at their upstream defaults.
 const goLowEffortModels = new Set([
-  "deepseek-v4.1-flash", "deepseek-v4.1-flash-fast", "glm-5.3", "glm-5.3-fast",
+  "glm-5.3", "glm-5.3-fast",
   "glm-5.3-flash", "glm-5.4", "kimi-k3.1-pro", "kimi-k3.1-pro-fast", "kimi-k3.2-flash",
   "qwen3.8-max", "qwen3.8-flash", "qwen4-max", "minimax-m3.1-flash", "minimax-m4",
   "grok-4.7", "gpt-5.6-luna", "gpt-6-luna", "claude-haiku-5-5", "gemini-4-argon",
@@ -16,14 +16,10 @@ const goLowEffortModels = new Set([
 ]);
 
 const stepPlanLowEffortModels = new Set([
-  "step-5", "step-3.7-flash", "step-3.5-flash-2603", "step-3.5-flash", "deepseek-v4.1-flash",
+  "step-5", "step-3.7-flash", "step-3.5-flash-2603", "step-3.5-flash",
 ]);
 
 const openRouterLowEffortModels = new Set([
-  "deepseek/deepseek-v4.1-flash-1214",
-  "deepseek/deepseek-v4-flash-0731",
-  "deepseek/deepseek-v4.1-flash",
-  "deepseek/deepseek-v4.1-flash-1017",
   "deepseek/deepseek-v4-pro-0813",
   "moonshotai/kimi-k3.1-pro",
   "z-ai/glm-5.3",
@@ -32,7 +28,6 @@ const openRouterLowEffortModels = new Set([
 
 const bailianLowEffortModels = new Set([
   "qwen4-max", "qwen3.6-flash", "qwen3.8-max-0902", "kimi-k3", "glm-5.3-flash",
-  "deepseek-v4-flash-0731", "deepseek-v4.1-flash", "deepseek-v4.1-flash-1017",
   "deepseek-v4-pro-0813", "glm-5.3", "kimi-k3.1-pro", "qwen3.8-flash", "qwen3.8-max",
 ]);
 
@@ -41,15 +36,13 @@ const arkLowEffortModels = new Set([
   "doubao-seed-2.1-pro", "doubao-seed-2.1-lite", "doubao-seed-2.1-turbo",
   "doubao-seed-2-1-pro-260915", "doubao-seed-2-1-lite-260915",
   "doubao-seed-2-1-pro-260628", "doubao-seed-2-1-turbo-260628",
-  "glm-5.3", "glm-5-2-260617", "deepseek-v4-pro", "deepseek-v4-flash",
-  "deepseek-v4-flash-ga-260731", "deepseek-v4-pro-ga-260813",
-  "deepseek-v4.1-flash", "deepseek-v4.1-flash-economy",
-  "deepseek-v4-1-flash-261017", "deepseek-v4-1-flash-260910", "deepseek-v4-1-flash-economy-261017",
+  "glm-5.3", "glm-5-2-260617", "deepseek-v4-pro",
+  "deepseek-v4-pro-ga-260813",
   "glm-5.3-flash", "glm-5-3-flash-260828", "kimi-k3.1-pro", "kimi-k3-1-pro-261024",
 ]);
 
 const baiLowEffortModels = new Set([
-  "glm-5.3-flash", "glm-5.3", "deepseek-v4-pro", "deepseek-v4.1-flash", "qwen3.8-flash", "qwen3.8-max",
+  "glm-5.3-flash", "glm-5.3", "deepseek-v4-pro", "qwen3.8-flash", "qwen3.8-max",
 ]);
 
 export function resolveLowReasoningOptions(
@@ -59,19 +52,41 @@ export function resolveLowReasoningOptions(
   const reasoning = isRecord(options?.reasoning) ? options.reasoning : {};
   const thinking = isRecord(options?.thinking) ? options.thinking : {};
   if (options?.enable_thinking === false || reasoning.enabled === false ||
-      thinking.type === "disabled" || options?.reasoning_effort != null ||
-      reasoning.effort != null || reasoning.max_tokens != null ||
-      options?.thinking_budget != null || thinking.budget_tokens != null) {
-    return options;
-  }
+      thinking.type === "disabled" || options?.reasoning_effort === "none" ||
+      reasoning.effort === "none") return options;
 
+  // Evaluate each actual route, never the original request before fallback.
+  // Flash ignores thinking_budget. Never cap total output to limit reasoning.
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
-  switch (adapterType ?? provider) {
+  const adapter = adapterType ?? provider;
+  if ((providerModel.startsWith("ep-") && resolvedModelKey === "deepseek-v4-flash") ||
+      /^(?:deepseek\/)?deepseek-v4(?:[.-]\d+)?-flash(?:$|[-:])/i.test(providerModel)) {
+    const forwarded = { ...options };
+    delete forwarded.reasoning;
+    delete forwarded.thinking;
+    delete forwarded.thinking_budget;
+    delete forwarded.reasoning_effort;
+    if (adapter === "openrouter") {
+      delete forwarded.enable_thinking;
+      const normalized: Record<string, unknown> = { ...reasoning, enabled: true, effort: "low" };
+      delete normalized.max_tokens;
+      return { ...forwarded, reasoning: normalized };
+    }
+    if (adapter === "volcengine" || adapter === "volcengine_agent_plan") {
+      forwarded.thinking = { type: "enabled" };
+      delete forwarded.enable_thinking;
+    }
+    if (adapter === "bailian" || adapter === "bailian_token_plan" || adapter === "bailian_coding") {
+      forwarded.enable_thinking = true;
+    }
+    return { ...forwarded, reasoning_effort: "low" };
+  }
+  if (options?.reasoning_effort != null || reasoning.effort != null || reasoning.max_tokens != null ||
+      options?.thinking_budget != null || thinking.budget_tokens != null) return options;
+
+  switch (adapter) {
     case STEP_CODING_PLAN_PROVIDER_KEY:
       if (!stepPlanLowEffortModels.has(providerModel)) return options;
-      break;
-    case OPENDESIGN_PROVIDER_KEY:
-      if (!["deepseek-v4.1-flash-eco", "deepseek-v4.1-flash-eco-1214"].includes(providerModel)) return options;
       break;
     case OPENCODE_GO_PROVIDER_KEY:
       if (providerModel === "qwen3.7-plus") return { ...options, thinking_budget: 512 };

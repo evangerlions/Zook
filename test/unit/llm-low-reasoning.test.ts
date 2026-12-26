@@ -24,6 +24,16 @@ for (const [adapterType, providerModel, resolvedModelKey] of [
       resolveLowReasoningOptions({ model, messages: [], providerOptions });
     const expected = adapterType === "openrouter"
       ? { reasoning: { enabled: true, effort: "low" } } : { reasoning_effort: "low" };
+    if (providerModel.includes("deepseek")) {
+      for (const disabled of [{enable_thinking:false}, {thinking:{type:"disabled"}}, {reasoning:{enabled:false}}]) {
+        assert.deepEqual(resolve(disabled), disabled);
+      }
+      const low = adapterType === "openrouter" ? expected : adapterType === "bailian_token_plan"
+        ? { enable_thinking: true, ...expected } : { thinking: {type:"enabled"}, ...expected };
+      assert.deepEqual(resolve(), low);
+      assert.deepEqual(resolve({reasoning_effort:"high"}), low);
+      return;
+    }
     assert.deepEqual(resolve(), expected);
     assert.deepEqual(resolve({ enable_thinking: true }), adapterType === "openrouter"
       ? expected : { enable_thinking: true, ...expected });
@@ -50,10 +60,11 @@ for (const [provider, providerModel, Adapter] of [
   ["volcengine_agent_plan", "doubao-seed-evolving", VolcengineAgentPlanProvider],
   ["bailian", "qwen3.8-max", BailianOpenAICompatibleProvider],
   ["bailian_token_plan", "deepseek-v4-flash-0731", AliyunTokenPlanProvider],
+  ["bailian_token_plan", "deepseek-v4.1-flash-1214", AliyunTokenPlanProvider],
   ["openrouter", "z-ai/glm-5.3-flash", OpenRouterOpenAICompatibleProvider],
   ["bai", "glm-5.3-flash", BaiOpenAICompatibleProvider],
 ] as const) {
-  test(`${provider} sends low on both chat transports`, async () => {
+  test(`${provider}/${providerModel} sends low on both chat transports`, async () => {
     const bodies: Record<string, unknown>[] = [];
     const adapter = new Adapter({
       apiKey: "test",
@@ -77,6 +88,10 @@ for (const [provider, providerModel, Adapter] of [
     for (const body of bodies) {
       if (provider === "openrouter") assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
       else assert.equal(body.reasoning_effort, "low");
+      if (provider === "bailian_token_plan") {
+        assert.equal(body.enable_thinking, true);
+        assert.equal(body.thinking_budget, undefined);
+      }
     }
     assert.deepEqual(request.providerOptions, { enable_thinking: true });
   });
@@ -100,7 +115,7 @@ for (const [provider, providerModel, effort] of [
       resolveLowReasoningOptions({ model, messages: [], providerOptions });
     assert.equal(resolve()?.reasoning_effort, effort);
     assert.deepEqual(resolve({ enable_thinking: false }), { enable_thinking: false });
-    assert.deepEqual(resolve({ reasoning_effort: "medium" }), { reasoning_effort: "medium" });
+    assert.equal(resolve({ reasoning_effort: "medium" })?.reasoning_effort, providerModel === "deepseek-v4-flash" ? "low" : "medium");
   });
 }
 
@@ -131,3 +146,34 @@ for (const [provider, providerModel] of [
     }
   });
 }
+
+test("Flash always uses low on the selected route across aliases, dates and fallback providers", () => {
+  const input = { enable_thinking: true, reasoning_effort: "high", thinking_budget: 512,
+    reasoning: { effort: "max", max_tokens: 1000 }, thinking: { type: "enabled", budget_tokens: 900 },
+    max_tokens: 9000, tool_choice: "auto" };
+  for (const [adapterType, providerModel] of [
+    ["bailian_token_plan", "deepseek-v4.1-flash-1214"],
+    ["bailian", "deepseek-v4.1-flash-260101"],
+    ["volcengine_agent_plan", "deepseek-v4-1-flash-economy-261017"],
+    ["volcengine", "ep-custom"],
+    ["openrouter", "deepseek/deepseek-v4.1-flash-1017"],
+    ["bai", "deepseek-v4.1-flash"],
+    ["opencode_go", "deepseek-v4.1-flash-fast"],
+    ["opendesign", "deepseek-v4.1-flash-eco-1214"],
+    ["step_coding_plan", "deepseek-v4.1-flash"],
+  ] as const) {
+    const model = { provider: "backup", adapterType, modelKey: "auto", resolvedModelKey: "deepseek-v4-flash", providerModel };
+    const options = resolveLowReasoningOptions({ model, messages: [], providerOptions: input });
+    const expected = adapterType === "openrouter" ? {reasoning: {enabled:true, effort:"low"}} :
+      adapterType.startsWith("volcengine") ? {thinking:{type:"enabled"}, reasoning_effort:"low"} :
+      {enable_thinking:true, reasoning_effort:"low"};
+    assert.deepEqual(options, { ...expected, max_tokens:9000, tool_choice:"auto" });
+    assert.equal(input.reasoning.effort, "max");
+    assert.deepEqual(resolveLowReasoningOptions({model, messages:[], providerOptions:{enable_thinking:false}}), {enable_thinking:false});
+  }
+});
+
+test("requested Flash falling back to a different model does not force low", () => {
+  const model = {provider:"bailian", modelKey:"deepseek-v4-flash", resolvedModelKey:"other", providerModel:"deepseek-v4-pro"};
+  assert.equal(resolveLowReasoningOptions({model,messages:[]}), undefined);
+});
