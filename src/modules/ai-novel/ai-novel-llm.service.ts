@@ -258,6 +258,7 @@ export class AiNovelLlmService {
           : {}),
       };
       const llmRequest = {
+        sceneKey: sceneRouteKey,
         modelKey,
         messages: providerRequestPlan.messages,
         temperature: scene.sceneKey === "import_chapter_segmentation" ? undefined : temperature,
@@ -552,6 +553,7 @@ export class AiNovelLlmService {
     llmRequestContext: AiNovelLlmRequestContext;
   }): AsyncIterable<AiNovelChatStreamChunk> {
     const events = this.llmManager.stream({
+      sceneKey: input.sceneRouteKey,
       modelKey: input.modelKey,
       messages: input.requestPlan.messages,
       temperature: input.temperature,

@@ -9,6 +9,8 @@ export interface LlmCallObservationRecord {
   cachedInputTokens?: number;
   cachedInputPointsPerMillionTokens?: number;
   pointPricing?: import("../../shared/types/llm.ts").LlmPointPricing;
+  sceneKey?: string;
+  finishReason?: string;
   callPurpose?: "content_safety";
   callId: string;
   occurredAt: string;

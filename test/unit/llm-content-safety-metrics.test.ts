@@ -68,9 +68,11 @@ test("Postgres persists purpose and excludes it in every monitoring aggregate, b
   await store.recordObservation({ ...normal, callPurpose: "content_safety" });
   const columns = queries[0].sql.match(/INSERT INTO [^(]+\(([^)]+)\)/)?.[1]
     .split(",").map((column) => column.trim());
-  assert.equal(columns?.length, 27);
-  assert.equal(queries[0].values?.length, 27);
+  assert.equal(columns?.length, 29);
+  assert.equal(queries[0].values?.length, 29);
   assert.equal(queries[0].values?.[columns!.indexOf("call_purpose")], "content_safety");
+  assert.equal(queries[0].values?.[columns!.indexOf("scene_key")], null);
+  assert.equal(queries[0].values?.[columns!.indexOf("finish_reason")], null);
   for (const column of ["point_micros", "cached_input_tokens", "point_pricing"])
     assert.ok(columns!.includes(column), `merged observation must retain ${column}`);
   queries.length = 0;

@@ -65,6 +65,7 @@ export async function completeRequiredToolViaStream(
     }
     const result = await llmManager.completeViaStream(
       {
+        sceneKey: input.sceneRouteKey,
         modelKey: input.modelKey,
         onUsageFinalized: input.onUsageFinalized,
         requirePointPricing: input.requirePointPricing,

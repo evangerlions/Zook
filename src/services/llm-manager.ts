@@ -96,7 +96,7 @@ export class LLMManager {
         normalizeLlmUsage(result.usage) ?? estimateCompletionUsage(result, resolution.request),
       );
       const completedAt = this.getNow();
-      await observation?.finalize({ usage, completedAt });
+      await observation?.finalize({ usage, completedAt, finishReason: result.finishReason });
       await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
         ...result,
@@ -215,7 +215,7 @@ export class LLMManager {
       usage ??= withContextUsage(
         usageEstimate.toUsageFallback(),
       );
-      await observation?.finalize({ usage, completedAt });
+      await observation?.finalize({ usage, completedAt, finishReason });
       await this.recordOwnedUsage(resolution.request, usage, completedAt);
       return {
         provider: resolution.request.model.provider,
@@ -305,7 +305,7 @@ export class LLMManager {
                 };
               }
             }
-            await observation?.finalize({ usage, completedAt });
+            await observation?.finalize({ usage, completedAt, finishReason: event.finishReason });
             await this.recordOwnedUsage(resolution.request, usage, completedAt);
             sawDone = true;
             yield event;
@@ -404,6 +404,7 @@ export class LLMManager {
     const context = {
       onUsageFinalized: resolution.request.onUsageFinalized,
       appId: resolution.request.usageOwner?.appId,
+      sceneKey: resolution.request.sceneKey,
       callPurpose: resolution.request.callPurpose,
       routingModelKey: route.modelKey,
       provider: route.provider,
