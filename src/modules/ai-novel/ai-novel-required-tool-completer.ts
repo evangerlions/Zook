@@ -10,6 +10,7 @@ import type {
   LLMToolCall,
 } from "../../services/llm-manager.ts";
 import {
+  AI_NOVEL_CONTEXT_MAX_TOKENS,
   compactAiNovelContext,
   latestUserMessageIndex,
 } from "./ai-novel-context-compaction.ts";
@@ -39,6 +40,7 @@ export async function completeRequiredToolViaStream(
 ): Promise<LLMCompletionResult> {
   let messages = input.messages;
   let maxTokens = input.maxTokens;
+  let attempts = 0;
   let lastResult: LLMCompletionResult | undefined;
   let aggregatedUsage: LLMUsage | undefined;
   let usageComplete = true;
@@ -52,13 +54,18 @@ export async function completeRequiredToolViaStream(
       const compaction = compactAiNovelContext({
         messages,
         providerOptions: input.providerOptions,
-        maxTokens,
+        maxTokens: input.maxTokens,
         maxContextTokens: input.maxContextTokens,
         ...(protectedRoundStartIndex === undefined
           ? {}
           : { latestRoundStartIndex: protectedRoundStartIndex }),
       });
-      if (!compaction.withinBudget) maxTokens = input.maxTokens;
+      // Spend only spare context on the retry, without evicting extra history.
+      if (attempt > 1) {
+        if (!compaction.withinBudget) break;
+        const spare = (input.maxContextTokens ?? AI_NOVEL_CONTEXT_MAX_TOKENS) - compaction.estimatedRequestTokens;
+        maxTokens = Math.min(maxTokens, input.maxTokens + spare);
+      }
       providerMessages = compaction.messages;
       if (compaction.didCompact) input.onContextCompacted?.();
     }
@@ -66,6 +73,7 @@ export async function completeRequiredToolViaStream(
       const latestIndex = latestUserMessageIndex(providerMessages);
       if (latestIndex >= 0) protectedRoundStartIndex = latestIndex;
     }
+    attempts = attempt;
     const result = await llmManager.completeViaStream(
       {
         sceneKey: input.sceneRouteKey,
@@ -127,7 +135,7 @@ export async function completeRequiredToolViaStream(
     {
       sceneRouteKey: input.sceneRouteKey,
       requiredToolName: input.forcedToolName,
-      attempts: REQUIRED_TOOL_STREAM_ATTEMPTS,
+      attempts,
       finishReason: lastResult?.finishReason,
       ...(aggregatedUsage
         ? {

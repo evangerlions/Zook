@@ -133,14 +133,18 @@ test("required-tool failures carry aggregate provider usage for conversation rec
   );
 });
 
-for (const finish of ["length", "stop"]) {
-  test("missing tool retry budget after " + finish, async () => {
+for (const [finish, maxContextTokens, skip] of [
+  ["length", 150000, false], ["stop", 150000, false],
+  ["length", 80000, false], ["length", 80000, true],
+] as const) {
+  test("missing tool retry budget after " + finish + " context " + maxContextTokens + (skip ? " over budget" : ""), async () => {
     const limits: number[] = [];
     const manager = new LLMManager({ test: {
       async complete() { throw Error(); },
       async *stream(request): AsyncIterable<LLMStreamEvent> {
         limits.push(request.maxTokens!);
         if (limits.length === 1) {
+          if (skip) yield { type: "reasoning_delta", text: "想".repeat(30000) };
           yield { type: "usage", usage: { promptTokens: 10, completionTokens: 65536,
             reasoningTokens: 65536, totalTokens: 65546 } };
           yield { type: "done", finishReason: finish };
@@ -150,10 +154,19 @@ for (const finish of ["length", "stop"]) {
         }
       },
     } }, { model: { provider: "test", providerModel: "model" } });
-    await completeRequiredToolViaStream(manager, {
+    const run = completeRequiredToolViaStream(manager, {
+      maxContextTokens,
       sceneRouteKey: "chapter_summary", modelKey: "model", messages: [{ role: "user", content: "test" }],
       temperature: 0, maxTokens: 65536, forcedToolName: "submit",
     });
-    assert.deepEqual(limits, [65536, finish === "length" ? 98304 : 65536]);
+    if (skip) {
+      await assert.rejects(run, /did not return required tool/);
+      assert.deepEqual(limits, [65536]);
+    } else {
+      await run;
+      assert.equal(limits.length, 2);
+      if (maxContextTokens === 80000) assert.ok(limits[1] > 65536 && limits[1] < 80000);
+      else assert.deepEqual(limits, [65536, finish === "length" ? 98304 : 65536]);
+    }
   });
 }
