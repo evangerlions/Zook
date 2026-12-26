@@ -248,13 +248,13 @@ export function AiNovelModelSelectionPanel() {
             <AiNovelAutoFreeFields value={autoFree} disabled={loading || saving || !document?.isLatest}
               onChange={handleAutoFreeChange} />
             <AiNovelModelWeightFields
-              disabled={loading || !document?.isLatest}
+              disabled={loading || saving || !document?.isLatest}
               items={weightedModels}
               models={document?.availableChatModels ?? []}
               onChange={handleWeightedModelsChange}
             />
             <small className="field-hint">
-              这里只配置 AINovel 选择逻辑模型的基础权重；Weight 为 0 表示关闭该模型。运行时会结合 LLM Service 健康分动态调整，健康为 0 的已启用模型使用 0.01% 权重因子进行探测。Provider、上游模型和密钥仍由 Server → LLM 管理。
+              占比为 0 的模型不参与 Auto。实际流量会随模型健康状况调整。在「Server → LLM」管理上游路由。
             </small>
 
             <div className="button-row">

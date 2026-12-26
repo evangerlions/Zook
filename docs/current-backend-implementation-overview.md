@@ -458,8 +458,8 @@ AINovel 的既有 `GET /api/v1/ai_novel/public/config` 也会带上同一份
 当前 `ai_novel` 使用单一默认模型权重路由：
 
 1. `ai_novel.model_selection` 使用通用版本化 App 配置存储，结构为 `schemaVersion + chat.default[]`，不支持会员档位或场景级模型覆盖
-2. `chat.default` 的每一项为 `modelKey + weight`，模型键不可重复，每项权重大于 0 且最多两位小数，总和必须等于 100
-3. 文本请求复用通用 `llm-routing-affinity`，以 `X-Did + auth UID` 得到同一个 routing unit，再按数组顺序累计权重选择最终 common LLM model key；所有文本场景使用同一结果
+2. `chat.default` 的每一项为 `modelKey + weight`，模型键不可重复，每项权重非负且最多两位小数，总和必须等于 100，0 表示关闭。Admin 的 AI Model 页面可在两个模型间转移百分点，预览并合并保存为一个版本
+3. Auto 通过 `llm-routing-affinity` 按设备和账号稳定分桶，在模型健康及重试排除调整后按顺序累计权重选模。供应商分桶独立，手动选模不参与 Auto 分流
 4. 整条配置不存在时使用代码默认 `qwen3.6-plus: 100`；配置损坏或引用失效模型时明确返回 `AI_UPSTREAM_CONFIG_INVALID`
 5. Provider、上游 `providerModel`、密钥、Provider 路由权重和健康路由仍由 `common.llm_service` 负责
 6. Embedding 使用代码中固定的 `text-embedding-v4` common model key，其 Provider 路由仍归 `common.llm_service`
