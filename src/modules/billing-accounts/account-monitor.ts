@@ -1,3 +1,4 @@
+import { openCodeGoWindows, queryOpenCodeGoUsage } from "./opencode-go-quota.ts";
 import { arkQuotaWindows, queryArkQuota } from "./ark-agent-plan-quota.ts";
 import type { BillingProviderOption } from "./provider-links.ts";
 import { createHash, randomUUID } from "node:crypto";
@@ -10,6 +11,11 @@ import { ApplicationError } from "../../shared/errors.ts";
 import { AccountStore, queryMode, type BillingAccount } from "./account-store.ts";
 import { queryBailianTokenPlan } from "./bailian-token-plan-query.ts";
 import { queryCloudBalance } from "./cloud-query.ts";
+function quotaWindows(type: string) {
+  if (type === "opencode-go") return openCodeGoWindows;
+  if (type === "agent-plan") return arkQuotaWindows;
+}
+
 export class AccountMonitor {
   constructor(readonly store: AccountStore, private readonly kv: KVManager, private readonly config: BalanceConfigStore,
     private readonly alerts: BalanceAlerts, private readonly fetcher: typeof fetch = fetch, private readonly prepare: () => Promise<void> = async () => {},
@@ -19,7 +25,7 @@ export class AccountMonitor {
   async document() {
     await this.prepare();
     const accounts = await this.store.list();
-    return { providerOptions: await this.providerOptions(), accounts: await Promise.all(accounts.map(async a => ({ ...a, credentialConfigured: a.credentialSource === "llm" ? Boolean(await this.queryCredential(a).catch(() => undefined)) : a.credentialConfigured, sample: await this.snapshot(a.id), alert: await this.alerts.status(a.id, a.type === "agent-plan" ? arkQuotaWindows : undefined) }))), config: { ...(await this.config.get()), rules: [] } };
+    return { providerOptions: await this.providerOptions(), accounts: await Promise.all(accounts.map(async a => ({ ...a, credentialConfigured: a.credentialSource === "llm" ? Boolean(await this.queryCredential(a).catch(() => undefined)) : a.credentialConfigured, sample: await this.snapshot(a.id), alert: await this.alerts.status(a.id, quotaWindows(a.type)) }))), config: { ...(await this.config.get()), rules: [] } };
   }
   private async snapshot(id: string) {
     const sample = await this.kv.getJson<BalanceSnapshot>("billing-samples", id);
@@ -71,7 +77,7 @@ export class AccountMonitor {
         failures: result.status === "ok" ? 0 : (consecutive?.failures ?? 0) + 1,
         successfulSamples: result.status === "ok" ? (consecutive?.successfulSamples ?? 0) + 1 : 0,
         fingerprint, safeSamples: result.status === "ok" && amount != null && amount >= a.warning ? (consecutive?.safeSamples ?? 0) + 1 : 0 };
-      if (a.type === "agent-plan" && result.status === "ok") {
+      if (quotaWindows(a.type) && result.status === "ok") {
         sample.windowSafeSamples = Object.fromEntries(result.metrics.map(metric => [metric.kind,
           metric.remaining !== null && metric.remaining >= a.warning ? (consecutive?.windowSafeSamples?.[metric.kind] ?? 0) + 1 : 0]));
       }
@@ -84,12 +90,13 @@ export class AccountMonitor {
   }
 
   private async evaluateAlerts(sample: BalanceSnapshot, rule: BalanceRule, config: BalanceConfig, now: Date) {
-    if (rule.provider !== "agent-plan") return this.alerts.evaluate(sample, rule, config, now);
+    const windows = quotaWindows(rule.provider);
+    if (!windows) return this.alerts.evaluate(sample, rule, config, now);
 
     // Provider availability is shared. Only quota levels and recovery counts are per window.
     await this.alerts.evaluate({ ...sample, metrics: [] }, rule, config, now);
     if (sample.status !== "ok") return;
-    for (const window of arkQuotaWindows) {
+    for (const window of windows) {
       const metrics = sample.metrics.filter(metric => metric.kind === window.kind);
       await this.alerts.evaluate({ ...sample, metrics, safeSamples: sample.windowSafeSamples?.[window.kind] ?? 0 }, rule, config, now, window);
     }
@@ -103,6 +110,7 @@ export class AccountMonitor {
       return { result: { status: "error", metrics: [], detail: "Billing credential could not be decrypted. Check the API and worker encryption configuration." } };
     }
     const { type } = account;
+    if (type === "opencode-go") return { credential, result: await queryOpenCodeGoUsage(credential, this.fetcher) };
     if (type === "agent-plan") return { credential, result: await queryArkQuota(credential, this.fetcher) };
     if (type === "token-plan") return { credential, result: await this.queryTokenPlan(credential) };
     if (type === "openrouter" || type === "bai") return { credential, result: await queryProviderBalance(type, credential, this.fetcher) };

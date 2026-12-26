@@ -1,5 +1,5 @@
 import { adminPath, requestJson } from "./admin-api-client.ts";
-export const types = { openrouter: "OpenRouter", bai: "B.AI", aliyun: "阿里云", tencent: "腾讯云", volcengine: "火山引擎", "token-plan": "阿里 Token Plan", "agent-plan": "火山 Agent Plan", geyan: "个验" };
+export const types = { openrouter: "OpenRouter", bai: "B.AI", "opencode-go": "OpenCode Go", aliyun: "阿里云", tencent: "腾讯云", volcengine: "火山引擎", "token-plan": "阿里 Token Plan", "agent-plan": "火山 Agent Plan", geyan: "个验" };
 export type AccountType = keyof typeof types;
 export const manualTypes: AccountType[] = ["token-plan", "agent-plan", "geyan"];
 export interface Account { id: string; name: string; type: AccountType; providers: string[]; alerts: boolean; warning: number; critical: number; mode: "manual" | "automatic"; credentialConfigured: boolean; credentialSource?: "llm" | "account"; loginConfigured?: boolean;
