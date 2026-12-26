@@ -1,13 +1,17 @@
+import { billingAccountType } from "./provider-links.ts";
 import { usesLlmCredential, type AccountStore, type BillingAccount } from "./account-store.ts";
 import type { CommonLlmConfigService } from "../../services/common-llm-config.service.ts";
 import type { SecretReferenceResolver } from "../../services/secret-reference-resolver.ts";
 export function llmQueryCredential(store: AccountStore, llm: CommonLlmConfigService, resolver: SecretReferenceResolver) {
   return async (account: BillingAccount) => {
     if (!usesLlmCredential(account.type, account.providers)) return store.credential(account.id);
-    const providerType = account.type === "opencode-go" ? "opencode_go" : "bai";
     const providers = (await llm.getCurrentConfig()).providers;
-    const provider = providers.find(p => p.key === account.providers[0] && (p.type ?? p.key) === providerType);
-    return provider?.apiKey ? resolver.resolveString(provider.apiKey) : undefined;
+    const provider = providers.find(p => p.key === account.providers[0] && billingAccountType(p) === account.type);
+    if (!provider?.apiKey) return;
+    const apiKey = await resolver.resolveString(provider.apiKey);
+    if (!apiKey.trim()) return;
+    if (account.type === "step-plan" || account.type === "minimax-plan") return { apiKey, baseUrl: provider.baseUrl };
+    return apiKey;
   };
 }
 /** Remove the initial prototype copy; all subsequent updates remain owned by LLM configuration. */

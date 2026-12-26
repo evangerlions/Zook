@@ -1,3 +1,4 @@
+import { sampleCheckpoint, compactDesign } from "./checkpoint-sampling.ts";
 import { courseDraftResult, courseGenerationContext, courseReferenceSelection } from "./learning-generation-context.ts";
 import { COURSE_OUTCOMES_SCHEMA, courseOutcomesOutput } from "./course-outcomes.ts";
 import type { LLMCompletionRequest, LLMCompletionResult } from "../../../services/llm-manager-types.ts";
@@ -215,7 +216,10 @@ export function prepareLearningGeneration(
   // 旧口径写的 200 字/分钟（15 分钟课 3000 字）自身就够不到门的下界（约 13.6 分钟），
   // 于是「配额已写满」仍被判欠载——这是口径矛盾，不是模型偷懒。
   const minutes = typeof work.input.lesson?.minutes === "number" ? work.input.lesson.minutes : 0;
-  const bodyTarget = Math.round(minutes * 2 / 3 * 350);
+  // Long practical sessions need time for the learner to run and verify the exercise.
+  const reading = minutes >= 30 ? Math.ceil(minutes / 6) : minutes * 2 / 3;
+  const practice = Math.round(minutes - reading);
+  const bodyTarget = Math.round(reading * 350);
   // 分段配额比总额好执行：按八段权重摊到每段，并声明低于 70% 即算没写完。
   const sectionBudget = (() => {
     const total = bodyTarget;
@@ -226,7 +230,7 @@ export function prepareLearningGeneration(
   // 否则给模型的配额与门的下界口径不一致，英文课永远被判欠载。
   const lessonBlueprintText = `${work.input.lesson?.topic ?? ""} ${work.input.lesson?.goal ?? ""} ${work.input.lesson?.exercise ?? ""}`;
   const latinBlueprint = /[A-Za-z]{3,}/.test(lessonBlueprintText) && !/[\u4e00-\u9fff]{6,}/.test(lessonBlueprintText);
-  const budgetUnit = latinBlueprint ? `about ${Math.round(minutes * 2 / 3 * 200)} English words` : `roughly ${bodyTarget} Chinese characters`;
+  const budgetUnit = latinBlueprint ? `about ${Math.round(reading * 200)} English words` : `roughly ${bodyTarget} Chinese characters`;
   // 真实模型普遍「写短就收尾」（课程 B 第 2 节实测 15 分钟课只写到 8.5 分钟）。
   // 配额写进提示词还不够，得要求在返回前自查一遍字数并补写，否则补写回合也要重掷。
   const lengthCheckRule = work.kind === "lesson_draft" && minutes > 0
@@ -237,7 +241,7 @@ export function prepareLearningGeneration(
   const longLesson = minutes >= 20;
   const sectionFloor = longLesson ? 85 : 70;
   const bodyBudgetRule = work.kind === "lesson_draft" && minutes > 0
-    ? `\nBody budget: the visible body above the --- divider is costed at ${latinBlueprint ? "200 English words" : "350 Chinese characters"} per reading minute and the exercise takes about a third of the blueprint minutes. This ${minutes}-minute lesson therefore needs ${budgetUnit} above the divider and about ${Math.round(minutes / 3)} declared practice minutes. Per-section shares of that budget: ${sectionBudget}. Write to these targets: a section under ${sectionFloor}% of its share counts as unfinished, and a body short of the total budget is rejected as under-length.${longLesson ? " This is a 20+-minute lesson: the body budget is a hard floor, never a soft target — do not stop early, and every section must reach at least 85% of its share." : ""} Do not reach the divider before that budget is spent.`
+    ? `\nBody budget: the visible body above the --- divider is costed at ${latinBlueprint ? "200 English words" : "350 Chinese characters"} per reading minute and allocate the remaining time to concrete exercise steps, including a minute breakdown and a verifiable result for each step. This ${minutes}-minute lesson therefore needs ${budgetUnit} above the divider and about ${practice} declared practice minutes. Per-section shares of that budget: ${sectionBudget}. Write to these targets: a section under ${sectionFloor}% of its share counts as unfinished, and a body short of the total budget is rejected as under-length.${longLesson ? " This is a 20+-minute lesson: the body budget is a hard floor, never a soft target — do not stop early, and every section must reach at least 85% of its share." : ""} Do not reach the divider before that budget is spent.`
     : "";
   // previous_draft 会把上下文顶到上限：超容量时优先丢掉旧稿重算，
   // 而不是让一次「补写」把整节课判成不可生成。
@@ -255,6 +259,14 @@ export function prepareLearningGeneration(
   const compose = () => `${instruction}${referenceRule}${starterRule}${continuityRule}${refineRule}${observationRule}${repairRule}${primaryConceptRule}${exampleProvenanceRule}${reviewLessonRule}${reviewCaseRule}${bodyBudgetRule}${lengthCheckRule}\n${courseConstraints}OUTPUT_JSON_SCHEMA=${JSON.stringify(schema)}\nINPUT_JSON=${JSON.stringify(input)}`;
   const capacity = Math.min(scene.maxContextTokens, hard.maxContextTokens);
   let user = compose();
+  if (input.checkpoint_kind && Array.isArray(input.lessons) && Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {
+    const rows = input.lessons.map(compactDesign);
+    for (const count of [8, 5, 3]) {
+      input.lessons = sampleCheckpoint(rows, count);
+      user = compose();
+      if (Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) <= capacity) break;
+    }
+  }
   if (input.course_reference_candidates && Buffer.byteLength(LIGHTTICK_SYSTEM_PROMPT + user) > capacity) {
     delete input.course_reference_candidates;
     delete schema.properties.reference_numbers;
@@ -284,7 +296,7 @@ export function prepareLearningGeneration(
     { role: "user", content: user },
   ];
   return {
-    work, sources, quotes, rubric, rollout, schema, courseReferenceSearch, sceneKey: hard.key, promptVersion: hard.promptVersion,
+    work, sources, quotes, rubric, rollout, schema, courseReferenceSearch, routeInput: input, capacity, sceneKey: hard.key, promptVersion: hard.promptVersion,
     request: { modelKey: scene.modelAlias, messages, maxTokens: Math.min(scene.maxOutputTokens, hard.maxOutputTokens), temperature: 0.2 },
     timeoutMs: Math.min(scene.timeoutMs, hard.timeoutMs),
   };

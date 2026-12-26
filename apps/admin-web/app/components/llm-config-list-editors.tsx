@@ -2,7 +2,7 @@ import { updateLlmRouteDraft } from "../lib/llm-route-config.ts";
 import { CompressOutlined, ExpandOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 
-import { LlmModelCard, LlmProviderCard } from "./llm-config-cards";
+import { LlmModelCard, LlmProviderCard, providerPresets } from "./llm-config-cards";
 import {
   createEmptyLlmModel,
   createEmptyLlmProvider,
@@ -145,9 +145,18 @@ function updateProvider(
 ) {
   onDraftChange((current) => {
     const previousKey = current.providers[index]?.key ?? "";
-    const nextProviders = current.providers.map((item, itemIndex) => (
-      itemIndex === index ? { ...item, [key]: value } as LlmProviderDraft : item
-    ));
+    const nextProviders = current.providers.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      const next = { ...item, [key]: value } as LlmProviderDraft;
+      if (key === "type" && value !== item.type) {
+        const previous = providerPresets[item.type ?? ""];
+        const preset = providerPresets[String(value)];
+        if (!item.baseUrl.trim() || (previous?.autoFill && item.baseUrl === previous.baseUrl)) {
+          next.baseUrl = preset?.autoFill ? preset.baseUrl : "";
+        }
+      }
+      return next;
+    });
     const nextModels = key === "key" && previousKey !== value
       ? current.models.map((model) => ({
           ...model,

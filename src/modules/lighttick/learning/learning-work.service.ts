@@ -18,6 +18,7 @@ import { prepareScheduleSuggestion } from "./learning-schedule-suggestion.ts";
 import type { LearningAuthority } from "./native-learning.types.ts";
 import { TutorObservations } from "./tutor-observations.ts";
 import type { CourseReferenceSearch, CourseReferenceSearchResult } from "./course-reference-search.ts";
+import { batchCalls } from "./course-batches.ts";
 export const LEARNING_WORK_JOB = "lighttick.learning.work";
 /**
  * 每日工作量预算：生产口径固定 20 次。
@@ -179,6 +180,13 @@ export class LearningWorkService {
         // 把前序课节的要点带进输入，让复习课能把这些标准真正写进正文，而不是让学习者凭空引用课号。
         if(input.lesson.kind==='review'&&number>1)input.prior_lessons=v.document.lessons.slice(Math.max(0,number-7),number-1)
           .map(lesson=>({number:lesson.number,topic:lesson.topic.slice(0,100),goal:lesson.goal.slice(0,160),assessment:lesson.assessment.slice(0,160)}));
+      }
+      const calls = kind === "route_draft" ? batchCalls(input,base) : 0;
+      if (calls) {
+        reserve = calls * 250000;
+        const spent = recentAll.filter(r=>r.input.model_selection?.mode!=="personal").reduce((n,r)=>n+r.reservedMicros,0);
+        if (spent + reserve > LEARNING_WORK_LIMITS.dailyEstimatedMicros) fail(429,"Daily learning work budget is exhausted.");
+        input.batch_calls = calls;
       }
       const work:LearningWork={...owner,id,routeId,revision:1,kind,status:browser?'running':'queued',epoch:a.epoch,baseRouteRevision:base,input,output:null,
         attempt:browser?1:0,fence:browser?.id??null,leaseUntil:browser?.expiresAt??null,reservedMicros:reserve,

@@ -27,12 +27,12 @@ export function courseDocument(input: unknown, brief: CourseBrief, lessonBand?: 
     const s = object(v); keys(s, ["title", "goal"]);
     return { title: text(s.title, 4000, true), goal: text(s.goal, 4000, true) };
   });
-  if (!Array.isArray(d.lessons) || d.lessons.length < band.min || d.lessons.length > band.max) fail(422, "Lesson count must match the confirmed course conditions.");
+  if (!Array.isArray(d.lessons) || d.lessons.length < band.min || d.lessons.length > band.max) fail(422, `Lesson count must match the confirmed course conditions. Required ${band.min}–${band.max}, got ${Array.isArray(d.lessons)?d.lessons.length:0}.`);
   const lessons = d.lessons.map((v: unknown, index: number) => {
     const s = object(v); keys(s, ["number", "topic", "goal", "exercise", "assessment", "minutes", "stage", "kind", "requires"]);
-    if (s.number !== index + 1 || !["lesson", "review"].includes(s.kind)) fail(422, "Lesson order or type is invalid.");
+    if (s.number !== index + 1 || !["lesson", "review"].includes(s.kind)) fail(422, `Lesson ${index+1}: Lesson order or type is invalid.`);
     const requires = s.requires ?? [];
-    if (!Array.isArray(requires) || requires.some((n: unknown) => !Number.isInteger(n) || Number(n) < 1 || Number(n) >= s.number)) fail(422, "Prerequisites must refer only to earlier lessons.");
+    if (!Array.isArray(requires) || requires.some((n: unknown) => !Number.isInteger(n) || Number(n) < 1 || Number(n) >= s.number)) fail(422, `Lesson ${index+1}: Prerequisites must refer only to earlier lessons.`);
     return { number: s.number, topic: text(s.topic, 1000, true), goal: text(s.goal, 1000, true), exercise: text(s.exercise, 1000, true),
       // 课节时长下限钳到 brief 的 70%：实测蓝图会把 15 分钟课写成 10 分钟，
       // 课节随后按 10 分钟生成并核算 6.7/10「通过」，门的判定基准跟着蓝图一起漂移。

@@ -13,7 +13,7 @@ export type LessonBlueprintFixture = {
 };
 
 /**
- * 正文实质门要求可见区至少 max(300, 分钟 × 40) 个汉字。夹具必须按蓝图分钟补足教学段落，
+ * 正文实质门要求可见区至少 max(300, 分钟 × 45) 个汉字。夹具必须按蓝图分钟补足教学段落，
  * 否则门一收紧，所有合成课都会在 422 上失败，掩盖真正的设计问题。
  */
 const TEACHING_PARAGRAPHS = [
@@ -53,7 +53,7 @@ export function tenSectionBody(topic: string, minutes = 15): string {
     `## 记忆提示\n事实与判断分开。`,
   ];
   const divider = base.indexOf("---");
-  const target = Math.max(300, Math.round(minutes * 40));
+  const target = Math.max(300, Math.round(minutes * 45));
   if (cjkCount(base.slice(0, divider).join("\n\n")) < target)
     base.splice(divider, 0, `## 展开\n${teachingPadding(target)}`);
   return base.join("\n\n");
