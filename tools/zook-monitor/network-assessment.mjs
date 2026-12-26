@@ -13,6 +13,12 @@ function quorum(sites) {
 export function assess(fast, controls, origin) {
   const domestic = quorum(controls.domestic);
   const global = quorum(controls.global);
+  const slow = group => controls.downloads?.[group]?.status === "down";
+  const sharedSlow = slow("domestic") && slow("global");
+  // One unavailable static host alone cannot discredit a public service failure.
+  const regionalSlow = group => slow(group) && controls[group].some(site => site.status === "down");
+  if (sharedSlow || regionalSlow("domestic")) domestic.status = "down";
+  if (sharedSlow || regionalSlow("global")) global.status = "down";
   const bothDown = domestic.status === "down" && global.status === "down";
   const anyDown = domestic.status === "down" || global.status === "down";
   const healthy = domestic.status === "ok" && global.status === "ok";
@@ -23,11 +29,11 @@ export function assess(fast, controls, origin) {
     service = "down";
     if (origin.status === "down") {
       reason = "origin_failure";
-    } else if (!bothDown && failed.some(check => check.httpStatus >= 500 || check.reason === "invalid_response")) {
+    } else if (failed.some(check => check.httpStatus >= 400 || check.reason === "invalid_response")) {
       reason = "public_response_error";
     } else if (anyDown) {
       service = "unknown";
-      reason = bothDown ? "local_connectivity" : "regional_connectivity";
+      reason = sharedSlow ? "shared_transfer_failure" : bothDown ? "local_connectivity" : "regional_connectivity";
     } else {
       reason = origin.status === "ok" ? "public_path_failure" :
         healthy ? "isolated_zook_failure" : "insufficient_evidence";
@@ -58,7 +64,7 @@ export class NetworkAssessment {
         now - this.latest.sampledAt < 60000) return null;
 
     const [network, remote] = await Promise.allSettled([
-      this.network({ deadlineMs, diagnostics }),
+      this.network({ deadlineMs, diagnostics: diagnostics || recovering }),
       diagnostics && origin === online ? this.originProbe({ deadlineMs }) : { status: "not_checked" },
     ]);
     const controls = network.status === "fulfilled" ? network.value :
