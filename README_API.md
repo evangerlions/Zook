@@ -2,7 +2,7 @@
 
 ## OpenCode Go
 
-Zook 可通过 [OpenCode Go](https://opencode.ai/docs/console/go/) 的 OpenAI 兼容接口处理普通对话、流式对话和向量请求。接入由服务端管理，客户端无需传供应商或密钥。配置步骤见 [Admin API](docs/admin-api-spec.md#opencode-go)。
+Zook 可通过 [OpenCode Go](https://opencode.ai/docs/console/go/) 的 OpenAI 兼容接口处理普通对话、流式对话和向量请求。服务端为 OpenCode 对话请求统一设置 `x-opencode-session`，客户端无需传供应商或密钥。配置步骤见 [Admin API](docs/admin-api-spec.md#opencode-go)。
 
 ## OrangeWrite 华为账号登录与绑定
 

@@ -1,3 +1,5 @@
+import { buildOpenCodeUpstreamHeaders } from "./opencode-upstream-headers.ts";
+import type { ResolvedLLMModel } from "./llm-manager-types.ts";
 import { OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import { BailianOpenAICompatibleProvider } from "./bailian-openai-compatible-provider.ts";
 import type { BailianOpenAICompatibleProviderOptions } from "./bailian-openai-compatible-types.ts";
@@ -18,6 +20,12 @@ export class OpenCodeGoProvider extends BailianOpenAICompatibleProvider {
       baseUrl: options.baseUrl ?? OPENCODE_GO_BASE_URL,
       apiKey: options.apiKey ?? "",
     });
+  }
+
+  protected override buildUpstreamHeaders(
+    model: ResolvedLLMModel, body: Record<string, unknown>,
+  ): Record<string, string> {
+    return buildOpenCodeUpstreamHeaders(model.upstreamHeaders, body);
   }
 
   protected override buildChatRequestBody(request: ResolvedLLMCompletionRequest) {
