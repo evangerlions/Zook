@@ -1,3 +1,4 @@
+import { queryStepPlanUsage, type StepPlanCredential } from "./step-plan-quota.ts";
 import { openCodeGoWindows, queryOpenCodeGoUsage } from "./opencode-go-quota.ts";
 import { arkQuotaWindows, queryArkQuota } from "./ark-agent-plan-quota.ts";
 import type { BillingProviderOption } from "./provider-links.ts";
@@ -11,6 +12,8 @@ import { ApplicationError } from "../../shared/errors.ts";
 import { AccountStore, queryMode, type BillingAccount } from "./account-store.ts";
 import { queryBailianTokenPlan } from "./bailian-token-plan-query.ts";
 import { queryCloudBalance } from "./cloud-query.ts";
+type QueryCredential = string | StepPlanCredential;
+
 function quotaWindows(type: string) {
   if (type === "opencode-go") return openCodeGoWindows;
   if (type === "agent-plan") return arkQuotaWindows;
@@ -19,7 +22,7 @@ function quotaWindows(type: string) {
 export class AccountMonitor {
   constructor(readonly store: AccountStore, private readonly kv: KVManager, private readonly config: BalanceConfigStore,
     private readonly alerts: BalanceAlerts, private readonly fetcher: typeof fetch = fetch, private readonly prepare: () => Promise<void> = async () => {},
-    private readonly queryCredential: (account: BillingAccount) => Promise<string | undefined> = account => store.credential(account.id),
+    private readonly queryCredential: (account: BillingAccount) => Promise<QueryCredential | undefined> = account => store.credential(account.id),
     private readonly providerOptions: () => Promise<BillingProviderOption[]> = async () => [],
     private readonly queryTokenPlan = queryBailianTokenPlan) {}
   async document() {
@@ -84,7 +87,7 @@ export class AccountMonitor {
       await this.kv.setJson("billing-samples", id, sample);
       const rule = { provider: a.type, accountId: id, alerts: a.alerts, warning: a.warning, critical: a.critical };
       await this.evaluateAlerts(sample, rule, config, now);
-      const { windowSafeSamples: _windowSafeSamples, ...visible } = sample;
+      const { fingerprint: _fingerprint, windowSafeSamples: _windowSafeSamples, ...visible } = sample;
       return visible;
     } finally { await this.kv.applyAtomic("billing-lock", { compare: [{ key: id, value: owner }], set: [{ key: id, value: "released", ttlSeconds: 1 }] }); }
   }
@@ -102,14 +105,16 @@ export class AccountMonitor {
     }
   }
 
-  private async query(account: BillingAccount): Promise<{ result: BalanceSample; credential?: string }> {
-    let credential: string | undefined;
+  private async query(account: BillingAccount): Promise<{ result: BalanceSample; credential?: QueryCredential }> {
+    let credential: QueryCredential | undefined;
     try {
       credential = await this.queryCredential(account);
     } catch {
       return { result: { status: "error", metrics: [], detail: "Billing credential could not be decrypted. Check the API and worker encryption configuration." } };
     }
     const { type } = account;
+    if (type === "step-plan") return { credential, result: await queryStepPlanUsage(typeof credential === "object" ? credential : undefined, this.fetcher) };
+    if (typeof credential === "object") return { result: { status: "unconfigured", metrics: [] } };
     if (type === "opencode-go") return { credential, result: await queryOpenCodeGoUsage(credential, this.fetcher) };
     if (type === "agent-plan") return { credential, result: await queryArkQuota(credential, this.fetcher) };
     if (type === "token-plan") return { credential, result: await this.queryTokenPlan(credential) };

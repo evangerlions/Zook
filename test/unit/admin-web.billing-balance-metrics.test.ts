@@ -68,3 +68,16 @@ test("OpenCode Go displays all three remaining percentages with separate resets"
   assert.match(html, /月度剩余：72%/);
   assert.equal(html.match(/重置时间/g)?.length, 3);
 });
+
+test("Step Plan shows exact remaining credits and distinguishes expiry from reset", () => {
+  const render = (remaining: number, creditRemaining: number) => renderToStaticMarkup(createElement(BillingBalanceMetrics, { metrics: [{
+    kind: "step_plan_remaining", remaining, unit: "%", creditRemaining, creditTotal: 8000000000, expiresAt: "2027-01-25T14:22:55.000Z",
+  }] }));
+  const html = render(99.99998835, 7999999068);
+  assert.match(html, /套餐剩余：&gt;99.99%/);
+  assert.match(html, /7,999,999,068 \/ 8,000,000,000 Credits/);
+  assert.match(html, /到期时间/);
+  assert.doesNotMatch(html, /重置时间/);
+  assert.match(render(0, 0), /套餐剩余：0%/);
+  assert.match(render(0.001, 80000), /&lt;0.01%/);
+});

@@ -5,6 +5,7 @@ export const OPENDESIGN_PROVIDER_KEY = "opendesign";
 export const OPENDESIGN_BASE_URL = "https://amr-link.open-design.ai/v1";
 
 export const STEP_CODING_PLAN_PROVIDER_KEY = "step_coding_plan";
+export const STEP_CODING_PLAN_GLOBAL_BASE_URL = "https://api.stepfun.ai/step_plan/v1";
 export const STEP_CODING_PLAN_BASE_URL = "https://api.stepfun.com/step_plan/v1";
 
 /** Existing provider keys are also their historical adapter identifiers. */

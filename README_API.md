@@ -2,7 +2,7 @@
 
 ## Step Coding Plan
 
-Zook 通过阶跃星辰 [Step Plan 订阅接口](https://platform.stepfun.com/docs/zh/step-plan/integrations/reasoning-api) 调用对话、流式和工具能力。客户端仍传逻辑模型。供应商密钥与路由见 [Admin API](docs/admin-api-spec.md#step-coding-plan)。
+Zook 通过阶跃星辰 [Step Plan 订阅接口](https://platform.stepfun.com/docs/zh/step-plan/integrations/reasoning-api) 调用对话、流式和工具能力。客户端仍传逻辑模型。供应商密钥与路由见 [Admin API](docs/admin-api-spec.md#step-coding-plan)。「余额与预警」复用供应商密钥，从同一地区的 [Step Plan 用量接口](https://platform.stepfun.com/docs/zh/step-plan/usage) 查询订阅剩余比例、Credit 数量和到期时间。
 
 ## OpenDesign
 

@@ -5,11 +5,11 @@ import type { KVManager } from "../../infrastructure/kv/kv-manager.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import { strictObject } from "../../shared/strict-object.ts";
 import { parseBailianAccessKeys } from "./bailian-token-plan-query.ts";
-export const accountTypes = ["openrouter", "bai", "aliyun", "tencent", "volcengine", "token-plan", "agent-plan", "opencode-go", "geyan"] as const;
+export const accountTypes = ["openrouter", "bai", "aliyun", "tencent", "volcengine", "token-plan", "agent-plan", "opencode-go", "step-plan", "geyan"] as const;
 export type AccountType = typeof accountTypes[number];
 export interface BillingAccount { id: string; name: string; type: AccountType; providers: string[]; alerts: boolean; warning: number; critical: number; updatedAt: string; credentialKind?: "bailian-openapi" | "ark-openapi"; }
 export function usesLlmCredential(type: AccountType, providers: string[]): boolean {
-  return type === "opencode-go" || (type === "bai" && providers.length > 0);
+  return type === "opencode-go" || type === "step-plan" || (type === "bai" && providers.length > 0);
 }
 export function queryMode(account: Pick<BillingAccount, "type" | "credentialKind">): "manual" | "automatic" {
   if (account.type === "geyan") return "manual";
@@ -72,9 +72,12 @@ export class AccountStore {
     if (type === "opencode-go" && !b.providers.length) {
       throw new ApplicationError(400, "REQ_INVALID_BODY", "Link an OpenCode Go provider to query usage.");
     }
+    if (type === "step-plan" && !b.providers.length) {
+      throw new ApplicationError(400, "REQ_INVALID_BODY", "Link a Step Coding Plan provider to query usage.");
+    }
     const mode = queryMode({ type, credentialKind });
     if (mode === "manual" && b.alerts) throw new ApplicationError(400, "REQ_INVALID_BODY", "Manual accounts cannot enable automatic alerts.");
-    if ((credentialKind || type === "opencode-go") && (b.warning as number) > 100) throw new ApplicationError(400, "REQ_INVALID_BODY", "Plan thresholds must be between 0 and 100 percent.");
+    if ((credentialKind || type === "opencode-go" || type === "step-plan") && (b.warning as number) > 100) throw new ApplicationError(400, "REQ_INVALID_BODY", "Plan thresholds must be between 0 and 100 percent.");
     if (expected && JSON.stringify(old) !== JSON.stringify(expected)) throw new ApplicationError(409, "REQ_INVALID_BODY", "Account changed; reload and retry.");
     const id = old?.id ?? randomUUID();
     const reusesLlm = usesLlmCredential(type, b.providers as string[]);

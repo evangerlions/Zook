@@ -16,13 +16,30 @@ const labels: Record<string, string> = {
 function formatRemaining(remaining: number | null, unit: string): string {
   if (remaining === null) return "未知";
   if (unit === "USD" || unit === "CNY") return remaining.toFixed(2);
-  if (unit === "%") return Number(remaining.toFixed(2)).toString();
+  if (unit === "%") {
+    if (remaining > 99.99 && remaining < 100) return ">99.99";
+    if (remaining > 0 && remaining < 0.01) return "<0.01";
+    return Number(remaining.toFixed(2)).toString();
+  }
   return String(remaining);
+}
+
+function StepPlanMetric({ metric }: { metric: BillingBalanceMetric }) {
+  return <div style={{ lineHeight: 1.6, fontVariantNumeric: "tabular-nums" }}>
+    <strong>套餐剩余：{formatRemaining(metric.remaining, "%")}%</strong>
+    {metric.creditRemaining != null && metric.creditTotal != null && <div>
+      {metric.creditRemaining.toLocaleString("en-US")} / {metric.creditTotal.toLocaleString("en-US")} Credits
+    </div>}
+    {metric.expiresAt && <div>到期时间 {formatTimestamp(metric.expiresAt)}</div>}
+    {metric.resetAt && <div>重置时间 {formatTimestamp(metric.resetAt)}</div>}
+  </div>;
 }
 
 export function BillingBalanceMetrics({ metrics }: { metrics?: BillingBalanceMetric[] }) {
   if (!metrics?.length) return <>—</>;
-  return <>{metrics.map((metric, index) => <div key={index}>
+  return <>{metrics.map((metric, index) => metric.kind === "step_plan_remaining"
+    ? <StepPlanMetric key={index} metric={metric} />
+    : <div key={index}>
     {metric.kind && labels[metric.kind] ? `${labels[metric.kind]}：` : ""}
     {formatRemaining(metric.remaining, metric.unit)}{metric.unit === "%" ? "%" : ` ${metric.unit}`}
     {metric.resetAt && <div>重置时间 {formatTimestamp(metric.resetAt)}</div>}
