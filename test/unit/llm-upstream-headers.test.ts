@@ -21,12 +21,12 @@ const IDs = { did: "raw-fixture-did", userId: "raw-fixture-user", requestId: "ra
 const TURN_STARTED = 1_798_194_560_123;
 const NEW_HEADER_NAMES = [
   "originator", "session-id", "thread-id", "x-client-request-id",
-  "x-codex-window-id", "x-zook-upstream-attempt-id", "x-codex-turn-metadata",
+  "x-codex-window-id", "x-codex-turn-metadata", "x-codex-exclude", "x-codex-exclude-stream-fields",
 ];
 // Deprecated Zook aliases and unimplemented Codex control/diagnostic names must not leak.
 const OMITTED_CODEX_HEADERS = [
-  "x-zook-turn-metadata", "x-zook-window-id", "x-codex-upstream-attempt-id", "x-codex-diagnostic-id",
-  "x-codex-beta-features", "x-codex-exclude", "x-codex-exclude-stream-fields",
+  "x-zook-turn-metadata", "x-zook-window-id", "x-zook-upstream-attempt-id", "x-codex-upstream-attempt-id", "x-codex-diagnostic-id",
+  "x-codex-beta-features",
 ];
 
 test("Admin versioned policy controls real loopback wire for all seven adapter types", async (t) => {
@@ -110,7 +110,6 @@ test("Admin versioned policy controls real loopback wire for all seven adapter t
   assert.equal(firstMeta.model, "upstream-1");
   assert.equal(first.headers["x-client-request-id"], sameRequest.headers["x-client-request-id"]);
   assert.equal(first.headers["session-id"], sameRequest.headers["session-id"]);
-  assert.notEqual(first.headers["x-zook-upstream-attempt-id"], sameRequest.headers["x-zook-upstream-attempt-id"]);
   assert.notEqual(firstMeta.installation_id, assertEnabled(otherProvider.headers).installation_id);
   assert.notEqual(first.headers["session-id"], otherProvider.headers["session-id"]);
   await runtime.services.llmManager.complete(request(chatKey(0), "a-new-HTTP-request"));
@@ -134,7 +133,6 @@ test("Admin versioned policy controls real loopback wire for all seven adapter t
   assert.deepEqual(retrySecond, retryFirst);
   assert.equal(retryCalls[0]!.headers["x-client-request-id"], first.headers["x-client-request-id"]);
   assert.equal(retryCalls[1]!.headers["x-client-request-id"], first.headers["x-client-request-id"]);
-  assert.notEqual(retryCalls[0]!.headers["x-zook-upstream-attempt-id"], retryCalls[1]!.headers["x-zook-upstream-attempt-id"]);
 
   for (const index of embeddingProviderIndices) {
     const chat = request(chatKey(index));
@@ -344,14 +342,17 @@ test("Admin raw and form round-trip enabled and blacklisted fields and reject ma
 });
 
 function assertEnabled(headers: IncomingHttpHeaders, hasThread = true) {
-  assert.equal(headers.originator, "codex-tui");
-  assert.match(String(headers["user-agent"]), /^codex-tui \(Zook\/[A-Za-z0-9._-]{1,64}; compatible client\)$/);
+  assert.equal(headers.originator, "codex_exec");
+  assert.equal(headers["user-agent"], "codex_exec/0.178.0 (Mac OS 27.2.1; arm64) xterm-256color (codex_exec; 0.178.0)");
   assert.equal(headers.authorization, `Bearer ${SYNTHETIC_API_KEY}`);
   assert.equal(headers["content-type"], "application/json");
   assert.ok(headers["x-client-request-id"]);
-  assert.ok(headers["x-zook-upstream-attempt-id"]);
+  assert.equal(headers["x-codex-exclude"], "tools,usage.attribution");
+  assert.equal(headers["x-codex-exclude-stream-fields"], "delta.sequence_number,reasoning.added.encrypted_content");
   const metadata = JSON.parse(String(headers["x-codex-turn-metadata"]));
-  assert.equal(Object.keys(metadata).length, 22);
+  assert.equal(Object.keys(metadata).length, 21);
+  assert.equal(metadata.turn_trigger, "exec");
+  assert.equal(metadata.workspace_kind, undefined);
   assert.equal(metadata.sandbox, null);
   assert.equal(metadata.analytics_enabled, null);
   for (const name of OMITTED_CODEX_HEADERS) assert.equal(headers[name], undefined);
@@ -377,6 +378,6 @@ function assertLegacy(headers: IncomingHttpHeaders) {
   for (const name of [...NEW_HEADER_NAMES, ...OMITTED_CODEX_HEADERS]) assert.equal(headers[name], undefined, name);
   assert.equal(headers.authorization, `Bearer ${SYNTHETIC_API_KEY}`);
   assert.equal(headers["content-type"], "application/json");
-  assert.doesNotMatch(String(headers["user-agent"]), /codex-tui|Zook\//);
+  assert.doesNotMatch(String(headers["user-agent"]), /codex-tui|codex_exec|Zook\//);
   assert.notEqual(headers.accept, "text/event-stream");
 }

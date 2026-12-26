@@ -41,7 +41,7 @@ interface UpstreamMetadata {
   history_initialization: null;
   root_turn_id: string | null;
   thread_source: null;
-  turn_trigger: null;
+  turn_trigger: "exec";
   sandbox: null;
   sandbox_mode: null;
   auto_review_enabled: null;
@@ -50,7 +50,6 @@ interface UpstreamMetadata {
   turn_started_at_unix_ms: number | null;
   analytics_enabled: null;
   model: string | null;
-  workspace_kind: null;
 }
 
 export type PreparedLlmUpstreamHeaders = false | {
@@ -134,7 +133,7 @@ export async function prepareLlmUpstreamHeaders(
       history_initialization: null,
       root_turn_id: turnId,
       thread_source: null,
-      turn_trigger: null,
+      turn_trigger: "exec",
       sandbox: null,
       sandbox_mode: null,
       auto_review_enabled: null,
@@ -146,28 +145,24 @@ export async function prepareLlmUpstreamHeaders(
       analytics_enabled: null,
       // An unusual configured model value must not exhaust proxy header limits.
       model: input.providerModel.length <= MAX_METADATA_MODEL_CHARS ? input.providerModel : null,
-      workspace_kind: null,
     },
   };
 }
 
-/** Only emit Zook's allowlisted fields. Fetch still owns transport and framing headers. */
+/** Only emit the allowlisted upstream headers. Fetch still owns transport and framing headers. */
 export function buildLlmUpstreamWireHeaders(
   prepared: PreparedLlmUpstreamHeaders | undefined,
   stream: boolean,
 ): Record<string, string> {
   if (!prepared) return {};
   const { metadata, requestId } = prepared;
-  const version = process.env.APP_VERSION?.trim();
-  const zookVersion = version && /^[A-Za-z0-9._-]{1,64}$/.test(version) ? version : "0.1.0";
-  // Advertise the wire compatibility profile, retaining the real derivative build identity.
-  const userAgent = `codex-tui (Zook/${zookVersion}; compatible client)`;
   return {
-    Originator: "codex-tui",
-    "User-Agent": userAgent,
+    Originator: "codex_exec",
+    "User-Agent": "codex_exec/0.178.0 (Mac OS 27.2.1; arm64) xterm-256color (codex_exec; 0.178.0)",
     ...(stream ? { Accept: "text/event-stream" } : {}),
     "X-Client-Request-Id": requestId,
-    "X-Zook-Upstream-Attempt-Id": randomUUID(),
+    "X-Codex-Exclude": "tools,usage.attribution",
+    "X-Codex-Exclude-Stream-Fields": "delta.sequence_number,reasoning.added.encrypted_content",
     "X-Codex-Turn-Metadata": JSON.stringify(metadata).replace(/[^\x20-\x7E]/g, (character) =>
       `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`),
     ...(metadata.session_id ? { "Session-Id": metadata.session_id, "Thread-Id": metadata.session_id } : {}),

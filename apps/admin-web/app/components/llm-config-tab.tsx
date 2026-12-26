@@ -297,8 +297,8 @@ function LlmFormConfigEditor({
         </div>
         <ToggleField
           checked={draft.upstreamHeaders.enabled}
-          hint="默认开启。关闭后停止附加 Zook 标识及匿名请求追踪信息；不影响认证、路由或既有诊断头。"
-          label="发送 Zook 上游请求头"
+          hint="默认开启。关闭后停止附加 Codex 上游请求头及匿名请求追踪信息；不影响认证、路由或既有诊断头。"
+          label="发送 Codex 上游请求头"
           onChange={(enabled) => onDraftChange((current) => ({
             ...current,
             upstreamHeaders: { ...current.upstreamHeaders, enabled },
