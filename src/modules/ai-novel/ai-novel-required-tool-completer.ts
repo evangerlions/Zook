@@ -1,3 +1,4 @@
+import { reasoningExhausted } from "../../services/empty-generation.ts";
 import type { LlmUpstreamTrace } from "../../services/llm-upstream-headers.ts";
 import { ApplicationError } from "../../shared/errors.ts";
 import type {
@@ -37,6 +38,7 @@ export async function completeRequiredToolViaStream(
   },
 ): Promise<LLMCompletionResult> {
   let messages = input.messages;
+  let maxTokens = input.maxTokens;
   let lastResult: LLMCompletionResult | undefined;
   let aggregatedUsage: LLMUsage | undefined;
   let usageComplete = true;
@@ -50,12 +52,13 @@ export async function completeRequiredToolViaStream(
       const compaction = compactAiNovelContext({
         messages,
         providerOptions: input.providerOptions,
-        maxTokens: input.maxTokens,
+        maxTokens,
         maxContextTokens: input.maxContextTokens,
         ...(protectedRoundStartIndex === undefined
           ? {}
           : { latestRoundStartIndex: protectedRoundStartIndex }),
       });
+      if (!compaction.withinBudget) maxTokens = input.maxTokens;
       providerMessages = compaction.messages;
       if (compaction.didCompact) input.onContextCompacted?.();
     }
@@ -71,7 +74,7 @@ export async function completeRequiredToolViaStream(
         requirePointPricing: input.requirePointPricing,
         messages: providerMessages,
         temperature: input.temperature,
-        maxTokens: input.maxTokens,
+        maxTokens,
         ...(input.providerOptions ? { providerOptions: input.providerOptions } : {}),
         ...(input.usageOwner ? { usageOwner: input.usageOwner } : {}),
         ...(input.upstreamTrace ? { upstreamTrace: input.upstreamTrace } : {}),
@@ -97,13 +100,19 @@ export async function completeRequiredToolViaStream(
       };
     }
 
+    // Only the pre-existing missing-tool retry can spend extra output tokens.
+    if (!result.text.trim() && !result.toolCalls?.length &&
+        reasoningExhausted(input.maxTokens, result.usage, result.finishReason)) {
+      maxTokens = Math.ceil(input.maxTokens * 1.5);
+    }
     messages = [
       ...providerMessages,
-      {
-        role: "assistant",
+      // Some providers report reasoning usage without returning reasoning text.
+      ...(result.text.trim() || result.reasoningText?.trim() ? [{
+        role: "assistant" as const,
         content: result.text,
         ...(result.reasoningText ? { reasoningContent: result.reasoningText } : {}),
-      },
+      }] : []),
       {
         role: "user",
         content: buildRequiredToolRetryMessage(input.forcedToolName),

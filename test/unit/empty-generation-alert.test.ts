@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generationAlerts, generationSender } from "../../src/services/empty-generation-alert.ts";
 
-test("empty generations aggregate recovered events per model, always report failed retries", () => {
+test("empty generations aggregate warnings per model without assuming retries", () => {
   let time = 0;
   const messages: string[] = [];
   const notify = generationAlerts(async text => messages.push(text), { warn() {}, error() {} }, () => time);
-  const event = { model: "flash", provider: "a", sceneKey: "draft", recovered: true, reasoningTokens: 65536 };
+  const event = { model: "flash", provider: "a", sceneKey: "draft", reasoningTokens: 65536 };
   for (let i = 0; i < 4; i++) notify(event);
   notify({ ...event, model: "pro" });
   assert.equal(messages.length, 0);
@@ -14,11 +14,10 @@ test("empty generations aggregate recovered events per model, always report fail
   notify(event);
   assert.equal(messages.length, 1);
   assert.match(messages[0], /5\+ in 5 min/);
-  notify({ ...event, recovered: false });
-  assert.match(messages[1], /Retry: failed/);
+  assert.doesNotMatch(messages[0], /Retry:/);
   time += 300001;
   notify(event);
-  assert.equal(messages.length, 2);
+  assert.equal(messages.length, 1);
 });
 
 test("missing CLI uses configured Zook bot, uncertain failures never double-send", async () => {

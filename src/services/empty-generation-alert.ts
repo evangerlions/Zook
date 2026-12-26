@@ -11,7 +11,6 @@ export interface EmptyGenerationEvent {
   provider: string;
   sceneKey: string;
   reasoningTokens: number;
-  recovered: boolean;
 }
 
 const windowMs = 300_000;
@@ -44,11 +43,10 @@ export function generationAlerts(send: Send, logger: Pick<StructuredLogger, "war
     windows.set(event.model, group);
     logger.warn("llm_empty_generation", { ...event });
     const burst = group.times.length >= 5 && time >= group.mutedUntil;
-    if (event.recovered && !burst) return;
-    if (burst) group.mutedUntil = time + windowMs;
+    if (!burst) return;
+    group.mutedUntil = time + windowMs;
     const text = [
-      "[Zook warning] Empty generation" + (burst ? " (5+ in 5 min)" : ""),
-      "Retry: " + (event.recovered ? "recovered" : "failed"),
+      "[Zook warning] Empty generation (5+ in 5 min)",
       "Provider: " + event.provider, "Model: " + event.model, "Scene: " + event.sceneKey,
       "Reasoning tokens: " + event.reasoningTokens, "Request: " + (event.requestId ?? "unknown"),
     ].join("\n");

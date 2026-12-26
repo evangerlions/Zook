@@ -8,7 +8,7 @@ const request = { modelKey: "kimi2.5", sceneKey: "write_turn", maxTokens: 65536,
   messages: [{ role: "user" as const, content: "test" }] };
 
 for (const mode of ["stream", "completeViaStream", "complete"] as const) {
-  test(mode + " retries reasoning exhaustion once and only bills delivered output", async () => {
+  test(mode + " preserves the original single attempt on exhaustion", async () => {
     let calls = 0;
     const billed: unknown[] = [];
     const provider: LLMProvider = {
@@ -32,10 +32,10 @@ for (const mode of ["stream", "completeViaStream", "complete"] as const) {
     if (mode === "stream") {
       const events = [];
       for await (const e of manager.stream(input)) events.push(e.type);
-      assert.deepEqual(events, ["content_delta", "usage", "done"]);
-    } else assert.equal((await manager[mode](input)).text, "ok");
-    assert.equal(calls, 2);
-    assert.deepEqual(billed, [5]);
+      assert.deepEqual(events, ["usage", "done"]);
+    } else assert.equal((await manager[mode](input)).text, "");
+    assert.equal(calls, 1);
+    assert.deepEqual(billed, [65536]);
   });
 }
 
@@ -53,8 +53,7 @@ for (const kind of ["empty", "partial", "tool", "filtered"]) {
       },
     } });
     const drain = async () => { for await (const _ of manager.stream(request)) {} };
-    if (kind === "empty") await assert.rejects(drain, /Empty generation/);
-    else await drain();
-    assert.equal(calls, kind === "empty" ? 2 : 1);
+    await drain();
+    assert.equal(calls, 1);
   });
 }
