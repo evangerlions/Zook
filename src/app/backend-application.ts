@@ -1,3 +1,4 @@
+import { captureVerifiedIdentity, initializeRequestDiagnostics } from "../core/interceptors/request-diagnostics.ts";
 import { syncAction, handleCloudSync } from "./ainovel-sync.ts";
 import { tryHandleOpsRoutes } from "./ops-routes.ts";
 import { tryHandleFeishuIntegrationRoutes } from "./feishu-integration-routes.ts";
@@ -201,7 +202,7 @@ export class BackendApplication extends BackendRouteContext {
   }
 
   async handle(request: HttpRequest): Promise<HttpResponse<unknown>> {
-    request.requestId ??= randomId("req");
+    initializeRequestDiagnostics(request);
     request.cookies ??= parseCookies(request.headers.cookie);
     // Transaction boundaries belong to business operations, never to HTTP dispatch.
     const startedAt = Date.now();
@@ -214,11 +215,14 @@ export class BackendApplication extends BackendRouteContext {
       }
       const result = await inBillingEnvironment(environment, () => this.dispatch(request));
       const response = bindBillingResponseEnvironment(result, environment);
-      this.requestLoggingInterceptor.log(request, response, Date.now() - startedAt);
+      if (request.auth) captureVerifiedIdentity(request, request.auth.userId, request.auth.appId);
+      if (!request.diagnostics?.transportOwned) this.requestLoggingInterceptor.log(request, response, Date.now() - startedAt);
       return response;
     } catch (error) {
       const response = this.httpExceptionFilter.catch(error, request, request.requestId);
-      this.requestLoggingInterceptor.log(request, response, Date.now() - startedAt, error);
+      if (request.auth) captureVerifiedIdentity(request, request.auth.userId, request.auth.appId);
+      request.diagnostics!.reason = response.body.code;
+      if (!request.diagnostics?.transportOwned) this.requestLoggingInterceptor.log(request, response, Date.now() - startedAt, error);
       return response;
     }
   }

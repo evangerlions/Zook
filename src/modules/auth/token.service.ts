@@ -20,7 +20,7 @@ export class TokenService {
     options: TokenServiceOptions = {},
   ) {
     this.verifySecrets = [secret, ...(options.previousSecrets ?? []).filter((item) => item && item !== secret)];
-    this.accessTokenTtlSeconds = options.accessTokenTtlSeconds ?? 15 * 60;
+    this.accessTokenTtlSeconds = options.accessTokenTtlSeconds ?? 60 * 60;
   }
 
   deriveRefreshSuccessors(appId: string, predecessor: string, attempt: string): string[] {

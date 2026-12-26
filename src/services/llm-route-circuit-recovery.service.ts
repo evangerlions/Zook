@@ -1,3 +1,4 @@
+import { prepareLlmUpstreamHeaders } from "./llm-upstream-headers.ts";
 import type { CommonLlmConfigService } from "./common-llm-config.service.ts";
 import type { LLMProvider } from "./llm-manager.ts";
 import type { StructuredLogger } from "../infrastructure/logging/pino-logger.module.ts";
@@ -143,7 +144,14 @@ export class LlmRouteCircuitRecoveryService {
       return "failure";
     }
     try {
-      const response = await adapter.complete({ ...buildLlmSmokeChatRequest({ model, route, provider }, "representative"), signal });
+      const request = buildLlmSmokeChatRequest({ model, route, provider }, "representative");
+      const upstreamHeaders = await prepareLlmUpstreamHeaders({
+        provider: provider.key,
+        providerModel: route.providerModel,
+        config: config?.upstreamHeaders,
+        kind: "route_probe",
+      });
+      const response = await adapter.complete({ ...request, model: { ...request.model, upstreamHeaders }, signal });
       const succeeded = Boolean(response.text.trim() || response.reasoningText?.trim() || response.toolCalls?.length);
       if (!succeeded) this.logProbeFailure(ref, "probe_returned_empty_response");
       return succeeded ? "success" : "failure";

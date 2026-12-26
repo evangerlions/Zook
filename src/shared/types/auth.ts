@@ -21,6 +21,7 @@ export interface RefreshCommand {
   cookieRefreshToken?: string;
   lightTickWebRefreshAttempt?: string;
   aiNovelAppRefreshAttempt?: string;
+  onDiagnosticRecord?: (recordId: string) => void;
 }
 
 export interface LightTickWebRefreshReceipt {

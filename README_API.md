@@ -1,5 +1,9 @@
 # API Interface Specification
 
+## OpenCode Go
+
+Zook 可通过 [OpenCode Go](https://opencode.ai/docs/console/go/) 的 OpenAI 兼容接口处理普通对话、流式对话和向量请求。接入由服务端管理，客户端无需传供应商或密钥。配置步骤见 [Admin API](docs/admin-api-spec.md#opencode-go)。
+
 ## OrangeWrite 华为账号登录与绑定
 
 `ai_novel` 在既有第三方身份协议中支持 `provider/kind: huawei`，只允许
@@ -432,6 +436,8 @@ X-App-Id: my-todo
 X-Platform: ios
 X-App-Version: 1.2.0
 X-Request-Id: xxxxxx
+X-Did: <known-installation-id>
+X-Uid: <known-user-id>
 X-App-Locale: zh-CN
 X-App-Country-Code: CN
 Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
@@ -439,6 +445,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 
 说明：
 
+0. 公共诊断头：`X-Did`、`X-Uid`（仅客户端提示）、`X-Platform`、`X-App-Version` 和 `X-Request-Id` 应由第一方 SDK 在已知时统一发送，未知则省略，不等待初始化。认证始终使用实际令牌/授权结果；无认证 UID 时为空，严禁使用 DID 或客户端 UID 猜测身份。服务端独立生成唯一 requestId，记录合法 clientRequestId；不向第三方供应商转发设备或账号标识。
 1. `X-App-Id` 可用于日志、埋点、网关或前置校验
 2. `X-App-Locale` 推荐传 BCP 47，如 `zh-CN`、`en-US`
 3. `X-App-Country-Code` 推荐传 ISO 3166-1 alpha-2 大写值，如 `CN`、`US`
@@ -595,7 +602,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 当 `hasPassword = false` 的账号尝试 `POST /api/v1/auth/login` 密码登录时，服务端返回 `401 AUTH_PASSWORD_NOT_SET`，`message` 会按请求语言本地化，提示用户先使用验证码登录并在账号设置中设置密码。
 如果账号不存在，密码登录返回 `401 AUTH_ACCOUNT_NOT_FOUND`，`message` 会按请求语言本地化提示账号不存在；如果账号存在但密码错误，仍返回 `401 AUTH_INVALID_CREDENTIAL`。
 
-登录和刷新响应中的 accessToken、refreshToken 均作为 opaque credential 使用；当前 access token 实现不是标准 JWT，客户端不得拆解 token 推断身份或权限。App 的 `scope=current` 登出须在 JSON body 提供当前 refreshToken，Web 可使用 HttpOnly refresh cookie；`scope=all` 无需 refreshToken。单设备登出撤销 refresh 凭证，不承诺立即使已发 access token 失效；健康产品另需可撤销的设备会话。
+登录和刷新响应中的 accessToken、refreshToken 均作为 opaque credential 使用；当前 access token 实现不是标准 JWT，客户端不得拆解 token 推断身份或权限。新签发 Access Token 默认有效期为 3600 秒，客户端以响应的 `expiresIn`（剩余秒数）为准；已签发 Token 的原有效期不变。Refresh Token 仍为 60 天滚动有效期。App 的 `scope=current` 登出须在 JSON body 提供当前 refreshToken，Web 可使用 HttpOnly refresh cookie；`scope=all` 无需 refreshToken。单设备登出撤销 refresh 凭证，不承诺立即使已发 access token 失效；健康产品另需可撤销的设备会话。
 
 LightTick Web 使用 HttpOnly 刷新 Cookie 时，可为 `POST /api/v1/auth/refresh` 提供一次性的 UUIDv4 `Idempotency-Key`。请求体必须明确指定 `appId: "lighttick"` 和 `clientType: "web"`，并省略 `refreshToken`。同一次刷新若丢失响应，可在首次刷新后的 20 秒内用原键重试，原 Cookie 或此次已写入的 Cookie 都能取回同一仍有效的新 Cookie。重试保留原签发时计算的有效期，仍校验账号和会话当前状态。过期、撤销或不匹配的重试返回 401，格式无效的键返回 400。省略此键、其他 App 或原生凭据继续使用现有轮换流程。
 
@@ -1687,6 +1694,8 @@ X-App-Id: my-todo
 X-Platform: ios
 X-App-Version: 1.2.0
 X-Request-Id: xxxxxx
+X-Did: <known-installation-id>
+X-Uid: <known-user-id>
 X-App-Locale: zh-CN
 X-App-Country-Code: CN
 Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
@@ -1694,6 +1703,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 
 说明：
 
+0. 公共诊断头：`X-Did`、`X-Uid`（仅客户端提示）、`X-Platform`、`X-App-Version` 和 `X-Request-Id` 应由第一方 SDK 在已知时统一发送，未知则省略，不等待初始化。认证始终使用实际令牌/授权结果；无认证 UID 时为空，严禁使用 DID 或客户端 UID 猜测身份。服务端独立生成唯一 requestId，记录合法 clientRequestId；不向第三方供应商转发设备或账号标识。
 1. `X-App-Id` 可用于日志、埋点、网关或前置校验
 2. `X-App-Locale` 推荐传 BCP 47，如 `zh-CN`、`en-US`
 3. `X-App-Country-Code` 推荐传 ISO 3166-1 alpha-2 大写值，如 `CN`、`US`
@@ -1855,7 +1865,7 @@ Accept-Language: zh-CN,zh;q=0.9,en;q=0.8
 当 `hasPassword = false` 的账号尝试 `POST /api/v1/auth/login` 密码登录时，服务端返回 `401 AUTH_PASSWORD_NOT_SET`，`message` 会按请求语言本地化，提示用户先使用验证码登录并在账号设置中设置密码。
 如果账号不存在，密码登录返回 `401 AUTH_ACCOUNT_NOT_FOUND`，`message` 会按请求语言本地化提示账号不存在；如果账号存在但密码错误，仍返回 `401 AUTH_INVALID_CREDENTIAL`。
 
-登录和刷新响应中的 accessToken、refreshToken 均作为 opaque credential 使用；当前 access token 实现不是标准 JWT，客户端不得拆解 token 推断身份或权限。App 的 `scope=current` 登出须在 JSON body 提供当前 refreshToken，Web 可使用 HttpOnly refresh cookie；`scope=all` 无需 refreshToken。单设备登出撤销 refresh 凭证，不承诺立即使已发 access token 失效；健康产品另需可撤销的设备会话。
+登录和刷新响应中的 accessToken、refreshToken 均作为 opaque credential 使用；当前 access token 实现不是标准 JWT，客户端不得拆解 token 推断身份或权限。新签发 Access Token 默认有效期为 3600 秒，客户端以响应的 `expiresIn`（剩余秒数）为准；已签发 Token 的原有效期不变。Refresh Token 仍为 60 天滚动有效期。App 的 `scope=current` 登出须在 JSON body 提供当前 refreshToken，Web 可使用 HttpOnly refresh cookie；`scope=all` 无需 refreshToken。单设备登出撤销 refresh 凭证，不承诺立即使已发 access token 失效；健康产品另需可撤销的设备会话。
 
 18. `POST /api/v1/auth/logout` 当 `scope = “all”` 时，会立即撤销当前 app 下该用户的全部 refresh token，并使现有 access token 立刻失效；客户端收到成功响应后应直接清理本地旧 token。
 19. `ai_novel` 的两个 AI 接口都要求 `Authorization: Bearer <access_token>` 与 `X-App-Id: ai_novel`；AINovel 还会发送持久设备标识 `X-Did`，Zook 将其与认证 UID 组合用于稳定的 Provider 分桶。DID 或 UID 任一清洗后不足 3 个字母数字字符时，该项使用内部随机值替代。未登录返回 `401 AUTH_BEARER_REQUIRED`，`app_id` 或 `X-App-Id` 不一致返回 `403 AUTH_APP_SCOPE_MISMATCH`。

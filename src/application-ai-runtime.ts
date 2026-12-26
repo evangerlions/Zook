@@ -22,12 +22,15 @@ import type { LlmMetricsService } from "./services/llm-metrics.service.ts";
 import { LlmSmokeTestService } from "./services/llm-smoke-test.service.ts";
 import type { LlmRouteCircuitBreakerService } from "./services/llm-route-circuit-breaker.service.ts";
 import { LlmRouteCircuitRecoveryService } from "./services/llm-route-circuit-recovery.service.ts";
+import { LlmUpstreamIdentityKey } from "./services/llm-upstream-headers.ts";
 import { LlmUpstreamDiagnosticsService } from "./services/llm-upstream-diagnostics.service.ts";
 import {
   LocalAiNovelE2eProvider,
   shouldUseLocalAiNovelE2eProvider,
 } from "./services/local-ainovel-e2e-provider.ts";
 import { LLMManager, type LLMProvider } from "./services/llm-manager.ts";
+import { OPENCODE_GO_PROVIDER_KEY } from "./shared/llm-provider-type.ts";
+import { OpenCodeGoProvider } from "./services/opencode-go-provider.ts";
 import { createOpenRouterAwareProvider } from "./services/openrouter-aware-provider.ts";
 import { VolcengineProvider, VOLCENGINE_PROVIDER_KEY } from "./services/volcengine-provider.ts";
 import {
@@ -75,6 +78,10 @@ export function createApplicationAiRuntime(
     logger: options.logger,
     diagnostics: llmUpstreamDiagnostics,
   });
+  const openCodeGoProvider = new OpenCodeGoProvider({
+    logger: options.logger,
+    diagnostics: llmUpstreamDiagnostics,
+  });
   const openRouterProvider = createOpenRouterAwareProvider(
     options.commonLlmConfigService,
     options.commonPasswordConfigService,
@@ -106,6 +113,7 @@ export function createApplicationAiRuntime(
       localAiNovelE2eProvider ?? aliyunTokenPlanProvider,
     [BAI_PROVIDER_KEY]: localAiNovelE2eProvider ?? baiProvider,
     openrouter: localAiNovelE2eProvider ?? openRouterProvider,
+    [OPENCODE_GO_PROVIDER_KEY]: localAiNovelE2eProvider ?? openCodeGoProvider,
     [VOLCENGINE_AGENT_PLAN_PROVIDER_KEY]:
       localAiNovelE2eProvider ?? volcengineAgentPlanProvider,
     [VOLCENGINE_PROVIDER_KEY]: localAiNovelE2eProvider ?? volcengineProvider,
@@ -114,6 +122,7 @@ export function createApplicationAiRuntime(
     bailian: localAiNovelE2eProvider ?? bailianProvider,
     bailian_coding: localAiNovelE2eProvider ?? bailianProvider,
     openrouter: localAiNovelE2eProvider ?? openRouterProvider,
+    [OPENCODE_GO_PROVIDER_KEY]: localAiNovelE2eProvider ?? openCodeGoProvider,
   };
   const statisticsUsageOptions = createAiNovelStatisticsUsageOptions(
     aiNovelStatisticsService,
@@ -128,6 +137,7 @@ export function createApplicationAiRuntime(
   );
   const managerOptions = {
     commonLlmConfigService: options.commonLlmConfigService,
+    upstreamIdentityKey: new LlmUpstreamIdentityKey(options.kvManager),
     pointPricingResolver: ({ appId, modelKey }: { appId?: string; modelKey: string }) =>
       options.aiNovelModelPointPricingConfigService.resolveModelPointPricing(appId, modelKey),
     llmHealthService: options.llmHealthService,

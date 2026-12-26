@@ -29,6 +29,8 @@ test("native retries recover a single active successor and never rotate it a sec
   const [first, concurrent] = await Promise.all([send(original.refreshToken, id), send(original.refreshToken, id)]);
   assert.equal(first.statusCode, 200);
   assert.equal(concurrent.statusCode, 200);
+  assert.equal(original.expiresIn, 3600);
+  assert.equal(Math.max(first.body.data.expiresIn, concurrent.body.data.expiresIn), 3600);
   const next = first.body.data.refreshToken;
   assert.ok(next && concurrent.body.data.refreshToken === next);
   assert.equal((await send(original.refreshToken)).statusCode, 401);

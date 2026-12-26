@@ -1,3 +1,4 @@
+import { diagnosticAuditFields } from "../core/interceptors/request-diagnostics.ts";
 import { ApplicationError } from "../shared/errors.ts";
 import type { HttpRequest, HttpResponse } from "../shared/types.ts";
 import { getHeader, maskSensitiveString } from "../shared/utils.ts";
@@ -36,6 +37,7 @@ export async function handleRegister(this: BackendRouteContext,
       resourceId: session.userId,
       resourceOwnerUserId: session.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         email,
         clientType,
         ipAddress,
@@ -53,6 +55,7 @@ export async function handleRegister(this: BackendRouteContext,
       action: "auth.register",
       resourceType: "user_registration",
       payload: {
+        ...diagnosticAuditFields(request),
         email,
         clientType,
         ipAddress,
@@ -90,6 +93,7 @@ export async function handleRegisterSmsCode(this: BackendRouteContext,
       action: "auth.register.sms_code",
       resourceType: "user_registration",
       payload: {
+        ...diagnosticAuditFields(request),
         phone,
         phoneNa,
         test,
@@ -105,6 +109,7 @@ export async function handleRegisterSmsCode(this: BackendRouteContext,
       action: "auth.register.sms_code",
       resourceType: "user_registration",
       payload: {
+        ...diagnosticAuditFields(request),
         phone,
         phoneNa,
         test,
@@ -148,6 +153,7 @@ export async function handleRegisterBySms(this: BackendRouteContext,
       resourceId: session.userId,
       resourceOwnerUserId: session.userId,
       payload: {
+        ...diagnosticAuditFields(request),
         phone,
         phoneNa,
         clientType,
@@ -166,6 +172,7 @@ export async function handleRegisterBySms(this: BackendRouteContext,
       action: "auth.register.sms",
       resourceType: "user_registration",
       payload: {
+        ...diagnosticAuditFields(request),
         phone,
         phoneNa,
         clientType,

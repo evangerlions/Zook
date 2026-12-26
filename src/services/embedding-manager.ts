@@ -1,3 +1,4 @@
+import { prepareLlmUpstreamHeaders, type LlmUpstreamTrace } from "./llm-upstream-headers.ts";
 import type { CommonLlmConfigService } from "./common-llm-config.service.ts";
 import type { LlmHealthService, LlmRouteRef } from "./llm-health.service.ts";
 import type { LlmMetricsService } from "./llm-metrics.service.ts";
@@ -32,6 +33,7 @@ export interface EmbeddingRequest {
     userId?: string;
   };
   routingIdentity?: LlmRoutingIdentity;
+  upstreamTrace?: LlmUpstreamTrace;
 }
 
 export interface EmbeddingVector {
@@ -50,7 +52,7 @@ export interface EmbeddingResult {
 
 export interface ResolvedEmbeddingRequest extends Omit<
   EmbeddingRequest,
-  "modelKey" | "routingIdentity"
+  "modelKey" | "routingIdentity" | "upstreamTrace"
 > {
   model: ResolvedLLMModel;
 }
@@ -150,8 +152,7 @@ export class EmbeddingManager {
         providerModel: selection.route.providerModel,
         operation: "embedding" as const,
       };
-      const { routingIdentity: _routingIdentity, ...providerRequest } = request;
-      void _routingIdentity;
+      const { routingIdentity, upstreamTrace, ...providerRequest } = request;
       const pointPricing = await this.resolvePointPricing(
         request.usageOwner?.appId,
         modelKey,
@@ -163,6 +164,15 @@ export class EmbeddingManager {
           model: {
             provider: selection.provider.key,
             adapterType: selection.provider.type ?? selection.provider.key,
+            upstreamHeaders: await prepareLlmUpstreamHeaders({
+              provider: selection.provider.key,
+              providerModel: selection.route.providerModel,
+              config: commonConfig.upstreamHeaders,
+              kind: "embedding",
+              usageOwner: request.usageOwner,
+              did: routingIdentity?.did,
+              trace: upstreamTrace,
+            }, this.options.upstreamIdentityKey),
             modelKey,
             resolvedModelKey: selection.routeModelKey,
             providerModel: selection.route.providerModel,
@@ -188,8 +198,7 @@ export class EmbeddingManager {
       internalError(`Embedding provider ${resolvedModel.provider} is not configured.`);
     }
 
-    const { routingIdentity: _routingIdentity, ...providerRequest } = request;
-    void _routingIdentity;
+    const { routingIdentity, upstreamTrace, ...providerRequest } = request;
     const pointPricing = await this.resolvePointPricing(
       request.usageOwner?.appId,
       modelKey,
@@ -200,6 +209,13 @@ export class EmbeddingManager {
         input,
         model: {
           provider: resolvedModel.provider,
+          upstreamHeaders: await prepareLlmUpstreamHeaders({
+            ...resolvedModel,
+            kind: "embedding",
+            usageOwner: request.usageOwner,
+            did: routingIdentity?.did,
+            trace: upstreamTrace,
+          }, this.options.upstreamIdentityKey),
           modelKey,
           resolvedModelKey: modelKey,
           providerModel: resolvedModel.providerModel,

@@ -1,3 +1,5 @@
+import { prepareLlmUpstreamHeaders } from "./llm-upstream-headers.ts";
+import type { LlmUpstreamHeaderConfig } from "../shared/llm-upstream-header-config.ts";
 import { randomUUID } from "node:crypto";
 import { KVManager } from "../infrastructure/kv/kv-manager.ts";
 import { ApplicationError, tooManyRequests } from "../shared/errors.ts";
@@ -58,7 +60,7 @@ export class LlmSmokeTestService {
     const matrix = buildLlmSmokeTestMatrix(config, target);
     const lease = await this.claimRun();
     const items = await Promise.all(
-      matrix.map((item) => this.runItem(item, target.mode)),
+      matrix.map((item) => this.runItem(item, target.mode, config.upstreamHeaders)),
     ).finally(async () => {
       await this.kvManager.applyAtomic(SMOKE_TEST_SCOPE, {
         compare: [{ key: "running", value: lease }],
@@ -113,6 +115,7 @@ export class LlmSmokeTestService {
   private async runItem(
     item: LlmSmokeMatrixItem,
     mode: AdminLlmSmokeTestTarget["mode"],
+    headerConfig?: LlmUpstreamHeaderConfig,
   ): Promise<AdminLlmSmokeTestItem> {
     const base: Omit<AdminLlmSmokeTestItem, "status" | "message"> = {
       modelKind: item.model.kind,
@@ -131,6 +134,12 @@ export class LlmSmokeTestService {
     const requestDetails = this.buildRequestDetails(item, chatRequest);
 
     const startedAt = this.getNow().getTime();
+    const upstreamHeaders = await prepareLlmUpstreamHeaders({
+      provider: item.provider.key,
+      providerModel: item.route.providerModel,
+      config: headerConfig,
+      kind: "smoke_test",
+    });
 
     try {
       if (!chatRequest) {
@@ -158,7 +167,7 @@ export class LlmSmokeTestService {
         }
 
         const request = this.buildEmbeddingRequest(item);
-        const response = await provider.embed(request);
+        const response = await provider.embed({ ...request, model: { ...request.model, upstreamHeaders } });
         const latencyMs = this.getNow().getTime() - startedAt;
 
         return {
@@ -200,7 +209,7 @@ export class LlmSmokeTestService {
         };
       }
 
-      const response = await provider.complete(chatRequest);
+      const response = await provider.complete({ ...chatRequest, model: { ...chatRequest.model, upstreamHeaders } });
       const latencyMs = this.getNow().getTime() - startedAt;
 
       return {

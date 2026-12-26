@@ -20,6 +20,27 @@ export interface AuthContext {
   expiresAt: string;
 }
 
+export interface RequestDiagnostics {
+  transportOwned: boolean;
+  clientRequestId?: string;
+  did?: string;
+  clientUidHint?: string;
+  clientAppId?: string;
+  platform?: string;
+  appVersion?: string;
+  locale?: string;
+  region?: string;
+  countryCode?: string;
+  refreshAttemptAlias?: string;
+  credentialRecordAlias?: string;
+  issuedCredentialRecordAlias?: string;
+  verifiedUid?: string;
+  verifiedAppId?: string;
+  reason?: string;
+  businessError?: string;
+  outcome?: "finished" | "aborted" | "stream_error";
+}
+
 export interface HttpRequest {
   method: string;
   path: string;
@@ -30,6 +51,7 @@ export interface HttpRequest {
   ipAddress?: string;
   trustedProxy?: boolean;
   requestId?: string;
+  diagnostics?: RequestDiagnostics;
   cookies?: Record<string, string>;
   auth?: AuthContext;
   adminSession?: AdminSessionRecord | null;

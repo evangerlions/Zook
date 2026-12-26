@@ -36,6 +36,10 @@ export function LlmProvidersEditor({
             onRemove={() => onDraftChange((current) => ({
               ...current,
               providers: current.providers.filter((_, itemIndex) => itemIndex !== index),
+              upstreamHeaders: {
+                ...current.upstreamHeaders,
+                providerBlacklist: current.upstreamHeaders.providerBlacklist.filter((key) => key !== provider.key.trim()),
+              },
               models: current.models.map((model) => ({
                 ...model,
                 routes: model.routes.filter((route) => route.provider !== provider.key),
@@ -156,7 +160,12 @@ function updateProvider(
             route.provider === previousKey ? { ...route, openRouterText: "" } : route) }))
         : current.models;
 
-    return { ...current, providers: nextProviders, models: nextModels };
+    const upstreamHeaders = key === "key" && previousKey !== value ? {
+      ...current.upstreamHeaders,
+      providerBlacklist: current.upstreamHeaders.providerBlacklist.map((providerKey) =>
+        providerKey === previousKey.trim() ? String(value).trim() : providerKey),
+    } : current.upstreamHeaders;
+    return { ...current, providers: nextProviders, models: nextModels, upstreamHeaders };
   });
 }
 

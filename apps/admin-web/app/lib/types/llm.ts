@@ -1,3 +1,4 @@
+import type { LlmUpstreamHeaderConfig } from "../../../../../src/shared/llm-upstream-header-config.ts";
 import type { OpenRouterRouteConfig } from "../../../../../src/shared/openrouter-route-config.ts";
 import type { AdminAppSummary, ConfigRevisionMeta } from "./core";
 
@@ -53,8 +54,15 @@ export interface LlmServiceConfig {
   bai: BaiConfig;
   routeCircuitBreaker: LlmRouteCircuitBreakerConfig;
   emailAlerts: LlmEmailAlertConfig;
+  upstreamHeaders?: LlmUpstreamHeaderConfig;
   providers: LlmProviderConfig[];
   models: LlmModelConfig[];
+}
+
+export interface AdminLlmServiceUpdateRequest extends Omit<LlmServiceConfig, "upstreamHeaders"> {
+  upstreamHeaders?: Partial<LlmUpstreamHeaderConfig>;
+  expectedRevision?: number;
+  desc?: string;
 }
 
 export interface LlmRouteRuntimeStatus {
@@ -335,6 +343,7 @@ export interface LlmConfigDraft {
   bai: BaiConfig;
   routeCircuitBreaker: LlmRouteCircuitBreakerConfig;
   emailAlerts: LlmEmailAlertConfig;
+  upstreamHeaders: LlmUpstreamHeaderConfig;
   providers: LlmProviderDraft[];
   models: LlmModelDraft[];
 }

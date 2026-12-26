@@ -1,3 +1,4 @@
+import { markBusinessFailure } from "../core/interceptors/request-diagnostics.ts";
 import { handleIndependentReadingRequest, INDEPENDENT_READING_ROOT } from "./lighttick-independent-reading-routes.ts";
 import { LIGHTTICK_APP_ID } from "../modules/lighttick/lighttick-app.ts";
 import { LIGHTTICK_AI_SCENES } from "../modules/lighttick/ai/lighttick-ai-scenes.ts";
@@ -171,6 +172,7 @@ export async function tryHandleLightTickReadingRoutes(
       } catch (error) {
         if (request.signal?.aborted) return;
         const code = error instanceof ApplicationError ? error.code : "READING_DISCOVERY_UPSTREAM_FAILED";
+        markBusinessFailure(request, code);
         yield JSON.stringify({ type: "error", code }) + "\n";
       }
     };

@@ -1,3 +1,4 @@
+import { withIssuedRefreshRecord } from "./auth-session-diagnostics.ts";
 import { assertSleepGuestActive } from "../frogsleep/guest/guest-access.ts";
 import { ApplicationDatabase } from "../../infrastructure/database/application-database.ts";
 import {
@@ -67,6 +68,7 @@ export class AuthSessionManager {
     const attempt = appAttempt ?? webAttempt;
     const attemptHash = appAttempt ? sha256("ai_novel.app:" + appAttempt) : webAttempt ? sha256(webAttempt) : undefined;
     const existingRecord = await this.getRefreshTokenRecord(rawRefreshToken);
+    if (existingRecord) command.onDiagnosticRecord?.(existingRecord.id);
     if (!existingRecord || (existingRecord.revokedAt && (!attemptHash || existingRecord.appId !== command.appId))) rejectRefresh();
     if (new Date(existingRecord.expiresAt) <= now) {
       unauthorized("AUTH_REFRESH_TOKEN_REVOKED", "Refresh token is expired.");
@@ -181,13 +183,13 @@ export class AuthSessionManager {
     const elapsed = Math.max(0, Math.floor(now.getTime() / 1000) - Math.floor(issuedAt.getTime() / 1000));
     const expiresIn = this.tokenService.expiresInSeconds - elapsed;
     if (expiresIn <= 0) rejectRefresh();
-    return {
+    return withIssuedRefreshRecord({
       userId: record.userId,
       appId: record.appId,
       accessToken: this.tokenService.issueAccessToken(record.userId, record.appId, accessTokenVersion, issuedAt, credentialVersion),
       refreshToken,
       expiresIn,
-    };
+    }, record.id);
   }
 
   async logout(
@@ -309,19 +311,19 @@ export class AuthSessionManager {
         now,
         credentialVersion,
       );
-      const { rawToken: refreshToken } = await this.issueRefreshToken(
+      const { rawToken: refreshToken, recordId } = await this.issueRefreshToken(
         userId,
         appId,
         now,
         credentialVersion,
       );
-      return {
+      return withIssuedRefreshRecord({
         userId,
         appId,
         accessToken,
         refreshToken,
         expiresIn: this.tokenService.expiresInSeconds,
-      };
+      }, recordId);
     });
   }
 

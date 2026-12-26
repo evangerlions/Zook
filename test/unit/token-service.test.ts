@@ -20,6 +20,7 @@ test("TokenService issues a well-formed access token", () => {
   assert.equal(payload.ver, 1);
   assert.ok(payload.jti.startsWith("atk_"));
   assert.equal(payload.iat, Math.floor(now.getTime() / 1000));
+  assert.equal(payload.exp - payload.iat, 3600);
 });
 
 test("TokenService defaults tokenVersion to 1", () => {
@@ -31,9 +32,9 @@ test("TokenService defaults tokenVersion to 1", () => {
   assert.equal(payload.ver, 1);
 });
 
-test("TokenService expiresInSeconds defaults to 900", () => {
+test("TokenService expiresInSeconds defaults to 3600", () => {
   const service = new TokenService("test-secret");
-  assert.equal(service.expiresInSeconds, 900);
+  assert.equal(service.expiresInSeconds, 3600);
 });
 
 test("TokenService allows custom accessTokenTtlSeconds", () => {
@@ -77,7 +78,7 @@ test("TokenService rejects an expired token", () => {
   const issuedAt = new Date("2026-04-13T10:00:00+08:00");
   const token = service.issueAccessToken("user_1", "app_1", 1, issuedAt);
 
-  const later = new Date(issuedAt.getTime() + 20 * 60 * 1000); // 20 min later
+  const later = new Date(issuedAt.getTime() + 61 * 60 * 1000); // 61 min later
   assert.throws(
     () => service.verifyAccessToken(token, later),
     (error: unknown) =>
@@ -260,7 +261,10 @@ test("TokenService verifies at the exact expiry boundary", () => {
   const service = new TokenService("test-secret");
   const issuedAt = new Date("2026-04-13T10:00:00+08:00");
   const token = service.issueAccessToken("user_1", "app_1", 1, issuedAt);
-  const expiryTime = new Date(issuedAt.getTime() + 900 * 1000);
+  const expiryTime = new Date(issuedAt.getTime() + 3600 * 1000);
+
+  const twentyMinutesLater = new Date(issuedAt.getTime() + 20 * 60 * 1000);
+  assert.equal(service.verifyAccessToken(token, twentyMinutesLater).userId, "user_1");
 
   // At exactly the expiry second, the token should still be rejected (exp <= now)
   assert.throws(
@@ -275,4 +279,13 @@ test("TokenService verifies at the exact expiry boundary", () => {
   const justBefore = new Date(expiryTime.getTime() - 1000);
   const ctx = service.verifyAccessToken(token, justBefore);
   assert.equal(ctx.userId, "user_1");
+});
+
+test("TokenService still respects the expiry of a previously issued 15-minute token", () => {
+  const issuedAt = new Date("2026-04-13T10:00:00+08:00");
+  const previous = new TokenService("test-secret", { accessTokenTtlSeconds: 900 });
+  const current = new TokenService("test-secret");
+  const token = previous.issueAccessToken("user_1", "app_1", 1, issuedAt);
+  assert.equal(current.verifyAccessToken(token, new Date(+issuedAt + 899_000)).userId, "user_1");
+  assert.throws(() => current.verifyAccessToken(token, new Date(+issuedAt + 900_000)), { code: "AUTH_INVALID_TOKEN" });
 });

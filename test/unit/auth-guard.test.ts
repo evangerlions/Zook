@@ -103,7 +103,7 @@ test("expired ai_novel bearer is rejected at expiry and never authenticates anot
     ["GET", "/api/v1/admin/metrics/overview", "AUTH_INVALID_TOKEN"],
   ]) {
     const request = { method, path, headers: { authorization: `Bearer ${token}` } };
-    assert.throws(() => guard.canActivate(request, new Date(now.getTime() + 900000)), { statusCode: 401, code });
+    assert.throws(() => guard.canActivate(request, new Date(now.getTime() + 3600_000)), { statusCode: 401, code });
     assert.equal("auth" in request, false);
   }
 });

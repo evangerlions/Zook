@@ -27,6 +27,10 @@ test("GA4 forwarding preserves official payload bytes and injects server credent
   const payload = Buffer.from('{"client_id":"123.456","events":[{"name":"app_open"}]}');
   const calls: Array<{ url: URL; body: Buffer }> = [];
   const { gateway, logger } = createGateway(completeConfig, async (input, init) => {
+    const forwardedHeaders = new Headers(init?.headers);
+    assert.equal(forwardedHeaders.has("x-did"), false);
+    assert.equal(forwardedHeaders.has("x-uid"), false);
+    assert.equal(forwardedHeaders.has("x-request-id"), false);
     calls.push({
       url: new URL(String(input)),
       body: Buffer.from(init?.body as Uint8Array),
@@ -85,6 +89,9 @@ test("Sentry forwarding preserves SDK gzip bytes, auth, response body, and heade
   assert.equal(capturedUrl?.pathname, "/api/42/envelope/");
   assert.equal(capturedUrl?.searchParams.has("ignored"), false);
   assert.equal(capturedHeaders?.get("content-encoding"), "gzip");
+  assert.equal(capturedHeaders?.has("x-did"), false);
+  assert.equal(capturedHeaders?.has("x-uid"), false);
+  assert.equal(capturedHeaders?.has("x-request-id"), false);
   assert.match(capturedHeaders?.get("x-sentry-auth") ?? "", /sentry_key=public-key/);
   assert.equal(response.headers?.["content-type"], "application/json");
   assert.equal(response.headers?.["retry-after"], "10");
@@ -298,6 +305,9 @@ function createRequest(options: {
         : options.contentType ?? "application/json",
       "content-encoding": options.contentEncoding,
       "x-sentry-auth": options.sentryAuth,
+      "x-did": "synthetic-install",
+      "x-uid": "user_synthetic",
+      "x-request-id": "req_synthetic",
     },
     body: options.bodyStream ?? bodyStream(options.body ?? Buffer.from("{}")),
     discardBody: options.discardBody,

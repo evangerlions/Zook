@@ -1,3 +1,4 @@
+import type { LlmUpstreamIdentityKey, LlmUpstreamTrace, PreparedLlmUpstreamHeaders } from "./llm-upstream-headers.ts";
 import type { LlmBalanceSweepTrigger } from "./llm-balance-failure.ts";
 import type { OpenRouterRouteConfig } from "../shared/openrouter-route-config.ts";
 import type { CommonLlmConfigService } from "./common-llm-config.service.ts";
@@ -40,6 +41,8 @@ export interface LLMCompletionRequest {
     userId?: string;
   };
   routingIdentity?: LlmRoutingIdentity;
+  /** Server-owned trace data, pseudonymized before reaching the HTTP adapter. */
+  upstreamTrace?: LlmUpstreamTrace;
   signal?: AbortSignal;
 }
 
@@ -120,6 +123,7 @@ export interface ResolvedLLMModel {
   openRouter?: OpenRouterRouteConfig;
   provider: LLMProviderName;
   adapterType?: string;
+  upstreamHeaders?: PreparedLlmUpstreamHeaders;
   modelKey: string;
   resolvedModelKey: string;
   providerModel: string;
@@ -133,7 +137,7 @@ export interface ResolvedLLMModel {
 
 export interface ResolvedLLMCompletionRequest extends Omit<
   LLMCompletionRequest,
-  "modelKey" | "routingIdentity"
+  "modelKey" | "routingIdentity" | "upstreamTrace"
 > {
   model: ResolvedLLMModel;
 }
@@ -153,6 +157,7 @@ export type LLMModelRegistry = Record<
 
 export interface LLMManagerOptions {
   commonLlmConfigService?: CommonLlmConfigService;
+  upstreamIdentityKey?: LlmUpstreamIdentityKey;
   pointPricingResolver?: (input: {
     appId?: string;
     modelKey: string;

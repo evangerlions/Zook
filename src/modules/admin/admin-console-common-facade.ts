@@ -104,8 +104,8 @@ export class AdminConsoleCommonFacade {
     return this.commonConfig.getLlmServiceConfig(revision);
   }
 
-  async updateLlmServiceConfig(input: unknown, desc?: string): Promise<AdminLlmServiceDocument> {
-    return this.commonConfig.updateLlmServiceConfig(input, desc);
+  async updateLlmServiceConfig(input: unknown, desc?: string, expectedRevision?: unknown): Promise<AdminLlmServiceDocument> {
+    return this.commonConfig.updateLlmServiceConfig(input, desc, expectedRevision);
   }
 
   async restoreLlmServiceConfig(revision: number, desc?: string): Promise<AdminLlmServiceDocument> {
