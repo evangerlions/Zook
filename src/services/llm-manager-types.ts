@@ -30,6 +30,7 @@ export interface LLMCompletionRequest {
   /** Internal per-request consumer of the same priced result persisted by Admin. */
   onUsageFinalized?: (record: LlmCallObservationRecord) => Promise<void>;
   requirePointPricing?: boolean;
+  sceneKey?: string;
   callPurpose?: "content_safety";
   modelKey: string;
   messages: LLMMessage[];

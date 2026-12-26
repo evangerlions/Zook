@@ -13,6 +13,7 @@ import type { LlmPointPricing } from "../shared/types/llm.ts";
 
 interface LlmCallObservationContext {
   onUsageFinalized?: (record: LlmCallObservationRecord) => Promise<void>;
+  sceneKey?: string;
   callPurpose?: LlmCallObservationRecord["callPurpose"];
   appId?: string;
   routingModelKey: string;
@@ -27,6 +28,7 @@ interface LlmCallObservationContext {
 }
 
 interface LlmCallFinalization {
+  finishReason?: string;
   outcome?: LlmCallObservationRecord["outcome"];
   usage?: LLMUsage;
   error?: unknown;
@@ -72,6 +74,8 @@ export class LlmCallObservationSession {
     const record: LlmCallObservationRecord = {
       callId: this.callId,
       occurredAt: completedAt.toISOString(),
+      ...(this.context.sceneKey ? { sceneKey: this.context.sceneKey } : {}),
+      ...(input.finishReason ? { finishReason: input.finishReason } : {}),
       ...(this.context.callPurpose ? { callPurpose: this.context.callPurpose } : {}),
       ...(this.context.appId ? { appId: this.context.appId } : {}),
       routingModelKey: this.context.routingModelKey,
