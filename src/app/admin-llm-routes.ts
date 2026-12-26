@@ -58,8 +58,9 @@ export async function handleAdminUpdateLlmService(this: BackendRouteContext,
   const body = this.validationPipe.asObject(request.body);
   const desc = this.validationPipe.optionalString(body, "desc");
   const result = await this.adminConsoleService.updateLlmServiceConfig(
-    body as AdminLlmServiceDocument["config"],
+    body,
     desc,
+    body.expectedRevision,
   );
 
   await this.auditInterceptor.record({

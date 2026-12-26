@@ -6,7 +6,7 @@ import { LlmMonitorTab } from "../components/llm-monitor-tab";
 import { LlmToolsTab } from "../components/llm-tools-tab";
 import { LlmSmokeTab } from "../components/llm-smoke-tab";
 import { SaveConfirmModal } from "../components/save-confirm-modal";
-import { adminApi } from "../lib/admin-api";
+import { adminApi, ApiError } from "../lib/admin-api";
 import { useAdminSession } from "../lib/admin-session";
 import { formatApiError, formatTimestamp, makeNotice } from "../lib/format";
 import {
@@ -85,7 +85,7 @@ export default function LlmRoute() {
   const rawValidation = useMemo(() => {
     try {
       return {
-        ...parseLlmConfigText(rawValue),
+        ...parseLlmConfigText(rawValue, originalDraft.upstreamHeaders),
         error: "",
       };
     } catch (error) {
@@ -96,7 +96,7 @@ export default function LlmRoute() {
         error: formatApiError(error),
       };
     }
-  }, [rawValue]);
+  }, [rawValue, originalDraft.upstreamHeaders]);
   const draftSnapshot = useMemo(() => JSON.stringify(draft), [draft]);
   const rawDraftSnapshot = useMemo(
     () => (rawValidation.draft ? JSON.stringify(rawValidation.draft) : ""),
@@ -147,20 +147,22 @@ export default function LlmRoute() {
     [configMode, draft, rawValidation.config],
   );
   function openSaveModal() {
-    if (activeConfigError) {
+    if (activeConfigError || !document) {
       return;
     }
     setSaveModalOpen(true);
   }
 
   async function handleConfirmSave() {
+    if (!document) return;
     setSaving(true);
     clearNotice();
     try {
-      const nextConfig = configMode === "raw" ? parseLlmConfigText(rawValue).config : serializeLlmDraft(draft);
+      const nextConfig = configMode === "raw" ? parseLlmConfigText(rawValue, originalDraft.upstreamHeaders).config : serializeLlmDraft(draft);
       const payload = normalizeLlmDocument(
         await adminApi.updateLlmService({
           ...nextConfig,
+          expectedRevision: document.revision ?? 0,
           desc: desc.trim() || undefined,
         }),
       );
@@ -168,7 +170,12 @@ export default function LlmRoute() {
       setSaveModalOpen(false);
       setNotice(makeNotice("success", "LLM 配置已保存。"));
     } catch (error) {
-      setNotice(makeNotice("error", formatApiError(error)));
+      if (error instanceof ApiError && error.statusCode === 409 && error.code === "REVISION_CONFLICT") {
+        setSaveModalOpen(false);
+        setNotice(makeNotice("error", "LLM 配置已变更，本次未保存。请刷新最新版本并重新应用修改。"));
+      } else {
+        setNotice(makeNotice("error", formatApiError(error)));
+      }
     } finally {
       setSaving(false);
     }

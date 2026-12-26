@@ -1,3 +1,5 @@
+import { buildLlmUpstreamWireHeaders } from "./llm-upstream-headers.ts";
+import type { ResolvedLLMModel } from "./llm-manager-types.ts";
 import { resolveLowReasoningOptions } from "./llm-low-reasoning.ts";
 import { parseBailianCompletionToolCalls } from "./bailian-openai-compatible-tool-calls.ts";
 import { ApplicationError } from "../shared/errors.ts";
@@ -111,6 +113,7 @@ export class BailianOpenAICompatibleProvider
         request.model.providerConfig?.apiKey ?? this.apiKey,
         request.model.providerConfig?.timeoutMs ?? 0,
         requestBody,
+        request.model,
         request.signal,
       ),
     );
@@ -192,6 +195,7 @@ export class BailianOpenAICompatibleProvider
           model: request.model.providerModel,
           input: request.input,
         },
+        request.model,
         signal,
       ),
     );
@@ -288,7 +292,7 @@ export class BailianOpenAICompatibleProvider
           requestUrl,
           this.buildRequestInit(
             request.model.providerConfig?.apiKey ?? this.apiKey, requestBody,
-            cancellation.signal, requestDiagnostics.diagnosticId,
+            request.model, cancellation.signal, requestDiagnostics.diagnosticId,
           ),
         );
       } catch (error) {
@@ -383,13 +387,14 @@ export class BailianOpenAICompatibleProvider
   }
 
   private buildRequestInit(
-    apiKey: string, body: Record<string, unknown>, signal?: AbortSignal,
+    apiKey: string, body: Record<string, unknown>, model: ResolvedLLMModel, signal?: AbortSignal,
     diagnosticId?: string,
   ): RequestInit {
     return {
       method: "POST",
       headers: {
         ...this.buildHeaders(apiKey),
+        ...buildLlmUpstreamWireHeaders(model.upstreamHeaders, body.stream === true),
         ...(diagnosticId ? buildUpstreamDiagnosticHeader(this.providerName, diagnosticId) : {}),
       },
       body: JSON.stringify(body),
@@ -401,11 +406,12 @@ export class BailianOpenAICompatibleProvider
     apiKey: string,
     timeoutMs: number,
     body: Record<string, unknown>,
+    model: ResolvedLLMModel,
     signal?: AbortSignal,
   ): RequestInit {
     const timeout = timeoutMs > 0 ? AbortSignal.timeout(timeoutMs) : undefined;
     const requestSignal = signal && timeout ? AbortSignal.any([signal, timeout]) : signal ?? timeout;
-    return this.buildRequestInit(apiKey, body, requestSignal);
+    return this.buildRequestInit(apiKey, body, model, requestSignal);
   }
 
   protected buildChatRequestBody(

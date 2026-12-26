@@ -1,7 +1,8 @@
+import { defaultLlmUpstreamHeaderConfig, normalizeLlmUpstreamHeaderConfig } from "../shared/llm-upstream-header-config.ts";
 import { normalizeLlmModelRoutes } from "./llm-model-route-config.ts";
 import { resolveLlmProviderType } from "../shared/llm-provider-type.ts";
 import { VersionedAppConfigService } from "./versioned-app-config.service.ts";
-import { ApplicationError, badRequest } from "../shared/errors.ts";
+import { ApplicationError, badRequest, conflict } from "../shared/errors.ts";
 import { maskSensitiveString } from "../shared/utils.ts";
 import { MissingPasswordReferenceError, SecretReferenceResolver, isSecretReference } from "./secret-reference-resolver.ts";
 import type {
@@ -107,10 +108,31 @@ export class CommonLlmConfigService {
     };
   }
 
-  async updateConfig(input: unknown, desc?: string, options?: { requireTypeForNewProviders?: boolean }): Promise<Omit<AdminLlmServiceDocument, "runtime">> {
+  async updateConfig(input: unknown, desc?: string, options?: { requireTypeForNewProviders?: boolean; expectedRevision?: unknown; protectUnversionedWrite?: boolean }): Promise<Omit<AdminLlmServiceDocument, "runtime">> {
     return this.appConfigService.withConfigWrite(COMMON_APP_ID, LLM_SERVICE_CONFIG_KEY, async () => {
-      const existingConfig = await this.getCurrentConfig();
+      const latest = await this.appConfigService.getLatestRevision(COMMON_APP_ID, LLM_SERVICE_CONFIG_KEY);
+      const actualRevision = latest?.revision ?? 0;
+      const expectedRevision = options?.expectedRevision;
+      if (expectedRevision !== undefined) {
+        if (typeof expectedRevision !== "number" || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+          badRequest("ADMIN_LLM_SERVICE_INVALID", "expectedRevision must be a non-negative integer.");
+        }
+        if (actualRevision !== expectedRevision) {
+          conflict("REVISION_CONFLICT", "LLM 配置已变更，请刷新最新版本后重新应用修改。", { actualRevision, expectedRevision });
+        }
+      }
+      const existingConfig = latest ? this.parseConfig(latest.content) : this.createDefaultConfig();
       const normalized = this.validateInput(input, existingConfig);
+      // Older clients may update other fields without a revision, but cannot
+      // overwrite the privacy/compatibility switch or blacklist blindly.
+      const before = existingConfig.upstreamHeaders ?? defaultLlmUpstreamHeaderConfig();
+      const after = normalized.upstreamHeaders ?? defaultLlmUpstreamHeaderConfig();
+      if (options?.protectUnversionedWrite && expectedRevision === undefined &&
+          (before.enabled !== after.enabled ||
+            before.providerBlacklist.length !== after.providerBlacklist.length ||
+            before.providerBlacklist.some((key) => !after.providerBlacklist.includes(key)))) {
+        conflict("REVISION_CONFLICT", "修改上游请求头配置需要最新 expectedRevision，请刷新后重试。", { actualRevision });
+      }
       if (options?.requireTypeForNewProviders && input && typeof input === "object" && !Array.isArray(input)) {
         const existingKeys = new Set(existingConfig.providers.map((provider) => provider.key));
         const providers = (input as Record<string, unknown>).providers;
@@ -248,6 +270,16 @@ export class CommonLlmConfigService {
     const providers = this.normalizeProviders(source.providers, existingConfig?.providers ?? []);
     const models = this.normalizeModels(source.models, providers);
     const defaultModelKey = this.optionalString(source.defaultModelKey);
+    let upstreamHeaders;
+    try {
+      upstreamHeaders = normalizeLlmUpstreamHeaderConfig(
+        source.upstreamHeaders,
+        providers.map(({ key }) => key),
+        existingConfig?.upstreamHeaders,
+      );
+    } catch (error) {
+      badRequest("ADMIN_LLM_SERVICE_INVALID", (error as Error).message);
+    }
     const config: LlmServiceConfig = {
       enabled: Boolean(source.enabled),
       defaultModelKey,
@@ -255,6 +287,7 @@ export class CommonLlmConfigService {
       bai: normalizeBaiConfig(source.bai),
       routeCircuitBreaker: normalizeLlmRouteCircuitBreakerConfig(source.routeCircuitBreaker),
       emailAlerts: normalizeLlmEmailAlertConfig(source.emailAlerts),
+      upstreamHeaders,
       providers,
       models,
     };
@@ -298,6 +331,7 @@ export class CommonLlmConfigService {
       bai: createDefaultBaiConfig(),
       routeCircuitBreaker: createDefaultLlmRouteCircuitBreakerConfig(),
       emailAlerts: { llmEnabled: true, aiNovelFeedbackEnabled: true },
+      upstreamHeaders: defaultLlmUpstreamHeaderConfig(),
       providers: [
         {
           key: "bailian",
