@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { resolveRuntimeLlmProviderKeys } from "../../src/application-llm-provider-keys.ts";
+import { prepareLlmUpstreamHeaders } from "../../src/services/llm-upstream-headers.ts";
 import { OpenCodeGoProvider } from "../../src/services/opencode-go-provider.ts";
 import type { ResolvedLLMCompletionRequest } from "../../src/services/llm-manager.ts";
 import { createDefaultLlmConfig, createEmptyLlmProvider, serializeLlmDraft } from "../../apps/admin-web/app/lib/llm-config.ts";
@@ -89,6 +90,7 @@ test("Go selects supported effort only and respects explicit options", async () 
 test("Go embeds through the subscription endpoint", async () => {
   const provider = new OpenCodeGoProvider({ apiKey: "test", fetchImplementation: async (input, init) => {
     assert.equal(String(input), baseUrl + "/embeddings");
+    assert.equal(new Headers(init?.headers).has("x-opencode-session"), false);
     assert.deepEqual(JSON.parse(String(init?.body)), { model: "qwen3-embedding-8b", input: ["Hello"] });
     return Response.json({ data: [{ index: 0, embedding: [0.5] }] });
   } });
@@ -104,4 +106,24 @@ test("Go reports upstream errors without exposing suppressed provider text", asy
     message: "Upstream model request failed.",
     details: { provider: "opencode_go", statusCode: 429 },
   });
+});
+
+test("Go gives each smoke test, recovery probe and untracked call its own session", async () => {
+  const sessions = new Set<string>();
+  const provider = new OpenCodeGoProvider({ apiKey: "test", fetchImplementation: async (_, init) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("user-agent"), "Zook/1.0");
+    const session = headers.get("x-opencode-session");
+    assert.ok(session);
+    sessions.add(session);
+    return Response.json({ choices: [{ message: { content: "OK" } }] });
+  } });
+  for (const kind of ["smoke_test", "smoke_test", "route_probe", "route_probe", "chat"] as const) {
+    const upstreamHeaders = await prepareLlmUpstreamHeaders({
+      provider: request.model.provider, providerModel: request.model.providerModel, kind,
+    });
+    await provider.complete({ ...request, model: { ...request.model, upstreamHeaders } });
+  }
+  await provider.complete({ ...request, model: { ...request.model, upstreamHeaders: false } });
+  assert.equal(sessions.size, 6);
 });

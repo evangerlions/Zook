@@ -1,3 +1,4 @@
+import { emailEvidence } from "./email-content.mjs";
 import { createHmac } from "node:crypto";
 import { leoPayload, leoPhase } from "./leo-notifications.mjs";
 import { join } from "node:path";
@@ -158,6 +159,10 @@ export class Notifications {
     const subject = `[Zook ${incident.severity}] ${incident.signal} ${phase}`;
     const when = phase === "opened" ? incident.openedAt : phase === "resolved" ? incident.resolvedAt : now;
     const lines = [subject, `Incident: ${incident.id}`, `Time: ${new Date(when).toISOString()}`];
+    if (channel === "email") {
+      lines.unshift(...await emailEvidence(this.incidents, incident, phase, now));
+      if (phase === "opened" && incident.state === "resolved") return;
+    }
     if (phase === "investigated") {
       lines.push(`Codex: ${incident.investigation}. See result.md on macm.`);
       const summary = await getJson(join(incident.directory, "summary.json"), null).catch(() => null);

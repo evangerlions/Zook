@@ -13,7 +13,10 @@ def probe(name, path):
     client = http.client.HTTPConnection("127.0.0.1", 3100, timeout=1.5)
     result = {}
     try:
-        client.request("GET", path, headers={"Host": "app.youwoai.net", "Accept": "application/json"})
+        headers = {"Host": "app.youwoai.net", "Accept": "application/json"}
+        if name == "appConfig":
+            headers["X-App-Version"] = "2.0.0"
+        client.request("GET", path, headers=headers)
         response = client.getresponse()
         result["httpStatus"] = response.status
         if response.status != 200:

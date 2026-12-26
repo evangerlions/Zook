@@ -1,9 +1,9 @@
 import { networkSignals } from "./network-assessment.mjs";
 import { backupProbe } from "./backup-probe.mjs";
-import { sampleFast, sampleBusiness, calculateSignals } from "./probes.mjs";
+import { sampleFast, sampleBusiness, calculateSignals, probePublic, publicPaths } from "./probes.mjs";
 
 export const defaults = Object.freeze({
-  intervalMs: 15_000, businessIntervalMs: 60_000, deadlineMs: 3_000, strikes: 3,
+  intervalMs: 15_000, businessIntervalMs: 60_000, deadlineMs: 3_000, strikes: 3, configTimeoutStrikes: 12,
   llmMinCalls: 30, llmErrorFraction: 0.1,
   sqlBlockedSessions: 3, sqlIdleTransactionMs: 30_000, codexCooldownMs: 10 * 60_000,
 });
@@ -60,6 +60,10 @@ export class Monitor {
       this.recordSamples({ backup }, now);
       signals.backup = backup.status;
     }
+    const isolated = signals.service === "down" && fast.process.status === "ok"
+      && fast.sql.status === "ok" && fast.appConfig.reason === "timeout"
+      && (fast.appConfig.httpStatus === undefined || fast.appConfig.httpStatus === 200)
+      && network?.reason === "public_path_failure" && network.origin?.status === "ok";
     this.signals = signals;
     for (const [signal, status] of Object.entries(signals)) {
       if (!network && networkSignals.includes(signal)) continue;
@@ -67,11 +71,26 @@ export class Monitor {
       const previous = this.streaks.get(signal);
       const count = previous?.status === status ? previous.count + 1 : 1;
       this.streaks.set(signal, { status, count });
+      if (signal === "service" && isolated && !this.incidents.active(signal)
+          && count < (this.policy.configTimeoutStrikes ?? defaults.configTimeoutStrikes)) {
+        if (count === this.policy.strikes) this.log("config_timeout_pending", { count, ...fast.appConfig });
+        continue;
+      }
       if (signal === "sql" && status === "down" && signals.service === "down" && !this.incidents.active(signal)) continue;
       const sample = Object.fromEntries(signalInputs[signal].map(key => [key, this.latest[key]]).filter(([, value]) => value));
       await this.updateIncident(signal, status, count, sample, now);
     }
     this.sampledAt = now;
+    // Observe compatibility traffic separately, without delaying or triggering incident handling.
+    if (this.fast === sampleFast && fast.appConfig.status === "ok" &&
+        (this.lastLegacy == null || now - this.lastLegacy >= 300_000)) {
+      this.lastLegacy = now;
+      void probePublic(this.origin, publicPaths.appConfig, { legacy: true, deadlineMs: 10_000 })
+        .then(reading => {
+          this.recordSamples({ legacyConfig: reading }, this.now());
+          this.log("legacy_config_sample", reading);
+        }).catch(() => this.log("legacy_config_error"));
+    }
   }
 
   recordSamples(readings, sampledAt) {
