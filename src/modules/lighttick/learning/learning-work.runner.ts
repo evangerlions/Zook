@@ -1,3 +1,4 @@
+import { generateBatches } from "./course-batches.ts";
 import {selectionOption} from "../personal-model/personal-model.dispatcher.ts";
 import { CASE_REVIEW_PROMPT, CASE_REVIEW_SCHEMA, caseNeedsReview, parseCaseConflicts } from "./lesson-continuity.ts";
 import { randomUUID } from "node:crypto";
@@ -44,10 +45,10 @@ const LESSON_REQUIRED_ELEMENTS:Array<[string,RegExp]>=[
 export function elementGaps(exercise:string,material:string):string[]{
   return LESSON_REQUIRED_ELEMENTS.filter(([,pattern])=>pattern.test(exercise)&&!pattern.test(material)).map(([name])=>name);
 }
-function workBudgetMs(kind:string){
+function workBudgetMs(kind:string,calls=1){
   const scene=LIGHTTICK_AI_SCENES[SCENE_BY_KIND[kind] as LightTickAiSceneName] as {timeoutMs?:number}|undefined;
   const base=Math.max(scene?.timeoutMs??0,30000);
-  if(kind==='route_draft')return base+courseReferenceTimeoutMs;
+  if(kind==='route_draft')return base*calls+courseReferenceTimeoutMs;
   if(kind!=='lesson_draft')return base;
   const review=LIGHTTICK_AI_SCENES.lesson_solvability.timeoutMs;
   return (1 + LESSON_REPAIR_LIMIT) * (base + review);
@@ -83,11 +84,11 @@ export class LearningWorkRunner {
       const row=await this.service.store.get(owner,id),now=this.native.clock().toISOString();
       if(!row||row.browserGenerationId||['succeeded','failed','cancelled'].includes(row.status)||row.status==='running'&&row.leaseUntil!>now)return;
       // Tutor turns and course refinements are billed once: a retried prompt would bill twice.
-      const oneInvocation=singleInvocation(row.kind);
+      const oneInvocation=singleInvocation(row.kind)||!!row.input.batch_calls;
       if(row.attempt>=(oneInvocation?1:LEARNING_WORK_LIMITS.attempts)){await this.service.store.save({...row,revision:row.revision+1,status:'failed',fence:null,leaseUntil:null,errorCode:oneInvocation?'LEARNING_INVOCATION_UNKNOWN':'ATTEMPTS_EXHAUSTED',errorMessage:row.errorMessage??null,updatedAt:now},row.revision);return;}
       const active=(await this.service.store.recent(owner,'1970-01-01T00:00:00.000Z')).filter(r=>r.status==='running'&&r.leaseUntil!>now);
       if(active.length>=LEARNING_WORK_LIMITS.concurrentPerOwner)return;
-      const claimed:LearningWork={...row,revision:row.revision+1,status:'running',attempt:row.attempt+1,fence:randomUUID(),leaseUntil:new Date(this.native.clock().getTime()+Math.max(LEARNING_WORK_LIMITS.leaseMs,workBudgetMs(row.kind)+15000)).toISOString(),errorCode:null,updatedAt:now,
+      const claimed:LearningWork={...row,revision:row.revision+1,status:'running',attempt:row.attempt+1,fence:randomUUID(),leaseUntil:new Date(this.native.clock().getTime()+Math.max(LEARNING_WORK_LIMITS.leaseMs,workBudgetMs(row.kind,row.input.batch_calls)+15000)).toISOString(),errorCode:null,updatedAt:now,
         progress:{phase:'claimed',received_chars:0,lesson_count_so_far:0,updated_at:now}};
       await this.service.store.save(claimed,row.revision);return claimed;
     });
@@ -115,7 +116,7 @@ export class LearningWorkRunner {
     // write inside the stream callback would stall the model.
     const live=createProgressCoalescer({write:patch=>report(patch)});
     // 比模型预算多留 5 秒：让模型自己的超时先返回（错误码更具体），而不是被看门狗抢先判成 LEARNING_TIMEOUT。
-    const timeout=setTimeout(()=>controller.abort(Error('LEARNING_TIMEOUT')),workBudgetMs(work.kind)+5000);
+    const timeout=setTimeout(()=>controller.abort(Error('LEARNING_TIMEOUT')),workBudgetMs(work.kind,work.input.batch_calls)+5000);
     const poll=setInterval(()=>{if(polling)return;polling=true;void this.check(work).catch(()=>controller.abort(Error('LEARNING_CONTEXT_STALE'))).finally(()=>{polling=false;});},1000);
     try{
       await this.check(work);
@@ -147,7 +148,7 @@ export class LearningWorkRunner {
       if(!a?.readingEnabled||(work.kind==='report_review'&&!a.privateEnabled)||a.phase!=='zook'||a.epoch!==work.epoch||(route?.revision??0)!==work.baseRouteRevision||route?.status==='archived')failure='LEARNING_CONTEXT_STALE';
       if (work.input.source_case && !await currentCaseExample(this.repo, work.input.source_case, "course", true))
         failure = "LEARNING_CONTEXT_STALE";
-      const retry=!singleInvocation(work.kind)&&work.input.model_selection?.mode!=='personal'&&failure&&['LEARNING_PROVIDER_UNAVAILABLE','LEARNING_TIMEOUT'].includes(failure)&&current.attempt<LEARNING_WORK_LIMITS.attempts;
+      const retry=!work.input.batch_calls&&!singleInvocation(work.kind)&&work.input.model_selection?.mode!=='personal'&&failure&&['LEARNING_PROVIDER_UNAVAILABLE','LEARNING_TIMEOUT'].includes(failure)&&current.attempt<LEARNING_WORK_LIMITS.attempts;
       const next:LearningWork={...current,revision:current.revision+1,status:failure?retry?'queued':'failed':'succeeded',fence:null,leaseUntil:null,output:failure?null:output,errorCode:failure,
         errorMessage:failure?detail??null:null,diagnostics:failure?diagnostics??null:null,repairNotes:work.repairNotes??null,updatedAt:this.native.clock().toISOString(),
         progress:{...progress,phase:failure?'failed':'done',updated_at:this.native.clock().toISOString()}};
@@ -176,6 +177,17 @@ export class LearningWorkRunner {
   private async performUnified(work:LearningWork,sources:LearningSource[],signal:AbortSignal,report:(patch:Partial<LearningWorkProgress>)=>Promise<void>,live:ProgressCoalescer):Promise<Record<string,any>>{
     const scene=await this.resolveScene(learningGenerationScene(work.kind));
     let prepared=prepareLearningGeneration(work,sources,scene);
+    if (work.kind === "route_draft" && work.input.batch_calls) {
+      const merged = await generateBatches(prepared, async request => {
+        signal.throwIfAborted();
+        await this.check(work);
+        await report({phase:"calling_model"});
+        return this.callScene(work,request,prepared.timeoutMs,signal,live,false);
+      }, n=>report({lesson_count_so_far:n}));
+      signal.throwIfAborted();
+      await report({phase:"validating",received_chars:merged.text.length});
+      return validateLearningGeneration(prepared,merged);
+    }
     for (let repairs=0;;repairs++) {
       await report({phase:'calling_model'});
       const attempt=await this.callScene(work,prepared.request,prepared.timeoutMs,signal,live,true);
