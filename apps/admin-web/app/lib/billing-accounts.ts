@@ -1,10 +1,10 @@
 import { adminPath, requestJson } from "./admin-api-client.ts";
-export const types = { openrouter: "OpenRouter", bai: "B.AI", "opencode-go": "OpenCode Go", aliyun: "阿里云", tencent: "腾讯云", volcengine: "火山引擎", "token-plan": "阿里 Token Plan", "agent-plan": "火山 Agent Plan", geyan: "个验" };
+export const types = { openrouter: "OpenRouter", bai: "B.AI", "opencode-go": "OpenCode Go", "step-plan": "Step Coding Plan", "minimax-plan": "MiniMax Coding Plan", aliyun: "阿里云", tencent: "腾讯云", volcengine: "火山引擎", "token-plan": "阿里 Token Plan", "agent-plan": "火山 Agent Plan", geyan: "个验" };
 export type AccountType = keyof typeof types;
 export const manualTypes: AccountType[] = ["token-plan", "agent-plan", "geyan"];
 export interface Account { id: string; name: string; type: AccountType; providers: string[]; alerts: boolean; warning: number; critical: number; mode: "manual" | "automatic"; credentialConfigured: boolean; credentialSource?: "llm" | "account"; loginConfigured?: boolean;
  sample?: { status: string; metrics: BillingBalanceMetric[]; lastSuccessAt?: string; stale: boolean }; alert: { level: string }; }
-export interface BillingBalanceMetric { kind?: string; remaining: number | null; unit: string; resetAt?: string }
+export interface BillingBalanceMetric { kind?: string; remaining: number | null; unit: string; unlimited?: boolean; resetAt?: string; expiresAt?: string; creditRemaining?: number; creditTotal?: number; allowed?: boolean }
 export interface Settings { intervalMinutes: number; warningRepeatHours: number; criticalRepeatHours: number; failureCount: number; recoverySamples: number; rules: never[]; }
 export interface BillingProviderOption { key: string; label: string; accountType: AccountType; }
 export interface Document { providerOptions?: BillingProviderOption[]; accounts: Account[]; config: Settings; }

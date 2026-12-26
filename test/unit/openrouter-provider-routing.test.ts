@@ -119,12 +119,16 @@ for (const mode of ["complete", "stream"] as const) {
     assert.equal(body.reasoning, undefined);
   });
 
-  test(`OpenRouter ${mode} keeps other reasoning settings while honoring the segmentation switch`, async () => {
+  test(`OpenRouter ${mode} uses low instead of a competing Flash budget when segmentation enables thinking`, async () => {
     const request = createRequest();
     request.providerOptions = { ...request.providerOptions, enable_thinking: true,
       reasoning: { max_tokens: 2048, enabled: false }, zookLogBodyMode: "suppress" };
     const body = await captureBody(request);
-    assert.deepEqual(body.reasoning, { max_tokens: 2048, enabled: true });
+    assert.deepEqual(body.reasoning, { enabled: true, effort: "low" });
+    const other = createRequest("moonshotai/kimi-k3.1-pro");
+    other.model.resolvedModelKey = "kimi-k3.1-pro";
+    other.providerOptions = request.providerOptions;
+    assert.deepEqual((await captureBody(other)).reasoning, { max_tokens: 2048, enabled: true });
     assert.equal(body.enable_thinking, undefined);
   });
 

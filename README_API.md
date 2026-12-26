@@ -1,5 +1,13 @@
 # API Interface Specification
 
+## MiniMax Coding Plan
+
+Zook 通过 [MiniMax 对话接口](https://platform.minimax.cn/docs/api-reference/text-openai-api) 调用 M Plan 模型，按供应商所属地区查询[订阅用量](https://platform.minimax.cn/docs/m-plan/usage-rules)。密钥、路由与额度设置见 [Admin API](docs/admin-api-spec.md#minimax-coding-plan)。
+
+## Step Coding Plan
+
+Zook 通过阶跃星辰 [Step Plan 订阅接口](https://platform.stepfun.com/docs/zh/step-plan/integrations/reasoning-api) 调用对话、流式和工具能力。客户端仍传逻辑模型。供应商密钥与路由见 [Admin API](docs/admin-api-spec.md#step-coding-plan)。「余额与预警」复用供应商密钥，从同一地区的 [Step Plan 用量接口](https://platform.stepfun.com/docs/zh/step-plan/usage) 查询订阅剩余比例、Credit 数量和到期时间。
+
 ## OpenDesign
 
 Zook 通过 [OpenDesign Router](https://router.open-design.ai/docs/text-models/) 接入 DeepSeek Flash Eco。客户端继续使用原有逻辑模型。路由和密钥见 [Admin API](docs/admin-api-spec.md#opendesign)。

@@ -332,6 +332,10 @@ OrangeWrite telemetry 使用独立的 raw-body 网关，不进入 JSON 业务路
 3. 阿里云百炼 Token Plan 作为独立 Chat Provider `bailian_token_plan` 接入其套餐专属 OpenAI-compatible Base URL，与 `bailian_coding` 完全分离；`common.passwords` 中存在 `bailian.token_plan_api_key` 时，启动配置迁移会幂等加入 Token Plan Provider 和其支持的文本模型，不改变现有默认模型或既有模型路由；当前不使用 Anthropic 端点或依赖 Responses API 的内置 Harness
 4. B.AI 作为独立 Chat Provider `bai` 接入 `https://api.b.ai/v1`；`common.passwords` 中存在 `bai.api_key` 时，启动配置迁移会幂等加入 `bai-glm-5.3-flash`，通过 `{{zook.ps.bai.api_key}}` 动态解析密钥，不改变默认模型、AINovel 选模权重或 embedding 路由。GLM-5.3-Flash 默认使用 low reasoning effort，为用户可见输出保留预算；B.AI 可选择独立的 HMAC 透明代理配置，不读取本机 HTTP(S) proxy 环境变量。
 
+[MiniMax Coding Plan](admin-api-spec.md#minimax-coding-plan)（`minimax_coding_plan`）支持对话、流式响应和工具调用。计费账号复用关联供应商的密钥，按地区查询 5 小时和 7 天额度，两个周期分别预警。启动时不新增路由或分配流量。
+
+Step Coding Plan（`step_coding_plan`）复用 OpenAI 兼容的对话、流式解析、工具调用和用量统计。仅注册对话适配器，供应商和路由由 [Admin 显式配置](admin-api-spec.md#step-coding-plan)，不修改启动时的模型或权重。计费账号关联该供应商后，Worker 定时查询对应地区的套餐额度，Admin 支持手动刷新和剩余比例预警。
+
 OpenDesign（`opendesign`）通过 OpenAI 兼容对话接口接入 Flash Eco，支持流式响应和工具调用。复用 `deepseek-v4-flash` 逻辑模型，路由由 [Admin 配置](admin-api-spec.md#opendesign) 显式启用。
 
 OpenCode Go（`opencode_go`）使用 Zook 自身的 User-Agent 和OpenCode 网关共用的会话头策略，复用 OpenAI 兼容适配器，支持 Chat、SSE、工具调用、Embedding 和 Admin 路由测试。通过 [Admin 配置](admin-api-spec.md#opencode-go) 显式接入。根据 Go 的模型短 ID 选择思考档位，DeepSeek V4.1 Flash 默认 low，V4 Pro 默认 high，Qwen 3.7 Plus 默认预算为 512 tokens。未识别的模型沿用上游默认值。
@@ -454,8 +458,8 @@ AINovel 的既有 `GET /api/v1/ai_novel/public/config` 也会带上同一份
 当前 `ai_novel` 使用单一默认模型权重路由：
 
 1. `ai_novel.model_selection` 使用通用版本化 App 配置存储，结构为 `schemaVersion + chat.default[]`，不支持会员档位或场景级模型覆盖
-2. `chat.default` 的每一项为 `modelKey + weight`，模型键不可重复，每项权重大于 0 且最多两位小数，总和必须等于 100
-3. 文本请求复用通用 `llm-routing-affinity`，以 `X-Did + auth UID` 得到同一个 routing unit，再按数组顺序累计权重选择最终 common LLM model key；所有文本场景使用同一结果
+2. `chat.default` 的每一项为 `modelKey + weight`，模型键不可重复，每项权重非负且最多两位小数，总和必须等于 100，0 表示关闭。Admin 的 AI Model 页面可在两个模型间转移百分点，预览并合并保存为一个版本
+3. Auto 通过 `llm-routing-affinity` 按设备和账号稳定分桶，在模型健康及重试排除调整后按顺序累计权重选模。供应商分桶独立，手动选模不参与 Auto 分流
 4. 整条配置不存在时使用代码默认 `qwen3.6-plus: 100`；配置损坏或引用失效模型时明确返回 `AI_UPSTREAM_CONFIG_INVALID`
 5. Provider、上游 `providerModel`、密钥、Provider 路由权重和健康路由仍由 `common.llm_service` 负责
 6. Embedding 使用代码中固定的 `text-embedding-v4` common model key，其 Provider 路由仍归 `common.llm_service`

@@ -181,11 +181,15 @@ test("llm manager completeViaStream captures streamed tool calls", async () => {
     },
   });
 
+  const observed: unknown[] = [];
   const result = await manager.completeViaStream({
+    sceneKey: "chapter_draft_review",
+    onUsageFinalized: async record => { observed.push([record.sceneKey, record.finishReason]); },
     modelKey: "kimi2.5",
     messages: [{ role: "user", content: "review" }],
   });
 
+  assert.deepEqual(observed, [["chapter_draft_review", "tool_calls"]]);
   assert.equal(result.finishReason, "tool_calls");
   assert.deepEqual(result.toolCalls, [
     {

@@ -80,7 +80,7 @@ test("legacy import and other steps and scenes keep their normal model selection
   await consume(service.createChatCompletionStream(request("summarize_cold_batch", "write_turn")));
   assert.deepEqual(models, [...Array(4).fill("manual-fixture"), "auto-fixture"]);
   assert.deepEqual(dispatched.map(({ maxTokens }) => maxTokens),
-    [49_152, 49_152, 49_152, 49_152, 65_536]);
+    Array(5).fill(65_536));
   for (const { providerOptions } of dispatched) assert.equal(providerOptions?.reasoning_effort, undefined);
 });
 
