@@ -1,6 +1,6 @@
 import { DatabaseOutlined, DeleteOutlined, DownOutlined, RightOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button, Input, Select, Tag } from "antd";
-import { LLM_PROVIDER_TYPES } from "../../../../src/shared/llm-provider-type.ts";
+import { LLM_PROVIDER_TYPES, OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
 
 import { Field } from "./field";
 import { LlmRouteCard } from "./llm-route-card";
@@ -47,7 +47,7 @@ export function LlmProviderCard({
         <Field className="field--provider-type" label="类型">
           <Select
             onChange={(value) => onChange("type", value)}
-            options={LLM_PROVIDER_TYPES.map((value) => ({ label: value, value }))}
+            options={LLM_PROVIDER_TYPES.map((value) => ({ label: value === OPENCODE_GO_PROVIDER_KEY ? "OpenCode Go" : value, value }))}
             value={provider.type || undefined}
           />
         </Field>
@@ -68,7 +68,7 @@ export function LlmProviderCard({
         <Field className="field--provider-url" label="Base URL">
           <Input
             onChange={(event) => onChange("baseUrl", event.target.value)}
-            placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"
+            placeholder={provider.type === OPENCODE_GO_PROVIDER_KEY ? OPENCODE_GO_BASE_URL : "https://dashscope.aliyuncs.com/compatible-mode/v1"}
             value={provider.baseUrl}
           />
         </Field>

@@ -1,5 +1,9 @@
 # API Interface Specification
 
+## OpenCode Go
+
+Zook 可通过 [OpenCode Go](https://opencode.ai/docs/console/go/) 的 OpenAI 兼容接口处理普通对话、流式对话和向量请求。接入由服务端管理，客户端无需传供应商或密钥。配置步骤见 [Admin API](docs/admin-api-spec.md#opencode-go)。
+
 ## OrangeWrite 华为账号登录与绑定
 
 `ai_novel` 在既有第三方身份协议中支持 `provider/kind: huawei`，只允许

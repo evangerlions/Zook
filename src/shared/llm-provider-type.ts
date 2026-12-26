@@ -1,6 +1,9 @@
+export const OPENCODE_GO_PROVIDER_KEY = "opencode_go";
+export const OPENCODE_GO_BASE_URL = "https://opencode.ai/inference/go/openai/v1";
+
 /** Existing provider keys are also their historical adapter identifiers. */
 export const LLM_PROVIDER_TYPES = [
-  "bailian", "bailian_coding", "bai", "openrouter",
+  "bailian", "bailian_coding", "bai", "openrouter", OPENCODE_GO_PROVIDER_KEY,
   "bailian_token_plan", "volcengine_agent_plan", "volcengine",
 ] as const;
 
