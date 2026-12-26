@@ -25,15 +25,19 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
       import { createRoot } from 'react-dom/client';
       import 'antd/dist/reset.css';
       import ${JSON.stringify(path.join(admin, 'app/app.css'))};
-      import { LlmProviderCard } from ${JSON.stringify(path.join(admin, 'app/components/llm-config-cards.tsx'))};
+      import { LlmProvidersEditor } from ${JSON.stringify(path.join(admin, 'app/components/llm-config-list-editors.tsx'))};
       const providers = ['bailian_token_plan', 'volcengine_agent_plan', 'opendesign'].map(type => ({
         type, key: type, label: type === 'bailian_token_plan' ? '百炼 Token Plan' : type === 'opendesign' ? 'OpenDesign' : 'Volcengine Ark Agent Plan',
         enabled: true, baseUrl: 'https://example.com/compatible-mode/v1',
         apiKey: '{{zook.ps.preview_api_key}}', timeoutMs: '12000',
       }));
+      function Editor() {
+        const [draft, setDraft] = React.useState({providers, models: [], upstreamHeaders: {providerBlacklist: []}});
+        return <LlmProvidersEditor draft={draft} onDraftChange={setDraft} />;
+      }
       createRoot(document.getElementById('root')).render(
         <main className="llm-config-page" style={{ padding: 24 }}>
-          <div className="provider-list">{providers.map(provider => <LlmProviderCard key={provider.key} provider={provider} onChange={() => {}} onRemove={() => {}} />)}</div>
+          <Editor />
         </main>);
     `);
     server = await createServer({ configFile: false, root: fixture, esbuild: { jsx: 'automatic' },
@@ -48,6 +52,29 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
     const design = page.locator('.provider-list .config-form-grid').last();
     assert.match(await design.locator('.field--provider-type').innerText(), /OpenDesign/);
     assert.equal(await design.locator('.field--provider-url input').getAttribute('placeholder'), 'https://amr-link.open-design.ai/v1');
+    await page.locator('.config-add-button').click();
+    const step = page.locator('.provider-list .config-form-grid').last();
+    const choose = async (label) => {
+      await step.locator('.field--provider-type .ant-select').click();
+      await page.locator('.ant-select-dropdown:visible').getByText(label, { exact: true }).click({ timeout: 5000 });
+    };
+    await choose('Step Coding Plan');
+    const url = step.locator('.field--provider-url input');
+    assert.equal(await url.inputValue(), 'https://api.stepfun.com/step_plan/v1');
+    await choose('OpenDesign');
+    assert.equal(await url.inputValue(), '');
+    await choose('Step Coding Plan');
+    await url.fill('https://example.test/step_plan/v1');
+    await choose('OpenDesign');
+    assert.equal(await url.inputValue(), 'https://example.test/step_plan/v1');
+    await url.fill('');
+    await choose('Step Coding Plan');
+    assert.equal(await step.locator('.field--provider-key input').getAttribute('placeholder'), 'step_coding_plan');
+    assert.equal(await step.locator('.field--provider-label input').getAttribute('placeholder'), 'Step Coding Plan');
+    await step.locator('.field--provider-label input').fill('Step Coding Plan');
+    await step.locator('.field--provider-key input').fill('step_coding_plan');
+    await step.locator('.field--provider-secret input').fill('{{zook.ps.step_coding_plan.api_key}}');
+    await step.locator('.field--provider-label .field-label').click();
     for (const width of [1600, 1300, 1180, 760, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const layout = await page.locator('.provider-list .config-form-grid').first().evaluate(form => {
@@ -69,6 +96,9 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
         const row = layout.fields.filter(other => Math.abs(other.top - field.top) < 1);
         assert.ok(row.every(other => Math.abs(other.controlBottom - field.controlBottom) < 1), `control bottoms align at ${width}: ${JSON.stringify(layout.fields)}`);
         assert.ok(row.every(other => Math.abs(other.bottom - field.bottom) < 1), `hint rows align at ${width}`);
+      }
+      if (width === 1180) {
+        await page.locator('.provider-list article').last().screenshot({ path: path.join(artifacts, 'step-coding-plan.png') });
       }
       await page.locator('.llm-config-page').screenshot({ path: path.join(artifacts, `providers-${width}.png`) });
     }

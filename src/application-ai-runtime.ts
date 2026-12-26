@@ -29,7 +29,8 @@ import {
   shouldUseLocalAiNovelE2eProvider,
 } from "./services/local-ainovel-e2e-provider.ts";
 import { LLMManager, type LLMProvider } from "./services/llm-manager.ts";
-import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY } from "./shared/llm-provider-type.ts";
+import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "./shared/llm-provider-type.ts";
+import { StepCodingPlanProvider } from "./services/step-coding-plan-provider.ts";
 import { OpenDesignProvider } from "./services/opendesign-provider.ts";
 import { OpenCodeGoProvider } from "./services/opencode-go-provider.ts";
 import { createOpenRouterAwareProvider } from "./services/openrouter-aware-provider.ts";
@@ -79,6 +80,10 @@ export function createApplicationAiRuntime(
     logger: options.logger,
     diagnostics: llmUpstreamDiagnostics,
   });
+  const stepCodingPlanProvider = new StepCodingPlanProvider({
+    logger: options.logger,
+    diagnostics: llmUpstreamDiagnostics,
+  });
   const openDesignProvider = new OpenDesignProvider({
     logger: options.logger,
     diagnostics: llmUpstreamDiagnostics,
@@ -118,6 +123,7 @@ export function createApplicationAiRuntime(
       localAiNovelE2eProvider ?? aliyunTokenPlanProvider,
     [BAI_PROVIDER_KEY]: localAiNovelE2eProvider ?? baiProvider,
     openrouter: localAiNovelE2eProvider ?? openRouterProvider,
+    [STEP_CODING_PLAN_PROVIDER_KEY]: localAiNovelE2eProvider ?? stepCodingPlanProvider,
     [OPENDESIGN_PROVIDER_KEY]: localAiNovelE2eProvider ?? openDesignProvider,
     [OPENCODE_GO_PROVIDER_KEY]: localAiNovelE2eProvider ?? openCodeGoProvider,
     [VOLCENGINE_AGENT_PLAN_PROVIDER_KEY]:

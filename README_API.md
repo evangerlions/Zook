@@ -1,5 +1,9 @@
 # API Interface Specification
 
+## Step Coding Plan
+
+Zook 通过阶跃星辰 [Step Plan 订阅接口](https://platform.stepfun.com/docs/zh/step-plan/integrations/reasoning-api) 调用对话、流式和工具能力。客户端仍传逻辑模型。供应商密钥与路由见 [Admin API](docs/admin-api-spec.md#step-coding-plan)。
+
 ## OpenDesign
 
 Zook 通过 [OpenDesign Router](https://router.open-design.ai/docs/text-models/) 接入 DeepSeek Flash Eco。客户端继续使用原有逻辑模型。路由和密钥见 [Admin API](docs/admin-api-spec.md#opendesign)。

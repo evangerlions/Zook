@@ -1,4 +1,4 @@
-import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
+import { OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
@@ -13,6 +13,10 @@ const goLowEffortModels = new Set([
   "qwen3.8-max", "qwen3.8-flash", "qwen4-max", "minimax-m3.1-flash", "minimax-m4",
   "grok-4.7", "gpt-5.6-luna", "gpt-6-luna", "claude-haiku-5-5", "gemini-4-argon",
   "step-5", "beam-contributor", "subq-savant-1.4", "subq-savant-1.5",
+]);
+
+const stepPlanLowEffortModels = new Set([
+  "step-5", "step-3.7-flash", "step-3.5-flash-2603", "step-3.5-flash", "deepseek-v4.1-flash",
 ]);
 
 const openRouterLowEffortModels = new Set([
@@ -63,6 +67,9 @@ export function resolveLowReasoningOptions(
 
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
   switch (adapterType ?? provider) {
+    case STEP_CODING_PLAN_PROVIDER_KEY:
+      if (!stepPlanLowEffortModels.has(providerModel)) return options;
+      break;
     case OPENDESIGN_PROVIDER_KEY:
       if (!["deepseek-v4.1-flash-eco", "deepseek-v4.1-flash-eco-1214"].includes(providerModel)) return options;
       break;

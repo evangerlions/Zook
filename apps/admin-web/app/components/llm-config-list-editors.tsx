@@ -1,3 +1,4 @@
+import { STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
 import { updateLlmRouteDraft } from "../lib/llm-route-config.ts";
 import { CompressOutlined, ExpandOutlined } from "@ant-design/icons";
 import { Button } from "antd";
@@ -145,9 +146,18 @@ function updateProvider(
 ) {
   onDraftChange((current) => {
     const previousKey = current.providers[index]?.key ?? "";
-    const nextProviders = current.providers.map((item, itemIndex) => (
-      itemIndex === index ? { ...item, [key]: value } as LlmProviderDraft : item
-    ));
+    const nextProviders = current.providers.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      const next = { ...item, [key]: value } as LlmProviderDraft;
+      if (key === "type" && value !== item.type) {
+        if (value === STEP_CODING_PLAN_PROVIDER_KEY && !item.baseUrl.trim()) {
+          next.baseUrl = STEP_CODING_PLAN_BASE_URL;
+        } else if (item.type === STEP_CODING_PLAN_PROVIDER_KEY && item.baseUrl === STEP_CODING_PLAN_BASE_URL) {
+          next.baseUrl = "";
+        }
+      }
+      return next;
+    });
     const nextModels = key === "key" && previousKey !== value
       ? current.models.map((model) => ({
           ...model,

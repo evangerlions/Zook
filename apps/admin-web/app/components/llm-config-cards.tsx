@@ -1,6 +1,11 @@
 import { DatabaseOutlined, DeleteOutlined, DownOutlined, RightOutlined, RobotOutlined } from "@ant-design/icons";
 import { Button, Input, Select, Tag } from "antd";
-import { LLM_PROVIDER_TYPES, OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY, OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
+import {
+  LLM_PROVIDER_TYPES,
+  OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY,
+  OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER_KEY,
+  STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_PROVIDER_KEY,
+} from "../../../../src/shared/llm-provider-type.ts";
 
 import { Field } from "./field";
 import { LlmRouteCard } from "./llm-route-card";
@@ -14,6 +19,7 @@ import type { LlmModelDraft, LlmProviderDraft, LlmRouteDraft } from "../lib/type
 
 const providerPresets: Record<string, { label: string; baseUrl: string }> = {
   [OPENCODE_GO_PROVIDER_KEY]: { label: "OpenCode Go", baseUrl: OPENCODE_GO_BASE_URL },
+  [STEP_CODING_PLAN_PROVIDER_KEY]: { label: "Step Coding Plan", baseUrl: STEP_CODING_PLAN_BASE_URL },
   [OPENDESIGN_PROVIDER_KEY]: { label: "OpenDesign", baseUrl: OPENDESIGN_BASE_URL },
 };
 
@@ -59,14 +65,14 @@ export function LlmProviderCard({
         <Field className="field--provider-key" hint="唯一标识" label="Key">
           <Input
             onChange={(event) => onChange("key", event.target.value)}
-            placeholder="bailian"
+            placeholder={provider.type === STEP_CODING_PLAN_PROVIDER_KEY ? provider.type : "bailian"}
             value={provider.key}
           />
         </Field>
         <Field className="field--provider-label" hint="显示名称" label="Label">
           <Input
             onChange={(event) => onChange("label", event.target.value)}
-            placeholder="百炼"
+            placeholder={provider.type === STEP_CODING_PLAN_PROVIDER_KEY ? providerPresets[provider.type].label : "百炼"}
             value={provider.label}
           />
         </Field>
