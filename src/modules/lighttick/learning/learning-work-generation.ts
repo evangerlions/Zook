@@ -324,7 +324,11 @@ export function validateLearningGeneration(
     draft = tutorOutput(raw, work.input);
   } else if (isRouteDraft(work.kind)) {
     const { reference_numbers, ...outline } = raw;
+<<<<<<< HEAD
     const { brief, document } = courseDraftResult(work.input.brief, outline, work.input.outcomes);
+=======
+    const { brief, document } = courseDraftResult(work.input.brief, outline);
+>>>>>>> feature/lighttick-course-references
     const references = courseReferenceSelection(courseReferenceSearch, reference_numbers, brief, document);
     for (const old of work.input.frozen ?? []) {
       if (canonical(old) !== canonical(document.lessons[old.number - 1])) fail(422, "AI draft changed an already published lesson blueprint.");
