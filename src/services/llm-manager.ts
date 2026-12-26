@@ -1,3 +1,4 @@
+import { guardGeneration } from "./empty-generation-retry.ts";
 import { withContextUsage } from "./llm-context-window.ts";
 import { LlmCallObservationSession } from "./llm-call-observation.ts";
 import { calculateLlmPointMicros } from "./llm-point-pricing.ts";
@@ -89,9 +90,7 @@ export class LLMManager {
     const observation = this.startObservation(resolution, "non_stream", startedAt);
 
     try {
-      const result = await this.providers[
-        resolution.request.model.adapterType ?? resolution.request.model.provider
-      ].complete(resolution.request);
+      const result = await this.guardedProvider(resolution, request, startedAt, "non_stream").complete(resolution.request);
       const usage = withContextUsage(
         normalizeLlmUsage(result.usage) ?? estimateCompletionUsage(result, resolution.request),
       );
@@ -133,8 +132,12 @@ export class LLMManager {
     let sawDone = false;
     let sawEffectiveChunk = false;
     const toolCalls: LLMToolCall[] = [];
-    const usageEstimate = createUsageEstimateAccumulator(resolution.request);
-    const iterator = this.providers[resolution.request.model.adapterType ?? resolution.request.model.provider]
+    let usageEstimate = createUsageEstimateAccumulator(resolution.request);
+    const iterator = this.guardedProvider(resolution, request, startedAt, "stream", () => {
+      usageEstimate = createUsageEstimateAccumulator(resolution.request);
+      reasoningText = "";
+      text = "";
+    })
       .stream(resolution.request)
       [Symbol.asyncIterator]();
 
@@ -259,12 +262,12 @@ export class LLMManager {
     let usage: LLMUsage | undefined;
     let sawDone = false;
     let sawEffectiveChunk = false;
-    const usageEstimate = createUsageEstimateAccumulator(resolution.request);
+    let usageEstimate = createUsageEstimateAccumulator(resolution.request);
 
     try {
-      for await (const event of this.providers[
-        resolution.request.model.adapterType ?? resolution.request.model.provider
-      ].stream(resolution.request)) {
+      for await (const event of this.guardedProvider(resolution, request, startedAt, "stream", () => {
+        usageEstimate = createUsageEstimateAccumulator(resolution.request);
+      }).stream(resolution.request)) {
         if (resolution.request.signal?.aborted) return;
         if (!sawEffectiveChunk && isEffectiveStreamEvent(event)) {
           sawEffectiveChunk = true;
@@ -391,6 +394,20 @@ export class LLMManager {
         clearTimeout(timeout);
       }
     }
+  }
+
+  private guardedProvider(resolution: ResolvedLlmRequest, request: LLMCompletionRequest,
+    startedAt: Date, mode: "stream" | "non_stream", reset?: () => void) {
+    const { model } = resolution.request;
+    return guardGeneration(this.providers[model.adapterType ?? model.provider], resolution.request,
+      request.upstreamTrace?.requestId, async (usage, finishReason) => {
+        reset?.();
+        const discarded = { ...resolution, request: { ...resolution.request, onUsageFinalized: undefined } };
+        await this.startObservation(discarded, mode, startedAt)?.finalize({
+          usage, finishReason, completedAt: this.getNow(),
+          error: new ApplicationError(502, "LLM_REASONING_EXHAUSTED", "Reasoning consumed output budget."),
+        });
+      });
   }
 
   private startObservation(
