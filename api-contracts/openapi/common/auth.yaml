@@ -5,7 +5,13 @@ info:
   license:
     name: Proprietary
     url: https://docs.zook.dev/legal/api-license
-  description: External authentication and session endpoints.
+  description: >
+    External authentication and session endpoints. First-party SDKs may send
+    X-Did (known installation identifier), X-Uid (unverified diagnostic hint),
+    X-App-Id, X-Platform, X-App-Version and X-Request-Id when available on all
+    requests, including unauthenticated login and refresh. Missing or malformed
+    diagnostic hints never change authorization. The server uses a unique
+    response requestId and records a valid client request ID separately.
 servers:
   - url: https://api.zook.dev
 security: []

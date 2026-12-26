@@ -28,8 +28,9 @@ export async function importVolcengineAgentPlanConfig(
     return false;
   }
 
+  // This importer owns providers/models, not the latest Admin header policy.
   await llmConfigService.updateConfig(
-    imported,
+    { ...imported, upstreamHeaders: undefined },
     "import Volcengine Ark Agent Plan from PASSWORDS",
   );
   return true;

@@ -184,8 +184,8 @@ BodyLog worker 以 UTC 日期结算已结束的前一天，周一生成上一周
 已实现以下认证与鉴权能力：
 
 1. Bearer 单轨认证。
-2. Access Token 签发与校验。
-3. Refresh Token 轮换与撤销。
+2. Access Token 签发与校验，新签发默认 60 分钟（3600 秒），已签发 Token 按原 `exp` 校验。
+3. Refresh Token 轮换与撤销，60 天滚动有效期不变。
 4. Web / App 两类客户端返回数据差异。
 5. 登录失败次数限制与临时锁定。
 6. `appId` 作用域校验。
@@ -328,8 +328,11 @@ OrangeWrite telemetry 使用独立的 raw-body 网关，不进入 JSON 业务路
 
 1. `common.email_service_regions` 的强类型配置、版本记录与恢复
 2. `common.llm_service` 的强类型配置、版本记录与恢复，以及可选的 OpenRouter `oa-hmac-v1` 透明代理路由；代理开关和 Key ID 存配置，HMAC secret 从 `common.passwords` 动态读取；内置禁用的 OpenRouter `openrouter/free` 测试模型不会改变 AINovel 默认路由
+   - `common.llm_service.upstreamHeaders` 默认开启，黑名单按 Provider 实例 key；从与路由同一配置版本判定。Chat、Embedding、Admin 冒烟及熔断探测在统一 OpenAI-compatible HTTP 发送层追加 Codex 上游请求头（Originator 为 codex_exec，User-Agent 固定为 `codex_exec/0.178.0 (Mac OS 27.2.1; arm64) xterm-256color (codex_exec; 0.178.0)`，并固定携带 X-Codex-Exclude / X-Codex-Exclude-Stream-Fields）、请求 ID；AINovel 有真实 session/turn 时带 21 字段元数据（窗口和轮次头使用 X-Codex-Window-Id / X-Codex-Turn-Metadata），`context_window_id` 与 `window_id` 相同、初始窗口为 `thread_id:0`，强制工具补齐重试保留同一原始追踪上下文。Admin PUT 以 expectedRevision 原子拒绝过期写入，旧 RAW 或 PUT 中省略的请求头策略字段沿用当前值；启动自动导入 B.AI / 百炼 Token Plan / 方舟 Agent Plan 时不写入 header 策略，保留写锁内最新值。原始身份仅用于服务端假名化和既有内部观测；代理路由不变，未实现的 Codex 能力为 null 或不发送。
 3. 阿里云百炼 Token Plan 作为独立 Chat Provider `bailian_token_plan` 接入其套餐专属 OpenAI-compatible Base URL，与 `bailian_coding` 完全分离；`common.passwords` 中存在 `bailian.token_plan_api_key` 时，启动配置迁移会幂等加入 Token Plan Provider 和其支持的文本模型，不改变现有默认模型或既有模型路由；当前不使用 Anthropic 端点或依赖 Responses API 的内置 Harness
 4. B.AI 作为独立 Chat Provider `bai` 接入 `https://api.b.ai/v1`；`common.passwords` 中存在 `bai.api_key` 时，启动配置迁移会幂等加入 `bai-glm-5.3-flash`，通过 `{{zook.ps.bai.api_key}}` 动态解析密钥，不改变默认模型、AINovel 选模权重或 embedding 路由。GLM-5.3-Flash 默认使用 low reasoning effort，为用户可见输出保留预算；B.AI 可选择独立的 HMAC 透明代理配置，不读取本机 HTTP(S) proxy 环境变量。
+
+OpenCode Go（`opencode_go`）复用 OpenAI 兼容适配器，支持 Chat、SSE、工具调用、Embedding 和 Admin 路由测试。通过 [Admin 配置](admin-api-spec.md#opencode-go) 显式接入。根据 Go 的模型短 ID 选择思考档位，DeepSeek V4.1 Flash 默认 low，V4 Pro 默认 high，Qwen 3.7 Plus 默认预算为 512 tokens。未识别的模型沿用上游默认值。
 
 聊天请求在选定实际路由后统一应用思考强度默认值，流式和普通请求共用 `src/services/llm-low-reasoning.ts`。按服务商和模型版本选保留思考的最低档。通常为 `low`。百炼及 OpenRouter 的 DeepSeek V4 Pro、Flash 分别使用上游版本 `0813`、`0731`，逻辑模型键不变。百炼及 B.AI GLM-5.2 用 `high`，B.AI Kimi K3 仅有 `max`。OpenRouter 通过 `reasoning.effort` 设置，Qwen3.7 Flash 用 `minimal`。百炼 Qwen3.6 Plus 和 Qwen3.7 Plus/Max 用 `thinking_budget=512`，不改变正文输出上限。方舟专属接入点按实际路由的逻辑模型识别。切换备用路由时重新判断。明确关闭思考、明确指定强度或思考预算时保留调用方设置。未确认支持的模型不追加参数。新增模型路由时核对上游支持的档位并更新兼容列表和测试。向量请求不受影响。
 
@@ -1108,3 +1111,9 @@ AINovel 创作统计保留 30 天 days，并新增最近 365 天 history、今�
 LightTick 平台模型调用沿用 `usageOwner.appId = "lighttick"`；LLM 观测与日 Token 统计按应用归属落库，`GET /api/v1/admin/apps/common/llm-service/metrics` 支持 `appId` 筛选并在管理后台 LLM 监控页按应用查看，不改变 AINovel 的点数定价与统计口径。
 
 OrangeWrite serves localized story cards from the public story-ideas endpoint using the same versioned delivery config as Admin. Only older clients receive prompt lists in public config. The client version affects response size only, never access control.
+
+## 公共 HTTP 诊断上下文
+
+第一方入口在 body/guard 前解析白名单请求头；保留唯一 server requestId 和可选 clientRequestId，不把无效头用作权限。实际 response finish/close 单次终态日志覆盖认证失败、入口拒绝及 SSE 中断；正常 OPTIONS 明确跳过，健康成功日志节流。记录真实可得 DID、认证 UID、客户端 UID 提示及匹配状态、平台版本和安全错误码。登录/刷新用非凭证的内部 refresh record ID 派生别名，前驱/后继可串联轮转；attempt 只记录派生标识，不记录原值。诊断字段仅用于受保护内部运维。
+
+业务协议内的显式失败（AINovel 加密响应、SSE error/确定的配额终止、LightTick discovery NDJSON error）在协议生成处通过安全原因码标记，终态显示 `business_error`，不读取/解密/记录正文，也不改变 HTTP 200 的既有 wire 合同。遥测代理只记录可得设备元数据；客户端批次提示 UID 不代表认证，诊断头不向 GA4/Sentry 上游转发。

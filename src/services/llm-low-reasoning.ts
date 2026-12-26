@@ -1,8 +1,19 @@
+import { OPENCODE_GO_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
 // Check the actual selected route, including retries and fallbacks. Some older
 // model releases reject effort or map low to high.
+
+// Go IDs and supported effort levels from https://opencode.ai/inference/go/v1/models.
+// Leave unknown and toggle-only models at their upstream defaults.
+const goLowEffortModels = new Set([
+  "deepseek-v4.1-flash", "deepseek-v4.1-flash-fast", "glm-5.3", "glm-5.3-fast",
+  "glm-5.3-flash", "glm-5.4", "kimi-k3.1-pro", "kimi-k3.1-pro-fast", "kimi-k3.2-flash",
+  "qwen3.8-max", "qwen3.8-flash", "qwen4-max", "minimax-m3.1-flash", "minimax-m4",
+  "grok-4.7", "gpt-5.6-luna", "gpt-6-luna", "claude-haiku-5-5", "gemini-4-argon",
+  "step-5", "beam-contributor", "subq-savant-1.4", "subq-savant-1.5",
+]);
 
 const openRouterLowEffortModels = new Set([
   "deepseek/deepseek-v4.1-flash-1214",
@@ -52,6 +63,15 @@ export function resolveLowReasoningOptions(
 
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
   switch (adapterType ?? provider) {
+    case OPENCODE_GO_PROVIDER_KEY:
+      if (providerModel === "qwen3.7-plus") return { ...options, thinking_budget: 512 };
+      if (providerModel === "kimi-k3") return { ...options, reasoning_effort: "max" };
+      if (providerModel === "muse-ember-1.1") return { ...options, reasoning_effort: "minimal" };
+      if (["deepseek-v4-pro", "hy4", "hy4-flash"].includes(providerModel)) {
+        return { ...options, reasoning_effort: "high" };
+      }
+      if (!goLowEffortModels.has(providerModel)) return options;
+      break;
     case "openrouter": {
       const budgetOnly = providerModel === "qwen/qwen3.7-flash";
       if (!budgetOnly && !openRouterLowEffortModels.has(providerModel)) return options;

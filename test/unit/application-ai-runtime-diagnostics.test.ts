@@ -32,5 +32,8 @@ test("application runtime injects upstream diagnostics into Token Plan and Volce
   const tokenPlanDiagnostics = providers[ALIYUN_TOKEN_PLAN_PROVIDER_KEY]?.diagnostics;
   const volcengineDiagnostics = providers[VOLCENGINE_AGENT_PLAN_PROVIDER_KEY]?.diagnostics;
   assert.ok(tokenPlanDiagnostics);
+  assert.strictEqual(providers.opencode_go?.diagnostics, tokenPlanDiagnostics);
+  const embeddings = (runtime.embeddingManager as unknown as { providers: Record<string, unknown> }).providers;
+  assert.strictEqual(embeddings.opencode_go, providers.opencode_go);
   assert.strictEqual(volcengineDiagnostics, tokenPlanDiagnostics);
 });

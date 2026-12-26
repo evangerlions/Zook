@@ -179,7 +179,7 @@ export function LlmConfigTab({
                   value={rawValue}
                 />
                 <small className="field-hint">
-                  直接编辑标准 JSON。`timeoutMs`、`weight` 等数值字段请保持为 number，不要写成字符串。
+                  直接编辑标准 JSON。旧 JSON 缺少上游请求头设置时，保留页面所加载版本的对应设置。`timeoutMs`、`weight` 等数值字段请保持为 number，不要写成字符串。
                 </small>
                 {rawValidationError ? (
                   <small className="form-error">{rawValidationError}</small>
@@ -209,7 +209,7 @@ export function LlmConfigTab({
       </div>
 
       <LlmConfigSaveDock
-        disabled={saving || loadingConfig || Boolean(activeConfigError)}
+        disabled={!document || saving || loadingConfig || Boolean(activeConfigError)}
         loading={saving}
         onSave={onRequestSave}
         revision={document?.revision}
@@ -288,6 +288,39 @@ function LlmFormConfigEditor({
           />
         </Field>
       </div>
+
+      <section className="config-item llm-proxy-config">
+        <div className="config-item-header">
+          <div className="config-item-title">
+            <h3>上游请求头</h3>
+          </div>
+        </div>
+        <ToggleField
+          checked={draft.upstreamHeaders.enabled}
+          hint="默认开启。关闭后停止附加 Codex 上游请求头及匿名请求追踪信息；不影响认证、路由或既有诊断头。"
+          label="发送 Codex 上游请求头"
+          onChange={(enabled) => onDraftChange((current) => ({
+            ...current,
+            upstreamHeaders: { ...current.upstreamHeaders, enabled },
+          }))}
+        />
+        <Field hint="总开关开启时，仅这些实例不附加新请求头。按供应商 Key 匹配，不影响同类型的其他实例。" label="供应商黑名单">
+          <Select
+            allowClear
+            mode="multiple"
+            onChange={(providerBlacklist) => onDraftChange((current) => ({
+              ...current,
+              upstreamHeaders: { ...current.upstreamHeaders, providerBlacklist },
+            }))}
+            options={draft.providers.filter(({ key }) => key.trim()).map(({ key, label }) => ({
+              label: label.trim() ? `${label} (${key.trim()})` : key.trim(),
+              value: key.trim(),
+            }))}
+            placeholder="选择不发送新请求头的供应商"
+            value={draft.upstreamHeaders.providerBlacklist}
+          />
+        </Field>
+      </section>
 
       <section className="config-item llm-proxy-config">
         <div className="config-item-header">

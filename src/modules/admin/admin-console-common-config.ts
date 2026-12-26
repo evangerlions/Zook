@@ -183,8 +183,8 @@ export class AdminConsoleCommonConfig {
     };
   }
 
-  async updateLlmServiceConfig(input: unknown, desc?: string): Promise<AdminLlmServiceDocument> {
-    const document = await this.commonLlmConfigService.updateConfig(input, desc, { requireTypeForNewProviders: true });
+  async updateLlmServiceConfig(input: unknown, desc?: string, expectedRevision?: unknown): Promise<AdminLlmServiceDocument> {
+    const document = await this.commonLlmConfigService.updateConfig(input, desc, { requireTypeForNewProviders: true, protectUnversionedWrite: true, expectedRevision });
     if (!document.config.routeCircuitBreaker?.enabled) {
       await this.llmRouteCircuitBreaker?.resetAll();
     }
