@@ -7,7 +7,7 @@ export function BillingAccountEditor({ account, accounts, providerOptions, open,
   const secretKey = Form.useWatch("secretKey", form);
   const tokenPlan = type === "token-plan";
   const arkPlan = type === "agent-plan";
-  const linkedPlan = type === "opencode-go" || type === "step-plan";
+  const linkedPlan = type === "opencode-go" || type === "step-plan" || type === "minimax-plan";
   const plan = tokenPlan || arkPlan;
   const percentage = plan || linkedPlan;
   const enteringKeys = plan && Boolean(accessKey?.trim() || secretKey?.trim());
@@ -25,7 +25,7 @@ export function BillingAccountEditor({ account, accounts, providerOptions, open,
     ...(manual && (v.loginUsername?.trim() || v.loginPassword) ? { login: { ...(v.loginUsername?.trim() ? { username: v.loginUsername.trim() } : {}), ...(v.loginPassword ? { password: v.loginPassword } : {}) } } : {}) })}>
       <Form.Item name="name" label="账号名称" rules={[{ required: true }]}><Input maxLength={100} /></Form.Item>
       <Form.Item name="type" label="服务商" rules={[{ required: true }]}><Select onChange={v => {
-        const preset = ["openrouter", "agent-plan", "opencode-go", "step-plan"].includes(v);
+        const preset = ["openrouter", "agent-plan", "opencode-go", "step-plan", "minimax-plan"].includes(v);
         form.setFieldsValue({ providers: [], credential: undefined, alerts: v === "openrouter",
           warning: preset ? 20 : v === "token-plan" ? 1 : undefined,
           critical: preset ? 5 : v === "token-plan" ? 0 : undefined });

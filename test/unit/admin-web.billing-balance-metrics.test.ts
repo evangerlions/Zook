@@ -81,3 +81,13 @@ test("Step Plan shows exact remaining credits and distinguishes expiry from rese
   assert.match(render(0, 0), /套餐剩余：0%/);
   assert.match(render(0.001, 80000), /&lt;0.01%/);
 });
+
+test("MiniMax keeps weekly exhaustion separate from an unlimited 5-hour window", () => {
+  const html = renderToStaticMarkup(createElement(BillingBalanceMetrics, { metrics: [
+    { kind: "minimax_5h_remaining", unit: "%", unlimited: true, remaining: null },
+    { kind: "minimax_weekly_remaining", unit: "%", remaining: 0, resetAt: "2027-01-02T14:49:06Z" },
+  ] }));
+  assert.match(html, /5 小时剩余：不限/);
+  assert.match(html, /7 天剩余：0%/);
+  assert.equal(html.match(/重置时间/g)?.length, 1);
+});

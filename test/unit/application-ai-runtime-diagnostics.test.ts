@@ -38,6 +38,8 @@ test("application runtime injects upstream diagnostics into Token Plan and Volce
   assert.equal(embeddings.opendesign, undefined);
   assert.strictEqual(providers.step_coding_plan?.diagnostics, tokenPlanDiagnostics);
   assert.equal(embeddings.step_coding_plan, undefined);
+  assert.strictEqual(providers.minimax_coding_plan?.diagnostics, tokenPlanDiagnostics);
+  assert.equal(embeddings.minimax_coding_plan, undefined);
   assert.strictEqual(embeddings.opencode_go, providers.opencode_go);
   assert.strictEqual(volcengineDiagnostics, tokenPlanDiagnostics);
 });

@@ -61,6 +61,11 @@ test('provider controls preserve minimum widths, wrap, and align despite optiona
     await choose('Step Coding Plan');
     const url = step.locator('.field--provider-url input');
     assert.equal(await url.inputValue(), 'https://api.stepfun.com/step_plan/v1');
+    await choose('MiniMax Coding Plan');
+    assert.equal(await url.inputValue(), 'https://api.minimax.cn/v1');
+    assert.equal(await step.locator('.field--provider-key input').getAttribute('placeholder'), 'minimax_coding_plan');
+    await step.locator('.field--provider-label .field-label').click();
+    await step.screenshot({ path: path.join(artifacts, 'minimax.png'), animations: 'disabled' });
     await choose('OpenDesign');
     assert.equal(await url.inputValue(), '');
     await choose('Step Coding Plan');

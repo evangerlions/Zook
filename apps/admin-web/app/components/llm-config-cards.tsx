@@ -4,6 +4,7 @@ import {
   LLM_PROVIDER_TYPES,
   OPENCODE_GO_BASE_URL, OPENCODE_GO_PROVIDER_KEY,
   OPENDESIGN_BASE_URL, OPENDESIGN_PROVIDER_KEY,
+  MINIMAX_CODING_PLAN_BASE_URL, MINIMAX_CODING_PLAN_PROVIDER_KEY,
   STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_PROVIDER_KEY,
 } from "../../../../src/shared/llm-provider-type.ts";
 
@@ -17,9 +18,10 @@ import {
 import { getLlmSeriesToneClass } from "../lib/llm-series-tone";
 import type { LlmModelDraft, LlmProviderDraft, LlmRouteDraft } from "../lib/types";
 
-const providerPresets: Record<string, { label: string; baseUrl: string }> = {
+export const providerPresets: Record<string, { label: string; baseUrl: string; autoFill?: boolean }> = {
+  [MINIMAX_CODING_PLAN_PROVIDER_KEY]: { label: "MiniMax Coding Plan", baseUrl: MINIMAX_CODING_PLAN_BASE_URL, autoFill: true },
   [OPENCODE_GO_PROVIDER_KEY]: { label: "OpenCode Go", baseUrl: OPENCODE_GO_BASE_URL },
-  [STEP_CODING_PLAN_PROVIDER_KEY]: { label: "Step Coding Plan", baseUrl: STEP_CODING_PLAN_BASE_URL },
+  [STEP_CODING_PLAN_PROVIDER_KEY]: { label: "Step Coding Plan", baseUrl: STEP_CODING_PLAN_BASE_URL, autoFill: true },
   [OPENDESIGN_PROVIDER_KEY]: { label: "OpenDesign", baseUrl: OPENDESIGN_BASE_URL },
 };
 
@@ -65,14 +67,14 @@ export function LlmProviderCard({
         <Field className="field--provider-key" hint="唯一标识" label="Key">
           <Input
             onChange={(event) => onChange("key", event.target.value)}
-            placeholder={provider.type === STEP_CODING_PLAN_PROVIDER_KEY ? provider.type : "bailian"}
+            placeholder={provider.type && providerPresets[provider.type]?.autoFill ? provider.type : "bailian"}
             value={provider.key}
           />
         </Field>
         <Field className="field--provider-label" hint="显示名称" label="Label">
           <Input
             onChange={(event) => onChange("label", event.target.value)}
-            placeholder={provider.type === STEP_CODING_PLAN_PROVIDER_KEY ? providerPresets[provider.type].label : "百炼"}
+            placeholder={provider.type && providerPresets[provider.type]?.autoFill ? providerPresets[provider.type].label : "百炼"}
             value={provider.label}
           />
         </Field>

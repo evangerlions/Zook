@@ -1,9 +1,8 @@
-import { STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_PROVIDER_KEY } from "../../../../src/shared/llm-provider-type.ts";
 import { updateLlmRouteDraft } from "../lib/llm-route-config.ts";
 import { CompressOutlined, ExpandOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 
-import { LlmModelCard, LlmProviderCard } from "./llm-config-cards";
+import { LlmModelCard, LlmProviderCard, providerPresets } from "./llm-config-cards";
 import {
   createEmptyLlmModel,
   createEmptyLlmProvider,
@@ -150,10 +149,10 @@ function updateProvider(
       if (itemIndex !== index) return item;
       const next = { ...item, [key]: value } as LlmProviderDraft;
       if (key === "type" && value !== item.type) {
-        if (value === STEP_CODING_PLAN_PROVIDER_KEY && !item.baseUrl.trim()) {
-          next.baseUrl = STEP_CODING_PLAN_BASE_URL;
-        } else if (item.type === STEP_CODING_PLAN_PROVIDER_KEY && item.baseUrl === STEP_CODING_PLAN_BASE_URL) {
-          next.baseUrl = "";
+        const previous = providerPresets[item.type ?? ""];
+        const preset = providerPresets[String(value)];
+        if (!item.baseUrl.trim() || (previous?.autoFill && item.baseUrl === previous.baseUrl)) {
+          next.baseUrl = preset?.autoFill ? preset.baseUrl : "";
         }
       }
       return next;

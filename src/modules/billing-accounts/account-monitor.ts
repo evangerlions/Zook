@@ -1,4 +1,6 @@
-import { queryStepPlanUsage, type StepPlanCredential } from "./step-plan-quota.ts";
+import { miniMaxWindows, queryMiniMaxUsage } from "./minimax-plan-quota.ts";
+import type { PlanCredential } from "./plan-usage.ts";
+import { queryStepPlanUsage } from "./step-plan-quota.ts";
 import { openCodeGoWindows, queryOpenCodeGoUsage } from "./opencode-go-quota.ts";
 import { arkQuotaWindows, queryArkQuota } from "./ark-agent-plan-quota.ts";
 import type { BillingProviderOption } from "./provider-links.ts";
@@ -12,9 +14,10 @@ import { ApplicationError } from "../../shared/errors.ts";
 import { AccountStore, queryMode, type BillingAccount } from "./account-store.ts";
 import { queryBailianTokenPlan } from "./bailian-token-plan-query.ts";
 import { queryCloudBalance } from "./cloud-query.ts";
-type QueryCredential = string | StepPlanCredential;
+type QueryCredential = string | PlanCredential;
 
 function quotaWindows(type: string) {
+  if (type === "minimax-plan") return miniMaxWindows;
   if (type === "opencode-go") return openCodeGoWindows;
   if (type === "agent-plan") return arkQuotaWindows;
 }
@@ -82,7 +85,7 @@ export class AccountMonitor {
         fingerprint, safeSamples: result.status === "ok" && amount != null && amount >= a.warning ? (consecutive?.safeSamples ?? 0) + 1 : 0 };
       if (quotaWindows(a.type) && result.status === "ok") {
         sample.windowSafeSamples = Object.fromEntries(result.metrics.map(metric => [metric.kind,
-          metric.remaining !== null && metric.remaining >= a.warning ? (consecutive?.windowSafeSamples?.[metric.kind] ?? 0) + 1 : 0]));
+          metric.unlimited || (metric.remaining !== null && metric.remaining >= a.warning) ? (consecutive?.windowSafeSamples?.[metric.kind] ?? 0) + 1 : 0]));
       }
       await this.kv.setJson("billing-samples", id, sample);
       const rule = { provider: a.type, accountId: id, alerts: a.alerts, warning: a.warning, critical: a.critical };
@@ -113,7 +116,10 @@ export class AccountMonitor {
       return { result: { status: "error", metrics: [], detail: "Billing credential could not be decrypted. Check the API and worker encryption configuration." } };
     }
     const { type } = account;
-    if (type === "step-plan") return { credential, result: await queryStepPlanUsage(typeof credential === "object" ? credential : undefined, this.fetcher) };
+    if (type === "step-plan" || type === "minimax-plan") {
+      const query = type === "step-plan" ? queryStepPlanUsage : queryMiniMaxUsage;
+      return { credential, result: await query(typeof credential === "object" ? credential : undefined, this.fetcher) };
+    }
     if (typeof credential === "object") return { result: { status: "unconfigured", metrics: [] } };
     if (type === "opencode-go") return { credential, result: await queryOpenCodeGoUsage(credential, this.fetcher) };
     if (type === "agent-plan") return { credential, result: await queryArkQuota(credential, this.fetcher) };

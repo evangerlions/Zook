@@ -10,7 +10,7 @@ export function llmQueryCredential(store: AccountStore, llm: CommonLlmConfigServ
     if (!provider?.apiKey) return;
     const apiKey = await resolver.resolveString(provider.apiKey);
     if (!apiKey.trim()) return;
-    if (account.type === "step-plan") return { apiKey, baseUrl: provider.baseUrl };
+    if (account.type === "step-plan" || account.type === "minimax-plan") return { apiKey, baseUrl: provider.baseUrl };
     return apiKey;
   };
 }

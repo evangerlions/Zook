@@ -1,4 +1,4 @@
-import { OPENCODE_GO_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
+import { MINIMAX_CODING_PLAN_PROVIDER_KEY, OPENCODE_GO_PROVIDER_KEY, STEP_CODING_PLAN_PROVIDER_KEY } from "../shared/llm-provider-type.ts";
 import type { ResolvedLLMCompletionRequest } from "./llm-manager-types.ts";
 import { isRecord } from "./bailian-openai-compatible-utils.ts";
 
@@ -59,7 +59,8 @@ export function resolveLowReasoningOptions(
   // Flash ignores thinking_budget. Never cap total output to limit reasoning.
   const { provider, adapterType, providerModel, resolvedModelKey } = request.model;
   const adapter = adapterType ?? provider;
-  if ((providerModel.startsWith("ep-") && resolvedModelKey === "deepseek-v4-flash") ||
+  if ((adapter === MINIMAX_CODING_PLAN_PROVIDER_KEY && providerModel === "DeepSeek-Flash") ||
+      (providerModel.startsWith("ep-") && resolvedModelKey === "deepseek-v4-flash") ||
       /^(?:deepseek\/)?deepseek-v4(?:[.-]\d+)?-flash(?:$|[-:])/i.test(providerModel)) {
     const forwarded = { ...options };
     delete forwarded.reasoning;
@@ -85,6 +86,9 @@ export function resolveLowReasoningOptions(
       options?.thinking_budget != null || thinking.budget_tokens != null) return options;
 
   switch (adapter) {
+    case MINIMAX_CODING_PLAN_PROVIDER_KEY:
+      if (!["MiniMax-M4", "MiniMax-M3.1-Flash"].includes(providerModel)) return options;
+      break;
     case STEP_CODING_PLAN_PROVIDER_KEY:
       if (!stepPlanLowEffortModels.has(providerModel)) return options;
       break;

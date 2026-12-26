@@ -13,6 +13,7 @@ interface AlertState { level: Level; sentAt?: number; queryFailed: boolean; pend
 
 const vendorNames = new Map<string, string>([
   ["token-plan", "Alibaba Cloud Bailian"],
+  ["minimax-plan", "MiniMax Coding Plan"],
   ["step-plan", "Step Coding Plan"],
   ["opencode-go", "OpenCode Go"],
   ["agent-plan", "Volcengine Ark"],
@@ -46,6 +47,12 @@ function eventFor(sample: BalanceSnapshot, rule: BalanceRule, config: BalanceCon
     return;
   }
   if (state.queryFailed && sample.successfulSamples >= config.recoverySamples) return event("query_recovered", state.level, "Balance queries have recovered.");
+  if (window && sample.metrics.some(item => item.unlimited)) {
+    if (state.level !== "healthy" && sample.safeSamples >= config.recoverySamples) {
+      return event("balance", "healthy", "Quota recovered: this window no longer has a limit.");
+    }
+    return;
+  }
   const balance = sample.metrics.find(item => item.scope !== "key" && item.remaining !== null);
   if (!balance || balance.remaining === null) return;
   const remaining = window ? `${Number(balance.remaining.toFixed(2))}% remaining` : `${balance.remaining} ${balance.unit}`;

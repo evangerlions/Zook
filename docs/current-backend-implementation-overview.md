@@ -332,6 +332,8 @@ OrangeWrite telemetry 使用独立的 raw-body 网关，不进入 JSON 业务路
 3. 阿里云百炼 Token Plan 作为独立 Chat Provider `bailian_token_plan` 接入其套餐专属 OpenAI-compatible Base URL，与 `bailian_coding` 完全分离；`common.passwords` 中存在 `bailian.token_plan_api_key` 时，启动配置迁移会幂等加入 Token Plan Provider 和其支持的文本模型，不改变现有默认模型或既有模型路由；当前不使用 Anthropic 端点或依赖 Responses API 的内置 Harness
 4. B.AI 作为独立 Chat Provider `bai` 接入 `https://api.b.ai/v1`；`common.passwords` 中存在 `bai.api_key` 时，启动配置迁移会幂等加入 `bai-glm-5.3-flash`，通过 `{{zook.ps.bai.api_key}}` 动态解析密钥，不改变默认模型、AINovel 选模权重或 embedding 路由。GLM-5.3-Flash 默认使用 low reasoning effort，为用户可见输出保留预算；B.AI 可选择独立的 HMAC 透明代理配置，不读取本机 HTTP(S) proxy 环境变量。
 
+[MiniMax Coding Plan](admin-api-spec.md#minimax-coding-plan)（`minimax_coding_plan`）支持对话、流式响应和工具调用。计费账号复用关联供应商的密钥，按地区查询 5 小时和 7 天额度，两个周期分别预警。启动时不新增路由或分配流量。
+
 Step Coding Plan（`step_coding_plan`）复用 OpenAI 兼容的对话、流式解析、工具调用和用量统计。仅注册对话适配器，供应商和路由由 [Admin 显式配置](admin-api-spec.md#step-coding-plan)，不修改启动时的模型或权重。计费账号关联该供应商后，Worker 定时查询对应地区的套餐额度，Admin 支持手动刷新和剩余比例预警。
 
 OpenDesign（`opendesign`）通过 OpenAI 兼容对话接口接入 Flash Eco，支持流式响应和工具调用。复用 `deepseek-v4-flash` 逻辑模型，路由由 [Admin 配置](admin-api-spec.md#opendesign) 显式启用。

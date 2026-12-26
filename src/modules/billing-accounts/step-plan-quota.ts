@@ -1,7 +1,6 @@
 import { STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_GLOBAL_BASE_URL } from "../../shared/llm-provider-type.ts";
 import type { BalanceSample } from "../llm-balances/balance-models.ts";
-
-export interface StepPlanCredential { apiKey: string; baseUrl: string; }
+import { queryPlanUsage, type PlanCredential } from "./plan-usage.ts";
 
 function credits(value: unknown) {
   if (typeof value !== "string" || !/^\d+$/.test(value)) return;
@@ -36,20 +35,9 @@ export function parseStepPlanUsage(body: unknown): BalanceSample {
   }] };
 }
 
-export async function queryStepPlanUsage(credential: StepPlanCredential | undefined, fetcher: typeof fetch): Promise<BalanceSample> {
-  if (!credential?.apiKey.trim()) return { status: "unconfigured", metrics: [] };
-  const base = credential.baseUrl.replace(/\/+$/, "");
-  if (base !== STEP_CODING_PLAN_BASE_URL && base !== STEP_CODING_PLAN_GLOBAL_BASE_URL) {
-    return { status: "error", metrics: [], detail: "Use an official Step Plan provider URL." };
-  }
-  try {
-    const response = await fetcher(`${base}/usage`, {
-      method: "GET", headers: { Authorization: `Bearer ${credential.apiKey}` }, redirect: "error", signal: AbortSignal.timeout(10000),
-    });
-    if (response.status === 401 || response.status === 403) return { status: "unauthorized", metrics: [] };
-    if (!response.ok) return { status: "error", metrics: [], detail: `Step Plan usage returned HTTP ${response.status}.` };
-    return parseStepPlanUsage(await response.json());
-  } catch {
-    return { status: "error", metrics: [], detail: "Step Plan usage query failed." };
-  }
+const urls = new Map([STEP_CODING_PLAN_BASE_URL, STEP_CODING_PLAN_GLOBAL_BASE_URL]
+  .map(base => [base, base + "/usage"] as const));
+
+export function queryStepPlanUsage(credential: PlanCredential | undefined, fetcher: typeof fetch) {
+  return queryPlanUsage({ name: "Step Plan", urls, parse: parseStepPlanUsage }, credential, fetcher);
 }

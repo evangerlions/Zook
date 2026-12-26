@@ -102,7 +102,7 @@ test("Admin versioned policy controls real loopback wire for all registered adap
     assert.ok(events.some((event) => event.type === "content_delta"));
     const streamHeaders = calls.at(-1)!.headers;
     assert.equal(streamHeaders.accept, "text/event-stream");
-    if (["opendesign", "step_coding_plan"].includes(providerTypes[index])) {
+    if (["opendesign", "step_coding_plan", "minimax_coding_plan"].includes(providerTypes[index])) {
       for (const headers of [completeHeaders, streamHeaders]) {
         assert.equal(headers["user-agent"], "Zook/1.0");
         assert.equal(headers["x-opencode-session"], undefined);
